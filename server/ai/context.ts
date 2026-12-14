@@ -195,7 +195,9 @@ function lastTwoUserIndices(messages: NiniUIMessage[]): Set<number> {
 
 /**
  * Builds the model input in docs/ai-engineering §2 order:
- * [SystemMessage(L0+L1+L2+L3), ...compacted + window history, last user message with L5 prepended].
+ * [SystemMessage(L0+L1+L2+L3), ...L4 window history, last user message with L5 prepended].
+ * L4 is `input.messages` only: `input.compact` is overflow for the compaction side-call (§5)
+ * and never enters the main model history.
  */
 export async function assembleMessages(
   input: ChatRequestBody,
@@ -208,14 +210,14 @@ export async function assembleMessages(
     teachMode,
   })
 
-  const combined: NiniUIMessage[] = [...(input.compact ?? []), ...input.messages]
-  const newestUserIndex = lastUserIndex(combined)
-  const recentUserIndices = lastTwoUserIndices(combined)
+  const windowMessages = input.messages
+  const newestUserIndex = lastUserIndex(windowMessages)
+  const recentUserIndices = lastTwoUserIndices(windowMessages)
 
   const items: HistoryItem[] = []
-  for (let index = 0; index < combined.length; index += 1) {
+  for (let index = 0; index < windowMessages.length; index += 1) {
     const isLastUser = index === newestUserIndex
-    const item = buildHistoryItem(combined[index], recentUserIndices.has(index), isLastUser)
+    const item = buildHistoryItem(windowMessages[index], recentUserIndices.has(index), isLastUser)
     if (item) items.push(item)
   }
 
