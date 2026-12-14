@@ -340,13 +340,13 @@ File ownership in parallel phases: 2/3 own `src/`, `index.html`; 4 owns `server/
 
 ### Task 1.2: shadcn/ui + AI Elements foundation, aliases, fonts & dependencies
 **Files:** Modify `tsconfig.json`, `tsconfig.app.json`, `tsconfig.api.json`, `vite.config.ts`, `package.json`, `src/index.css`, `src/main.tsx` · Create `components.json`, `src/lib/utils.ts`, `src/lib/highlighter.tsx` (via Code Block), `src/styles/typeset.css`
-- [ ] `paths`: `@/*` → `./src/*`, `@shared/*` → `./shared/*`; include `shared` in the app tsconfig; api tsconfig `include: ["api", "server", "shared", "scripts"]`. No `baseUrl`. Vite `resolve.alias` for both.
-- [ ] `npx shadcn@latest init` (Vite, **Base UI** base, CSS variables). Then run the full **install set** in `docs/ai-elements.md` §2 (components + `shiki streamdown @streamdown/math @streamdown/mermaid katex @shadcn/helpers`). If a name fails, check https://ui.shadcn.com/docs for its current id and continue. Do **not** install `@streamdown/code`.
-- [ ] Download `https://ui.shadcn.com/typeset.css` → `src/styles/typeset.css` and append the `typeset-nini` preset (ai-elements §4.6). Add `latex c cpp java` to `src/lib/highlighter.tsx`.
-- [ ] Other runtime deps: `ai @ai-sdk/react motion lucide-react dexie dexie-react-hooks zustand react-router nanoid zod minisearch unpdf mammoth browser-image-compression canvas-confetti @fontsource/bagel-fat-one @fontsource/kalam @fontsource-variable/figtree @fontsource-variable/jetbrains-mono hono @hono/zod-validator @langchain/core @langchain/deepseek @ai-sdk/langchain`. Dev: `@types/canvas-confetti tsx`.
-- [ ] `src/index.css` import order exactly as ai-elements §2; Streamdown `@source` lines for `streamdown`, `@streamdown/{math,mermaid}`; KaTeX CSS; fonts in `main.tsx`.
-- [ ] Verify gate commands; `npm run dev` renders `Button`, a `Bubble`, a `Trace` line with `shimmer` text and a `CodeBlock` with highlighted TS.
-- [ ] Commit `chore: set up shadcn/ui, AI Elements foundation, aliases, fonts and dependencies`.
+- [x] `paths`: `@/*` → `./src/*`, `@shared/*` → `./shared/*`; include `shared` in the app tsconfig; api tsconfig `include: ["api", "server", "shared", "scripts"]`. No `baseUrl`. Vite `resolve.alias` for both.
+- [x] `npx shadcn@latest init` (Vite, **Base UI** base, CSS variables). Then run the full **install set** in `docs/ai-elements.md` §2 (components + `shiki streamdown @streamdown/math @streamdown/mermaid katex @shadcn/helpers`). If a name fails, check https://ui.shadcn.com/docs for its current id and continue. Do **not** install `@streamdown/code`.
+- [x] Download `https://ui.shadcn.com/typeset.css` → `src/styles/typeset.css` and append the `typeset-nini` preset (ai-elements §4.6). Add `latex c cpp java` to `src/lib/highlighter.tsx`.
+- [x] Other runtime deps: `ai @ai-sdk/react motion lucide-react dexie dexie-react-hooks zustand react-router nanoid zod minisearch unpdf mammoth browser-image-compression canvas-confetti @fontsource/bagel-fat-one @fontsource/kalam @fontsource-variable/figtree @fontsource-variable/jetbrains-mono hono @hono/zod-validator @langchain/core @langchain/deepseek @ai-sdk/langchain`. Dev: `@types/canvas-confetti tsx`.
+- [x] `src/index.css` import order exactly as ai-elements §2; Streamdown `@source` lines for `streamdown`, `@streamdown/{math,mermaid}`; KaTeX CSS; fonts in `main.tsx`.
+- [x] Verify gate commands; `npm run dev` renders `Button`, a `Bubble`, a `Trace` line with `shimmer` text and a `CodeBlock` with highlighted TS.
+- [x] Commit `chore: set up shadcn/ui, AI Elements foundation, aliases, fonts and dependencies`.
 
 ### Task 1.3: Shared contracts
 **Files:** Create `shared/{types,tiers,personas,limits,tokens,progress,schemas}.ts`
