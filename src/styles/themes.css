@@ -9,6 +9,10 @@
  *
  * --hl-ink is the ink used on highlighter swipes (hl-1..3): the theme ink in
  * light themes, dark ink in dark themes — keeps highlighted text >= 4.5:1.
+ *
+ * Every exposed text token pair (foreground, primary, success, destructive and
+ * muted-foreground on background/card/paper, *_foreground on its fill, and
+ * hl-ink on hl-1..3) is verified >= 4.5:1 WCAG AA in all six themes.
  */
 
 :root {
@@ -106,7 +110,7 @@
   --hl-ink: oklch(0.228 0.049 275);
   --sticky: oklch(0.953 0.093 98.6);
   --ink-shadow: oklch(0.228 0.049 275);
-  --success: oklch(0.52 0.14 150);
+  --success: oklch(0.48 0.13 150);
   --warning: oklch(0.52 0.13 65);
 }
 
@@ -189,7 +193,7 @@
   --muted-foreground: oklch(0.79 0.02 140);
   --accent: oklch(0.42 0.045 160);
   --accent-foreground: oklch(0.965 0.01 131.4);
-  --destructive: oklch(0.72 0.15 25);
+  --destructive: oklch(0.765 0.14 25);
   --destructive-foreground: oklch(0.2 0.03 167);
   --border: oklch(0.45 0.04 165);
   --input: oklch(0.5 0.04 165);
@@ -239,7 +243,7 @@
   --popover-foreground: oklch(0.233 0.072 317.9);
 
   /* Brand + interactive */
-  --primary: oklch(0.588 0.201 5.2);
+  --primary: oklch(0.52 0.20 5.2);
   --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.91 0.035 330);
   --secondary-foreground: oklch(0.233 0.072 317.9);
@@ -247,14 +251,14 @@
   --muted-foreground: oklch(0.45 0.075 318);
   --accent: oklch(0.92 0.04 320);
   --accent-foreground: oklch(0.233 0.072 317.9);
-  --destructive: oklch(0.55 0.2 25);
+  --destructive: oklch(0.53 0.2 25);
   --destructive-foreground: oklch(1 0 0);
   --border: oklch(0.86 0.035 330);
   --input: oklch(0.8 0.045 330);
-  --ring: oklch(0.588 0.201 5.2);
+  --ring: oklch(0.52 0.20 5.2);
 
   /* Charts */
-  --chart-1: oklch(0.588 0.201 5.2);
+  --chart-1: oklch(0.52 0.20 5.2);
   --chart-2: oklch(0.74 0.144 294.4);
   --chart-3: oklch(0.856 0.141 147.8);
   --chart-4: oklch(0.91 0.144 95.1);
@@ -263,12 +267,12 @@
   /* Chrome (sidebar) */
   --sidebar: oklch(0.945 0.025 340);
   --sidebar-foreground: oklch(0.233 0.072 317.9);
-  --sidebar-primary: oklch(0.588 0.201 5.2);
+  --sidebar-primary: oklch(0.52 0.20 5.2);
   --sidebar-primary-foreground: oklch(1 0 0);
   --sidebar-accent: oklch(0.91 0.035 330);
   --sidebar-accent-foreground: oklch(0.233 0.072 317.9);
   --sidebar-border: oklch(0.86 0.035 330);
-  --sidebar-ring: oklch(0.588 0.201 5.2);
+  --sidebar-ring: oklch(0.52 0.20 5.2);
 
   /* Rough Copy paper objects */
   --paper: oklch(0.969 0.019 347.4);
@@ -280,7 +284,7 @@
   --hl-ink: oklch(0.233 0.072 317.9);
   --sticky: oklch(0.91 0.05 298.1);
   --ink-shadow: oklch(0.233 0.072 317.9);
-  --success: oklch(0.515 0.14 150);
+  --success: oklch(0.47 0.13 150);
   --warning: oklch(0.53 0.13 70);
 }
 
@@ -297,8 +301,8 @@
   --popover-foreground: oklch(0.233 0.049 77.5);
 
   /* Brand + interactive */
-  --primary: oklch(0.644 0.192 41.7);
-  --primary-foreground: oklch(0.2 0.045 70);
+  --primary: oklch(0.53 0.19 41.7);
+  --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.92 0.045 85);
   --secondary-foreground: oklch(0.233 0.049 77.5);
   --muted: oklch(0.93 0.035 88);
@@ -309,10 +313,10 @@
   --destructive-foreground: oklch(0.99 0.006 90);
   --border: oklch(0.86 0.04 85);
   --input: oklch(0.8 0.05 85);
-  --ring: oklch(0.644 0.192 41.7);
+  --ring: oklch(0.53 0.19 41.7);
 
   /* Charts */
-  --chart-1: oklch(0.644 0.192 41.7);
+  --chart-1: oklch(0.53 0.19 41.7);
   --chart-2: oklch(0.617 0.162 146.4);
   --chart-3: oklch(0.78 0.15 90);
   --chart-4: oklch(0.7 0.15 25);
@@ -321,12 +325,12 @@
   /* Chrome (sidebar) */
   --sidebar: oklch(0.955 0.03 87);
   --sidebar-foreground: oklch(0.233 0.049 77.5);
-  --sidebar-primary: oklch(0.644 0.192 41.7);
-  --sidebar-primary-foreground: oklch(0.2 0.045 70);
+  --sidebar-primary: oklch(0.53 0.19 41.7);
+  --sidebar-primary-foreground: oklch(1 0 0);
   --sidebar-accent: oklch(0.92 0.045 85);
   --sidebar-accent-foreground: oklch(0.233 0.049 77.5);
   --sidebar-border: oklch(0.86 0.04 85);
-  --sidebar-ring: oklch(0.644 0.192 41.7);
+  --sidebar-ring: oklch(0.53 0.19 41.7);
 
   /* Rough Copy paper objects */
   --paper: oklch(0.98 0.025 89.2);
