@@ -1,0 +1,306 @@
+// src/features/chat/build-request.ts — client-side request assembly for POST /api/chat.
+// Implements docs/ai-engineering §4 steps 1–4, 8–9 now. Compaction (step 5),
+// study retrieval (step 7) and memory selection (step 6, stubbed in
+// features/memory/select.ts) plug into the marked seams in Tasks 7.2, 6.3 and 7.4.
+import { LIMITS } from '@shared/limits'
+import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
+import { TIERS } from '@shared/tiers'
+import { estimateTokens } from '@shared/tokens'
+import type {
+  ChatIntent,
+  ChatRequestBody,
+  ContextChunk,
+  NiniUIMessage,
+  PersonaConfig,
+  TierId,
+} from '@shared/types'
+import { copy } from '@/copy'
+import { selectSoulPayload } from '@/features/memory/select'
+import { getPersona } from '@/lib/repos/personas'
+import { getThread } from '@/lib/repos/threads'
+import type { Thread } from '@/lib/repos/threads'
+import { useSettings } from '@/stores/settings'
+
+const TRUNCATION_MARKER = '\n…[beech ka hissa kaat diya]…\n'
+const IMAGE_TOKENS = 1_000
+const CHARS_PER_TOKEN = 3.5
+const LONG_MESSAGE_SHARE = 0.25
+const HEAD_SHARE = 0.6
+const TAIL_SHARE = 0.2
+const DROPPED_IMAGE_TEXT = '[Photo budget ke liye hata di]'
+
+type MessagePart = NiniUIMessage['parts'][number]
+
+export type BuildChatRequestInput = {
+  threadId: string
+  messages: NiniUIMessage[]
+  thread?: Thread
+  intent: ChatIntent
+}
+
+/** Thrown when even after dropping images the JSON body exceeds `LIMITS.requestMaxBytes`. */
+export class ChatPayloadTooLargeError extends Error {
+  readonly code = 'PAYLOAD_TOO_LARGE' as const
+
+  constructor() {
+    super(copy.errors.requestTooLarge)
+    this.name = 'ChatPayloadTooLargeError'
+  }
+}
+
+function isImageMediaType(mediaType: string): boolean {
+  const normalized = mediaType.trim().toLowerCase()
+  return normalized.startsWith('image/') || normalized === 'image'
+}
+
+/** First 60% + marker + last 20% (docs/ai-engineering §4.3), capped at `maxChars`. */
+export function middleTruncate(text: string, maxChars: number): string {
+  if (text.length <= maxChars) return text
+  const room = maxChars - TRUNCATION_MARKER.length
+  if (room <= 0) return text.slice(0, maxChars)
+  const headChars = Math.floor(room * HEAD_SHARE)
+  const tailChars = Math.floor(room * TAIL_SHARE)
+  if (headChars <= 0 || tailChars <= 0) return text.slice(0, maxChars)
+  return `${text.slice(0, headChars)}${TRUNCATION_MARKER}${text.slice(text.length - tailChars)}`
+}
+
+/** Step 1: keep text + file parts only, drop empty parts and messages left with no parts. */
+function cleanMessages(messages: NiniUIMessage[]): NiniUIMessage[] {
+  const cleaned: NiniUIMessage[] = []
+  for (const message of messages) {
+    const parts: MessagePart[] = []
+    for (const part of message.parts) {
+      if (part.type === 'text') {
+        if (part.text.trim().length === 0) continue
+        parts.push({ type: 'text', text: part.text })
+      } else if (part.type === 'file') {
+        if (part.url.length === 0) continue
+        parts.push(part)
+      }
+    }
+    if (parts.length === 0) continue
+    const next: NiniUIMessage = { id: message.id, role: message.role, parts }
+    if (message.metadata !== undefined) next.metadata = message.metadata
+    cleaned.push(next)
+  }
+  return cleaned
+}
+
+function lastUserIndices(messages: NiniUIMessage[], count: number): Set<number> {
+  const indices = new Set<number>()
+  for (let index = messages.length - 1; index >= 0 && indices.size < count; index -= 1) {
+    if (messages[index].role === 'user') indices.add(index)
+  }
+  return indices
+}
+
+/** Step 2: image file parts survive only in the last 2 user messages. */
+function stripOlderImages(messages: NiniUIMessage[]): NiniUIMessage[] {
+  const keepImages = lastUserIndices(messages, 2)
+  return messages.map((message, index) => {
+    if (message.role !== 'user' || keepImages.has(index)) return message
+    let changed = false
+    const parts: MessagePart[] = []
+    for (const part of message.parts) {
+      if (part.type === 'file' && isImageMediaType(part.mediaType)) {
+        changed = true
+        const filename = part.filename?.trim()
+        parts.push({
+          type: 'text',
+          text: filename ? `[Photo pehle bheji thi: ${filename}]` : '[Photo pehle bheji thi]',
+        })
+        continue
+      }
+      parts.push(part)
+    }
+    return changed ? { ...message, parts } : message
+  })
+}
+
+function textLength(message: NiniUIMessage): number {
+  let total = 0
+  for (const part of message.parts) {
+    if (part.type === 'text') total += part.text.length
+  }
+  return total
+}
+
+function truncateMessage(message: NiniUIMessage, maxChars: number): NiniUIMessage {
+  if (textLength(message) <= maxChars) return message
+  const texts: string[] = []
+  const files: MessagePart[] = []
+  for (const part of message.parts) {
+    if (part.type === 'text') texts.push(part.text)
+    else if (part.type === 'file') files.push(part)
+  }
+  if (texts.length === 0) return message
+  const truncated: MessagePart = {
+    type: 'text',
+    text: middleTruncate(texts.join('\n'), maxChars),
+  }
+  return { ...message, parts: [truncated, ...files] }
+}
+
+/**
+ * Step 3: non-latest messages over 25% of the history budget are middle-truncated.
+ * User messages are additionally capped at `LIMITS.userTextChars`; the latest
+ * message is left intact (the server never trims it).
+ */
+function capLongMessages(messages: NiniUIMessage[], tier: TierId): NiniUIMessage[] {
+  const historyBudget = TIERS[tier].budgets.historyTokens
+  const thresholdChars = Math.floor(historyBudget * LONG_MESSAGE_SHARE * CHARS_PER_TOKEN)
+  const assistantMax = Math.max(TRUNCATION_MARKER.length + 2, thresholdChars)
+  const userMax = Math.max(TRUNCATION_MARKER.length + 2, Math.min(LIMITS.userTextChars, thresholdChars))
+  return messages.map((message, index) => {
+    if (index === messages.length - 1) return message
+    return truncateMessage(message, message.role === 'user' ? userMax : assistantMax)
+  })
+}
+
+function messageTokens(message: NiniUIMessage): number {
+  let tokens = 0
+  for (const part of message.parts) {
+    if (part.type === 'text') tokens += estimateTokens(part.text)
+    else if (part.type === 'file' && isImageMediaType(part.mediaType)) tokens += IMAGE_TOKENS
+  }
+  return tokens
+}
+
+/**
+ * Step 4: walk backwards until the history budget or `windowMaxMessages`;
+ * the newest message, the newest user message and the assistant turn right
+ * before it always make the cut.
+ */
+function selectWindow(messages: NiniUIMessage[], tier: TierId): NiniUIMessage[] {
+  if (messages.length === 0) return []
+  const historyBudget = TIERS[tier].budgets.historyTokens
+  const lastIndex = messages.length - 1
+  let newestUserIndex = -1
+  for (let index = lastIndex; index >= 0; index -= 1) {
+    if (messages[index].role === 'user') {
+      newestUserIndex = index
+      break
+    }
+  }
+
+  const forced = new Set<number>([lastIndex])
+  if (newestUserIndex >= 0) {
+    forced.add(newestUserIndex)
+    const before = newestUserIndex - 1
+    if (before >= 0 && messages[before].role === 'assistant') forced.add(before)
+  }
+
+  const picked: NiniUIMessage[] = []
+  let usedTokens = 0
+  for (let index = lastIndex; index >= 0; index -= 1) {
+    const message = messages[index]
+    const tokens = messageTokens(message)
+    if (!forced.has(index)) {
+      if (picked.length >= LIMITS.windowMaxMessages) break
+      if (usedTokens + tokens > historyBudget) break
+    }
+    picked.push(message)
+    usedTokens += tokens
+  }
+  return picked.reverse()
+}
+
+function latestUserText(messages: NiniUIMessage[]): string {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (message.role !== 'user') continue
+    const texts: string[] = []
+    for (const part of message.parts) {
+      if (part.type === 'text') texts.push(part.text)
+    }
+    return texts.join('\n')
+  }
+  return ''
+}
+
+async function resolvePersona(id: string): Promise<PersonaConfig> {
+  const builtIn = BUILT_IN_PERSONAS.find((persona) => persona.id === id)
+  if (builtIn) return builtIn
+  const custom = await getPersona(id)
+  if (custom) return custom
+  return (
+    BUILT_IN_PERSONAS.find((persona) => persona.id === DEFAULT_PERSONA_ID) ??
+    BUILT_IN_PERSONAS[0]
+  )
+}
+
+function bodyBytes(body: ChatRequestBody): number {
+  return new TextEncoder().encode(JSON.stringify(body)).byteLength
+}
+
+/** Drops the oldest remaining image file part; returns false when none are left. */
+function dropOldestImage(messages: NiniUIMessage[]): boolean {
+  for (let index = 0; index < messages.length; index += 1) {
+    const message = messages[index]
+    const imageIndex = message.parts.findIndex(
+      (part) => part.type === 'file' && isImageMediaType(part.mediaType),
+    )
+    if (imageIndex === -1) continue
+    const remaining = message.parts.filter((_, partIndex) => partIndex !== imageIndex)
+    const parts: MessagePart[] =
+      remaining.length > 0 ? remaining : [{ type: 'text', text: DROPPED_IMAGE_TEXT }]
+    messages[index] = { ...message, parts }
+    return true
+  }
+  return false
+}
+
+/** Step 9: keep the serialised request under `LIMITS.requestMaxBytes`. */
+function fitByteCap(body: ChatRequestBody): ChatRequestBody {
+  const messages = [...body.messages]
+  let next: ChatRequestBody = { ...body, messages }
+  while (bodyBytes(next) > LIMITS.requestMaxBytes) {
+    if (!dropOldestImage(messages)) throw new ChatPayloadTooLargeError()
+    next = { ...body, messages: [...messages] }
+  }
+  return next
+}
+
+export async function buildChatRequest(input: BuildChatRequestInput): Promise<ChatRequestBody> {
+  const settings = useSettings.getState()
+  const thread = input.thread ?? (await getThread(input.threadId))
+  const tier = thread?.tier ?? settings.defaultTier
+  const personaId = thread?.personaId ?? settings.defaultPersonaId
+  const persona = await resolvePersona(personaId)
+
+  // Steps 1–4: clean → image rules → long-message truncation → window.
+  const cleaned = cleanMessages(input.messages)
+  const withoutOldImages = stripOlderImages(cleaned)
+  const capped = capLongMessages(withoutOldImages, tier)
+  const windowMessages = selectWindow(capped, tier)
+
+  // Step 6: soul selection (stub today; full selection in Task 7.4).
+  const soul = await selectSoulPayload({
+    query: latestUserText(windowMessages),
+    budget: TIERS[tier].budgets.soulTokens,
+  })
+
+  // Step 7 seam (Task 6.3): searchStudyMaterial() fills this within the study budget.
+  const context: ContextChunk[] = []
+
+  // Step 5 seam (Task 7.2): compute `compact` from overflow outside the window and
+  // attach it only when the threshold is crossed.
+
+  const body: ChatRequestBody = {
+    id: input.threadId,
+    messages: windowMessages,
+    tier,
+    persona,
+    soul,
+    intent: input.intent,
+    context,
+    // Step 8: first exchange of a pending-titled thread asks for a title.
+    wantTitle: thread?.titleStatus === 'pending',
+    // Memory-ops seam (Task 7.4): cadence from docs/ai-engineering §6.3 + settings.memoryEnabled.
+    wantMemoryOps: false,
+  }
+  if (thread?.memory !== undefined) body.threadMemory = thread.memory
+
+  // Step 9: byte cap.
+  return fitByteCap(body)
+}

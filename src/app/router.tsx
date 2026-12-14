@@ -95,13 +95,14 @@ function NotFoundRoute() {
 
 const shellRoutes: RouteObject[] = [
   {
-    index: true,
+    // Shared layout route for `/` and `/c/:threadId`: ChatRoute reads the leaf
+    // `threadId` param itself and stays mounted across the first-send replace
+    // navigation, so ChatView (keyed by its stable thread id) doesn't remount.
     lazy: lazyPage(() => import('@/features/chat/ChatRoute')),
-    ErrorBoundary: RouteError,
-  },
-  {
-    path: 'c/:threadId',
-    lazy: lazyPage(() => import('@/features/chat/ChatRoute')),
+    children: [
+      { index: true, element: null },
+      { path: 'c/:threadId', element: null },
+    ],
     ErrorBoundary: RouteError,
   },
   {

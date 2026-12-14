@@ -41,6 +41,10 @@ export const copy = {
   },
   chat: {
     stop: 'Bas kar',
+    send: 'Bhej de',
+    composerLabel: 'Apna message likh',
+    thinking: 'Dimaag chal raha hai…',
+    interrupted: 'Jawab beech mein ruk gaya. Phir se try kar sakta hai.',
     retry: 'Phir se try kar',
     transcriptLabel: 'Chat ki baatein',
     jumpToLatest: 'Naye message pe jao',
@@ -300,6 +304,7 @@ export const copy = {
     upstream: 'Dimaag thoda hang hai. Phir se bhej, ho jayega.',
     timeout: 'Jawab bahut lamba soch liya. Chhota sawaal bhej ya phir try kar.',
     offline: 'Internet gaya. Purane chats padh sakta hai, naye ke liye net chahiye.',
+    requestTooLarge: 'Bhejne wala data bahut bada hai. Thoda chhota karke phir se bhej.',
     tooBig: 'File bahut moti hai (max {mb} MB). Chhoti wali bhej.',
     unsupportedFile: 'Ye file meri samajh ke bahar hai. PDF, DOCX, TXT ya photo bhej.',
     storage: STORAGE_WARN,
@@ -332,6 +337,9 @@ export const copy = {
     searchNoResults: 'Kuch nahi mila. Shayad tune wo chat kabhi kiya hi nahi?',
     notFound: 'Ye page syllabus mein nahi hai. Ghar chal.',
     notFoundCta: 'Ghar chal',
+    threadNotFoundTitle: 'Ye chat exist hi nahi karta',
+    threadNotFoundDescription:
+      'Shayad ye chat uda di gayi hai. Naya chat shuru kar, main yahin hoon.',
     loading: {
       docExtraction: ['Padh raha hoon… p.{n}/{total}', 'Ye PDF toh lamba hai, ruk…'],
       quizGeneration: [

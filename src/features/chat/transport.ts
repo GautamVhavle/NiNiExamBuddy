@@ -1,0 +1,40 @@
+import { DefaultChatTransport } from 'ai'
+import type { ChatIntent, NiniUIMessage } from '@shared/types'
+import { buildChatRequest } from '@/features/chat/build-request'
+
+/**
+ * Extra body passed through `sendMessage(message, { body: { intent, threadId? } })`.
+ * AI SDK v7 merges `options.body` into the `body` received by
+ * `prepareSendMessagesRequest`.
+ */
+type ChatSendBody = Record<string, unknown>
+
+function readIntent(value: unknown): ChatIntent {
+  if (value === 're-explain' || value === 'eli5' || value === 'example' || value === 'welcome') {
+    return value
+  }
+  return 'chat'
+}
+
+function readThreadId(value: unknown, fallback: string): string {
+  if (typeof value === 'string' && value.length > 0) return value
+  return fallback
+}
+
+/**
+ * Chat transport: every request body is built by `buildChatRequest` (docs/ai-engineering §4)
+ * and posted to `/api/chat`. `useChat` id is the thread id (the server uses it as
+ * `x-opencode-session`).
+ */
+export function createChatTransport(): DefaultChatTransport<NiniUIMessage> {
+  return new DefaultChatTransport<NiniUIMessage>({
+    api: '/api/chat',
+    prepareSendMessagesRequest: async ({ id, messages, body }) => {
+      const sendBody: ChatSendBody = body ?? {}
+      const threadId = readThreadId(sendBody.threadId, id)
+      const intent = readIntent(sendBody.intent)
+      const requestBody = await buildChatRequest({ threadId, messages, intent })
+      return { body: requestBody }
+    },
+  })
+}

@@ -16,6 +16,11 @@ export const sortThreads = (a: Thread, b: Thread): number =>
   b.updatedAt - a.updatedAt ||
   b.createdAt - a.createdAt
 
+/** Reads one thread (including soft-deleted rows — callers decide) or null. */
+export async function getThread(id: string): Promise<Thread | null> {
+  return withStorage<Thread | null>(async () => (await db.threads.get(id)) ?? null, null)
+}
+
 export async function createThread(init: CreateThreadInit = {}): Promise<Thread> {
   const now = Date.now()
   const thread: Thread = {
