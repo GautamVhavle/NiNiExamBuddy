@@ -494,10 +494,10 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 **Files:** Create `src/features/chat/{MessageList,UserTurn,AssistantTurn,WorkTrace,ReasoningLine,Markdown,NoticeBadge}.tsx`
 **Read first:** `docs/ai-elements.md` §3–§4.4, §4.6 and vendored `ai-elements/{chat,message,reasoning,chain-of-thought}.md`, `components/{message-scroller.api,message,bubble,trace,code-block}.md`, `utils/typeset.md`.
 **Produces:** `<MessageList messages busy />` (recipe §4.1) · `<UserTurn message />` (§4.2) · `<AssistantTurn message streaming />` (§4.3) · `<WorkTrace message streaming />` (§4.4; sources and memory lines render once 6.3/7.4 provide data) · `<ReasoningLine text running seconds? label />` (Reasoning pattern verbatim, character thinking label from the copy deck) · `<Markdown text streaming accent />` (§4.6: Streamdown + `CodeBlock` via `components.code` + KaTeX + mermaid + `typeset typeset-nini`; `[S1]` → Inline Citation lands in 6.3).
-- [ ] Build exactly the compositions in ai-elements §4.1–4.4 and §4.6. Footer actions per the Message pattern's Actions section: Copy (✓ for 2 s), Retry (`regenerate({ messageId })`), Edit on user turns; ghost `icon-sm` buttons with `Tooltip`, always visible on touch. Completed turns `React.memo`.
-- [ ] Kitchen sink: `createChat<NiniUIMessage>()` scripts for long reasoning, inline + block `$$` math, a table, TS code (streamed — copy disabled until the fence closes), mermaid, a 2 000-char unbroken string, images, interrupted, error. Then a real round-trip against `/api/chat`.
-- [ ] Verify reload opens at the last anchor with no scroll flash; "jump to latest" appears when scrolled up mid-stream.
-- [ ] Commit `feat(chat): render turns with AI Elements — chat, message, reasoning, code and math`.
+- [x] Build exactly the compositions in ai-elements §4.1–4.4 and §4.6. Footer actions per the Message pattern's Actions section: Copy (✓ for 2 s), Retry (`regenerate({ messageId })`), Edit on user turns; ghost `icon-sm` buttons with `Tooltip`, always visible on touch. Completed turns `React.memo`.
+- [x] Kitchen sink: `createChat<NiniUIMessage>()` scripts for long reasoning, inline + block `$$` math, a table, TS code (streamed — copy disabled until the fence closes), mermaid, a 2 000-char unbroken string, images, interrupted, error. Then a real round-trip against `/api/chat`.
+- [x] Verify reload opens at the last anchor with no scroll flash; "jump to latest" appears when scrolled up mid-stream.
+- [x] Commit `feat(chat): render turns with AI Elements — chat, message, reasoning, code and math`.
 
 ### Task 5.3: Composer (Prompt Input + Model Selector), empty state & error states
 **Files:** Create `src/features/chat/{Composer,EmptyState,ErrorTurn}.tsx`
