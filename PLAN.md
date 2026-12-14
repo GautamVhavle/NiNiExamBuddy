@@ -751,3 +751,14 @@ Placeholders are created in Task 2.2 at these paths (under `public/assets/`); re
 - Phase 1 · `server/http/errors.ts` — collapse logged detail for non-`ApiError` errors (e.g. `err.name`) once Phase 4 adds upstream errors, so prompt/attachment/key-bearing URLs never reach logs.
 - Phase 1 · `server/env.ts` — `DEFAULT_APP_VERSION = '0.1.0'` disagrees with `package.json` `0.0.0`; align.
 - Phase 1 · `src/index.css` — shadcn init added `tw-animate-css`; KaTeX CSS sits before Streamdown `@source` lines (valid CSS, functionally equivalent to ai-elements §2).
+- Phase 2 · `src/app/providers.tsx` — `MotionConfig reducedMotion` should be `reduced ? 'always' : 'user'` (design-system §3 rule 3), so an OS reduced-motion preference still applies when in-app motion is `full`.
+- Phase 2 · `src/stores/settings.ts` + `src/app/providers.tsx` — validate/coerce persisted settings (unknown `theme` id currently reaches `THEMES[resolved].mode` and can crash render); use `resolveTheme(preference)` in the toaster theme hook.
+- Phase 2 · `src/copy/pick.ts` — `pickLine` has no recent-picks rotation memory (copy-deck §1.3); also filters lines with missing `{vars}` before the Seedha index, so pools whose `pool[0]` needs a var (`time.greetings.morning/lateNight`, `empty.loading.docExtraction`, `thinking.done`) fall through to a joke line in Seedha mode when the var is absent.
+- Phase 2 · `src/components/brand/Stamp.tsx` — re-implements press animation instead of consuming `presets.stampPress`; splat cleanup at 340 ms vs 360 ms fade (spec 300 ms splat).
+- Phase 2 · `src/components/ui/button.tsx` — `stamp`/`tab` CSS hover/active translate not gated by reduced motion (`motion-reduce:transform-none`).
+- Phase 2 · `src/features/shell/AppSidebar.tsx:97` — points placeholder text `'🔥 — · 🧠 —'` is inline, move to `src/copy/`.
+- Phase 2 · `src/app/theme.ts` + `index.html` — duplicated theme id/dark/paper map; keep in sync (inline script cannot import TS).
+- Phase 2 · `src/features/dev/KitchenSink.tsx` — `setState` in effect lint warning; keep adding message/quiz states to the sink as later phases ship.
+- Phase 2 · `src/styles/themes.css` — non-matrix pairs still under 4.5:1 (chalk-duster muted-foreground/accent 4.31; destructive on muted/secondary/accent in several themes; mango-lassi success on secondary/accent; bubblegum warning pairs) — avoid those combinations or nudge tokens before later phases use them.
+- Phase 2 · `src/components/brand/Highlight.tsx` — callers must not pass `bg-*` via `className` (tailwind-merge would drop `bg-transparent` and repaint the UA mark box).
+- Phase 2 · `vercel.json` — SPA rewrite excludes any path segment sequence containing a dot (fine for nanoId thread ids; keep in mind for future routes).
