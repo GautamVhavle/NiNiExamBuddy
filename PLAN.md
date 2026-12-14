@@ -384,10 +384,10 @@ type Settings = {
 }
 ```
 `applyTheme(theme)` sets `data-theme`, `.dark`, `<meta name="theme-color">`; font scale/density via `data-*` attributes on `<html>`.
-- [ ] Implement the 6 themes (§3) as full token sets + custom tokens, z-index/radius/shadow tokens from design-system §2, font-family tokens.
-- [ ] Inline script in `index.html` applies theme/scale before first paint. Viewport: `width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content`. `<html lang="hi-Latn">`.
-- [ ] Verify each theme; text/primary/hl-on-text contrast ≥ 4.5:1 for all six (results in commit body).
-- [ ] Commit `feat(ui): add Rough Copy theme system and settings store`.
+- [x] Implement the 6 themes (§3) as full token sets + custom tokens, z-index/radius/shadow tokens from design-system §2, font-family tokens.
+- [x] Inline script in `index.html` applies theme/scale before first paint. Viewport: `width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content`. `<html lang="hi-Latn">`.
+- [x] Verify each theme; text/primary/hl-on-text contrast ≥ 4.5:1 for all six (results in commit body).
+- [x] Commit `feat(ui): add Rough Copy theme system and settings store`.
 
 ### Task 2.2: Motion system, brand skins, layout primitives, copy module & kitchen sink
 **Files:** Create `src/lib/motion.ts`, `src/components/brand/{Logo,Mascot,RuledSheet,StickyNote,Stamp,Highlight}.tsx`, `src/components/layout/{AppFrame,PageShell,PageSection,SettingRow,EmptyState,ErrorState}.tsx`, `src/features/dev/KitchenSink.tsx`, `src/copy/{index,pick}.ts` · Modify `src/components/ui/{bubble,button,badge}.tsx` (add variants only) · `public/assets/**` placeholders
