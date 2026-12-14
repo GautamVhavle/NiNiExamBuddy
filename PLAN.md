@@ -775,3 +775,12 @@ Placeholders are created in Task 2.2 at these paths (under `public/assets/`); re
 - Phase 3 · `src/features/shell/ThreadList.tsx` — bucket "today" boundary is captured only when threads/notebooks change; midnight rollover in a long-lived tab won't re-bucket.
 - Phase 3 · `src/features/shell/StorageBanner.tsx:85` — `role="status"` wraps the interactive Export button; move live-region role to the text block.
 - Phase 3 · `src/features/dev/KitchenSink.tsx:650-740` — demo `ThreadItem`s use ids not in Dexie (rename/delete no-op in sink); add an in-memory demo wrapper or real seeded rows.
+- Phase 4 · `server/ai/context.ts` — `splitTaggedBlock` matches first occurrence of `<learner_soul>`/`<thread_memory>` (inside L0 prose); match the block tag at line start or use lastIndexOf.
+- Phase 4 · `server/ai/chat-stream.ts` — `finishReason` hardcoded to `'stop'`; capture provider finish reason (`length` etc.) and pass to final finish chunk.
+- Phase 4 · `server/ai/model.ts` — ai-engineering §9 footnote: retry once without `temperature` on provider 400 when reasoning is on (needed for 7.1 side-calls too).
+- Phase 4 · `server/ai/chat-stream.ts` — timeout classification relies on error text; also map HTTP 408/504 statuses to `UPSTREAM_TIMEOUT`.
+- Phase 4 · `server/ai/chat-stream.ts` — `SideCallResults` uses `NiniDataParts` shapes (`{ items }`, `{ title }`) while Task 7.1 prose says `suggestions?: string[]`/`title?: string`; align when implementing 7.1.
+- Phase 4 · `server/ai/chat-stream.ts` — `TIER_FALLBACK_NOTICE`/`CONTEXT_TRIMMED_NOTICE` server strings are not in `docs/copy-deck.md`; reconcile wording or have the client render notice copy from `kind`.
+- Phase 4 · prompts/smoke — case 4 adds a follow-up question despite the rule; case 8 has one `\(N\)` formatting slip; tune in Task 10.3 and bump `PROMPT_VERSION`.
+- Phase 4 · tooling — `vercel dev` CLI 53.2.0 does not read `.env.local`; local full-stack needs env vars exported (or `.env`), so update README setup in Task 10.4.
+- Phase 4 · `@ai-sdk/langchain.toUIMessageStream` can't be imported at runtime (statically imports optional peer `@langchain/langgraph/remote`); `chat-stream.ts` maps LangChain chunks directly — keep this documented if the peer is ever added.
