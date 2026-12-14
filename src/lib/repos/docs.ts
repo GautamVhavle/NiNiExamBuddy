@@ -1,0 +1,78 @@
+// src/lib/repos/docs.ts — study documents + their retrieval chunks (Mera Stash).
+import { db, persist, useLive, withStorage } from '@/lib/db'
+import type { DocChunk, StudyDoc } from '@/lib/db'
+
+export type { DocChunk, StudyDoc }
+
+export type DocFilter = {
+  notebookId?: string | null
+  threadId?: string | null
+}
+
+const newestFirst = (a: StudyDoc, b: StudyDoc): number => b.createdAt - a.createdAt
+
+const matchesFilter = (filter: DocFilter) => (doc: StudyDoc): boolean =>
+  (filter.notebookId === undefined || doc.notebookId === filter.notebookId) &&
+  (filter.threadId === undefined || doc.threadId === filter.threadId)
+
+/**
+ * Saves a doc. When `chunks` is provided the doc's existing chunks are replaced
+ * in the same transaction; omit `chunks` to update metadata only.
+ */
+export async function saveDoc(doc: StudyDoc, chunks?: DocChunk[]): Promise<boolean> {
+  return persist(async () => {
+    if (chunks === undefined) {
+      await db.docs.put(doc)
+      return
+    }
+    await db.transaction('rw', [db.docs, db.chunks], async () => {
+      await db.docs.put(doc)
+      await db.chunks.where('docId').equals(doc.id).delete()
+      if (chunks.length > 0) await db.chunks.bulkPut(chunks)
+    })
+  })
+}
+
+export async function getDoc(id: string): Promise<StudyDoc | null> {
+  return withStorage<StudyDoc | null>(async () => (await db.docs.get(id)) ?? null, null)
+}
+
+export async function getDocChunks(docId: string): Promise<DocChunk[]> {
+  return withStorage(async () => {
+    const chunks = await db.chunks.where('docId').equals(docId).toArray()
+    return chunks.sort((a, b) => a.ref - b.ref)
+  }, [])
+}
+
+export async function deleteDoc(id: string): Promise<boolean> {
+  return withStorage(async () => {
+    const existing = await db.docs.get(id)
+    if (!existing) return false
+    await db.transaction('rw', [db.docs, db.chunks], async () => {
+      await db.chunks.where('docId').equals(id).delete()
+      await db.docs.delete(id)
+    })
+    return true
+  }, false)
+}
+
+export async function listDocs(filter: DocFilter = {}): Promise<StudyDoc[]> {
+  return withStorage(async () => {
+    const docs = await db.docs.toArray()
+    return docs.filter(matchesFilter(filter)).sort(newestFirst)
+  }, [])
+}
+
+/** Live docs (newest first), optionally scoped to a notebook and/or thread. */
+export function useDocs(filter?: DocFilter): StudyDoc[] {
+  const notebookId = filter?.notebookId
+  const threadId = filter?.threadId
+  return useLive(
+    async () => {
+      const docs = await db.docs.toArray()
+      return docs.filter(matchesFilter({ notebookId, threadId })).sort(newestFirst)
+    },
+    [notebookId, threadId],
+    [],
+  )
+}

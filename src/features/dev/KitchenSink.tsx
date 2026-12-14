@@ -40,6 +40,7 @@ import { Switch } from '@/components/ui/switch'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { copy, pickLine } from '@/copy'
 import { AppHeader } from '@/features/shell/AppHeader'
+import { StorageBanner } from '@/features/shell/StorageBanner'
 import { useMotionPrefs } from '@/lib/motion'
 import { useSettings, type SettingsData } from '@/stores/settings'
 
@@ -564,6 +565,21 @@ export function KitchenSink() {
                       }
                     />
                   </SidebarProvider>
+                </div>
+              </PageSection>
+
+              <PageSection
+                eyebrow="Data"
+                title="Storage banner"
+                description="Persistent warning when browser storage is full or blocked, with a one-tap backup export."
+              >
+                <div className="flex min-w-0 flex-col gap-3">
+                  <div className="min-w-0 overflow-hidden rounded-xl border border-border">
+                    <StorageBanner health="nearly-full" />
+                  </div>
+                  <div className="min-w-0 overflow-hidden rounded-xl border border-border">
+                    <StorageBanner health="unavailable" />
+                  </div>
                 </div>
               </PageSection>
 

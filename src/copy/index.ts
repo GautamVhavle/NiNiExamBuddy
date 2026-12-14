@@ -3,6 +3,9 @@
  * (docs/copy-deck.md). Pools are `readonly string[]` with the plain,
  * joke-free line first so Seedha mode can always fall back to `pool[0]`.
  */
+const STORAGE_WARN =
+  'Browser storage full/blocked hai — chats save nahi ho rahe. Export kar le.'
+
 export const copy = {
   common: {
     back: 'Wapas',
@@ -144,6 +147,7 @@ export const copy = {
     searchSoon: 'Search jald aa raha hai. Tab tak dimaag se dhoondh le.',
     notebooksPlaceholder: 'Copiyan yahan dikhengi.',
     looseChatsPlaceholder: 'Purani chats yahan aayengi.',
+    defaultNotebookName: 'Nayi copy',
   },
   quiz: {
     launcherTitle: 'Quiz le mera',
@@ -242,9 +246,22 @@ export const copy = {
     offline: 'Internet gaya. Purane chats padh sakta hai, naye ke liye net chahiye.',
     tooBig: 'File bahut moti hai (max {mb} MB). Chhoti wali bhej.',
     unsupportedFile: 'Ye file meri samajh ke bahar hai. PDF, DOCX, TXT ya photo bhej.',
-    storage: 'Browser storage full/blocked hai — chats save nahi ho rahe. Export kar le.',
+    storage: STORAGE_WARN,
     imageUnreadable: 'Photo dhundhli hai yaar. Thoda roshni mein, seedha khinch.',
     retry: 'Phir se try kar',
+  },
+  data: {
+    storageWarn: STORAGE_WARN,
+    storageUnavailable: 'Private window ya blocked storage? Normal window mein kholega toh chats save honge.',
+    storageNearlyFull: 'Storage khatam hone wala hai. Thoda data hata de ya export karke rakh le.',
+    exportButton: 'Export kar',
+    exporting: 'Export ho raha hai…',
+    exportDone: 'Export ho gaya — backup file download ho gayi.',
+    exportFailed: 'Export nahi ho paya. Phir se try kar.',
+    importInvalidJson: 'File JSON nahi hai. Sahi export file chun.',
+    importInvalidFormat: 'Ye NiNi ka export nahi lagta. Sahi backup file chun.',
+    importUnsupportedVersion: 'Backup ka version samajh nahi aaya. App update karke try kar.',
+    importReadFailed: 'File read nahi ho payi. Phir se try kar.',
   },
   empty: {
     newChatHeadline: [

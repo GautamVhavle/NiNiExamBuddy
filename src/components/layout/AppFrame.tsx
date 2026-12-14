@@ -1,5 +1,6 @@
 import type * as React from 'react'
 import { cn } from 'cn'
+import { StorageBanner } from '@/features/shell/StorageBanner'
 
 export type AppFrameProps = React.ComponentProps<'div'> & {
   /** Sidebar region (shadcn Sidebar or placeholder). Hidden off-canvas by the Sidebar itself on phones. */
@@ -25,6 +26,7 @@ export function AppFrame({ sidebar, className, children, ...props }: AppFramePro
         data-slot="app-frame-main"
         className="relative z-base flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
       >
+        <StorageBanner />
         {children}
       </div>
     </div>

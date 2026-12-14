@@ -1,0 +1,794 @@
+// src/lib/db.ts — Dexie database (v1), storage resilience bus, live-query helper
+// and JSON backup / restore. Repositories in src/lib/repos/* own table-specific reads.
+import type {
+  MemoryItem,
+  NiniUIMessage,
+  PersonaConfig,
+  Quiz,
+  Soul,
+  ThreadMemory,
+  TierId,
+} from '@shared/types'
+import Dexie, { type Table } from 'dexie'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { copy } from '@/copy'
+
+export type Notebook = {
+  id: string
+  name: string
+  emoji: string
+  colorIndex: 0 | 1 | 2
+  pinned: boolean
+  createdAt: number
+  updatedAt: number
+}
+
+export type Thread = {
+  id: string
+  notebookId: string | null
+  title: string
+  titleStatus: 'pending' | 'done' | 'manual'
+  personaId: string
+  tier: TierId
+  pinned: boolean
+  memory?: ThreadMemory
+  userTurns: number
+  createdAt: number
+  updatedAt: number
+  deletedAt?: number
+}
+
+export type StoredMessage = NiniUIMessage & { threadId: string; seq: number }
+
+export type StudyDoc = {
+  id: string
+  notebookId: string | null
+  threadId: string | null
+  name: string
+  kind: 'pdf' | 'docx' | 'text'
+  bytes: number
+  pages?: number
+  text: string
+  needsOcr: boolean
+  createdAt: number
+}
+
+export type DocChunk = {
+  id: string
+  docId: string
+  notebookId: string | null
+  threadId: string | null
+  ref: number
+  locator?: string
+  text: string
+}
+
+export type QuizRecord = {
+  id: string
+  threadId: string
+  quiz: Quiz
+  answers: Record<string, { picked: string; attempts: number; hinted: boolean }>
+  score: number
+  createdAt: number
+}
+
+export type ConceptRecord = {
+  id: string
+  name: string
+  subject?: string
+  score: number
+  status: 'shaky' | 'learning' | 'solid'
+  lastThreadId?: string
+  updatedAt: number
+}
+
+export type ProgressEvent = {
+  id: string
+  type: 'learn-turn' | 'got-it' | 'quiz-answer' | 'quiz-complete'
+  points: number
+  at: number
+  day: string // YYYY-MM-DD, local time
+}
+
+/** Soul is a single row keyed `'me'` in the `soul` table. */
+export type StoredSoul = Soul & { key: 'me' }
+
+export const SOUL_KEY = 'me' as const
+
+export class NiniDatabase extends Dexie {
+  notebooks!: Table<Notebook, string>
+  threads!: Table<Thread, string>
+  messages!: Table<StoredMessage, string>
+  docs!: Table<StudyDoc, string>
+  chunks!: Table<DocChunk, string>
+  personas!: Table<PersonaConfig, string>
+  quizzes!: Table<QuizRecord, string>
+  soul!: Table<StoredSoul, string>
+  memories!: Table<MemoryItem, string>
+  concepts!: Table<ConceptRecord, string>
+  progress!: Table<ProgressEvent, string>
+
+  constructor() {
+    super('nini')
+    // v1 is frozen once shipped: add `this.version(2).stores(...).upgrade(...)` for changes.
+    this.version(1).stores({
+      notebooks: 'id, pinned, updatedAt',
+      threads: 'id, notebookId, updatedAt, pinned, deletedAt',
+      messages: 'id, threadId, [threadId+seq]',
+      docs: 'id, notebookId, threadId',
+      chunks: 'id, docId, notebookId, threadId',
+      personas: 'id',
+      quizzes: 'id, threadId, createdAt',
+      soul: 'key',
+      memories: 'id, kind, pinned, lastUsedAt',
+      concepts: 'id, status, updatedAt',
+      progress: 'id, day, type',
+    })
+  }
+}
+
+export const db = new NiniDatabase()
+
+// ---------------------------------------------------------------------------
+// Storage health bus — tiny, dependency-free, safe to call from any repo.
+// ---------------------------------------------------------------------------
+
+export type StorageHealth = 'ok' | 'unavailable' | 'nearly-full'
+
+export type StorageEvent =
+  | { type: 'health'; health: StorageHealth }
+  | { type: 'storage-error'; errorName: string; health: StorageHealth }
+
+type StorageListener = (event: StorageEvent) => void
+
+const storageListeners = new Set<StorageListener>()
+let currentHealth: StorageHealth | null = null
+let lastErrorName: string | null = null
+let persistRequested = false
+
+const QUOTA_ERROR_NAMES = new Set(['QuotaExceededError', 'NS_ERROR_DOM_QUOTA_REACHED'])
+
+export function subscribeStorage(listener: StorageListener): () => void {
+  storageListeners.add(listener)
+  return () => {
+    storageListeners.delete(listener)
+  }
+}
+
+export function getStorageHealth(): StorageHealth | null {
+  return currentHealth
+}
+
+function emitStorage(event: StorageEvent): void {
+  for (const listener of [...storageListeners]) {
+    try {
+      listener(event)
+    } catch {
+      // A broken listener must never break a data operation.
+    }
+  }
+}
+
+function setHealth(next: StorageHealth): void {
+  if (currentHealth === next) return
+  currentHealth = next
+  if (next === 'ok') lastErrorName = null
+  emitStorage({ type: 'health', health: next })
+}
+
+function namedError(name: string): Error {
+  const error = new Error(name)
+  error.name = name
+  return error
+}
+
+function errorNameOf(error: unknown): string {
+  if (typeof error === 'object' && error !== null && 'name' in error) {
+    const candidate = (error as { name?: unknown }).name
+    if (typeof candidate === 'string') return candidate
+  }
+  return 'UnknownError'
+}
+
+function reportStorageError(error: unknown): StorageHealth {
+  const errorName = errorNameOf(error)
+  const health: StorageHealth = QUOTA_ERROR_NAMES.has(errorName) ? 'nearly-full' : 'unavailable'
+  if (currentHealth !== health || lastErrorName !== errorName) {
+    currentHealth = health
+    lastErrorName = errorName
+    emitStorage({ type: 'storage-error', errorName, health })
+  }
+  return health
+}
+
+function reportMissingStorage(): StorageHealth {
+  return reportStorageError(namedError('InvalidStateError'))
+}
+
+/** True when a browser IndexedDB API is reachable (private-mode getters can throw). */
+export function isStorageSupported(): boolean {
+  try {
+    return typeof indexedDB !== 'undefined' && indexedDB !== null
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Runs a DB operation and converts storage failures (quota, blocked/private IDB)
+ * into a storage-bus event instead of throwing into the UI (Review Focus 4).
+ */
+export async function withStorage<T>(run: () => Promise<T>, fallback: T): Promise<T> {
+  if (!isStorageSupported()) {
+    reportMissingStorage()
+    return fallback
+  }
+  try {
+    return await run()
+  } catch (error) {
+    reportStorageError(error)
+    return fallback
+  }
+}
+
+/** Fire-and-forget write guard. Returns false (and emits) when storage fails. */
+export async function persist(run: () => Promise<unknown>): Promise<boolean> {
+  if (!isStorageSupported()) {
+    reportMissingStorage()
+    return false
+  }
+  try {
+    await run()
+    return true
+  } catch (error) {
+    reportStorageError(error)
+    return false
+  }
+}
+
+/**
+ * `useLiveQuery` wrapper: never throws on unavailable storage, returns the
+ * fallback while loading or when IndexedDB is blocked, and reports failures.
+ */
+export function useLive<T>(query: () => Promise<T>, deps: readonly unknown[], fallback: T): T {
+  return useLiveQuery(
+    async (): Promise<T> => {
+      if (!isStorageSupported()) {
+        reportMissingStorage()
+        return fallback
+      }
+      try {
+        return await query()
+      } catch (error) {
+        reportStorageError(error)
+        return fallback
+      }
+    },
+    [...deps],
+    fallback,
+  )
+}
+
+if (typeof window !== 'undefined') {
+  db.on('blocked', () => {
+    reportStorageError(namedError('InvalidStateError'))
+  })
+}
+
+async function requestPersistentStorage(): Promise<void> {
+  if (persistRequested) return
+  persistRequested = true
+  try {
+    if (typeof navigator === 'undefined') return
+    await navigator.storage?.persist?.()
+  } catch {
+    // Persistence is best-effort; a denied request must not fail anything.
+  }
+}
+
+/** Health check: DB readable? then is the origin's storage almost full? */
+export async function storageHealth(): Promise<StorageHealth> {
+  await requestPersistentStorage()
+  if (!isStorageSupported()) {
+    reportMissingStorage()
+    return 'unavailable'
+  }
+  try {
+    await db.open()
+    await db.threads.limit(1).toArray()
+  } catch (error) {
+    reportStorageError(error)
+    return 'unavailable'
+  }
+  let next: StorageHealth = 'ok'
+  if (typeof navigator !== 'undefined') {
+    try {
+      const estimate = await navigator.storage?.estimate?.()
+      if (
+        estimate &&
+        typeof estimate.usage === 'number' &&
+        typeof estimate.quota === 'number' &&
+        estimate.quota > 0 &&
+        estimate.usage / estimate.quota > 0.9
+      ) {
+        next = 'nearly-full'
+      }
+    } catch {
+      // Storage estimates are best-effort.
+    }
+  }
+  setHealth(next)
+  return next
+}
+
+/** App-start helper: asks for persistent storage once, then checks health. */
+export async function initStorageHealth(): Promise<StorageHealth> {
+  return storageHealth()
+}
+
+// ---------------------------------------------------------------------------
+// Data portability — export, validated merge-import, wipe.
+// ---------------------------------------------------------------------------
+
+export const DATA_SCHEMA_VERSION = 1
+
+export type ExportTableName =
+  | 'notebooks'
+  | 'threads'
+  | 'messages'
+  | 'docs'
+  | 'chunks'
+  | 'personas'
+  | 'quizzes'
+  | 'soul'
+  | 'memories'
+  | 'concepts'
+  | 'progress'
+
+export type NiniExportTables = {
+  notebooks: Notebook[]
+  threads: Thread[]
+  messages: StoredMessage[]
+  docs: StudyDoc[]
+  chunks: DocChunk[]
+  personas: PersonaConfig[]
+  quizzes: QuizRecord[]
+  soul: StoredSoul[]
+  memories: MemoryItem[]
+  concepts: ConceptRecord[]
+  progress: ProgressEvent[]
+}
+
+export type NiniExport = {
+  schemaVersion: typeof DATA_SCHEMA_VERSION
+  exportedAt: number
+  tables: NiniExportTables
+}
+
+export type ImportSummary = {
+  schemaVersion: number
+  importedAt: number
+  counts: Record<ExportTableName, number>
+}
+
+export type DataErrorCode =
+  | 'read-failed'
+  | 'invalid-json'
+  | 'invalid-format'
+  | 'unsupported-version'
+
+export class DataError extends Error {
+  readonly code: DataErrorCode
+
+  constructor(code: DataErrorCode, message: string) {
+    super(message)
+    this.name = 'DataError'
+    this.code = code
+  }
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+const isString = (value: unknown): value is string => typeof value === 'string'
+const isNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value)
+const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean'
+const isNullableString = (value: unknown): value is string | null =>
+  value === null || isString(value)
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every(isString)
+const isOneOf = <T extends string>(value: unknown, options: readonly T[]): value is T =>
+  typeof value === 'string' && (options as readonly string[]).includes(value)
+const isLevel = (value: unknown): value is number =>
+  isNumber(value) && Number.isInteger(value) && value >= 0 && value <= 5
+
+const TITLE_STATUSES = ['pending', 'done', 'manual'] as const
+const TIER_IDS: readonly TierId[] = ['chhota', 'medium', 'bada', 'xl', 'baahubali']
+const MESSAGE_ROLES = ['system', 'user', 'assistant'] as const
+const DOC_KINDS = ['pdf', 'docx', 'text'] as const
+const CONCEPT_STATUSES = ['shaky', 'learning', 'solid'] as const
+const PROGRESS_TYPES = [
+  'learn-turn',
+  'got-it',
+  'quiz-answer',
+  'quiz-complete',
+] as const
+const MEMORY_KINDS = ['preference', 'struggle', 'strength', 'goal', 'interest', 'fact'] as const
+const MEMORY_SOURCES = ['onboarding', 'chat', 'quiz', 'user'] as const
+const TEACHING_STYLES = ['analogies', 'step-by-step', 'story', 'exam-hacks'] as const
+const HINGLISH_MIXES = ['hindi-heavy', 'balanced', 'english-heavy'] as const
+const STUDY_STAGES = [
+  'class-6-8',
+  'class-9-10',
+  'class-11-12-science',
+  'class-11-12-commerce',
+  'class-11-12-arts',
+  'jee',
+  'neet',
+  'college',
+  'govt-exams',
+  'curious',
+] as const
+const ADDRESS_AS = ['bhai', 'behen', 'dost', 'naam'] as const
+const QUIZ_DIFFICULTIES = ['aasan', 'theek-thaak', 'dimaag-hila-de'] as const
+const QUIZ_OPTION_IDS = ['a', 'b', 'c', 'd'] as const
+
+const isThreadMemory = (value: unknown): value is ThreadMemory =>
+  isRecord(value) &&
+  isString(value.summary) &&
+  isStringArray(value.concepts) &&
+  isStringArray(value.struggles) &&
+  isStringArray(value.openLoops) &&
+  isString(value.upToMessageId)
+
+const isNotebook = (value: unknown): value is Notebook =>
+  isRecord(value) &&
+  isString(value.id) &&
+  isString(value.name) &&
+  isString(value.emoji) &&
+  (value.colorIndex === 0 || value.colorIndex === 1 || value.colorIndex === 2) &&
+  isBoolean(value.pinned) &&
+  isNumber(value.createdAt) &&
+  isNumber(value.updatedAt)
+
+const isThread = (value: unknown): value is Thread =>
+  isRecord(value) &&
+  isString(value.id) &&
+  isNullableString(value.notebookId) &&
+  isString(value.title) &&
+  isOneOf(value.titleStatus, TITLE_STATUSES) &&
+  isString(value.personaId) &&
+  isOneOf(value.tier, TIER_IDS) &&
+  isBoolean(value.pinned) &&
+  (value.memory === undefined || isThreadMemory(value.memory)) &&
+  isNumber(value.userTurns) &&
+  isNumber(value.createdAt) &&
+  isNumber(value.updatedAt) &&
+  (value.deletedAt === undefined || isNumber(value.deletedAt))
+
+const isStoredMessage = (value: unknown): value is StoredMessage =>
+  isRecord(value) &&
+  isString(value.id) &&
+  isOneOf(value.role, MESSAGE_ROLES) &&
+  Array.isArray(value.parts) &&
+  value.parts.every((part) => isRecord(part) && isString(part.type)) &&
+  isString(value.threadId) &&
+  isNumber(value.seq)
+
+const isStudyDoc = (value: unknown): value is StudyDoc =>
+  isRecord(value) &&
+  isString(value.id) &&
+  isNullableString(value.notebookId) &&
+  isNullableString(value.threadId) &&
+  isString(value.name) &&
+  isOneOf(value.kind, DOC_KINDS) &&
+  isNumber(value.bytes) &&
+  (value.pages === undefined || isNumber(value.pages)) &&
+  isString(value.text) &&
+  isBoolean(value.needsOcr) &&
+  isNumber(value.createdAt)
+
+const isDocChunk = (value: unknown): value is DocChunk =>
+  isRecord(value) &&
+  isString(value.id) &&
+  isString(value.docId) &&
+  isNullableString(value.notebookId) &&
+  isNullableString(value.threadId) &&
+  isNumber(value.ref) &&
+  (value.locator === undefined || isString(value.locator)) &&
+  isString(value.text)
+
+const isPersona = (value: unknown): value is PersonaConfig =>
+  isRecord(value) &&
+  isString(value.id) &&
+  isString(value.name) &&
+  isString(value.emoji) &&
+  (value.avatar === undefined || isString(value.avatar)) &&
+  isString(value.tagline) &&
+  isString(value.soul) &&
+  isLevel(value.sarcasm) &&
+  isOneOf(value.style, TEACHING_STYLES) &&
+  isStringArray(value.analogyWorlds) &&
+  isStringArray(value.catchphrases) &&
+  isString(value.greeting) &&
+  (value.accent === 0 || value.accent === 1 || value.accent === 2) &&
+  isBoolean(value.builtIn) &&
+  (value.createdAt === undefined || isNumber(value.createdAt)) &&
+  (value.updatedAt === undefined || isNumber(value.updatedAt))
+
+const isQuizOption = (value: unknown): boolean =>
+  isRecord(value) &&
+  isOneOf(value.id, QUIZ_OPTION_IDS) &&
+  isString(value.text) &&
+  (value.whyWrong === undefined || isString(value.whyWrong))
+
+const isQuizQuestion = (value: unknown): boolean =>
+  isRecord(value) &&
+  isString(value.id) &&
+  isString(value.concept) &&
+  isString(value.prompt) &&
+  Array.isArray(value.options) &&
+  value.options.every(isQuizOption) &&
+  isOneOf(value.correctId, QUIZ_OPTION_IDS) &&
+  isString(value.nudge) &&
+  isString(value.explanation)
+
+const isQuiz = (value: unknown): value is Quiz =>
+  isRecord(value) &&
+  isString(value.id) &&
+  isString(value.title) &&
+  isString(value.topic) &&
+  isOneOf(value.difficulty, QUIZ_DIFFICULTIES) &&
+  Array.isArray(value.questions) &&
+  value.questions.every(isQuizQuestion)
+
+const isQuizAnswer = (value: unknown): boolean =>
+  isRecord(value) && isString(value.picked) && isNumber(value.attempts) && isBoolean(value.hinted)
+
+const isQuizRecord = (value: unknown): value is QuizRecord =>
+  isRecord(value) &&
+  isString(value.id) &&
+  isString(value.threadId) &&
+  isQuiz(value.quiz) &&
+  isRecord(value.answers) &&
+  Object.values(value.answers).every(isQuizAnswer) &&
+  isNumber(value.score) &&
+  isNumber(value.createdAt)
+
+const isSoul = (value: unknown): value is Soul =>
+  isRecord(value) &&
+  isString(value.name) &&
+  isOneOf(value.addressAs, ADDRESS_AS) &&
+  isOneOf(value.stage, STUDY_STAGES) &&
+  (value.examGoal === undefined || isString(value.examGoal)) &&
+  (value.examDate === undefined || isString(value.examDate)) &&
+  isStringArray(value.strongSubjects) &&
+  isStringArray(value.scarySubjects) &&
+  isStringArray(value.interests) &&
+  isOneOf(value.learnStyle, TEACHING_STYLES) &&
+  isOneOf(value.hinglish, HINGLISH_MIXES) &&
+  isLevel(value.roastLevel) &&
+  isNumber(value.updatedAt)
+
+const isStoredSoul = (value: unknown): value is StoredSoul =>
+  isRecord(value) && value.key === SOUL_KEY && isSoul(value)
+
+const isMemoryItem = (value: unknown): value is MemoryItem =>
+  isRecord(value) &&
+  isString(value.id) &&
+  isString(value.text) &&
+  isOneOf(value.kind, MEMORY_KINDS) &&
+  isOneOf(value.source, MEMORY_SOURCES) &&
+  isBoolean(value.pinned) &&
+  isNumber(value.createdAt) &&
+  isNumber(value.updatedAt) &&
+  (value.lastUsedAt === undefined || isNumber(value.lastUsedAt))
+
+const isConceptRecord = (value: unknown): value is ConceptRecord =>
+  isRecord(value) &&
+  isString(value.id) &&
+  isString(value.name) &&
+  (value.subject === undefined || isString(value.subject)) &&
+  isNumber(value.score) &&
+  isOneOf(value.status, CONCEPT_STATUSES) &&
+  (value.lastThreadId === undefined || isString(value.lastThreadId)) &&
+  isNumber(value.updatedAt)
+
+const isProgressEvent = (value: unknown): value is ProgressEvent =>
+  isRecord(value) &&
+  isString(value.id) &&
+  isOneOf(value.type, PROGRESS_TYPES) &&
+  isNumber(value.points) &&
+  isNumber(value.at) &&
+  isString(value.day) &&
+  /^\d{4}-\d{2}-\d{2}$/.test(value.day)
+
+/** Serialises every table into a download-ready JSON backup blob. */
+export async function exportAll(): Promise<Blob> {
+  const snapshot = await withStorage<NiniExport | null>(async () => {
+    const [notebooks, threads, messages, docs, chunks, personas, quizzes, soul, memories, concepts, progress] =
+      await Promise.all([
+        db.notebooks.toArray(),
+        db.threads.toArray(),
+        db.messages.toArray(),
+        db.docs.toArray(),
+        db.chunks.toArray(),
+        db.personas.toArray(),
+        db.quizzes.toArray(),
+        db.soul.toArray(),
+        db.memories.toArray(),
+        db.concepts.toArray(),
+        db.progress.toArray(),
+      ])
+    return {
+      schemaVersion: DATA_SCHEMA_VERSION,
+      exportedAt: Date.now(),
+      tables: {
+        notebooks,
+        threads,
+        messages,
+        docs,
+        chunks,
+        personas,
+        quizzes,
+        soul,
+        memories,
+        concepts,
+        progress,
+      },
+    }
+  }, null)
+  if (!snapshot) throw new DataError('read-failed', copy.data.exportFailed)
+  return new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' })
+}
+
+function readTable<T>(
+  tables: Record<string, unknown>,
+  name: ExportTableName,
+  guard: (value: unknown) => value is T,
+): T[] {
+  const raw = tables[name]
+  if (raw === undefined) return []
+  if (!Array.isArray(raw)) {
+    throw new DataError('invalid-format', copy.data.importInvalidFormat)
+  }
+  const items: T[] = []
+  for (const item of raw) {
+    if (!guard(item)) {
+      throw new DataError('invalid-format', copy.data.importInvalidFormat)
+    }
+    items.push(item)
+  }
+  return items
+}
+
+function parseImportTables(rawTables: Record<string, unknown>): NiniExportTables {
+  return {
+    notebooks: readTable(rawTables, 'notebooks', isNotebook),
+    threads: readTable(rawTables, 'threads', isThread),
+    messages: readTable(rawTables, 'messages', isStoredMessage),
+    docs: readTable(rawTables, 'docs', isStudyDoc),
+    chunks: readTable(rawTables, 'chunks', isDocChunk),
+    personas: readTable(rawTables, 'personas', isPersona),
+    quizzes: readTable(rawTables, 'quizzes', isQuizRecord),
+    soul: readTable(rawTables, 'soul', isStoredSoul),
+    memories: readTable(rawTables, 'memories', isMemoryItem),
+    concepts: readTable(rawTables, 'concepts', isConceptRecord),
+    progress: readTable(rawTables, 'progress', isProgressEvent),
+  }
+}
+
+/** Validates a backup file and merges it by primary key (upsert, nothing deleted). */
+export async function importAll(file: File): Promise<ImportSummary> {
+  let text: string
+  try {
+    text = await file.text()
+  } catch {
+    throw new DataError('read-failed', copy.data.importReadFailed)
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    throw new DataError('invalid-json', copy.data.importInvalidJson)
+  }
+  if (!isRecord(parsed)) {
+    throw new DataError('invalid-format', copy.data.importInvalidFormat)
+  }
+  if (parsed.schemaVersion !== DATA_SCHEMA_VERSION) {
+    if (isNumber(parsed.schemaVersion)) {
+      throw new DataError('unsupported-version', copy.data.importUnsupportedVersion)
+    }
+    throw new DataError('invalid-format', copy.data.importInvalidFormat)
+  }
+  if (!isRecord(parsed.tables)) {
+    throw new DataError('invalid-format', copy.data.importInvalidFormat)
+  }
+  const tables = parseImportTables(parsed.tables)
+
+  const saved = await persist(async () => {
+    await db.transaction(
+      'rw',
+      [
+        db.notebooks,
+        db.threads,
+        db.messages,
+        db.docs,
+        db.chunks,
+        db.personas,
+        db.quizzes,
+        db.soul,
+        db.memories,
+        db.concepts,
+        db.progress,
+      ],
+      async () => {
+        if (tables.notebooks.length > 0) await db.notebooks.bulkPut(tables.notebooks)
+        if (tables.threads.length > 0) await db.threads.bulkPut(tables.threads)
+        if (tables.messages.length > 0) await db.messages.bulkPut(tables.messages)
+        if (tables.docs.length > 0) await db.docs.bulkPut(tables.docs)
+        if (tables.chunks.length > 0) await db.chunks.bulkPut(tables.chunks)
+        if (tables.personas.length > 0) await db.personas.bulkPut(tables.personas)
+        if (tables.quizzes.length > 0) await db.quizzes.bulkPut(tables.quizzes)
+        if (tables.soul.length > 0) await db.soul.bulkPut(tables.soul)
+        if (tables.memories.length > 0) await db.memories.bulkPut(tables.memories)
+        if (tables.concepts.length > 0) await db.concepts.bulkPut(tables.concepts)
+        if (tables.progress.length > 0) await db.progress.bulkPut(tables.progress)
+      },
+    )
+  })
+  if (!saved) throw new DataError('read-failed', copy.data.importReadFailed)
+
+  return {
+    schemaVersion: DATA_SCHEMA_VERSION,
+    importedAt: Date.now(),
+    counts: {
+      notebooks: tables.notebooks.length,
+      threads: tables.threads.length,
+      messages: tables.messages.length,
+      docs: tables.docs.length,
+      chunks: tables.chunks.length,
+      personas: tables.personas.length,
+      quizzes: tables.quizzes.length,
+      soul: tables.soul.length,
+      memories: tables.memories.length,
+      concepts: tables.concepts.length,
+      progress: tables.progress.length,
+    },
+  }
+}
+
+/** Clears every table. Used by Settings › Data & privacy and verification. */
+export async function wipeAll(): Promise<void> {
+  await persist(async () => {
+    await db.transaction(
+      'rw',
+      [
+        db.notebooks,
+        db.threads,
+        db.messages,
+        db.docs,
+        db.chunks,
+        db.personas,
+        db.quizzes,
+        db.soul,
+        db.memories,
+        db.concepts,
+        db.progress,
+      ],
+      async () => {
+        await db.notebooks.clear()
+        await db.threads.clear()
+        await db.messages.clear()
+        await db.docs.clear()
+        await db.chunks.clear()
+        await db.personas.clear()
+        await db.quizzes.clear()
+        await db.soul.clear()
+        await db.memories.clear()
+        await db.concepts.clear()
+        await db.progress.clear()
+      },
+    )
+  })
+}
