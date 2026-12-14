@@ -34,20 +34,92 @@ import {
   MessageHeader,
 } from '@/components/ui/message'
 import { Skeleton } from '@/components/ui/skeleton'
-import { SidebarProvider } from '@/components/ui/sidebar'
+import {
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarProvider,
+} from '@/components/ui/sidebar'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { copy, pickLine } from '@/copy'
 import { AppHeader } from '@/features/shell/AppHeader'
+import { CommandSearch } from '@/features/shell/CommandSearch'
+import { NotebookDialog } from '@/features/shell/NotebookDialog'
+import { NotebookGroup } from '@/features/shell/NotebookGroup'
 import { StorageBanner } from '@/features/shell/StorageBanner'
+import { ThreadItem } from '@/features/shell/ThreadItem'
+import type { Notebook, Thread } from '@/lib/db'
 import { useMotionPrefs } from '@/lib/motion'
+import { openCommandSearch } from '@/stores/command-search'
 import { useSettings, type SettingsData } from '@/stores/settings'
 
 const THEME_LIST = Object.values(THEMES)
 const WIDTHS = [360, 390, 768, 1440] as const
 type FrameWidth = (typeof WIDTHS)[number]
 const SAMPLE_NAME = 'Aarav'
+
+const DEMO_NOTEBOOKS: readonly Notebook[] = [
+  {
+    id: 'ks-notebook-bio',
+    name: 'Biology ke rough notes',
+    emoji: '🧬',
+    colorIndex: 0,
+    pinned: false,
+    createdAt: 1,
+    updatedAt: 1,
+  },
+  {
+    id: 'ks-notebook-phys',
+    name: 'Physics ke dukh',
+    emoji: '🔭',
+    colorIndex: 1,
+    pinned: false,
+    createdAt: 2,
+    updatedAt: 2,
+  },
+]
+
+const DEMO_THREADS: readonly Thread[] = [
+  {
+    id: 'ks-thread-1',
+    notebookId: 'ks-notebook-bio',
+    title: 'Mitosis vs meiosis ka confusion',
+    titleStatus: 'done',
+    personaId: 'nini',
+    tier: 'medium',
+    pinned: true,
+    userTurns: 4,
+    createdAt: 1,
+    updatedAt: 3,
+  },
+  {
+    id: 'ks-thread-2',
+    notebookId: 'ks-notebook-bio',
+    title: 'Photosynthesis samajh na aaye toh',
+    titleStatus: 'done',
+    personaId: 'nini',
+    tier: 'medium',
+    pinned: false,
+    userTurns: 2,
+    createdAt: 1,
+    updatedAt: 2,
+  },
+  {
+    id: 'ks-thread-3',
+    notebookId: null,
+    title: 'Naya chat',
+    titleStatus: 'pending',
+    personaId: 'nini',
+    tier: 'medium',
+    pinned: false,
+    userTurns: 0,
+    createdAt: 1,
+    updatedAt: 1,
+  },
+]
 
 const closestWidth = (): FrameWidth => {
   if (typeof window === 'undefined') return 1440
@@ -130,6 +202,10 @@ export function KitchenSink() {
   const [pressedTone, setPressedTone] = useState<StampTone | null>(null)
   const [slapKey, setSlapKey] = useState(0)
   const [retryCount, setRetryCount] = useState(0)
+  const [notebookDialog, setNotebookDialog] = useState<{
+    open: boolean
+    notebook: Notebook | null
+  }>({ open: false, notebook: null })
 
   // Query params make screenshots reproducible: ?theme=…&width=…&motion=…&tone=…
   useEffect(() => {
@@ -566,6 +642,80 @@ export function KitchenSink() {
                     />
                   </SidebarProvider>
                 </div>
+              </PageSection>
+
+              <PageSection
+                eyebrow="Shell"
+                title="Sidebar threads, notebooks & command search"
+                description="Thread rows with ⋯ menu, pending-title shimmer, collapsible notebook group, notebook dialog and the ⌘K palette."
+              >
+                <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:flex-wrap">
+                  <div className="w-64 max-w-full min-w-0 overflow-hidden rounded-xl border border-border bg-sidebar p-1 text-sidebar-foreground">
+                    <SidebarProvider className="min-h-0 w-full">
+                      <div className="flex w-full min-w-0 flex-col">
+                        <SidebarGroup className="py-1.5">
+                          <SidebarGroupLabel>{copy.sidebar.pinnedHeader}</SidebarGroupLabel>
+                          <SidebarGroupContent>
+                            <SidebarMenu>
+                              <ThreadItem
+                                thread={DEMO_THREADS[0]}
+                                notebooks={DEMO_NOTEBOOKS}
+                                active={false}
+                                onNavigate={() => {}}
+                              />
+                              <ThreadItem
+                                thread={DEMO_THREADS[2]}
+                                notebooks={DEMO_NOTEBOOKS}
+                                active
+                                onNavigate={() => {}}
+                              />
+                            </SidebarMenu>
+                          </SidebarGroupContent>
+                        </SidebarGroup>
+                        <SidebarGroup className="py-1.5">
+                          <SidebarGroupLabel>{copy.sidebar.notebooks}</SidebarGroupLabel>
+                          <SidebarGroupContent>
+                            <NotebookGroup
+                              notebook={DEMO_NOTEBOOKS[0]}
+                              threads={[DEMO_THREADS[0], DEMO_THREADS[1]]}
+                              notebooks={DEMO_NOTEBOOKS}
+                              activeThreadId={DEMO_THREADS[0].id}
+                              onNavigate={() => {}}
+                              onEdit={(notebook) => setNotebookDialog({ open: true, notebook })}
+                              onDelete={() => {}}
+                            />
+                          </SidebarGroupContent>
+                        </SidebarGroup>
+                      </div>
+                    </SidebarProvider>
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11"
+                      onClick={() => setNotebookDialog({ open: true, notebook: null })}
+                    >
+                      {copy.notebooks.createLabel}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11"
+                      onClick={() => openCommandSearch()}
+                    >
+                      {copy.sidebar.search}
+                    </Button>
+                  </div>
+                </div>
+                <NotebookDialog
+                  open={notebookDialog.open}
+                  notebook={notebookDialog.notebook}
+                  onOpenChange={(open) =>
+                    setNotebookDialog((current) => ({ ...current, open }))
+                  }
+                />
+                <CommandSearch />
               </PageSection>
 
               <PageSection
