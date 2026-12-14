@@ -762,3 +762,16 @@ Placeholders are created in Task 2.2 at these paths (under `public/assets/`); re
 - Phase 2 · `src/styles/themes.css` — non-matrix pairs still under 4.5:1 (chalk-duster muted-foreground/accent 4.31; destructive on muted/secondary/accent in several themes; mango-lassi success on secondary/accent; bubblegum warning pairs) — avoid those combinations or nudge tokens before later phases use them.
 - Phase 2 · `src/components/brand/Highlight.tsx` — callers must not pass `bg-*` via `className` (tailwind-merge would drop `bg-transparent` and repaint the UA mark box).
 - Phase 2 · `vercel.json` — SPA rewrite excludes any path segment sequence containing a dot (fine for nanoId thread ids; keep in mind for future routes).
+- Phase 3 · `src/features/shell/ThreadList.tsx:112` — mount purge cutoff uses `Date.now() - UNDO_WINDOW_MS` without `PURGE_GRACE_MS`; align with `thread-delete.ts`.
+- Phase 3 · `src/features/shell/thread-delete.ts:42-46` — Undo calls `restoreThread` fire-and-forget; await result and toast/reschedule on failure.
+- Phase 3 · `src/features/shell/ThreadItem.tsx:117-122` — `navigate('/')` after `await softDeleteThread` uses click-time `active`; re-check current location first.
+- Phase 3 · `src/lib/repos/{docs,personas}.ts` — `deleteDoc`/`deletePersona` existence read outside their transaction (benign; fold in for completeness).
+- Phase 3 · `src/features/shell/ThreadList.tsx:65-77` — threads with dangling `notebookId` (from a hand-edited import) are hidden until fallback; fall back to loose bucket or validate refs in `importAll`.
+- Phase 3 · `src/features/shell/ThreadList.tsx:40` — "Is hafte" covers `[today-6, today-2]` (5 days) vs noted "previous 7 local days excluding Aaj/Kal".
+- Phase 3 · `src/lib/repos/threads.ts` — `updateThread` bumps `updatedAt` on org-only patches (pin/move/restore) so those reorder chats; don't bump for org-only patches or let callers pass `updatedAt`.
+- Phase 3 · `src/lib/repos/notebooks.ts` — `deleteNotebook` nulls `docs.notebookId`/`chunks.notebookId` but leaves `threadId`; clear `threadId` too so later thread purge doesn't delete library docs.
+- Phase 3 · `src/lib/db.ts` — `exportAll` reads tables with `Promise.all` outside a transaction; wrap in a `'r'` transaction. `wipeAll` ignores `persist()` false; return boolean/throw. `importAll` reports write failures with `importReadFailed` copy (misleading).
+- Phase 3 · `src/lib/repos/threads.ts` — `useThread` returns soft-deleted threads; filter `deletedAt`.
+- Phase 3 · `src/features/shell/ThreadList.tsx` — bucket "today" boundary is captured only when threads/notebooks change; midnight rollover in a long-lived tab won't re-bucket.
+- Phase 3 · `src/features/shell/StorageBanner.tsx:85` — `role="status"` wraps the interactive Export button; move live-region role to the text block.
+- Phase 3 · `src/features/dev/KitchenSink.tsx:650-740` — demo `ThreadItem`s use ids not in Dexie (rename/delete no-op in sink); add an in-memory demo wrapper or real seeded rows.
