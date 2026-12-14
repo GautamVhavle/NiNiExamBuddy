@@ -358,11 +358,11 @@ File ownership in parallel phases: 2/3 own `src/`, `index.html`; 4 owns `server/
 ### Task 1.4: Hono API skeleton on one Vercel Function
 **Files:** Create `server/app.ts`, `server/env.ts`, `server/http/errors.ts`, `server/routes/health.ts`, `api/index.ts`, `vercel.json` · Delete `api/hello.ts` · Modify `src/App.tsx`
 **Produces:** `app` (Hono, `basePath('/api')`); `getEnv(): { OPENCODE_API_KEY: string; OPENCODE_BASE_URL: string; APP_VERSION: string }` (lazy; missing → `ApiError('INTERNAL')`); `class ApiError extends Error { code: ApiErrorCode; status: number }`; `toErrorResponse(err: unknown): Response` (logs code + message server-side only, returns `ApiErrorBody`, never stack traces); `GET /api/health → { ok: true, version }`; 404 → `ApiErrorBody`.
-- [ ] `vercel.json`: rewrites `/api/(.*)` → `/api` and `/((?!api/|assets/).*)` → `/index.html`; `functions: { "api/index.ts": { "maxDuration": 300 } }`.
-- [ ] Relative server imports use `.ts` extensions; `"rewriteRelativeImportExtensions": true` in `tsconfig.api.json`.
-- [ ] Verify local (`vercel dev`): `/api/health` → `{"ok":true,…}`; `/api/nope` → 404 JSON; `/c/abc` → `index.html`.
-- [ ] Verify deployed: `vercel deploy` (preview), same curls. If imports fail at runtime, switch to the convention that works and record it in `.github/instructions/api.instructions.md`.
-- [ ] Commit `feat(api): add Hono app on a single Vercel function with typed errors`.
+- [x] `vercel.json`: rewrites `/api/(.*)` → `/api` and `/((?!api/|assets/).*)` → `/index.html`; `functions: { "api/index.ts": { "maxDuration": 300 } }`.
+- [x] Relative server imports use `.ts` extensions; `"rewriteRelativeImportExtensions": true` in `tsconfig.api.json`.
+- [x] Verify local (`vercel dev`): `/api/health` → `{"ok":true,…}`; `/api/nope` → 404 JSON; `/c/abc` → `index.html`.
+- [x] Verify deployed: `vercel deploy` (preview), same curls. If imports fail at runtime, switch to the convention that works and record it in `.github/instructions/api.instructions.md`.
+- [x] Commit `feat(api): add Hono app on a single Vercel function with typed errors`.
 
 ---
 
