@@ -17,6 +17,10 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
+        stamp:
+          "min-h-11 rounded-full border-2 border-foreground/80 bg-hl-3 px-4 py-2 text-center font-hand text-base font-bold whitespace-normal text-hl-ink shadow-ink hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none active:translate-x-0.5 active:translate-y-0.5 active:shadow-none data-[tone=ok]:bg-hl-3 data-[tone=ok]:text-hl-ink data-[tone=redo]:bg-primary data-[tone=redo]:text-primary-foreground data-[tone=fail]:bg-hl-2 data-[tone=fail]:text-hl-ink data-[pressed]:translate-x-0.5 data-[pressed]:translate-y-0.5 data-[pressed]:shadow-none",
+        tab:
+          "min-h-11 rounded-md border-2 border-foreground/80 bg-sticky px-3 font-hand text-sm font-bold whitespace-normal text-foreground shadow-ink hover:bg-sticky active:translate-x-0.5 active:translate-y-0.5 active:shadow-none",
       },
       size: {
         default:

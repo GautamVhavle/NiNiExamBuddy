@@ -1,0 +1,679 @@
+import type * as React from 'react'
+import { useEffect, useState } from 'react'
+import {
+  ArrowLeftIcon,
+  BellIcon,
+  MoonIcon,
+  SearchIcon,
+  SparklesIcon,
+  TypeIcon,
+} from 'lucide-react'
+import { MotionConfig } from 'motion/react'
+import type { ThemeId } from '@shared/types'
+import { applyAppearance, applyTheme, resolveTheme, THEMES } from '@/app/theme'
+import { Highlight } from '@/components/brand/Highlight'
+import { Logo } from '@/components/brand/Logo'
+import { MASCOT_MOODS, Mascot } from '@/components/brand/Mascot'
+import { RuledSheet } from '@/components/brand/RuledSheet'
+import { Stamp, type StampTone } from '@/components/brand/Stamp'
+import { StickyNote } from '@/components/brand/StickyNote'
+import { AppFrame } from '@/components/layout/AppFrame'
+import { EmptyState } from '@/components/layout/EmptyState'
+import { ErrorState } from '@/components/layout/ErrorState'
+import { PageSection } from '@/components/layout/PageSection'
+import { PageShell } from '@/components/layout/PageShell'
+import { SettingRow } from '@/components/layout/SettingRow'
+import { Badge } from '@/components/ui/badge'
+import { Bubble, BubbleContent } from '@/components/ui/bubble'
+import { Button } from '@/components/ui/button'
+import { ItemGroup } from '@/components/ui/item'
+import {
+  Message,
+  MessageAvatar,
+  MessageFooter,
+  MessageHeader,
+} from '@/components/ui/message'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
+import { Switch } from '@/components/ui/switch'
+import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
+import { copy, pickLine } from '@/copy'
+import { useMotionPrefs } from '@/lib/motion'
+import { useSettings, type SettingsData } from '@/stores/settings'
+
+const THEME_LIST = Object.values(THEMES)
+const WIDTHS = [360, 390, 768, 1440] as const
+type FrameWidth = (typeof WIDTHS)[number]
+const SAMPLE_NAME = 'Aarav'
+
+const closestWidth = (): FrameWidth => {
+  if (typeof window === 'undefined') return 1440
+  const vw = window.innerWidth
+  return WIDTHS.reduce(
+    (best, current) => (Math.abs(current - vw) < Math.abs(best - vw) ? current : best),
+    WIDTHS[0],
+  )
+}
+
+type CopySample = {
+  label: string
+  pool: readonly string[]
+  key: string
+  vars?: Record<string, string | undefined>
+}
+
+const COPY_SAMPLES: readonly CopySample[] = [
+  {
+    label: 'Composer placeholder',
+    pool: copy.composer.placeholders,
+    key: 'ks-composer',
+    vars: { subject: 'Physics' },
+  },
+  { label: 'Thinking (NiNi)', pool: copy.thinking.labels.nini, key: 'ks-thinking' },
+  {
+    label: 'Idle nudge',
+    pool: copy.chat.idleNudges,
+    key: 'ks-nudge',
+    vars: { name: SAMPLE_NAME },
+  },
+  { label: 'Suggestions header', pool: copy.chat.suggestionsHeader, key: 'ks-suggestions' },
+  { label: 'Quiz correct', pool: copy.quiz.correct, key: 'ks-quiz-correct' },
+  { label: 'Quiz wrong (first try)', pool: copy.quiz.wrongFirstTry, key: 'ks-quiz-wrong' },
+  {
+    label: 'New chat headline',
+    pool: copy.empty.newChatHeadline,
+    key: 'ks-empty-headline',
+    vars: { name: SAMPLE_NAME },
+  },
+  { label: 'Settings · Motion', pool: copy.settings.helpers.motion, key: 'ks-settings-motion' },
+  { label: 'Stamps · got it toast', pool: copy.stamps.toasts.gotIt, key: 'ks-got-it' },
+  {
+    label: 'Doc extraction',
+    pool: copy.empty.loading.docExtraction,
+    key: 'ks-extract',
+    vars: { n: '2', total: '8' },
+  },
+]
+
+function ToolbarGroup({
+  label,
+  children,
+}: {
+  label: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <span className="font-hand text-xs font-bold text-muted-foreground">{label}</span>
+      {children}
+    </div>
+  )
+}
+
+/**
+ * Dev-only kitchen sink (docs/design-system.md §9): every variant, brand
+ * skin, layout primitive and state, with theme / width / reduced-motion /
+ * copy-tone switchers. Routed at `/dev/kitchen-sink` in DEV only (Task 2.3).
+ */
+export function KitchenSink() {
+  const theme = useSettings((state) => state.theme)
+  const motionPref = useSettings((state) => state.motion)
+  const copyTone = useSettings((state) => state.copyTone)
+  const highlighter = useSettings((state) => state.highlighter)
+  const setSettings = useSettings((state) => state.set)
+  const { reduced } = useMotionPrefs()
+
+  const [frameWidth, setFrameWidth] = useState<FrameWidth>(closestWidth)
+  const [pressedTone, setPressedTone] = useState<StampTone | null>(null)
+  const [slapKey, setSlapKey] = useState(0)
+  const [retryCount, setRetryCount] = useState(0)
+
+  // Query params make screenshots reproducible: ?theme=…&width=…&motion=…&tone=…
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const patch: Partial<SettingsData> = {}
+    const themeParam = params.get('theme')
+    if (themeParam && Object.hasOwn(THEMES, themeParam)) patch.theme = themeParam as ThemeId
+    const motionParam = params.get('motion')
+    if (motionParam === 'reduced' || motionParam === 'full' || motionParam === 'system') {
+      patch.motion = motionParam
+    }
+    const toneParam = params.get('tone')
+    if (toneParam === 'masti' || toneParam === 'seedha') patch.copyTone = toneParam
+    const hapticsParam = params.get('haptics')
+    if (hapticsParam === '1' || hapticsParam === '0') patch.haptics = hapticsParam === '1'
+    const highlighterParam = params.get('highlighter')
+    if (highlighterParam === '1' || highlighterParam === '0') {
+      patch.highlighter = highlighterParam === '1'
+    }
+    const widthParam = Number(params.get('width'))
+    if ((WIDTHS as readonly number[]).includes(widthParam)) {
+      setFrameWidth(widthParam as FrameWidth)
+    }
+    if (Object.keys(patch).length > 0) {
+      setSettings(patch)
+      if (patch.theme) applyTheme(patch.theme)
+      applyAppearance(useSettings.getState())
+    }
+  }, [setSettings])
+
+  const activeTheme: ThemeId = theme === 'system' ? resolveTheme('system') : theme
+  const isSeedha = copyTone === 'seedha'
+
+  const chooseTheme = (next: ThemeId) => {
+    setSettings({ theme: next })
+    applyTheme(next)
+  }
+
+  const chooseTone = (next: 'masti' | 'seedha') => {
+    setSettings({ copyTone: next })
+  }
+
+  const toggleReduced = () => {
+    setSettings({ motion: motionPref === 'reduced' ? 'full' : 'reduced' })
+  }
+
+  return (
+    <MotionConfig reducedMotion={reduced ? 'always' : 'user'}>
+      <div
+        data-slot="kitchen-sink"
+        data-reduced={reduced ? 'true' : 'false'}
+        data-copy-tone={copyTone}
+        className="min-h-dvh w-full bg-background text-foreground"
+      >
+        <header className="sticky top-0 z-header flex flex-col gap-3 border-b border-border bg-background px-4 py-3 sm:px-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <Logo />
+            <span className="min-w-0 font-hand text-sm text-muted-foreground">
+              Kitchen sink · dev only
+            </span>
+            <span className="ml-auto rounded-md border border-border px-2 py-1 font-mono text-xs text-muted-foreground">
+              {activeTheme} · {frameWidth}px · {copyTone}
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <ToolbarGroup label="Theme">
+              {THEME_LIST.map((item) => (
+                <Button
+                  key={item.id}
+                  type="button"
+                  size="sm"
+                  variant={activeTheme === item.id ? 'tab' : 'outline'}
+                  aria-pressed={activeTheme === item.id}
+                  className="min-h-11"
+                  onClick={() => chooseTheme(item.id)}
+                >
+                  {item.label}
+                </Button>
+              ))}
+            </ToolbarGroup>
+
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-4">
+              <ToolbarGroup label="Width">
+                {WIDTHS.map((width) => (
+                  <Button
+                    key={width}
+                    type="button"
+                    size="sm"
+                    variant={frameWidth === width ? 'tab' : 'outline'}
+                    aria-pressed={frameWidth === width}
+                    className="min-h-11"
+                    onClick={() => setFrameWidth(width)}
+                  >
+                    {width}
+                  </Button>
+                ))}
+              </ToolbarGroup>
+
+              <ToolbarGroup label="Motion">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={reduced ? 'tab' : 'outline'}
+                  aria-pressed={reduced}
+                  className="min-h-11"
+                  onClick={toggleReduced}
+                >
+                  Reduced motion
+                </Button>
+              </ToolbarGroup>
+
+              <ToolbarGroup label="Copy">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={isSeedha ? 'tab' : 'outline'}
+                  aria-pressed={isSeedha}
+                  className="min-h-11"
+                  onClick={() => chooseTone(isSeedha ? 'masti' : 'seedha')}
+                >
+                  Seedha mode
+                </Button>
+              </ToolbarGroup>
+            </div>
+          </div>
+        </header>
+
+        <main className="w-full overflow-x-auto">
+          <div
+            data-slot="kitchen-sink-frame"
+            style={{ width: `${frameWidth}px` }}
+            className="mx-auto max-w-full"
+          >
+            <div className="flex min-w-0 flex-col gap-8 px-4 py-6 sm:px-6">
+              <PageSection
+                eyebrow="Brand"
+                title="Logo, mascot & moods"
+                description="NiNi's mark and every mascot mood used by MessageAvatar and empty states."
+              >
+                <div className="flex flex-wrap items-center gap-4">
+                  <Logo />
+                  <div className="flex flex-wrap items-center gap-4">
+                    {MASCOT_MOODS.map((mood) => (
+                      <div key={mood} className="flex flex-col items-center gap-1">
+                        <Mascot mood={mood} size="lg" />
+                        <span className="font-hand text-xs text-muted-foreground">{mood}</span>
+                      </div>
+                    ))}
+                    <Mascot mood="smug" size="xl" />
+                  </div>
+                </div>
+              </PageSection>
+
+              <PageSection
+                eyebrow="Chrome"
+                title="Buttons, tabs & badges"
+                description="Upstream shadcn variants stay intact; stamp, tab and hand are Rough Copy additions."
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button>Default</Button>
+                  <Button variant="outline">Outline</Button>
+                  <Button variant="secondary">Secondary</Button>
+                  <Button variant="ghost">Ghost</Button>
+                  <Button variant="destructive">Destructive</Button>
+                  <Button variant="link">Link</Button>
+                  <Button variant="tab">{copy.quiz.launcherTitle}</Button>
+                  <Button variant="stamp" data-tone="ok">
+                    {copy.stamps.labels.ok}
+                  </Button>
+                  <Button variant="stamp" data-tone="redo">
+                    {copy.stamps.labels.redo}
+                  </Button>
+                  <Button variant="stamp" data-tone="fail">
+                    {copy.stamps.labels.fail}
+                  </Button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="ghost"
+                    size="icon-lg"
+                    aria-label={copy.common.back}
+                    className="size-11"
+                  >
+                    <ArrowLeftIcon />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="icon-lg"
+                    aria-label={copy.sidebar.search}
+                    className="size-11"
+                  >
+                    <SearchIcon />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="icon-lg"
+                    aria-label={copy.quiz.hintButton}
+                    className="size-11"
+                  >
+                    <BellIcon />
+                  </Button>
+                  <Badge>default</Badge>
+                  <Badge variant="secondary">secondary</Badge>
+                  <Badge variant="outline">outline</Badge>
+                  <Badge variant="destructive">destructive</Badge>
+                  <Badge variant="ghost">ghost</Badge>
+                  <Badge variant="hand">Dimaag Points</Badge>
+                  <Badge variant="hand">{copy.memory.undo}</Badge>
+                </div>
+              </PageSection>
+
+              <PageSection
+                eyebrow="Chat"
+                title="Bubbles & sticky notes"
+                description="Sticky notes: 2 px ink border, hard ink shadow, optional data-tilt and the slap."
+              >
+                <div className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-end">
+                  <Bubble variant="default">
+                    <BubbleContent>{copy.sidebar.newChat}</BubbleContent>
+                  </Bubble>
+                  <Bubble variant="secondary">
+                    <BubbleContent>{copy.chat.stop}</BubbleContent>
+                  </Bubble>
+                  <Bubble variant="muted">
+                    <BubbleContent>{copy.memory.undo}</BubbleContent>
+                  </Bubble>
+                  <Bubble variant="outline">
+                    <BubbleContent>{copy.quiz.hintButton}</BubbleContent>
+                  </Bubble>
+                  <Bubble variant="destructive">
+                    <BubbleContent>{copy.common.back}</BubbleContent>
+                  </Bubble>
+                  <Bubble variant="ghost">
+                    <BubbleContent>{copy.common.saved}</BubbleContent>
+                  </Bubble>
+                  <Bubble variant="sticky" tilt="left">
+                    <BubbleContent>{copy.sidebar.newChat}</BubbleContent>
+                  </Bubble>
+                  <Bubble variant="sticky" tilt="right">
+                    <BubbleContent>{copy.memory.undo}</BubbleContent>
+                  </Bubble>
+                </div>
+
+                <div className="flex min-w-0 flex-col gap-2">
+                  <StickyNote key={slapKey} tilt="right" className="max-w-md">
+                    {pickLine(copy.composer.placeholders, 'ks-sticky', { subject: 'Physics' })}
+                  </StickyNote>
+                  <div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11"
+                      onClick={() => setSlapKey((key) => key + 1)}
+                    >
+                      Replay slap
+                    </Button>
+                  </div>
+                </div>
+              </PageSection>
+
+              <PageSection
+                eyebrow="Feedback"
+                title="Teacher stamps"
+                description="Press a stamp: stampPress bounce, ink-splat fade and haptic('success') via data-tone."
+              >
+                <div className="flex flex-wrap items-center gap-3">
+                  {(['ok', 'redo', 'fail'] as const).map((tone) => (
+                    <Stamp
+                      key={tone}
+                      tone={tone}
+                      pressed={pressedTone === tone}
+                      onClick={() => setPressedTone((current) => (current === tone ? null : tone))}
+                    />
+                  ))}
+                </div>
+                <p className="min-w-0 text-sm text-muted-foreground">
+                  {pickLine(copy.stamps.toasts.gotIt, 'ks-got-it')}
+                </p>
+              </PageSection>
+
+              <PageSection
+                eyebrow="Page"
+                title="Ruled sheet & highlighter"
+                description="Ruled lines + red margin in tokens; bold terms swipe with hl-1 / hl-2 / hl-3."
+              >
+                <p className="flex flex-wrap items-center gap-2 text-sm">
+                  <Highlight colorIndex={0}>hl-1 highlight</Highlight>
+                  <Highlight colorIndex={1}>hl-2 highlight</Highlight>
+                  <Highlight colorIndex={2}>hl-3 highlight</Highlight>
+                  <span className="font-hand text-xs text-muted-foreground">
+                    highlighter: {highlighter ? 'on' : 'off'}
+                  </span>
+                </p>
+
+                <Message className="min-w-0">
+                  <MessageAvatar className="mt-4 self-start">
+                    <Mascot mood="smug" />
+                  </MessageAvatar>
+                  <RuledSheet>
+                    <MessageHeader className="flex min-w-0 items-center gap-2">
+                      <span className="font-display text-sm text-foreground">NiNi</span>
+                      <span className="font-hand text-xs">abhi</span>
+                    </MessageHeader>
+                    <p className="min-w-0 text-[length:var(--message-size)] leading-[1.65] wrap-break-word text-foreground">
+                      {copy.chat.context.mid}{' '}
+                      <Highlight colorIndex={0}>Dimaag</Highlight>{' '}
+                      <Highlight colorIndex={1}>highlight</Highlight>{' '}
+                      <Highlight colorIndex={2}>swipe</Highlight>
+                    </p>
+                    <MessageFooter className="flex flex-wrap items-center gap-2">
+                      <Stamp tone="ok" />
+                      <Stamp tone="redo" />
+                      <Stamp tone="fail" />
+                    </MessageFooter>
+                  </RuledSheet>
+                </Message>
+              </PageSection>
+
+              <PageSection
+                eyebrow="Layout"
+                title="AppFrame, PageShell, PageSection & SettingRow"
+                description="Every non-chat route uses PageShell; settings rows use Item and stack on phones."
+              >
+                <div className="h-[620px] min-w-0 overflow-hidden rounded-xl border border-border bg-background">
+                  <AppFrame className="h-full">
+                    <PageShell
+                      title="Settings demo"
+                      back={
+                        <Button
+                          variant="ghost"
+                          size="icon-lg"
+                          aria-label={copy.common.back}
+                          className="size-11"
+                        >
+                          <ArrowLeftIcon />
+                        </Button>
+                      }
+                      actions={
+                        <Button variant="outline" size="sm" className="min-h-11">
+                          {copy.common.saved}
+                        </Button>
+                      }
+                    >
+                      <PageSection
+                        eyebrow="Look & feel"
+                        title="Preferences"
+                        description={copy.settings.helpers.copyTone[0]}
+                      >
+                        <ItemGroup>
+                          <SettingRow
+                            icon={<SparklesIcon />}
+                            title="Motion"
+                            description={pickLine(copy.settings.helpers.motion, 'ks-row-motion')}
+                            htmlFor="ks-motion"
+                            actions={
+                              <Switch
+                                id="ks-motion"
+                                aria-label="Motion"
+                                checked={reduced}
+                                onCheckedChange={(checked) =>
+                                  setSettings({ motion: checked ? 'reduced' : 'full' })
+                                }
+                              />
+                            }
+                          />
+                          <SettingRow
+                            icon={<TypeIcon />}
+                            title="Highlighter"
+                            description="Bold terms pe highlighter swipe."
+                            htmlFor="ks-highlighter"
+                            actions={
+                              <Switch
+                                id="ks-highlighter"
+                                aria-label="Highlighter"
+                                checked={highlighter}
+                                onCheckedChange={(checked) =>
+                                  setSettings({ highlighter: checked })
+                                }
+                              />
+                            }
+                          />
+                          <SettingRow
+                            icon={<MoonIcon />}
+                            title="Copy tone"
+                            description={copy.settings.helpers.copyTone[0]}
+                            actions={
+                              <div className="flex flex-wrap gap-2">
+                                <Button
+                                  type="button"
+                                  variant={copyTone === 'masti' ? 'tab' : 'outline'}
+                                  size="sm"
+                                  aria-pressed={copyTone === 'masti'}
+                                  className="min-h-11"
+                                  onClick={() => chooseTone('masti')}
+                                >
+                                  Masti
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant={copyTone === 'seedha' ? 'tab' : 'outline'}
+                                  size="sm"
+                                  aria-pressed={copyTone === 'seedha'}
+                                  className="min-h-11"
+                                  onClick={() => chooseTone('seedha')}
+                                >
+                                  Seedha
+                                </Button>
+                              </div>
+                            }
+                          />
+                        </ItemGroup>
+                      </PageSection>
+                    </PageShell>
+                  </AppFrame>
+                </div>
+              </PageSection>
+
+              <PageSection
+                eyebrow="States"
+                title="Empty, error & loading"
+                description="Every list and route gets an empty state and an error state that says what to do next."
+              >
+                <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+                  <EmptyState
+                    art="/assets/empty/desk.svg"
+                    title={pickLine(copy.empty.newChatHeadline, 'ks-empty-a', {
+                      name: SAMPLE_NAME,
+                    })}
+                    description={copy.memory.empty}
+                    actions={
+                      <Button className="min-h-11">{copy.sidebar.newChat}</Button>
+                    }
+                  />
+                  <ErrorState
+                    error={{ code: 'RATE_LIMITED' }}
+                    onRetry={() => setRetryCount((count) => count + 1)}
+                  />
+                </div>
+                <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+                  <EmptyState
+                    mood="thinking"
+                    title={copy.empty.library}
+                    description={copy.empty.characters}
+                  />
+                  <ErrorState
+                    error={null}
+                    actions={
+                      <Button variant="outline" className="min-h-11">
+                        {copy.empty.notFoundCta}
+                      </Button>
+                    }
+                  />
+                </div>
+                {retryCount > 0 ? (
+                  <p className="font-mono text-xs text-muted-foreground">
+                    retry clicks: {retryCount}
+                  </p>
+                ) : null}
+              </PageSection>
+
+              <PageSection
+                eyebrow="Thinking"
+                title="Trace, shimmer & skeleton"
+                description="Reasoning line shimmer while running; per-character texture; skeleton same shape as content."
+              >
+                <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card px-4 py-3">
+                  <Trace>
+                    <TraceLine status="running">
+                      <TraceIcon>
+                        <Spinner />
+                      </TraceIcon>
+                      <TraceTitle>
+                        {pickLine(copy.thinking.labels.nini, 'ks-thinking-row')}
+                      </TraceTitle>
+                    </TraceLine>
+                  </Trace>
+                  <p className="shimmer w-fit max-w-full text-sm text-muted-foreground">
+                    {pickLine(copy.empty.loading.docExtraction, 'ks-loading-row', {
+                      n: '2',
+                      total: '8',
+                    })}
+                  </p>
+                  <div
+                    role="status"
+                    aria-label={copy.empty.loading.skeletonAria}
+                    className="flex flex-col gap-2"
+                  >
+                    <Skeleton className="h-4 w-2/3" />
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-4/5" />
+                  </div>
+                </div>
+              </PageSection>
+
+              <PageSection
+                eyebrow="Copy deck"
+                title="Masti vs Seedha"
+                description="pickLine rotates by key for masti; Seedha mode always shows each pool's plain first line."
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="hand">tone: {copyTone}</Badge>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={isSeedha ? 'outline' : 'tab'}
+                    className="min-h-11"
+                    aria-pressed={!isSeedha}
+                    onClick={() => chooseTone(isSeedha ? 'masti' : 'seedha')}
+                  >
+                    {isSeedha ? 'Masti mode' : 'Seedha mode'}
+                  </Button>
+                </div>
+                <ul className="flex min-w-0 flex-col gap-2">
+                  {COPY_SAMPLES.map((sample) => (
+                    <li
+                      key={sample.key}
+                      className="flex min-w-0 flex-col gap-0.5 rounded-md border border-border bg-card px-3 py-2"
+                    >
+                      <span className="font-hand text-xs font-bold text-muted-foreground">
+                        {sample.label}
+                      </span>
+                      <span className="min-w-0 text-sm wrap-break-word">
+                        {pickLine(sample.pool, sample.key, sample.vars)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="flex min-w-0 flex-col gap-1 text-sm">
+                  <span className="font-hand text-xs font-bold text-muted-foreground">
+                    g() verb gender
+                  </span>
+                  <span className="min-w-0 wrap-break-word">
+                    bhai → samjha · behen → samjhi · dost → samajh aaya
+                  </span>
+                </div>
+              </PageSection>
+
+              <p className="font-mono text-xs text-muted-foreground">
+                Konami code in kitchen sink only: confetti. (Dev joke, never in prod copy.)
+              </p>
+            </div>
+          </div>
+        </main>
+      </div>
+    </MotionConfig>
+  )
+}
+
+export default KitchenSink

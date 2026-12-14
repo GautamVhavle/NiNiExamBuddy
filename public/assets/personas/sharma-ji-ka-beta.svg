@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" fill="none">
+<g stroke="#161A33" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+
+  <path d="M74 96 H98 V116 H74 Z" fill="#FFFFFF" stroke-width="5"/>
+  <path d="M34 152 Q34 116 60 110 L100 110 Q126 116 126 152 Z" fill="#2743D6"/>
+  <path d="M70 112 L80 126 L90 112 Z" fill="#FFFFFF" stroke-width="4"/>
+  <circle cx="80" cy="68" r="34" fill="#FFFFFF"/>
+  <path d="M46 62 Q48 30 80 32 Q112 30 114 62 Q104 48 80 50 Q60 48 46 62 Z" fill="#161A33" stroke-width="4"/>
+  <circle cx="66" cy="70" r="11" stroke-width="5"/>
+  <circle cx="94" cy="70" r="11" stroke-width="5"/>
+  <path d="M77 70 H83" stroke-width="4"/>
+  <circle cx="68" cy="71" r="3" fill="#161A33" stroke="none"/>
+  <circle cx="96" cy="71" r="3" fill="#161A33" stroke="none"/>
+  <path d="M66 92 Q80 102 98 89" stroke-width="5"/>
+  <g>
+    <path d="M16 118 H46 V132 Q31 148 16 132 Z" fill="#FFE14D" stroke-width="5"/>
+    <path d="M16 122 Q6 122 10 132 M46 122 Q56 122 52 132" stroke-width="4"/>
+    <rect x="25" y="144" width="12" height="8" fill="#161A33" stroke="none"/>
+  </g>
+  <g transform="rotate(8 126 127)">
+    <rect x="108" y="106" width="36" height="42" rx="4" fill="#FFFFFF" stroke-width="5"/>
+    <path d="M114 118 L120 124 L130 112 M114 132 L120 138 L130 126" stroke="#7BE495" stroke-width="4"/>
+    <path d="M134 120 H140 M134 132 H140" stroke="#2743D6" stroke-width="3"/>
+  </g>
+
+</g>
+</svg>

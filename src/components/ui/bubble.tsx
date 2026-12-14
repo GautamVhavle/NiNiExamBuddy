@@ -33,6 +33,8 @@ const bubbleVariants = cva(
           "border-none *:data-[slot=bubble-content]:rounded-none *:data-[slot=bubble-content]:bg-transparent *:data-[slot=bubble-content]:p-0 [&>[data-slot=bubble-content]:is(button,a):hover]:bg-muted [&>[data-slot=bubble-content]:is(button,a):hover]:text-foreground dark:[&>[data-slot=bubble-content]:is(button,a):hover]:bg-muted/50",
         destructive:
           "*:data-[slot=bubble-content]:bg-destructive/10 *:data-[slot=bubble-content]:text-destructive dark:*:data-[slot=bubble-content]:bg-destructive/20 [&>[data-slot=bubble-content]:is(button,a):hover]:bg-destructive/20 dark:[&>[data-slot=bubble-content]:is(button,a):hover]:bg-destructive/30",
+        sticky:
+          "*:data-[slot=bubble-content]:rounded-[6px] *:data-[slot=bubble-content]:border-2 *:data-[slot=bubble-content]:border-foreground/80 *:data-[slot=bubble-content]:bg-sticky *:data-[slot=bubble-content]:px-3 *:data-[slot=bubble-content]:py-2 *:data-[slot=bubble-content]:text-[length:var(--message-size)] *:data-[slot=bubble-content]:leading-relaxed *:data-[slot=bubble-content]:text-foreground *:data-[slot=bubble-content]:shadow-ink data-[tilt=left]:-rotate-1 data-[tilt=right]:rotate-1 [&>[data-slot=bubble-content]:is(button,a):hover]:bg-sticky",
       },
     },
     defaultVariants: {
@@ -44,17 +46,20 @@ const bubbleVariants = cva(
 function Bubble({
   variant = "default",
   align = "start",
+  tilt,
   className,
   ...props
 }: React.ComponentProps<"div"> &
   VariantProps<typeof bubbleVariants> & {
     align?: "start" | "end"
+    tilt?: "left" | "right"
   }) {
   return (
     <div
       data-slot="bubble"
       data-variant={variant}
       data-align={align}
+      data-tilt={tilt}
       className={cn(bubbleVariants({ variant }), className)}
       {...props}
     />
