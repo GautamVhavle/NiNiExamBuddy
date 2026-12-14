@@ -429,9 +429,9 @@ type ProgressEvent = { id: string; type: 'learn-turn' | 'got-it' | 'quiz-answer'
 ```
 DB `nini` **v1** tables: `notebooks`, `threads (id, notebookId, updatedAt, pinned, deletedAt)`, `messages (id, threadId, [threadId+seq])`, `docs (id, notebookId, threadId)`, `chunks (id, docId, notebookId, threadId)`, `personas (id)`, `quizzes (id, threadId, createdAt)`, `soul (key)` (single row `'me'`), `memories (id, kind, pinned, lastUsedAt)`, `concepts (id, status, updatedAt)`, `progress (id, day, type)`. Future schema changes = new `db.version(n)` with an upgrade function; never edit v1 in place after release.
 Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` / `restoreThread` / `purgeDeleted(olderThanMs)` (cascade) · `useThreads()` (live; pinned then `updatedAt` desc) · `useThread(id)` · `loadMessages(threadId)` · `saveMessages(threadId, messages)` · `setFeedback(messageId, feedback)` · notebook CRUD + `useNotebooks()` · `getSoul()` / `saveSoul(soul)` / `useSoul()` · memory CRUD `useMemories()`, `addMemory`, `updateMemory`, `removeMemory`, `touchMemories(ids)` · `upsertConcept(name, subject, delta)` · `addProgressEvent(e)` · `exportAll(): Promise<Blob>` (JSON with `schemaVersion`) / `importAll(file)` (validate, merge by id) / `wipeAll()` · `storageHealth(): Promise<'ok' | 'unavailable' | 'nearly-full'>` (+ `navigator.storage.persist()`).
-- [ ] Implement. Repos catch `QuotaExceededError`/`InvalidStateError` and emit on a tiny storage event bus; `StorageBanner` shows `copy.storageWarn` + export when health ≠ ok; chat keeps working in memory (Review Focus 4).
-- [ ] Verify in the console: CRUD on each table; reload persists; private window with storage blocked still renders with the banner.
-- [ ] Commit `feat(data): add local-first IndexedDB layer with repositories`.
+- [x] Implement. Repos catch `QuotaExceededError`/`InvalidStateError` and emit on a tiny storage event bus; `StorageBanner` shows `copy.storageWarn` + export when health ≠ ok; chat keeps working in memory (Review Focus 4).
+- [x] Verify in the console: CRUD on each table; reload persists; private window with storage blocked still renders with the banner.
+- [x] Commit `feat(data): add local-first IndexedDB layer with repositories`.
 
 ### Task 3.2: Sidebar organisation & search
 **Files:** Create `src/features/shell/{ThreadList,ThreadItem,NotebookGroup,CommandSearch,NotebookDialog}.tsx` · Modify `AppSidebar.tsx`
