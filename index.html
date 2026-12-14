@@ -1,9 +1,55 @@
 <!doctype html>
-<html lang="en">
+<html lang="hi-Latn">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#F4F7FF" />
+    <script>
+      (function () {
+        var root = document.documentElement
+        var ids = ['rough-copy', 'raat-2-baje', 'chalk-duster', 'bubblegum', 'mango-lassi', 'diwali-dhamaka']
+        var themes = {
+          'rough-copy': { dark: false, paper: '#F4F7FF' },
+          'raat-2-baje': { dark: true, paper: '#0F1226' },
+          'chalk-duster': { dark: true, paper: '#1E3A2F' },
+          bubblegum: { dark: false, paper: '#FFF0F7' },
+          'mango-lassi': { dark: false, paper: '#FFF8E6' },
+          'diwali-dhamaka': { dark: true, paper: '#1A0B12' },
+        }
+        var state = {}
+        try {
+          var raw = window.localStorage.getItem('nini:settings')
+          var saved = raw ? JSON.parse(raw) : null
+          if (saved && typeof saved === 'object' && saved.state && typeof saved.state === 'object') {
+            state = saved.state
+          }
+        } catch (err) {
+          state = {}
+        }
+        var theme = ids.indexOf(state.theme) !== -1 ? state.theme : 'system'
+        if (theme === 'system') {
+          var prefersDark = false
+          try {
+            prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+          } catch (err) {
+            prefersDark = false
+          }
+          theme = prefersDark ? 'raat-2-baje' : 'rough-copy'
+        }
+        var meta = themes[theme]
+        root.dataset.theme = theme
+        root.classList.toggle('dark', meta.dark)
+        root.dataset.fontScale = state.fontScale === 'sm' || state.fontScale === 'lg' ? state.fontScale : 'md'
+        root.dataset.density = state.density === 'compact' ? 'compact' : 'cozy'
+        root.dataset.chatWidth = state.chatWidth === 'wide' ? 'wide' : 'focused'
+        var themeMeta = document.querySelector('meta[name="theme-color"]')
+        if (themeMeta) themeMeta.setAttribute('content', meta.paper)
+      })()
+    </script>
     <title>NiNiExamBuddy</title>
   </head>
   <body>
