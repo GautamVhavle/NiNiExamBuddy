@@ -90,3 +90,23 @@
     @apply font-sans;
   }
 }
+
+/* Route changes cross-fade (docs/design-system.md §3.7). Values mirror
+   src/lib/motion.ts: duration.fast (150 ms) and ease.out. */
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 150ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-group(*) {
+  animation-duration: 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

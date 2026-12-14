@@ -34,10 +34,12 @@ import {
   MessageHeader,
 } from '@/components/ui/message'
 import { Skeleton } from '@/components/ui/skeleton'
+import { SidebarProvider } from '@/components/ui/sidebar'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { copy, pickLine } from '@/copy'
+import { AppHeader } from '@/features/shell/AppHeader'
 import { useMotionPrefs } from '@/lib/motion'
 import { useSettings, type SettingsData } from '@/stores/settings'
 
@@ -542,6 +544,26 @@ export function KitchenSink() {
                       </PageSection>
                     </PageShell>
                   </AppFrame>
+                </div>
+              </PageSection>
+
+              <PageSection
+                eyebrow="Shell"
+                title="AppHeader"
+                description="Chat header with sidebar trigger, title and actions slot; the full shell lives on the app routes."
+              >
+                <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-background">
+                  <SidebarProvider className="min-h-0">
+                    <AppHeader
+                      className="w-full"
+                      title={copy.sidebar.newChat}
+                      actions={
+                        <Button variant="tab" size="sm" className="min-h-11">
+                          {copy.quiz.launcherTitle}
+                        </Button>
+                      }
+                    />
+                  </SidebarProvider>
                 </div>
               </PageSection>
 
