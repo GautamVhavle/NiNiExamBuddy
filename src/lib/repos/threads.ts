@@ -41,90 +41,128 @@ export async function updateThread(
   patch: Partial<Omit<Thread, 'id'>>,
 ): Promise<Thread | null> {
   return withStorage<Thread | null>(async () => {
-    const existing = await db.threads.get(id)
-    if (!existing) return null
-    const next: Thread = {
-      ...existing,
-      ...patch,
-      id,
-      updatedAt: patch.updatedAt ?? Date.now(),
-    }
-    await db.threads.put(next)
-    return next
+    // Read-modify-write inside one rw transaction: IDB serialises concurrent
+    // patches on the store so back-to-back title/memory/turn updates all land.
+    return db.transaction('rw', db.threads, async (): Promise<Thread | null> => {
+      const existing = await db.threads.get(id)
+      if (!existing) return null
+      const next: Thread = {
+        ...existing,
+        ...patch,
+        id,
+        updatedAt: patch.updatedAt ?? Date.now(),
+      }
+      await db.threads.put(next)
+      return next
+    })
   }, null)
 }
 
 export async function softDeleteThread(id: string): Promise<boolean> {
   return withStorage(async () => {
-    const existing = await db.threads.get(id)
-    if (!existing) return false
-    const now = Date.now()
-    await db.threads.put({ ...existing, deletedAt: existing.deletedAt ?? now, updatedAt: now })
-    return true
+    return db.transaction('rw', db.threads, async (): Promise<boolean> => {
+      const existing = await db.threads.get(id)
+      if (!existing) return false
+      const now = Date.now()
+      await db.threads.put({ ...existing, deletedAt: existing.deletedAt ?? now, updatedAt: now })
+      return true
+    })
   }, false)
 }
 
 export async function restoreThread(id: string): Promise<boolean> {
   return withStorage(async () => {
-    const existing = await db.threads.get(id)
-    if (!existing) return false
-    const next: Thread = { ...existing, updatedAt: Date.now() }
-    delete next.deletedAt
-    await db.threads.put(next)
-    return true
+    return db.transaction('rw', db.threads, async (): Promise<boolean> => {
+      const existing = await db.threads.get(id)
+      if (!existing) return false
+      const next: Thread = { ...existing, updatedAt: Date.now() }
+      delete next.deletedAt
+      await db.threads.put(next)
+      return true
+    })
   }, false)
+}
+
+const PURGE_TABLES = [db.threads, db.messages, db.docs, db.chunks, db.quizzes]
+
+/**
+ * Deletes the thread rows and their cascade. Must run inside a rw transaction
+ * over `PURGE_TABLES`: thread-only study docs (notebookId === null) and their
+ * chunks are deleted; docs shared with a notebook survive and are unlinked from
+ * the thread (doc + chunks threadId → null); messages + quizzes are deleted.
+ */
+async function cascadeDeleteThreads(ids: string[]): Promise<void> {
+  const docs = await db.docs.where('threadId').anyOf(ids).toArray()
+  const threadOnly = docs.filter((doc) => doc.notebookId === null)
+  const shared = docs.filter((doc) => doc.notebookId !== null)
+
+  const threadOnlyIds = threadOnly.map((doc) => doc.id)
+  if (threadOnlyIds.length > 0) {
+    await db.chunks.where('docId').anyOf(threadOnlyIds).delete()
+    await db.docs.bulkDelete(threadOnlyIds)
+  }
+
+  if (shared.length > 0) {
+    await db.docs.bulkPut(shared.map((doc) => ({ ...doc, threadId: null })))
+    const sharedIds = shared.map((doc) => doc.id)
+    const sharedChunks = await db.chunks.where('docId').anyOf(sharedIds).toArray()
+    const unlinked = sharedChunks
+      .filter((chunk) => chunk.threadId !== null)
+      .map((chunk) => ({ ...chunk, threadId: null }))
+    if (unlinked.length > 0) await db.chunks.bulkPut(unlinked)
+  }
+
+  // Orphan chunks still pointing at the thread (doc missing or not matched above).
+  const leftoverChunks = await db.chunks.where('threadId').anyOf(ids).toArray()
+  if (leftoverChunks.length > 0) {
+    await db.chunks.bulkDelete(leftoverChunks.map((chunk) => chunk.id))
+  }
+
+  await db.quizzes.where('threadId').anyOf(ids).delete()
+  await db.messages.where('threadId').anyOf(ids).delete()
+  await db.threads.bulkDelete(ids)
 }
 
 /**
  * Purges soft-deleted threads whose `deletedAt` is older than the cutoff
- * (`olderThanMs` is an epoch-ms timestamp; defaults to now).
- * Cascade: messages + quizzes of the thread are deleted; thread-only study docs
- * (notebookId === null) and their chunks are deleted; docs shared with a notebook
- * survive and are unlinked from the thread (doc + chunks threadId → null).
+ * (`olderThanMs` is an epoch-ms timestamp; defaults to now). Cascade as in
+ * `cascadeDeleteThreads`; the soft-delete lookup runs inside the transaction so
+ * a thread restored mid-purge is never deleted.
  */
 export async function purgeDeleted(olderThanMs: number = Date.now()): Promise<number> {
   return withStorage(async () => {
-    const deleted = await db.threads.where('deletedAt').below(olderThanMs).toArray()
-    if (deleted.length === 0) return 0
-    const ids = deleted.map((thread) => thread.id)
-
-    await db.transaction(
-      'rw',
-      [db.threads, db.messages, db.docs, db.chunks, db.quizzes],
-      async () => {
-        const docs = await db.docs.where('threadId').anyOf(ids).toArray()
-        const threadOnly = docs.filter((doc) => doc.notebookId === null)
-        const shared = docs.filter((doc) => doc.notebookId !== null)
-
-        const threadOnlyIds = threadOnly.map((doc) => doc.id)
-        if (threadOnlyIds.length > 0) {
-          await db.chunks.where('docId').anyOf(threadOnlyIds).delete()
-          await db.docs.bulkDelete(threadOnlyIds)
-        }
-
-        if (shared.length > 0) {
-          await db.docs.bulkPut(shared.map((doc) => ({ ...doc, threadId: null })))
-          const sharedIds = shared.map((doc) => doc.id)
-          const sharedChunks = await db.chunks.where('docId').anyOf(sharedIds).toArray()
-          const unlinked = sharedChunks
-            .filter((chunk) => chunk.threadId !== null)
-            .map((chunk) => ({ ...chunk, threadId: null }))
-          if (unlinked.length > 0) await db.chunks.bulkPut(unlinked)
-        }
-
-        // Orphan chunks still pointing at the thread (doc missing or not matched above).
-        const leftoverChunks = await db.chunks.where('threadId').anyOf(ids).toArray()
-        if (leftoverChunks.length > 0) {
-          await db.chunks.bulkDelete(leftoverChunks.map((chunk) => chunk.id))
-        }
-
-        await db.quizzes.where('threadId').anyOf(ids).delete()
-        await db.messages.where('threadId').anyOf(ids).delete()
-        await db.threads.bulkDelete(ids)
-      },
-    )
-    return ids.length
+    return db.transaction('rw', PURGE_TABLES, async (): Promise<number> => {
+      const deleted = await db.threads.where('deletedAt').below(olderThanMs).toArray()
+      if (deleted.length === 0) return 0
+      const ids = deleted.map((thread) => thread.id)
+      await cascadeDeleteThreads(ids)
+      return ids.length
+    })
   }, 0)
+}
+
+/**
+ * Purges one soft-deleted thread after its own undo window (same cascade as
+ * `purgeDeleted`). Returns false when the thread is missing or was restored —
+ * the soft-deleted check and the cascade share one rw transaction.
+ */
+export async function purgeThread(id: string): Promise<boolean> {
+  return withStorage(async () => {
+    return db.transaction('rw', PURGE_TABLES, async (): Promise<boolean> => {
+      const existing = await db.threads.get(id)
+      if (!existing || existing.deletedAt === undefined) return false
+      await cascadeDeleteThreads([id])
+      return true
+    })
+  }, false)
+}
+
+/** Threads currently soft-deleted (mid undo window, e.g. left over from a reload). */
+export async function listDeletedThreads(): Promise<Thread[]> {
+  return withStorage(
+    async () => db.threads.where('deletedAt').aboveOrEqual(0).toArray(),
+    [],
+  )
 }
 
 /** Live, non-deleted threads: pinned first then updatedAt desc. */

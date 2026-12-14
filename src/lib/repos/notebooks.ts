@@ -36,34 +36,40 @@ export async function updateNotebook(
   patch: Partial<Omit<Notebook, 'id'>>,
 ): Promise<Notebook | null> {
   return withStorage<Notebook | null>(async () => {
-    const existing = await db.notebooks.get(id)
-    if (!existing) return null
-    const next: Notebook = {
-      ...existing,
-      ...patch,
-      id,
-      updatedAt: patch.updatedAt ?? Date.now(),
-    }
-    if (patch.name !== undefined) {
-      next.name = patch.name.trim().slice(0, NAME_MAX) || existing.name
-    }
-    await db.notebooks.put(next)
-    return next
+    return db.transaction('rw', db.notebooks, async (): Promise<Notebook | null> => {
+      const existing = await db.notebooks.get(id)
+      if (!existing) return null
+      const next: Notebook = {
+        ...existing,
+        ...patch,
+        id,
+        updatedAt: patch.updatedAt ?? Date.now(),
+      }
+      if (patch.name !== undefined) {
+        next.name = patch.name.trim().slice(0, NAME_MAX) || existing.name
+      }
+      await db.notebooks.put(next)
+      return next
+    })
   }, null)
 }
 
 /** Deletes the notebook; its threads (and docs/chunks) become loose (notebookId: null). */
 export async function deleteNotebook(id: string): Promise<boolean> {
   return withStorage(async () => {
-    const existing = await db.notebooks.get(id)
-    if (!existing) return false
-    await db.transaction('rw', [db.notebooks, db.threads, db.docs, db.chunks], async () => {
-      await db.threads.where('notebookId').equals(id).modify({ notebookId: null })
-      await db.docs.where('notebookId').equals(id).modify({ notebookId: null })
-      await db.chunks.where('notebookId').equals(id).modify({ notebookId: null })
-      await db.notebooks.delete(id)
-    })
-    return true
+    return db.transaction(
+      'rw',
+      [db.notebooks, db.threads, db.docs, db.chunks],
+      async (): Promise<boolean> => {
+        const existing = await db.notebooks.get(id)
+        if (!existing) return false
+        await db.threads.where('notebookId').equals(id).modify({ notebookId: null })
+        await db.docs.where('notebookId').equals(id).modify({ notebookId: null })
+        await db.chunks.where('notebookId').equals(id).modify({ notebookId: null })
+        await db.notebooks.delete(id)
+        return true
+      },
+    )
   }, false)
 }
 

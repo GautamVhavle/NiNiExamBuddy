@@ -52,15 +52,17 @@ export async function setFeedback(
   feedback: Feedback | undefined,
 ): Promise<boolean> {
   return withStorage(async () => {
-    const existing = await db.messages.get(messageId)
-    if (!existing) return false
-    const metadata: NiniMetadata = {
-      ...existing.metadata,
-      createdAt: existing.metadata?.createdAt ?? Date.now(),
-    }
-    if (feedback) metadata.feedback = feedback
-    else delete metadata.feedback
-    await db.messages.put({ ...existing, metadata })
-    return true
+    return db.transaction('rw', db.messages, async (): Promise<boolean> => {
+      const existing = await db.messages.get(messageId)
+      if (!existing) return false
+      const metadata: NiniMetadata = {
+        ...existing.metadata,
+        createdAt: existing.metadata?.createdAt ?? Date.now(),
+      }
+      if (feedback) metadata.feedback = feedback
+      else delete metadata.feedback
+      await db.messages.put({ ...existing, metadata })
+      return true
+    })
   }, false)
 }

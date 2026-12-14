@@ -32,21 +32,25 @@ export async function upsertConcept(
   if (!id) return null
 
   return withStorage<ConceptRecord | null>(async () => {
-    const existing = await db.concepts.get(id)
-    const score = (existing?.score ?? 0) + delta
-    const record: ConceptRecord = {
-      id,
-      name: existing?.name ?? displayName,
-      score,
-      status: conceptStatus(score),
-      updatedAt: Date.now(),
-    }
-    const nextSubject = subject?.trim() || existing?.subject
-    if (nextSubject) record.subject = nextSubject
-    const nextThreadId = lastThreadId ?? existing?.lastThreadId
-    if (nextThreadId) record.lastThreadId = nextThreadId
-    await db.concepts.put(record)
-    return record
+    // The read + delta + put share one rw transaction so parallel stamp/quiz
+    // events can't overwrite each other's score change (IDB serialises them).
+    return db.transaction('rw', db.concepts, async (): Promise<ConceptRecord> => {
+      const existing = await db.concepts.get(id)
+      const score = (existing?.score ?? 0) + delta
+      const record: ConceptRecord = {
+        id,
+        name: existing?.name ?? displayName,
+        score,
+        status: conceptStatus(score),
+        updatedAt: Date.now(),
+      }
+      const nextSubject = subject?.trim() || existing?.subject
+      if (nextSubject) record.subject = nextSubject
+      const nextThreadId = lastThreadId ?? existing?.lastThreadId
+      if (nextThreadId) record.lastThreadId = nextThreadId
+      await db.concepts.put(record)
+      return record
+    })
   }, null)
 }
 

@@ -54,27 +54,31 @@ export async function updateMemory(
   patch: Partial<Pick<MemoryItem, 'text' | 'kind' | 'pinned' | 'source'>>,
 ): Promise<MemoryItem | null> {
   return withStorage<MemoryItem | null>(async () => {
-    const existing = await db.memories.get(id)
-    if (!existing) return null
-    const next: MemoryItem = {
-      ...existing,
-      text: patch.text !== undefined ? clampText(patch.text) : existing.text,
-      kind: patch.kind ?? existing.kind,
-      source: patch.source ?? existing.source,
-      pinned: patch.pinned ?? existing.pinned,
-      updatedAt: Date.now(),
-    }
-    await db.memories.put(next)
-    return next
+    return db.transaction('rw', db.memories, async (): Promise<MemoryItem | null> => {
+      const existing = await db.memories.get(id)
+      if (!existing) return null
+      const next: MemoryItem = {
+        ...existing,
+        text: patch.text !== undefined ? clampText(patch.text) : existing.text,
+        kind: patch.kind ?? existing.kind,
+        source: patch.source ?? existing.source,
+        pinned: patch.pinned ?? existing.pinned,
+        updatedAt: Date.now(),
+      }
+      await db.memories.put(next)
+      return next
+    })
   }, null)
 }
 
 export async function removeMemory(id: string): Promise<boolean> {
   return withStorage(async () => {
-    const existing = await db.memories.get(id)
-    if (!existing) return false
-    await db.memories.delete(id)
-    return true
+    return db.transaction('rw', db.memories, async (): Promise<boolean> => {
+      const existing = await db.memories.get(id)
+      if (!existing) return false
+      await db.memories.delete(id)
+      return true
+    })
   }, false)
 }
 
@@ -82,5 +86,9 @@ export async function removeMemory(id: string): Promise<boolean> {
 export async function touchMemories(ids: string[]): Promise<void> {
   if (ids.length === 0) return
   const now = Date.now()
-  await persist(() => db.memories.where('id').anyOf(ids).modify({ lastUsedAt: now }))
+  await persist(() =>
+    db.transaction('rw', db.memories, async () => {
+      await db.memories.where('id').anyOf(ids).modify({ lastUsedAt: now })
+    }),
+  )
 }
