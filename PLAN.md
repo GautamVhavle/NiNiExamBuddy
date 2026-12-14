@@ -392,10 +392,10 @@ type Settings = {
 ### Task 2.2: Motion system, brand skins, layout primitives, copy module & kitchen sink
 **Files:** Create `src/lib/motion.ts`, `src/components/brand/{Logo,Mascot,RuledSheet,StickyNote,Stamp,Highlight}.tsx`, `src/components/layout/{AppFrame,PageShell,PageSection,SettingRow,EmptyState,ErrorState}.tsx`, `src/features/dev/KitchenSink.tsx`, `src/copy/{index,pick}.ts` · Modify `src/components/ui/{bubble,button,badge}.tsx` (add variants only) · `public/assets/**` placeholders
 **Produces:** motion API exactly as design-system §3 (`duration`, `ease`, `spring`, `presets`, `useMotionPrefs`, `haptic`) · shadcn variants: `Bubble variant="sticky"` (sticky colour, 2 px ink border, `shadow-ink`, slight rotation by `data-tilt`), `Button variant="stamp"` (round, Kalam, ink border, red/blue/green tone via `data-tone`) and `variant="tab"` (sticky-tab chip), `Badge variant="hand"` · brand skins composing them: `<StickyNote>` (= `Bubble variant="sticky"` + `slap`), `<Stamp tone: 'ok' | 'redo' | 'fail'; pressed?>` (= `Button variant="stamp"` + `stampPress` + ink splat + haptic), `<RuledSheet>` (`className` skin for `MessageContent`: ruled lines + red margin), `<Mascot mood size>` (= `Avatar` with mascot art, for `MessageAvatar`), `<Highlight colorIndex>` · layout: `<PageShell title back? actions?>`, `<PageSection eyebrow title description?>`, `<SettingRow>` (= shadcn `Item`: `ItemMedia/ItemContent/ItemTitle/ItemDescription/ItemActions`), `<EmptyState>` (= shadcn `Empty`), `<ErrorState error onRetry?>` · `copy` object + `pickLine()` + `g()` per `docs/copy-deck.md` §2, seeded with **all** lines in the deck (pool[0] = plain line for Seedha mode).
-- [ ] Placeholder SVGs per Appendix A at the exact paths.
-- [ ] `KitchenSink` at `/dev/kitchen-sink` (DEV only) per design-system §9, with theme / width / reduced-motion / copy-tone switchers.
-- [ ] Verify all variants and skins in all 6 themes at 360 and 1440 px; reduced motion removes movement; `copyTone='seedha'` shows plain lines.
-- [ ] Commit `feat(ui): add motion system, shadcn brand skins, layout primitives, copy deck and kitchen sink`.
+- [x] Placeholder SVGs per Appendix A at the exact paths.
+- [x] `KitchenSink` at `/dev/kitchen-sink` (DEV only) per design-system §9, with theme / width / reduced-motion / copy-tone switchers.
+- [x] Verify all variants and skins in all 6 themes at 360 and 1440 px; reduced motion removes movement; `copyTone='seedha'` shows plain lines.
+- [x] Commit `feat(ui): add motion system, shadcn brand skins, layout primitives, copy deck and kitchen sink`.
 
 ### Task 2.3: App shell, routing & responsive layout
 **Files:** Create `src/app/router.tsx`, `src/app/providers.tsx`, `src/features/shell/{AppSidebar,AppHeader}.tsx` · Modify `src/App.tsx`, `src/main.tsx`
