@@ -456,10 +456,10 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 `sessionCallOptions(threadId: string, signal: AbortSignal)` → `{ signal, options: { headers: { 'x-opencode-session': threadId } } }` ·
 `buildSystemPrompt(input: { persona: PersonaConfig; soul: SoulPayload; threadMemory?: ThreadMemory; teachMode: boolean }): string` (template, exemplar and rules **verbatim** from ai-engineering §10.1–10.2 and soul block §6.5) ·
 `sanitiseUntrusted(text: string, max: number): string` (strip `<` `>`, collapse whitespace, cap) · `PROMPT_VERSION`.
-- [ ] Implement.
-- [ ] `scripts/smoke-chat.ts`: posts the 8 cases from ai-engineering §12 to `http://localhost:3000/api/chat` and prints the final text per case (usable after 4.2).
-- [ ] Verify with `npx tsx -e` printing `buildSystemPrompt(...)` for NiNi + a sample soul: block order L0→L3, < 2.5k tokens without memory.
-- [ ] Commit `feat(ai): add tiered model factory, NiNi prompts and smoke script`.
+- [x] Implement.
+- [x] `scripts/smoke-chat.ts`: posts the 8 cases from ai-engineering §12 to `http://localhost:3000/api/chat` and prints the final text per case (usable after 4.2).
+- [x] Verify with `npx tsx -e` printing `buildSystemPrompt(...)` for NiNi + a sample soul: block order L0→L3, < 2.5k tokens without memory.
+- [x] Commit `feat(ai): add tiered model factory, NiNi prompts and smoke script`.
 
 ### Task 4.2: Context engine & `/api/chat` streaming route
 **Files:** Create `server/ai/context.ts`, `server/ai/chat-stream.ts`, `server/routes/chat.ts` · Modify `server/app.ts`
