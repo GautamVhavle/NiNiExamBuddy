@@ -400,10 +400,10 @@ type Settings = {
 ### Task 2.3: App shell, routing & responsive layout
 **Files:** Create `src/app/router.tsx`, `src/app/providers.tsx`, `src/features/shell/{AppSidebar,AppHeader}.tsx` · Modify `src/App.tsx`, `src/main.tsx`
 **Produces:** routes `/`, `/c/:threadId`, `/welcome`, `/library`, `/characters`, `/characters/:id`, `/progress`, `/settings/:section?`, `/dev/kitchen-sink` (DEV) — lazy route modules with placeholder `PageShell`s; a route-level error boundary rendering `ErrorState`; `<AppHeader title actions />`.
-- [ ] `AppFrame` with shadcn `Sidebar` (`offcanvas` on phones, `icon` collapse on desktop), `SidebarTrigger` in header, `Toaster`, `MotionConfig` driven by `useMotionPrefs`, React Router `viewTransition` cross-fade (design-system §3.7).
-- [ ] Sidebar placeholders: logo, points chip slot, Naya chat, search (⌘K), Notebooks, Loose chats, footer (Mera Stash, Progress, Characters, Settings).
-- [ ] Verify at 360/390/768/1440: no horizontal scroll, sidebar sheet on phones, Esc closes, focus order sane, throwing a test error in a route shows `ErrorState` (remove the throw).
-- [ ] Commit `feat(shell): add responsive app shell, routes and error boundaries`.
+- [x] `AppFrame` with shadcn `Sidebar` (`offcanvas` on phones, `icon` collapse on desktop), `SidebarTrigger` in header, `Toaster`, `MotionConfig` driven by `useMotionPrefs`, React Router `viewTransition` cross-fade (design-system §3.7).
+- [x] Sidebar placeholders: logo, points chip slot, Naya chat, search (⌘K), Notebooks, Loose chats, footer (Mera Stash, Progress, Characters, Settings).
+- [x] Verify at 360/390/768/1440: no horizontal scroll, sidebar sheet on phones, Esc closes, focus order sane, throwing a test error in a route shows `ErrorState` (remove the throw).
+- [x] Commit `feat(shell): add responsive app shell, routes and error boundaries`.
 
 ---
 
