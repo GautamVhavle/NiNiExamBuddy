@@ -29,7 +29,7 @@ export function Highlight({ colorIndex = 0, children, className }: HighlightProp
   const { reduced } = useMotionPrefs()
   const backgroundImage = HIGHLIGHT_IMAGE[colorIndex] ?? HIGHLIGHT_IMAGE[0]
   const markClass = cn(
-    'box-decoration-clone rounded-xs bg-no-repeat px-0.5 font-semibold text-hl-ink',
+    'box-decoration-clone rounded-xs bg-transparent bg-no-repeat px-0.5 font-semibold text-hl-ink',
     className,
   )
 
