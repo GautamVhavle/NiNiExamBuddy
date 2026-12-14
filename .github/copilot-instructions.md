@@ -13,6 +13,8 @@ NiNiExamBuddy is a **Hinglish, sarcastic-but-kind study buddy for Gen Z students
 ## Companion guides (read before coding in their area)
 
 - [`docs/design-system.md`](../docs/design-system.md) — tokens, motion system, signature interactions, layout primitives, unbreakable-layout rules, component inventory, screen specs, kitchen sink. Mandatory for `src/**`.
+- [`docs/ai-elements.md`](../docs/ai-elements.md) — **mandatory** AI Elements / shadcn composition for every chat surface; upstream docs vendored in `docs/vendor/shadcn/`.
+- [`docs/copy-deck.md`](../docs/copy-deck.md) — the interface humour system and every screen's Hinglish copy.
 - [`docs/ai-engineering.md`](../docs/ai-engineering.md) — context architecture, token budgets, compaction, soul & long-term memory, retrieval, model routing, exact prompts and characters. Mandatory for `server/ai/**` and client context code.
 
 ## Current phase

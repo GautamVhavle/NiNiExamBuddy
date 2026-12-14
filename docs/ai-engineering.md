@@ -33,6 +33,8 @@ assembleMessages(input: ChatRequestBody, teachMode: boolean): Promise<BaseMessag
 fitToBudget(messages: BaseMessage[], tier: TierId): { messages: BaseMessage[]; trimmed: boolean }
 ```
 
+The server also writes one AI SDK `source-document` part per chunk (`sourceId: 'S1'`, `title: 'notes.pdf · p.4'`, `filename`) before streaming text, so the UI's Sources and Inline Citation render from standard parts (`docs/ai-elements.md` §4.4, §4.6). Token `usage` from the provider goes into the `finish` metadata for the Dimaag meter.
+
 L5 block (first text content of the last user message):
 
 ```
@@ -62,7 +64,7 @@ L0 + L1 are fixed (~1.8k tokens including the style example).
 
 ## 4. Client request building (`src/features/chat/build-request.ts`)
 
-1. **Clean:** drop `reasoning`, `step-start` and all `data-*` parts; keep `text` and `file` parts.
+1. **Clean:** drop `reasoning`, `step-start`, `source-document` and all `data-*` parts; keep `text` and `file` parts; then drop messages left with no parts (e.g. `data-marker` rows).
 2. **Images:** keep image `file` parts only in the last 2 user messages; older ones become text `[Photo pehle bheji thi: <filename>]`.
 3. **Long messages:** any non-latest message > 25% of the history budget is middle-truncated: first 60% + `\n…[beech ka hissa kaat diya]…\n` + last 20%.
 4. **Window:** walk backwards from the newest message, adding messages until the history budget or `LIMITS.windowMaxMessages`; always include the newest user message and the assistant message before it.

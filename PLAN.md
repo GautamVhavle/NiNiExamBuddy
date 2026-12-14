@@ -11,6 +11,8 @@
 **Companion guides (required reading — they hold the "how"):**
 - [`docs/design-system.md`](docs/design-system.md) — tokens, motion system, signature interactions, layout primitives, unbreakable-layout rules, component inventory, screen specs, kitchen sink.
 - [`docs/ai-engineering.md`](docs/ai-engineering.md) — context architecture, budgets, compaction, soul & long-term memory, retrieval, concept tracking, model routing, **exact prompt templates and built-in characters**, smoke check.
+- [`docs/ai-elements.md`](docs/ai-elements.md) — **mandatory** AI Elements / shadcn composition for every chat surface (pattern map + recipes), with the upstream docs vendored in [`docs/vendor/shadcn/`](docs/vendor/shadcn/README.md).
+- [`docs/copy-deck.md`](docs/copy-deck.md) — the interface humour system: rules, rotating line pools, every screen's Hinglish copy.
 
 ---
 
@@ -45,6 +47,7 @@
 
 - **Tests:** do NOT add test frameworks or test files (repo policy; tests come at the end). Verify each task with `npm run typecheck && npm run lint && npm run build` plus the task's own check. (`scripts/smoke-chat.ts` is a manual print-only script, not a test.)
 - **Code style:** TS strict, no `any`, `import type`, no semicolons, single quotes, function components + hooks. Features live in `src/features/<feature>/`; one responsibility per file.
+- **AI Elements are mandatory:** every chat surface is composed from the AI Elements patterns and shadcn components listed in `docs/ai-elements.md` §3 (Base UI flavour, `render` prop not `asChild`). Read the vendored doc for the pattern before building it. Never hand-roll a scroller, bubble, step trace, chip input, code block, hover citation or questionnaire.
 - **UI:** follow `docs/design-system.md` — tokens only (no raw hex/arbitrary z-index), motion from `src/lib/motion.ts`, layout primitives (`PageShell`, `SettingRow`, …), unbreakable-layout rules (§5), signature moments (§3). Every UI task adds its components to `/dev/kitchen-sink` and is checked there at 360 px and 1440 px in one light + one dark theme.
 - **AI:** follow `docs/ai-engineering.md` — prompt templates, layer order, budgets, compaction, memory rules. Bump `PROMPT_VERSION` when prompt text changes and run the smoke script.
 - **Secrets:** `OPENCODE_API_KEY` only in `.env.local` (gitignored) and Vercel env. Never `VITE_*`, never logged, never printed in agent output. `.env.example` lists names with empty values.
@@ -118,9 +121,9 @@ Desktop ≥1024                                     Phone <640
 └──────────┴────────────────────────────────┘     list → detail pages
 ```
 
-**Seed microcopy** (`src/copy/`; extend in the same voice — see design-system §8):
-| Key | Copy |
-| --- | --- |
+**Humour in the interface:** every string comes from `docs/copy-deck.md` → `src/copy/` — rotating line pools (`pickLine`), personalised with the learner's name and scary subject, roast-the-situation-never-the-person, clarity first (labels plain, jokes in helper lines, placeholders, toasts, loading and empty states), plus a *Seedha mode* that turns jokes off. Character-specific thinking labels, time-of-day sidebar greetings, quiz roasts and rare easter eggs are specified there.
+
+--- | --- |
 | emptyHeadline | Kya padhna hai aaj, ya bas scroll karna hai? |
 | composerPlaceholder | Doubt pooch, photo bhej, ya PDF phenk… |
 | newChat | Naya chat |
@@ -220,8 +223,9 @@ export type AttachmentRef = { docId: string; name: string; kind: 'pdf' | 'docx' 
 
 export type NiniMetadata = {
   createdAt: number; tier?: TierId; personaId?: string; reasoningMs?: number; promptVersion?: string
-  interrupted?: boolean; feedback?: Feedback; intent?: ChatIntent
-  attachments?: AttachmentRef[]; sources?: { ref: string; docName: string; locator?: string }[]
+  interrupted?: boolean; feedback?: Feedback; intent?: ChatIntent; attachments?: AttachmentRef[]
+  memoryIds?: string[]                                   // memories sent with this turn (client-set, for the WorkTrace)
+  usage?: { inputTokens: number; outputTokens: number }  // from the provider, for the Dimaag meter
 }
 export type NiniDataParts = {
   suggestions: { items: string[] }
@@ -230,7 +234,11 @@ export type NiniDataParts = {
   threadMemory: ThreadMemory          // transient
   memoryOps: MemoryOps                // transient
   notice: { kind: 'tier-fallback' | 'context-trimmed'; text: string }
+  marker: { kind: 'compaction' | 'character-switch' | 'level-switch' | 'quiz-done' | 'rewind'; text: string }  // client-only thread markers
 }
+// Study-material citations travel as standard AI SDK `source-document` parts:
+// { type: 'source-document', sourceId: 'S1', mediaType: 'text/plain', title: 'notes.pdf · p.4', filename: 'notes.pdf' }
+
 export type NiniUIMessage = UIMessage<NiniMetadata, NiniDataParts>
 
 export type ChatRequestBody = {
@@ -288,7 +296,7 @@ export const STREAK_DAY_MIN_POINTS = 20   // or any completed quiz
 1. Composer → `sendMessage({ text, files })` (images as `file` parts with compressed data URLs; documents → IndexedDB, referenced via `metadata.attachments`).
 2. Transport `prepareSendMessagesRequest` → `buildChatRequest()` (docs/ai-engineering §4): cleaned window · `compact` overflow · `soul` via `selectSoulPayload` · `threadMemory` · `context` via `searchStudyMaterial` · `wantTitle` · `wantMemoryOps` · byte cap.
 3. `POST /api/chat` → byte cap + zod → resolve model (vision fallback) → `assembleMessages()` (stable system prefix L0–L3, history, turn context prepended to the last user message) → `fitToBudget()` → `ChatDeepSeek.stream()` with `x-opencode-session`.
-4. `toUIMessageStream()` chunks are forwarded; reasoning time measured; after the text completes the server awaits side-calls in parallel and writes `data-suggestions`, `data-concept` (persisted) and `data-title`, `data-threadMemory`, `data-memoryOps` (transient) **before** `finish`. Side-call failures are swallowed.
+4. Server first writes one `source-document` part per `context` chunk (so Sources / Inline Citation render immediately), then forwards `toUIMessageStream()` chunks; reasoning time measured; after the text completes the server awaits side-calls in parallel and writes `data-suggestions`, `data-concept` (persisted) and `data-title`, `data-threadMemory`, `data-memoryOps` (transient) **before** `finish`, whose `messageMetadata` carries `usage`. Side-call failures are swallowed.
 5. Client `onData` saves title / thread memory / memory ops (+ memory chip); `onFinish` persists messages (also on abort/error → `interrupted`), records progress points.
 
 ### 4.4 Teaching contract
@@ -330,14 +338,15 @@ File ownership in parallel phases: 2/3 own `src/`, `index.html`; 4 owns `server/
 - [ ] Verify: `git check-ignore .env.local .env` prints both; `git status` shows no env file.
 - [ ] Commit `chore: add env template and secret hygiene`.
 
-### Task 1.2: shadcn/ui, aliases, fonts & dependencies
-**Files:** Modify `tsconfig.json`, `tsconfig.app.json`, `tsconfig.api.json`, `vite.config.ts`, `package.json`, `src/index.css`, `src/main.tsx` · Create `components.json`, `src/lib/utils.ts`
+### Task 1.2: shadcn/ui + AI Elements foundation, aliases, fonts & dependencies
+**Files:** Modify `tsconfig.json`, `tsconfig.app.json`, `tsconfig.api.json`, `vite.config.ts`, `package.json`, `src/index.css`, `src/main.tsx` · Create `components.json`, `src/lib/utils.ts`, `src/lib/highlighter.tsx` (via Code Block), `src/styles/typeset.css`
 - [ ] `paths`: `@/*` → `./src/*`, `@shared/*` → `./shared/*`; include `shared` in the app tsconfig; api tsconfig `include: ["api", "server", "shared", "scripts"]`. No `baseUrl`. Vite `resolve.alias` for both.
-- [ ] `npx shadcn@latest init` (Vite, **Base UI**, CSS variables), then `npx shadcn@latest add button input textarea field label dialog sheet drawer dropdown-menu tooltip popover command sidebar scroll-area separator badge avatar skeleton switch slider radio-group tabs progress select toggle-group sonner empty kbd message bubble message-scroller input-group attachment trace questionnaire`. If a name fails, look up its current id at https://ui.shadcn.com/docs and continue.
-- [ ] Runtime deps: `ai @ai-sdk/react streamdown @streamdown/math @streamdown/code @streamdown/mermaid katex motion lucide-react dexie dexie-react-hooks zustand react-router nanoid zod minisearch unpdf mammoth browser-image-compression canvas-confetti @fontsource/bagel-fat-one @fontsource/kalam @fontsource-variable/figtree @fontsource-variable/jetbrains-mono hono @hono/zod-validator @langchain/core @langchain/deepseek @ai-sdk/langchain`. Dev: `@types/canvas-confetti @shadcn/helpers tsx`.
-- [ ] `src/index.css`: `@source` lines for `streamdown`, `@streamdown/{code,math,mermaid}` dist; KaTeX CSS; font imports in `main.tsx`.
-- [ ] Verify gate commands; `npm run dev` renders a shadcn `Button`.
-- [ ] Commit `chore: set up shadcn/ui, aliases, fonts and core dependencies`.
+- [ ] `npx shadcn@latest init` (Vite, **Base UI** base, CSS variables). Then run the full **install set** in `docs/ai-elements.md` §2 (components + `shiki streamdown @streamdown/math @streamdown/mermaid katex @shadcn/helpers`). If a name fails, check https://ui.shadcn.com/docs for its current id and continue. Do **not** install `@streamdown/code`.
+- [ ] Download `https://ui.shadcn.com/typeset.css` → `src/styles/typeset.css` and append the `typeset-nini` preset (ai-elements §4.6). Add `latex c cpp java` to `src/lib/highlighter.tsx`.
+- [ ] Other runtime deps: `ai @ai-sdk/react motion lucide-react dexie dexie-react-hooks zustand react-router nanoid zod minisearch unpdf mammoth browser-image-compression canvas-confetti @fontsource/bagel-fat-one @fontsource/kalam @fontsource-variable/figtree @fontsource-variable/jetbrains-mono hono @hono/zod-validator @langchain/core @langchain/deepseek @ai-sdk/langchain`. Dev: `@types/canvas-confetti tsx`.
+- [ ] `src/index.css` import order exactly as ai-elements §2; Streamdown `@source` lines for `streamdown`, `@streamdown/{math,mermaid}`; KaTeX CSS; fonts in `main.tsx`.
+- [ ] Verify gate commands; `npm run dev` renders `Button`, a `Bubble`, a `Trace` line with `shimmer` text and a `CodeBlock` with highlighted TS.
+- [ ] Commit `chore: set up shadcn/ui, AI Elements foundation, aliases, fonts and dependencies`.
 
 ### Task 1.3: Shared contracts
 **Files:** Create `shared/{types,tiers,personas,limits,tokens,progress,schemas}.ts`
@@ -369,7 +378,7 @@ type Settings = {
   theme: ThemeId | 'system'; fontScale: 'sm' | 'md' | 'lg'; density: 'cozy' | 'compact'; chatWidth: 'focused' | 'wide'
   motion: 'system' | 'full' | 'reduced'; haptics: boolean; highlighter: boolean; showReasoning: boolean
   enterToSend: boolean; suggestions: boolean; idleNudges: boolean; memoryEnabled: boolean
-  gamification: boolean; dailyGoal: 20 | 50 | 100; defaultPersonaId: string; defaultTier: TierId
+  gamification: boolean; dailyGoal: 20 | 50 | 100; copyTone: 'masti' | 'seedha'; defaultPersonaId: string; defaultTier: TierId
   onboarding: 'pending' | 'done' | 'skipped'
   set: (patch: Partial<Omit<Settings, 'set' | 'reset'>>) => void; reset: () => void
 }
@@ -380,13 +389,13 @@ type Settings = {
 - [ ] Verify each theme; text/primary/hl-on-text contrast ≥ 4.5:1 for all six (results in commit body).
 - [ ] Commit `feat(ui): add Rough Copy theme system and settings store`.
 
-### Task 2.2: Motion system, brand components, layout primitives & kitchen sink
-**Files:** Create `src/lib/motion.ts`, `src/components/brand/{Logo,Mascot,RuledSheet,StickyNote,Stamp,Highlight}.tsx`, `src/components/layout/{AppFrame,PageShell,PageSection,SettingRow,EmptyState,ErrorState}.tsx`, `src/features/dev/KitchenSink.tsx`, `src/copy/index.ts`, `public/assets/**` placeholders
-**Produces:** motion API exactly as design-system §3 (`duration`, `ease`, `spring`, `presets`, `useMotionPrefs`, `haptic`) · `<Mascot mood: 'default' | 'thinking' | 'smug' | 'shocked' | 'sleepy'; size? />` · `<RuledSheet marginSlot?>` · `<StickyNote animateIn?>` (`slap`) · `<Stamp variant: 'ok' | 'redo' | 'fail'; pressed? …button props>` (`stampPress` + ink splat + haptic) · `<Highlight colorIndex: 0 | 1 | 2>` (swipe once; static if reduced or `highlighter=false`) · `<PageShell title back? actions?>` · `<PageSection eyebrow title description?>` · `<SettingRow label helper? control />` · `<EmptyState art title action? />` · `<ErrorState error onRetry? />` · typed `copy` object seeded from §3.
-- [ ] Placeholder SVGs per Appendix A (theme-neutral rounded square, big emoji + label) at the exact paths.
-- [ ] `KitchenSink` at `/dev/kitchen-sink` (DEV only) per design-system §9, with theme / width / reduced-motion switchers.
-- [ ] Verify all components in all 6 themes at 360 and 1440 px; reduced motion removes movement.
-- [ ] Commit `feat(ui): add motion system, brand components, layout primitives and kitchen sink`.
+### Task 2.2: Motion system, brand skins, layout primitives, copy module & kitchen sink
+**Files:** Create `src/lib/motion.ts`, `src/components/brand/{Logo,Mascot,RuledSheet,StickyNote,Stamp,Highlight}.tsx`, `src/components/layout/{AppFrame,PageShell,PageSection,SettingRow,EmptyState,ErrorState}.tsx`, `src/features/dev/KitchenSink.tsx`, `src/copy/{index,pick}.ts` · Modify `src/components/ui/{bubble,button,badge}.tsx` (add variants only) · `public/assets/**` placeholders
+**Produces:** motion API exactly as design-system §3 (`duration`, `ease`, `spring`, `presets`, `useMotionPrefs`, `haptic`) · shadcn variants: `Bubble variant="sticky"` (sticky colour, 2 px ink border, `shadow-ink`, slight rotation by `data-tilt`), `Button variant="stamp"` (round, Kalam, ink border, red/blue/green tone via `data-tone`) and `variant="tab"` (sticky-tab chip), `Badge variant="hand"` · brand skins composing them: `<StickyNote>` (= `Bubble variant="sticky"` + `slap`), `<Stamp tone: 'ok' | 'redo' | 'fail'; pressed?>` (= `Button variant="stamp"` + `stampPress` + ink splat + haptic), `<RuledSheet>` (`className` skin for `MessageContent`: ruled lines + red margin), `<Mascot mood size>` (= `Avatar` with mascot art, for `MessageAvatar`), `<Highlight colorIndex>` · layout: `<PageShell title back? actions?>`, `<PageSection eyebrow title description?>`, `<SettingRow>` (= shadcn `Item`: `ItemMedia/ItemContent/ItemTitle/ItemDescription/ItemActions`), `<EmptyState>` (= shadcn `Empty`), `<ErrorState error onRetry?>` · `copy` object + `pickLine()` + `g()` per `docs/copy-deck.md` §2, seeded with **all** lines in the deck (pool[0] = plain line for Seedha mode).
+- [ ] Placeholder SVGs per Appendix A at the exact paths.
+- [ ] `KitchenSink` at `/dev/kitchen-sink` (DEV only) per design-system §9, with theme / width / reduced-motion / copy-tone switchers.
+- [ ] Verify all variants and skins in all 6 themes at 360 and 1440 px; reduced motion removes movement; `copyTone='seedha'` shows plain lines.
+- [ ] Commit `feat(ui): add motion system, shadcn brand skins, layout primitives, copy deck and kitchen sink`.
 
 ### Task 2.3: App shell, routing & responsive layout
 **Files:** Create `src/app/router.tsx`, `src/app/providers.tsx`, `src/features/shell/{AppSidebar,AppHeader}.tsx` · Modify `src/App.tsx`, `src/main.tsx`
@@ -456,7 +465,7 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 **Files:** Create `server/ai/context.ts`, `server/ai/chat-stream.ts`, `server/routes/chat.ts` · Modify `server/app.ts`
 **Consumes:** 4.1, `ChatRequestSchema`. **Produces:** `POST /api/chat` → UI message stream; `assembleMessages(input, teachMode)`, `fitToBudget(messages, tier)` (ai-engineering §2–3); `streamChat(input: ChatRequestBody, signal: AbortSignal): Response`; hook `runSideCalls(args): Promise<SideCallResults>` stubbed to `{}` until 7.1.
 - [ ] Reject bodies > `LIMITS.requestMaxBytes` (`PAYLOAD_TOO_LARGE`) before parsing; zod-validate; `hasImages` = any `image/*` file part in the last 2 user messages.
-- [ ] `createUIMessageStream({ execute })`: `fellBack` → `data-notice { kind: 'tier-fallback' }` (Review Focus 2); `trimmed` → `data-notice { kind: 'context-trimmed' }`; stream `model.stream(assembled, sessionCallOptions(...))` through `toUIMessageStream()`; forward every chunk **except** `finish`; measure `reasoningMs`; then side-calls → data parts → `finish` with `messageMetadata { createdAt, tier, personaId, reasoningMs, promptVersion }` (also on `start`).
+- [ ] `createUIMessageStream({ execute })`: `fellBack` → `data-notice { kind: 'tier-fallback' }` (Review Focus 2); `trimmed` → `data-notice { kind: 'context-trimmed' }`; stream `model.stream(assembled, sessionCallOptions(...))` through `toUIMessageStream()`; forward every chunk **except** `finish`; measure `reasoningMs`; then side-calls → data parts → `finish` with `messageMetadata { createdAt, tier, personaId, reasoningMs, promptVersion, usage }` (`usage` from the LangChain chunk `usage_metadata`; `createdAt`/`tier`/`personaId` also on `start`).
 - [ ] `onError`: 429 → `RATE_LIMITED` (`errRateLimit`), timeouts → `UPSTREAM_TIMEOUT`, else `UPSTREAM_ERROR` (Hinglish messages in `server/http/errors.ts`).
 - [ ] Verify with the real key (`vercel dev`): `curl -N localhost:3000/api/chat -H 'content-type: application/json' -d @scratch/chat.json` → `reasoning-delta` and `text-delta` chunks and a final `finish` with `reasoningMs`. Tier `bada` + image part → `data-notice`. A body with 200 long messages → `context-trimmed` notice, no provider error. Run `npx tsx scripts/smoke-chat.ts` and read all 8 outputs against the rubric; tune prompts if needed (bump `PROMPT_VERSION`).
 - [ ] If reasoning chunks are missing, inspect raw chunks (`additional_kwargs.reasoning_content`) and add a mapper in `chat-stream.ts` emitting `reasoning-start/delta/end` (comment why).
@@ -466,7 +475,7 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 
 ## Phase 5 — Core chat experience
 
-**Skills:** `shadcn` (AI Elements: Chat, Message, Reasoning, Prompt Input, Suggestion), `vercel-composition-patterns`, `motion-framer`, `animate`, `choreograph`, `mobile-native`. Read the AI Elements pages at https://ui.shadcn.com/docs/ai-elements before each part; design-system §3 signature moments + §7 Chat spec.
+**Skills:** `shadcn`, `vercel-composition-patterns`, `motion-framer`, `animate`, `choreograph`, `mobile-native`. **Read `docs/ai-elements.md` fully** and the vendored pattern docs each task names; design-system §3 signature moments + §7 Chat spec; copy from `docs/copy-deck.md`.
 
 ### Task 5.1: Transport, request builder & chat route wiring
 **Files:** Create `src/features/chat/{transport.ts,build-request.ts,persist.ts,ChatRoute.tsx,ChatView.tsx}`, `src/features/memory/select.ts` (stub)
@@ -481,22 +490,23 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 - [ ] Verify: `/` → send → `/c/<id>` without flicker; reload restores; Stop keeps partial text; a 60 KB paste is middle-truncated in older turns and the request stays < cap.
 - [ ] Commit `feat(chat): wire useChat transport, request builder and persistence`.
 
-### Task 5.2: Message rendering — markdown, math, code, reasoning
-**Files:** Create `src/features/chat/{MessageList,UserTurn,AssistantTurn,ReasoningLine,Markdown,NoticeChip}.tsx`
-**Produces:** `<Markdown text streaming accent />` (Streamdown `plugins={{ code, math, mermaid }}`; `components.strong` → `<Highlight colorIndex={accent}>`; fenced code → shadcn Code Block styling; Shiki light/dark follows theme mode; tables/math/mermaid in overflow wrappers per design-system §5) · `<ReasoningLine text running seconds? />` (AI Elements Reasoning on `Trace`; copy `thinking`/`thought`; auto-open while running, collapsed after; user choice wins; hidden when `showReasoning=false`).
-- [ ] `MessageList` = AI Elements Chat (`MessageScrollerProvider autoScroll`, user turns are `scrollAnchor`, `MessageScrollerButton` "Neeche chal ↓").
-- [ ] `UserTurn` = `Message align="end"` + `StickyNote` (`slap` on new sends only), image grid (tap → full-screen viewer), doc chips.
-- [ ] `AssistantTurn` = `RuledSheet` with character avatar in the margin (mascot `thinking` while streaming), reasoning, markdown, notice chips, interrupted badge; footer: Copy (✓ 2 s), Retry (`regenerate({ messageId })`); user turns get Edit (text back to composer). Completed turns `React.memo`.
-- [ ] Add every message variant to the kitchen sink via `@shadcn/helpers/ai-sdk` `createChat()`: long reasoning, inline + block `$$` math, table, ts code, mermaid, 2 000-char unbroken string, images, interrupted, error. Then a real round-trip.
-- [ ] Commit `feat(chat): render streaming markdown, math, code, diagrams and live reasoning`.
+### Task 5.2: Message rendering with AI Elements — Chat, Message, Reasoning, Chain of Thought, Code Block
+**Files:** Create `src/features/chat/{MessageList,UserTurn,AssistantTurn,WorkTrace,ReasoningLine,Markdown,NoticeBadge}.tsx`
+**Read first:** `docs/ai-elements.md` §3–§4.4, §4.6 and vendored `ai-elements/{chat,message,reasoning,chain-of-thought}.md`, `components/{message-scroller.api,message,bubble,trace,code-block}.md`, `utils/typeset.md`.
+**Produces:** `<MessageList messages busy />` (recipe §4.1) · `<UserTurn message />` (§4.2) · `<AssistantTurn message streaming />` (§4.3) · `<WorkTrace message streaming />` (§4.4; sources and memory lines render once 6.3/7.4 provide data) · `<ReasoningLine text running seconds? label />` (Reasoning pattern verbatim, character thinking label from the copy deck) · `<Markdown text streaming accent />` (§4.6: Streamdown + `CodeBlock` via `components.code` + KaTeX + mermaid + `typeset typeset-nini`; `[S1]` → Inline Citation lands in 6.3).
+- [ ] Build exactly the compositions in ai-elements §4.1–4.4 and §4.6. Footer actions per the Message pattern's Actions section: Copy (✓ for 2 s), Retry (`regenerate({ messageId })`), Edit on user turns; ghost `icon-sm` buttons with `Tooltip`, always visible on touch. Completed turns `React.memo`.
+- [ ] Kitchen sink: `createChat<NiniUIMessage>()` scripts for long reasoning, inline + block `$$` math, a table, TS code (streamed — copy disabled until the fence closes), mermaid, a 2 000-char unbroken string, images, interrupted, error. Then a real round-trip against `/api/chat`.
+- [ ] Verify reload opens at the last anchor with no scroll flash; "jump to latest" appears when scrolled up mid-stream.
+- [ ] Commit `feat(chat): render turns with AI Elements — chat, message, reasoning, code and math`.
 
-### Task 5.3: Composer, empty state & error states
+### Task 5.3: Composer (Prompt Input + Model Selector), empty state & error states
 **Files:** Create `src/features/chat/{Composer,EmptyState,ErrorTurn}.tsx`
-**Produces:** `<Composer onSend(text, files) status onStop disabledReason? personaSlot tierSlot />` (AI Elements Prompt Input on `InputGroup`; autosize ≤ 40 vh; Enter sends when `enterToSend` on desktop, newline on touch; send ↔ stop with morphing icon; counter after 80% of `LIMITS.userTextChars`; attach button placeholder until 6.1; phone collapses persona+tier slots into one chip).
-- [ ] `EmptyState` per design-system §7 Chat: mascot, headline, 4 starter sticky notes (personalised from soul stage/scary subjects when present, else defaults), "Continue" card for the last thread. Notes stagger in.
-- [ ] `ErrorTurn`: Hinglish message from `ApiErrorBody` / stream error + "Phir se try kar".
-- [ ] Verify empty / streaming / error (remove key) / interrupted on phone + desktop; on-screen keyboard keeps composer visible; no input zoom.
-- [ ] Commit `feat(chat): add composer, empty state and error recovery`.
+**Read first:** ai-elements §4.5 and vendored `ai-elements/{prompt-input,model-selector}.md`, `components/{input-group,attachment,empty}.md`.
+**Produces:** `<Composer onSend(text, files) status onStop disabledReason? personaSlot tierSlot />` built exactly as ai-elements §4.5 (autosize ≤ 40 vh; Enter sends when `enterToSend` on desktop, newline on touch; send ↔ stop icon morph; counter after 80% of `LIMITS.userTextChars`; attach `DropdownMenu` items stubbed until 6.1; phone collapses the two menus into one chip). Placeholder rotates via `pickLine(copy.composer.placeholders, threadId)`.
+- [ ] `EmptyState` (shadcn `Empty`) per design-system §7 Chat: mascot, rotating headline, 4 starter `StickyNote` buttons (personalised from soul stage / scary subject, else defaults), "Continue" card for the last thread. Notes stagger in.
+- [ ] `ErrorTurn`: assistant-style turn with the Hinglish error from `ApiErrorBody` / stream error + *Phir se try kar*.
+- [ ] Verify empty / streaming / error (remove key) / interrupted on phone + desktop; on-screen keyboard keeps the composer visible; no input zoom.
+- [ ] Commit `feat(chat): add Prompt Input composer, empty state and error recovery`.
 
 ---
 
@@ -520,12 +530,13 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 - [ ] Verify: 40-page text PDF, DOCX, .md, scanned PDF; main thread never blocks > 200 ms (yield between pages/chunks).
 - [ ] Commit `feat(study): extract PDF/DOCX/text in the browser and chunk for retrieval`.
 
-### Task 6.3: Retrieval, sources & "Mera Stash" library
-**Files:** Create `src/features/study/{search.ts,LibraryRoute.tsx,DocCard.tsx,StashPicker.tsx}` · Modify `build-request.ts`, `AssistantTurn.tsx`
-**Produces:** `searchStudyMaterial(input: { threadId: string; notebookId: string | null; query: string; pinnedDocIds: string[]; tokenBudget: number }): Promise<ContextChunk[]>` (ai-engineering §7) · Library route per design-system §7 (*Is pe chat kar*, *Iska quiz bana* hook for 9.2).
-- [ ] `buildChatRequest` fills `context` within `contextTokens`; `onFinish` stores `metadata.sources` from the refs sent; `AssistantTurn` renders AI Elements Sources chips ("Padha: notes.pdf p.4").
-- [ ] Verify: notes-only question cites `[S1]` with chips; unrelated question → "Tere notes mein ye nahi hai" then general answer; body stays < cap with 3 large PDFs.
-- [ ] Commit `feat(study): add study-material retrieval, sources and Mera Stash library`.
+### Task 6.3: Retrieval, Sources, Inline Citation & "Mera Stash" library
+**Files:** Create `src/features/study/{search.ts,LibraryRoute.tsx,DocCard.tsx,StashPicker.tsx}`, `src/features/chat/SourcesLine.tsx` · Modify `build-request.ts`, `WorkTrace.tsx`, `Markdown.tsx`, `server/ai/chat-stream.ts`
+**Read first:** vendored `ai-elements/{sources,inline-citation}.md`, ai-elements §4.4 and §4.6.
+**Produces:** `searchStudyMaterial(input: { threadId: string; notebookId: string | null; query: string; pinnedDocIds: string[]; tokenBudget: number }): Promise<ContextChunk[]>` (ai-engineering §7) · server writes one `source-document` part per context chunk before streaming text (§4.3) · `SourcesLine` (Sources pattern) inside `WorkTrace` · `linkifyCitations` + `MarkdownLink` Inline Citation hover cards · Library route per design-system §7 using `Item` rows and `Empty` (*Is pe chat kar*, *Iska quiz bana* hook for 9.2).
+- [ ] `buildChatRequest` fills `context` within `contextTokens`.
+- [ ] Verify: a notes-only question shows "Tere notes se 2 jagah padha" in the trace and `[S1]` opens a hover card (tap on phones) with doc name, page and snippet; an unrelated question → "Tere notes mein ye nahi hai" then a general answer; body stays < cap with 3 large PDFs.
+- [ ] Commit `feat(study): add retrieval with Sources, inline citations and the Mera Stash library`.
 
 ---
 
@@ -540,17 +551,19 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 - [ ] Verify via curl: first message with `wantTitle`, `wantMemoryOps` and a 20-message `compact` → stream ends with all data parts then `finish`; a learner line "mera naam Riya hai aur mujhe cricket pasand hai, aur meri tabiyat kharab hai" yields an interest memory but no health memory; with a broken utility model id the reply still completes.
 - [ ] Commit `feat(ai): add titles, digest, compaction and memory side-calls`.
 
-### Task 7.2: Client — titles, suggestions, concepts & compaction
-**Files:** Create `src/features/chat/SuggestionChips.tsx` · Modify `ChatView.tsx`, `build-request.ts`
+### Task 7.2: Client — titles, suggestions, Dimaag meter, markers & compaction
+**Files:** Create `src/features/chat/{SuggestionChips,ContextMeter,ThreadMarker}.tsx` · Modify `ChatView.tsx`, `build-request.ts`, `AppHeader.tsx`
 - [ ] `onData`: `data-title` → `updateThread({ title, titleStatus: 'done' })` unless `manual` (sidebar cross-fade); `data-threadMemory` → `updateThread({ memory })`; `data-concept` → `upsertConcept(name, subject, 0)`.
 - [ ] `buildChatRequest`: `wantTitle`, `threadMemory`, `compact` per ai-engineering §4 step 5 (Review Focus 6).
-- [ ] `SuggestionChips` (AI Elements Suggestion) under the latest reply only; horizontal scroll on phones; tap sends; hidden when `suggestions=false`. Trailing *Quiz le mera* chip slot (wired in 9.2).
+- [ ] `SuggestionChips` = Suggestion pattern verbatim (ai-elements §4.7, `scroll-fade-x`, `Button variant="tab"`) under the latest reply only; tap sends; hidden when `suggestions=false`. Trailing *Quiz le mera* chip slot (wired in 9.2).
+- [ ] `ContextMeter` (Context pattern, ai-elements §4.8) in the chat header: "🧠 {n}%" with the deck's band lines; `ThreadMarker` (Checkpoint pattern, §4.9) inserts the compaction marker when `data-threadMemory` arrives, and powers *Yahan tak wapas chal* (rewind with Undo) in the assistant turn's `⋯` menu.
 - [ ] Verify: a 40-turn chat sends a bounded window + `compact` until `threadMemory` catches up (inspect requests); asking about turn 2's topic at turn 40 is answered correctly via memory.
 - [ ] Commit `feat(chat): auto-title threads, suggestion chips and chat compaction`.
 
 ### Task 7.3: Soul onboarding — "Pehle intro"
 **Files:** Create `src/features/soul/{WelcomeRoute,OnboardingFlow}.tsx`, `src/features/soul/onboarding-steps.ts`
 **Produces:** `ONBOARDING_STEPS` (typed config) and `OnboardingFlow({ initial?: Soul; onDone(soul: Soul, personaId: string): void; onSkip(): void })` — reused by Settings › Tu "Intro dobara de".
+- [ ] Build on `Questionnaire` per ai-elements §4.10 (controlled, Animated Items, Card composition, explicit Skip, Resume defaults); all copy from the deck's Onboarding section.
 - [ ] Steps (one per screen, chips ≥ 44 px, Back + *Baad mein* always visible, progress dots, NiNi's line above each card as a chat turn, answers echo as sticky notes):
   1. "Tera naam kya hai? Ya koi cool nickname?" (text ≤ 30)
   2. "Tujhe kaise bulaun?" bhai / behen / dost / bas naam se (explains it's for Hinglish grammar)
@@ -571,13 +584,14 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 **Produces:** `selectSoulPayload` full implementation (ai-engineering §6.4) · `applyMemoryOps(ops: MemoryOps, threadId: string): Promise<{ added: MemoryItem[]; updated: MemoryItem[]; removed: MemoryItem[] }>` (caps + eviction §6.2) · `undoMemoryOps(result): Promise<void>`.
 - [ ] `wantMemoryOps` cadence per §6.3 using `thread.userTurns` and last feedback; never when `memoryEnabled=false`.
 - [ ] `data-memoryOps` → apply → `MemoryChip` under the reply ("🧠 Yaad rakh liya: …", *Bhool ja* undoes) (Review Focus 7).
+- [ ] `onFinish` sets `metadata.memoryIds` to the memory ids sent with the turn; `WorkTrace` shows the `MemoryLine` (ai-elements §4.4).
 - [ ] Verify: tell NiNi "mujhe exam se pehle bas short answers chahiye" in chat A; in a new chat B with a different character, a concept answer is shorter and the request's soul payload includes that memory; *Bhool ja* removes it.
 - [ ] Commit `feat(memory): add cross-chat long-term memory with transparency and undo`.
 
 ### Task 7.5: Feedback stamps, idle nudges & mastery signals
 **Files:** Create `src/features/chat/{FeedbackStamps,IdleNudge}.tsx`, `src/features/chat/nudges.ts`
 **Produces:** `<FeedbackStamps messageId value onChange />` · `pickNudge(input: { suggestions?: string[]; personaId: string; soul: Soul | null; seen: Set<string> }): string | null` (suggestions first, else ≥ 8 canned sarcastic prompts per character in `src/copy/`, personalised with scary subjects).
-- [ ] Stamps on every completed reply (`pop` stagger): `got-it` → save, concept +1, *Quiz le mera* chip highlight; `simpler` → user message "Thoda simple karo 🥲" with `intent: 're-explain'`, concept −1; `lost` → "Bouncer gaya 💀 — ekdum shuru se samjhao" with `intent: 'eli5'`, concept −2. `aria-pressed`; persisted via `setFeedback`.
+- [ ] `FeedbackStamps` = three `<Stamp>`s in the `MessageFooter` (labels + toasts from the deck's Feedback stamps section). Stamps on every completed reply (`pop` stagger): `got-it` → save, concept +1, *Quiz le mera* chip highlight; `simpler` → user message "Thoda simple karo 🥲" with `intent: 're-explain'`, concept −1; `lost` → "Bouncer gaya 💀 — ekdum shuru se samjhao" with `intent: 'eli5'`, concept −2. `aria-pressed`; persisted via `setFeedback`.
 - [ ] `IdleNudge` per design-system §3: after the latest reply, composer empty, not streaming, 25 s idle (8 s on an empty thread) → mascot peeks + sticky-note suggestion; tap sends, × dismisses; ≤ 2 per thread per session; off when tab hidden or `idleNudges=false`.
 - [ ] Verify the three stamps produce visibly different follow-ups and concept scores change in Dexie; nudge timing/dismissal on phone.
 - [ ] Commit `feat(chat): add feedback stamps, idle nudges and mastery signals`.
@@ -590,8 +604,8 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 
 ### Task 8.1: Level & character pickers
 **Files:** Create `src/features/tiers/TierPicker.tsx`, `src/features/personas/{usePersonas.ts,PersonaPicker.tsx}` · Modify `Composer.tsx`, `AppHeader.tsx`
-**Produces:** `usePersonas(): { all: PersonaConfig[]; get(id: string): PersonaConfig }` (built-ins + Dexie customs; unknown id → NiNi) · `<TierPicker value onChange />` (Model Selector pattern: size badge, Hinglish label + blurb, 👁️ for photo support) · `<PersonaPicker value onChange />` (avatar, name, tagline, roast meter; "Naya character bana" link).
-- [ ] Per-thread persona/tier on `Thread`, defaults from settings; mid-thread change affects the next turn; switching character animates the margin avatar (`fadeSwap`) and posts a tiny system chip "Ab {name} samjhayega/samjhayegi".
+**Produces:** `usePersonas(): { all: PersonaConfig[]; get(id: string): PersonaConfig }` (built-ins + Dexie customs; unknown id → NiNi) · `<TierPicker value onChange />` (Model Selector pattern menu 2 per ai-elements §4.5: `DropdownMenuRadioGroup`, size `Badge`, Hinglish label + blurb as item description, 👁️ for photo support) · `<PersonaPicker value onChange />` (Model Selector menu 1: avatar, name, tagline, roast meter; "Naya character bana" link).
+- [ ] Per-thread persona/tier on `Thread`, defaults from settings; mid-thread change affects the next turn; switching character animates the margin avatar (`fadeSwap`) and inserts a `character-switch` `ThreadMarker` (deck: "{character} ne class le li hai").
 - [ ] Verify voice changes on the next reply; `grep -ri deepseek dist/` returns nothing.
 - [ ] Commit `feat(personas): add level and character pickers`.
 
@@ -606,13 +620,13 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 
 ### Task 8.3: Settings page
 **Files:** Create `src/features/settings/SettingsRoute.tsx`, `src/features/settings/sections/{Profile,Memory,Characters,Levels,Appearance,ChatBehaviour,Goals,Data,About}.tsx`, `src/features/memory/MemoryManager.tsx`
-- [ ] Layout per design-system §7 (desktop left nav; phone list → detail), `PageShell` + `SettingRow`, instant save with "Saved ✓". ⌘, opens it.
+- [ ] Layout per design-system §7 (desktop left nav; phone list → detail), `PageShell` + `SettingRow` (shadcn `Item`) with `ItemDescription` helper lines from the deck's Settings section, `Field` for forms, `Kbd` for shortcuts, instant save with "Saved ✓". ⌘, opens it.
 - [ ] **Tu (Profile/Soul):** edit every `Soul` field inline; *Intro dobara de* reruns `OnboardingFlow` with `initial`.
 - [ ] **Yaadein (Memory):** `memoryEnabled` switch ("NiNi ko yaad rakhne de"); `MemoryManager` grouped by kind — edit text, pin, delete, *Naya add kar* (source `user`), *Sab bhula de* (confirm); empty state art.
 - [ ] **Characters:** default character, list with edit/remix links to the studio.
 - [ ] **Levels:** default level with the funny blurbs and what each is good for.
 - [ ] **Look & feel:** theme cards rendered as mini Rough Copy pages (6 + System), font size, density, chat width, highlighter on/off, motion (system/full/reduced), haptics.
-- [ ] **Chat ka mood:** show thinking, enter-to-send, suggestions, idle nudges.
+- [ ] **Chat ka mood:** show thinking, enter-to-send, suggestions, idle nudges, copy tone (*Masti* / *Seedha*).
 - [ ] **Padhai goals:** gamification on/off, daily goal 20/50/100.
 - [ ] **Data & privacy:** storage meter, export, import, "Khatra zone": delete all chats / docs / memories / everything (typed confirm "haan pakka"); privacy explainer.
 - [ ] **About:** version, `PROMPT_VERSION`, credits.
@@ -637,8 +651,9 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 **Files:** Create `src/features/quiz/{QuizLauncher,QuizSheet,QuizQuestionCard,QuizReportCard}.tsx`, `src/features/quiz/useQuizRun.ts` · Modify `AppHeader.tsx`, `SuggestionChips.tsx`, `src/lib/api.ts`
 **Produces:** `requestQuiz(body: QuizRequestBody, signal?): Promise<Quiz>` (throws `ApiError`) · `useQuizRun(quiz)` → `{ index, current, pick(optionId), attempts, hinted, revealed, score, done, next(), hint() }` (right first try 1, after nudge/hint 0.5, else 0; max 2 attempts).
 - [ ] Launcher (header button + chip): popover with difficulty (Aasan / Theek-thaak / Dimaag hila de), count 3–10, optional topic → `QuizSheet`. `focusConcepts` = shaky concepts from this thread first. Loading: mascot `thinking` + rotating lines ("Trap questions bana raha hoon 😈").
+- [ ] Build on `Questionnaire` per ai-elements §4.10 (controlled, Shortcuts 1–4, custom validation for retry, Custom Progress); every line from the deck's Quiz section.
 - [ ] Question card: progress, prompt (Markdown), A–D paper options (keys 1–4). Wrong → `shake` + `whyWrong` + nudge, one retry. Right → confetti burst from the option + explanation. *Hint de do* reveals the nudge (caps at 0.5).
-- [ ] `QuizReportCard`: red-pen circled score + stamp (<40% Backbencher Certified · <70% Average Enjoyer · <90% Topper Material · else Sharma Ji Ka Beta Level); *Galtiyan samjha* (posts a user message listing missed concepts, `intent: 're-explain'`), *Ek aur round*, *Share* (copy text). Save `QuizRecord`; update concepts (ai-engineering §8); missed concepts → `struggle` memories when `memoryEnabled`.
+- [ ] `QuizReportCard`: red-pen circled score + stamp (<40% Backbencher Certified · <70% Average Enjoyer · <90% Topper Material · else Sharma Ji Ka Beta Level); *Galtiyan samjha* (posts a user message listing missed concepts, `intent: 're-explain'`), *Ek aur round*, *Share* (copy text). Save `QuizRecord`; insert a `quiz-done` `ThreadMarker`; update concepts (ai-engineering §8); missed concepts → `struggle` memories when `memoryEnabled`.
 - [ ] Library *Iska quiz bana* uses that doc's chunks as `context`.
 - [ ] Verify the full loop on phone (thumb-reachable options; swipe-to-close mid-quiz asks to confirm) and desktop keyboard-only.
 - [ ] Commit `feat(quiz): add interactive quiz with nudges, roasts and report card`.
@@ -724,6 +739,6 @@ Placeholders are created in Task 2.2 at these paths (under `public/assets/`); re
 
 ## Appendix B — Self-review record
 
-- **Spec coverage:** chat/streaming/reasoning (4.2, 5.1–5.2) · markdown/math/code/diagrams (5.2) · photos/PDF/DOCX (6.1–6.2) · local-first + export (3.1, 8.3) · context engineering & compaction (4.2, 5.1, 6.3, 7.1–7.2) · soul onboarding (7.3) · long-term memory (7.1, 7.4, 8.3) · sidebar/notebooks/titles (3.2, 7.2) · funny levels (1.3, 8.1) · characters + studio (1.3, 8.1–8.2) · quiz (9.1–9.2) · learning loop (7.2, 7.5) · progress (9.3) · settings page (8.3) · 6 themes (2.1, 8.3) · fluid motion (2.2 + signature moments in 5.x/7.x/9.x, 10.2) · Hinglish (copy module, prompts) · responsive (every gate, 10.2) · commits/pushes · secrets (1.1, 10.4) · assets (Appendix A) · orchestrator (`.github/agents/`).
+- **Spec coverage:** chat/streaming/reasoning (4.2, 5.1–5.2) · markdown/math/code/diagrams (5.2) · photos/PDF/DOCX (6.1–6.2) · local-first + export (3.1, 8.3) · context engineering & compaction (4.2, 5.1, 6.3, 7.1–7.2) · soul onboarding (7.3) · long-term memory (7.1, 7.4, 8.3) · sidebar/notebooks/titles (3.2, 7.2) · funny levels (1.3, 8.1) · characters + studio (1.3, 8.1–8.2) · quiz (9.1–9.2) · learning loop (7.2, 7.5) · progress (9.3) · settings page (8.3) · 6 themes (2.1, 8.3) · fluid motion (2.2 + signature moments in 5.x/7.x/9.x, 10.2) · Hinglish (copy module, prompts) · responsive (every gate, 10.2) · commits/pushes · secrets (1.1, 10.4) · assets (Appendix A) · orchestrator (`.github/agents/`) · AI Elements used for every chat surface (`docs/ai-elements.md` §3; tasks 1.2, 2.2, 5.2, 5.3, 6.3, 7.2, 7.3, 8.1, 9.2) · interface humour (`docs/copy-deck.md`; task 2.2 seeds it, every UI task draws from it).
 - **Deliberate deviations:** "local storage" is IndexedDB (localStorage's ~5 MB can't hold photos/PDF text); tests deferred per repo policy, so TDD steps are verification steps.
 - **Open risk (user decision):** OpenCode Go states it is designed for coding-agent traffic and monitors for abuse; a public student chatbot may fall outside that. The provider is isolated in `server/ai/models.ts` + `OPENCODE_BASE_URL`, so switching providers is a one-file change.

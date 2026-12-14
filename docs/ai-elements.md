@@ -1,0 +1,141 @@
+# AI Elements & shadcn/ui contract
+
+**AI Elements are mandatory** for every chat surface. They are copy-in patterns built from shadcn/ui components (no package). The full upstream docs are vendored in [`docs/vendor/shadcn/`](vendor/shadcn/README.md) — read the page for the pattern you're building before writing code. This file says *which* pattern and component builds each part of NiNiExamBuddy and how we skin it.
+
+## 1. Ground rules
+
+1. **Compose, don't fork.** Build every chat UI from the pattern's shadcn components (`Message`, `Bubble`, `MessageScroller`, `Trace`, `InputGroup`, `Attachment`, `CodeBlock`, `Marker`, `HoverCard`, `Questionnaire`…). Never hand-roll a scroller, bubble, collapsible step list, chip input or code block.
+2. **Skin through variants and tokens.** The "Rough Copy" look is applied by (a) theme tokens, (b) `cva` variants we add to the generated `src/components/ui/*` files (e.g. `Bubble variant="sticky"`, `Button variant="stamp"`), (c) `className` on composition parts. Keep each shadcn file's exports and props intact so upstream updates still merge.
+3. **Base UI, not Radix.** `npx shadcn@latest init` with the **Base UI** base. Polymorphism is the `render` prop (`<TooltipTrigger render={<Button … />}>`), **not** `asChild`. Copy examples from the `base` docs only.
+4. **AI SDK message parts drive rendering.** Branch on `part.type` (`text`, `reasoning`, `file`, `source-document`, `data-*`) exactly as the pattern pages show. Never parse UI out of message text, except the `[S1]` citation markers (§4.6).
+5. **Brand objects wrap primitives.** `StickyNote` = `Bubble` skin; `RuledSheet` = `MessageContent` skin; `Stamp` = `Button variant="stamp"`; `Mascot` = `Avatar` inside `MessageAvatar`. They add look and motion only.
+6. **Same shape everywhere.** Every "step NiNi took" (thinking, notes read, memories used) is a `TraceLine` inside one `Trace`, so the whole app speaks one visual language.
+
+## 2. Install set (Task 1.2)
+
+```bash
+npx shadcn@latest add message-scroller message bubble input-group attachment trace code-block marker \
+  hover-card progress dropdown-menu tooltip button button-group avatar badge item empty field label \
+  input textarea card dialog sheet drawer popover command sidebar scroll-area separator skeleton spinner \
+  switch slider radio-group tabs select toggle-group sonner kbd questionnaire collapsible
+npm i shiki streamdown @streamdown/math @streamdown/mermaid katex @shadcn/helpers
+```
+
+CSS (`src/index.css`, in this order): `@import "tailwindcss";` → `@import "shadcn/tailwind.css";` (gives `shimmer`, `scroll-fade`) → `@import "./styles/typeset.css";` (download from `https://ui.shadcn.com/typeset.css`) → `@import "./styles/themes.css";` → Streamdown `@source` lines → KaTeX CSS. **Do not install `@streamdown/code`**: shadcn `CodeBlock` ships its own Shiki highlighter (`src/lib/highlighter.tsx`) and receives fenced code via Streamdown `components.code` (`vendor/shadcn/components/code-block.md` § Markdown). Add `latex`, `c`, `cpp`, `java` to the highlighter's language list.
+
+## 3. Pattern map
+
+| NiNi surface | AI Element / component | Vendored doc | Our file |
+| --- | --- | --- | --- |
+| Thread scroll, anchoring, jump-to-latest | **Chat** = `MessageScroller*` | `ai-elements/chat.md`, `components/message-scroller.api.md` | `features/chat/MessageList.tsx` |
+| One turn, avatar, header, actions | **Message** = `Message`, `MessageAvatar`, `MessageHeader`, `MessageContent`, `MessageFooter`, `MessageGroup` | `ai-elements/message.md`, `components/message.md` | `UserTurn.tsx`, `AssistantTurn.tsx` |
+| User text (sticky note) | `Bubble variant="sticky"` + `BubbleContent` | `components/bubble.md` | `components/brand/StickyNote.tsx` |
+| Images/docs sent by user | `Attachment orientation="vertical"` / `size="sm"` in `MessageContent` | `components/message.md` § Attachment, `components/attachment.md` | `UserTurn.tsx` |
+| Live thinking | **Reasoning** (`Trace` + `TraceCollapsible`) | `ai-elements/reasoning.md` | `ReasoningLine.tsx` |
+| "How NiNi answered" summary | **Chain of Thought** (collapsed `Trace` of steps) | `ai-elements/chain-of-thought.md` | `WorkTrace.tsx` |
+| Notes used for the answer | **Sources** (`Trace` list from `source-document` parts) | `ai-elements/sources.md` | `SourcesLine.tsx` |
+| `[S1]` refs inside the answer | **Inline Citation** (`HoverCard` + `Button size="xs"`) | `ai-elements/inline-citation.md` | `Markdown.tsx` (`components.a`) |
+| Markdown, math, code | Streamdown + **Code Block** + Typeset | `components/code-block.md` § Markdown, `utils/typeset.md` | `Markdown.tsx` |
+| Composer + attachments | **Prompt Input** (`InputGroup`, `Attachment`, `DropdownMenu`) | `ai-elements/prompt-input.md` | `Composer.tsx` |
+| Character + Level menus in composer | **Model Selector** (two `DropdownMenuRadioGroup` menus) | `ai-elements/model-selector.md` | `PersonaPicker.tsx`, `TierPicker.tsx` |
+| Follow-up chips | **Suggestion** (`Button variant="outline" size="sm"` row, `scroll-fade-x`) | `ai-elements/suggestion.md` | `SuggestionChips.tsx` |
+| "Dimaag meter" (context used) | **Context** (`HoverCard` + `Progress`) | `ai-elements/context.md` | `ContextMeter.tsx` |
+| System events in the thread (compaction, character switch, quiz done) + rewind | **Checkpoint** (`Marker variant="separator"` + Restore button) | `ai-elements/checkpoint.md`, `components/marker.md` | `ThreadMarker.tsx` |
+| Onboarding & quiz questions | `Questionnaire` (controlled, animated items, card composition) | `components/questionnaire.md`, `questionnaire.api.md` | `OnboardingFlow.tsx`, `QuizQuestionCard.tsx` |
+| Empty states | `Empty` (`EmptyHeader/EmptyMedia/EmptyTitle/EmptyDescription`) | `components/empty.md` | `components/layout/EmptyState.tsx` |
+| Settings rows, memory list, docs, character list | `Item` (`ItemMedia/ItemContent/ItemTitle/ItemDescription/ItemActions`) | `components/item.md` | `SettingRow.tsx` etc. |
+| Loading text ("soch raha hai…", pending titles) | `shimmer` utility (+ `Marker` + `Spinner`) | `utils/shimmer.md` | — |
+| Overflow edges (chips, code, sidebar) | `scroll-fade-*` utility | `utils/scroll-fade.md` | — |
+| Model-free demo conversations | `@shadcn/helpers/ai-sdk` `createChat()` | `helpers/ai-sdk.md` | `features/dev/KitchenSink.tsx` |
+
+**Deliberately unused in v1** (no agent tools yet): Tool, Confirmation, Plan, Queue, Task, Subagent, Terminal, Stack Trace, Test Results, File Tree. Revisit Plan/Queue if we add "Study plan banao".
+
+## 4. Recipes
+
+### 4.1 MessageList (Chat)
+```tsx
+<MessageScrollerProvider autoScroll defaultScrollPosition="last-anchor" scrollMargin={headerHeight}>
+  <MessageScroller className="data-pending-scroll:opacity-0">
+    <MessageScrollerViewport aria-label={copy.chat.transcriptLabel}>
+      <MessageScrollerContent aria-busy={busy} className="mx-auto w-full max-w-(--chat-width) gap-6 px-4 sm:px-6">
+        {messages.map((m) => m.role === 'user'
+          ? <MotionMessageScrollerItem key={m.id} messageId={m.id} scrollAnchor variants={presets.slap} …><UserTurn message={m} /></MotionMessageScrollerItem>
+          : <MessageScrollerItem key={m.id} messageId={m.id}><AssistantTurn message={m} streaming={busy && m === messages.at(-1)} /></MessageScrollerItem>)}
+      </MessageScrollerContent>
+    </MessageScrollerViewport>
+    <MessageScrollerButton>{copy.chat.jumpToLatest}</MessageScrollerButton>
+  </MessageScroller>
+</MessageScrollerProvider>
+```
+- `MotionMessageScrollerItem = motion.create(MessageScrollerItem)`; `initial={reduced ? false : 'initial'}`; animate only newly sent turns (not history on load).
+- Hide the viewport while `data-pending-scroll` is present (no jump on reload). `useMessageScroller().scrollToMessage` powers "jump to sources" and search hits.
+
+### 4.2 UserTurn
+`Message align="end"` → `MessageContent` → optional `Attachment orientation="vertical"` (image, `AttachmentMedia variant="image"`, tap opens full-screen `Dialog`) and doc `Attachment size="sm"` chips → `StickyNote` (`Bubble align="end" variant="sticky"` + `BubbleContent`) → `MessageFooter` with Edit (ghost `icon-sm` + Tooltip, visible on touch).
+
+### 4.3 AssistantTurn
+```
+Message
+├─ MessageAvatar → Mascot (character avatar; mood = thinking while streaming)
+└─ MessageContent (RuledSheet skin: ruled background, red margin line)
+   ├─ MessageHeader → character name (font-display, sm) · ThreadMarker-like timestamp
+   ├─ WorkTrace (Chain of Thought, §4.4)
+   ├─ Markdown (§4.6)
+   ├─ notice Badges (tier-fallback, context-trimmed)
+   ├─ MemoryChip
+   └─ MessageFooter → FeedbackStamps · Copy · Retry · ⋯ (Rewind here)
+```
+Consecutive assistant turns from the same character sit in a `MessageGroup` with empty `MessageAvatar`s on earlier ones.
+
+### 4.4 WorkTrace (Chain of Thought + Reasoning + Sources)
+One `Trace` per assistant turn. While streaming it shows live lines; when done it collapses into a single summary line (Chain of Thought pattern) whose title counts the steps: *"3 kadam mein socha"*.
+- **ReasoningLine** — copy of the Reasoning pattern's `ReasoningLine` (starts as a plain `TraceLine status="running"`, becomes `TraceCollapsible` once text arrives, opens while running, closes when done, user choice wins). Title: `{thinkingLabel}` → `Soch liya` + `TraceDescription` `{seconds}s` from `metadata.reasoningMs`.
+- **SourcesLine** — Sources pattern over the message's `source-document` parts (deduped by `sourceId`): "Tere notes se {n} jagah padha" → list of `TraceLine`s (`FileTextIcon`, `notes.pdf · p.4`); clicking a line opens the doc preview `Sheet` at that chunk.
+- **MemoryLine** — `TraceLine` "Teri {n} yaadein yaad ki" listing the memory texts sent with this turn (from `metadata.memoryIds`), each linking to Settings › Yaadein.
+- Hidden entirely when `showReasoning=false` *and* there are no sources/memories.
+
+### 4.5 Composer (Prompt Input + Model Selector)
+```
+<form> InputGroup
+  ├─ InputGroupAddon align="block-start" → Attachment size="sm" chips (state: uploading|processing|error|done → shimmer for free)
+  ├─ InputGroupTextarea (autosize ≤ 40vh, aria-label, placeholder rotates from copy deck)
+  └─ InputGroupAddon align="block-end"
+       ├─ attach: DropdownMenu trigger = InputGroupButton size="icon-sm" variant="outline" rounded-full (+)
+       │    items: Photo khinch · Gallery se · Document · Stash se
+       ├─ PersonaPicker  (Model Selector menu 1, `ml-auto`)  → avatar + name
+       ├─ TierPicker     (Model Selector menu 2)             → size badge S/M/L/XL/XXL + label
+       └─ send/stop: InputGroupButton size="icon-sm" variant="default" rounded-full (ArrowUp ↔ Square)
+```
+Phones (< 640 px): the two menus collapse into one `DropdownMenu` chip "🦉 NiNi · M" with two `DropdownMenuRadioGroup`s. Drag-drop overlay and paste handled on the chat region. Enter/Shift+Enter per the Prompt Input keyboard section (Enter = newline on touch).
+
+### 4.6 Markdown
+```tsx
+<div className="typeset typeset-nini" data-accent={accent}>
+  <Streamdown plugins={{ math, mermaid }} components={{ code: MarkdownCode, a: MarkdownLink, strong: MarkdownStrong }} parseIncompleteMarkdown>
+    {linkifyCitations(text)}
+  </Streamdown>
+</div>
+```
+- `MarkdownCode` = the Code Block § Markdown recipe verbatim (`useIsCodeFenceIncomplete`, `useHighlightedCode`, `CodeBlockCopyButton disabled={incomplete}`). Language `mermaid` → render via the mermaid plugin path (if a custom `code` component bypasses the plugin, lazy-render a `MermaidDiagram` with the `mermaid` package once the fence is complete; show the CodeBlock while incomplete).
+- `linkifyCitations` rewrites `[S1]` → `[S1](#cite-S1)`; `MarkdownLink` renders `#cite-*` hrefs as the **Inline Citation** `HoverCard` (title = doc name + locator, body = first 160 chars of the chunk) and all other links as external links with `rel="noreferrer"` + sr-only "(naye tab mein khulega)".
+- `MarkdownStrong` → `<Highlight colorIndex={accent}>`.
+- `typeset-nini` preset in `src/styles/typeset.css`: `--typeset-font-body: var(--font-sans); --typeset-font-heading: var(--font-sans); --typeset-size: var(--message-size); --typeset-leading: 1.65; --typeset-flow: 0.9em;`. Typeset is streaming-safe — don't add `:last-child`/`:has()` layout rules to message content. Mark non-prose children (`CodeBlock`, KaTeX display wrappers) `not-typeset` only if they visibly fight it.
+
+### 4.7 Suggestion chips
+Pattern verbatim: a `div.flex.gap-2.overflow-x-auto.scroll-fade-x` of `Button variant="outline" size="sm" className="shrink-0"`; label = message (`sendMessage({ text })`). Our skin: chips look like torn sticky tabs (`variant="tab"` added to Button). The trailing *Quiz le mera* chip uses `variant="default"`.
+
+### 4.8 ContextMeter (Context pattern) — "Dimaag meter"
+Header chip `HoverCardTrigger render={<Button variant="ghost" size="sm" />}` → "🧠 {percent}%". `used` = last assistant `metadata.usage.inputTokens`, `limit` = sum of the level's input budgets (`TIERS[tier].budgets`, minus output). Hover/tap card: `Progress` + copy from the deck by band (< 50 / 50–80 / > 80%) + a line explaining compaction when > 80%. Never shows model names or raw context window.
+
+### 4.9 ThreadMarker (Checkpoint pattern)
+`Marker variant="separator"` with `MarkerIcon` + `MarkerContent` (Kalam, small) between turns for: compaction ("📒 Purani baatein notes mein likh li — ab dimaag halka hai"), character switch, quiz finished (score), level change. Persisted as `data-marker` parts written client-side into a synthetic assistant-less row (store as a lightweight `StoredMessage` with role `assistant` and only a `data-marker` part — filtered out of requests by `buildChatRequest`). **Rewind**: assistant turn `⋯` → "Yahan tak wapas chal" = Checkpoint restore (`setMessages(messages.slice(0, i + 1))` + delete later rows in Dexie, with Undo toast).
+
+### 4.10 Questionnaire (onboarding & quiz)
+Use the styled `Questionnaire` in **controlled** mode with the **Animated Items** and **Card** compositions. Onboarding: `items` from `ONBOARDING_STEPS`, `QuestionnaireInput` for name/custom chips, explicit Skip (`QuestionnaireSkip`) labelled *Baad mein*, `Resume` defaults when re-run from Settings. Quiz: one item per question, `QuestionnaireChoice` per option (keys 1–4 via Shortcuts), custom validation hook → on wrong pick keep the item active, show `whyWrong` + nudge, allow one retry; `QuestionnaireProgress` replaced by our report-card-style progress via Custom Progress.
+
+### 4.11 Lists & forms outside chat
+Settings, memory, docs, characters: `Item` rows (`ItemMedia` icon/avatar, `ItemTitle`, `ItemDescription` = funny helper line, `ItemActions` = control). Forms: `Field` + `Label` + control + description. Shortcuts shown with `Kbd`. Empty lists: `Empty`. Loading: `Skeleton` in the item's shape.
+
+## 5. Scripted demos (kitchen sink)
+
+Every chat surface must render in `/dev/kitchen-sink` from `createChat<NiniUIMessage>()` scripts (see `helpers/ai-sdk.md`), using `writer.reasoning`, `writer.text`, `writer.data({ type: 'data-suggestions', … })`, and `source-document` parts — including a long Hinglish ladder answer with math, a table, code, mermaid and `[S1]` citations, an interrupted turn and an error turn.

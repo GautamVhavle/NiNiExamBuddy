@@ -20,8 +20,10 @@ Phase number, the phase text from `PLAN.md`, `PLAN.md` §1–§2, and the commit
 5. **Global Constraints:** no tests added, Hinglish strings live in `src/copy/`, semantic tokens instead of raw hex, TS strict with no `any`.
 6. **UX quality floor:** 44px touch targets, labelled icon buttons, visible focus, reduced motion respected, no hover-only actions, works at 360px, safe-area handled for fixed bottom UI.
 7. **Sarcasm guardrails:** no copy or prompt text that mocks intelligence, identity, body or mental health.
-8. **Aesthetic consistency (UI phases):** only design tokens (no raw hex/arbitrary z-index/one-off shadows), `PageShell`/`SettingRow` used for pages, motion from `src/lib/motion.ts` with reduced-motion support, signature moments match `docs/design-system.md` §3, new components present in `/dev/kitchen-sink`.
-9. **AI engineering (AI phases):** layer order and stable system prefix per `docs/ai-engineering.md` §2 (no per-turn data in the system prompt), budgets enforced client- and server-side, compaction incremental, memory ops filtered and visible with undo, side-calls can't fail the main reply, `PROMPT_VERSION` bumped on prompt changes, no model ids in client code.
+8. **AI Elements compliance (UI phases):** every chat surface is composed from the pattern in `docs/ai-elements.md` §3 (no hand-rolled scroller, bubble, trace, chip input, code block, citation or questionnaire); Base UI `render` prop used, not `asChild`; brand look added via variants without breaking upstream exports.
+9. **Humour & copy:** strings come from `src/copy/` matching `docs/copy-deck.md` rules — labels clear, jokes in the right places, pools rotate, Seedha mode works, nothing mocks the learner.
+10. **Aesthetic consistency (UI phases):** only design tokens (no raw hex/arbitrary z-index/one-off shadows), `PageShell`/`SettingRow` used for pages, motion from `src/lib/motion.ts` with reduced-motion support, signature moments match `docs/design-system.md` §3, new components present in `/dev/kitchen-sink`.
+11. **AI engineering (AI phases):** layer order and stable system prefix per `docs/ai-engineering.md` §2 (no per-turn data in the system prompt), budgets enforced client- and server-side, compaction incremental, memory ops filtered and visible with undo, side-calls can't fail the main reply, `PROMPT_VERSION` bumped on prompt changes, no model ids in client code.
 
 Ignore style nits and personal preferences.
 

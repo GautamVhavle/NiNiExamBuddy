@@ -94,9 +94,19 @@ Rules:
 
 ## 6. Component inventory (use these, don't hand-roll)
 
+**The binding version is [`docs/ai-elements.md`](ai-elements.md)** (pattern map, recipes, brand skins as shadcn variants). Summary:
+
 | Need | Use |
 | --- | --- |
 | Chat thread, turns, scroll anchoring | AI Elements Chat + Message + Message Scroller |
+| How NiNi answered (thinking, notes, memories) | AI Elements Chain of Thought + Reasoning + Sources on `Trace` |
+| `[S1]` citations | AI Elements Inline Citation (`HoverCard`) |
+| Dimaag meter | AI Elements Context (`HoverCard` + `Progress`) |
+| Thread events, rewind | AI Elements Checkpoint (`Marker`) |
+| Code | shadcn Code Block (own Shiki highlighter) via Streamdown `components.code` |
+| Prose rhythm | `typeset typeset-nini` |
+| Loading text, edge fades | `shimmer`, `scroll-fade-*` utilities |
+| List rows | `Item` |
 | Assistant reasoning | AI Elements Reasoning on `Trace` |
 | Composer with attachments | AI Elements Prompt Input (`InputGroup` + `Attachment`) |
 | Level & character pickers | AI Elements Model Selector pattern (`DropdownMenu`) |
@@ -147,6 +157,8 @@ Rules:
 - Phone bottom `Drawer` (full height), desktop right `Sheet` (480 px). One question per view; options as paper cards A–D; sticky action bar (Hint, Next).
 
 ## 8. Copy voice
+
+Full humour system and every screen's lines: [`docs/copy-deck.md`](copy-deck.md). Summary:
 
 - Hinglish in Roman script, sentence case, short. Talk like a witty friend, not an app.
 - Buttons say exactly what happens ("Quiz le mera", "Chat uda de", "Bhool ja") and the follow-up toast echoes it ("Chat uda diya").

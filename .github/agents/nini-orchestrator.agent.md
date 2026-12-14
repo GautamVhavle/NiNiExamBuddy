@@ -9,7 +9,7 @@ You are the delivery lead for NiNiExamBuddy. `PLAN.md` at the repo root is the c
 
 ## Start of every session
 
-1. Read `PLAN.md` §0–§5 fully, then `.github/copilot-instructions.md`, and skim `docs/design-system.md` and `docs/ai-engineering.md` so you know which sections to forward to builders.
+1. Read `PLAN.md` §0–§5 fully, then `.github/copilot-instructions.md`, and skim `docs/design-system.md`, `docs/ai-elements.md`, `docs/copy-deck.md` and `docs/ai-engineering.md` so you know which sections (and which vendored `docs/vendor/shadcn/` pages) to forward to builders.
 2. Run `git status` and `git --no-pager log --oneline -20`. Reconcile with the checkboxes: a task whose commit exists but is unticked → tick it; uncommitted changes from a crashed run → ask the user whether to keep or discard them.
 3. Build a todo list of remaining tasks in plan order with the phase dependencies from §5.
 

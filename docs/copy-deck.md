@@ -1,0 +1,150 @@
+# Copy Deck — the humour system
+
+The app's jokes are designed, not improvised. This deck seeds `src/copy/` and sets the voice every agent extends. The AI's replies are funny because of the prompts (`docs/ai-engineering.md`); the **interface** is funny because of this file.
+
+## 1. Rules
+
+1. **Clarity first, joke second.** Button labels say exactly what happens (`Chat uda de`, `Quiz le mera`). The joke lives in the helper line, placeholder, toast, empty state, loading line or tooltip — never in a way that hides what a control does.
+2. **One joke per view region.** A card can have a funny title *or* a funny description, not both. Silence makes the jokes land.
+3. **Rotate, don't repeat.** Anything shown often (placeholders, loading lines, thinking labels, nudges, toasts) is a pool. `pickLine(pool, key)` returns a line not shown in the last N picks for that key (session memory), deterministic per message id when re-rendered.
+4. **Personalise.** Lines can use `{name}`, `{subject}` (a scary subject), `{character}`, `{streak}`. Missing value → use a variant without the token. Verb gender follows `addressAs` via `g('samjha', 'samjhi', 'samajh aaya')` helper; default neutral.
+5. **Roast the situation, never the person.** Allowed targets: syllabus, exams, textbooks, Monday, physics, the app itself, procrastination, the time of night, NiNi's own ego. Never: intelligence, looks, body, money, family, identity, mental health.
+6. **Serious moments stay serious.** Destructive confirms are clear (a light line in the description is fine); errors explain what to do; anything about stress or wellbeing has no jokes.
+7. **Hinglish in Roman script, sentence case, short.** ≤ 70 chars for toasts and chips, ≤ 110 for helper lines.
+8. **Settings has a "Seedha mode"** (`settings.copyTone: 'masti' | 'seedha'`): `seedha` swaps every pool for its plain first line (`pool[0]` is always the plain, joke-free version). Accessibility and exam-week sanity.
+
+## 2. Structure in code
+
+```ts
+// src/copy/index.ts — typed, nested by feature
+export const copy = { chat, composer, thinking, stamps, memory, sidebar, quiz, progress, onboarding, settings, errors, empty, toasts, time, easterEggs } as const
+// src/copy/pick.ts
+export function pickLine(pool: readonly string[], key: string, vars?: Record<string, string | undefined>): string
+export function g(addressAs: Soul['addressAs'] | undefined, masc: string, fem: string, neutral: string): string
+```
+Pools are `readonly string[]` with the plain line first.
+
+## 3. The deck (seed lines — extend in the same voice)
+
+### Composer placeholders (rotate per new chat)
+- Apna doubt likh…
+- Doubt pooch, photo bhej, ya PDF phenk…
+- Kaunsa chapter aaj villain bana hua hai?
+- {subject} se darr lagta hai? Yahin likh, saath mein nipatenge.
+- Question ki photo bhi chalegi. Haan, tedhi wali bhi.
+- Type kar, judge nahi karunga. Zyada nahi.
+
+### Thinking labels (per character; while reasoning streams)
+- NiNi 🦉: Dimaag chal raha hai… · Ullu mode on… · Notes palat rahi hoon…
+- Sharma Ji Ka Beta 🤓: Calculating… obviously correctly · Rank 1 wala dimaag load ho raha hai…
+- Kota Wale Bhaiya 🧑‍🏫: Board pe likh raha hoon… · PYQ yaad kar raha hoon…
+- Dadi Maa 👵: Chashma dhoondh rahi hoon… · Kahani yaad aa rahi hai…
+- Jugaadu Senior 😎: Shortcut dhoondh raha hoon… · Seniors ka secret khol raha hoon…
+- Filmy Director 🎬: Scene set ho raha hai… · Lights… camera…
+- Done: Soch liya ({s}s) · {s} second ka gyaan
+
+### Feedback stamps
+- Labels (plain, fixed): Samajh aa gaya 😎 · Thoda simple karo 🥲 · Bouncer gaya 💀
+- Toast after *Samajh aa gaya*: Ek aur concept ka khatam tata bye bye. · Dekha? Itna bhi mushkil nahi tha. · +5 Dimaag Points. Sharma ji ko mat batana.
+- Toast after *Bouncer gaya*: Koi na, ab ekdum shuru se. · Galti concept ki hai, teri nahi. · Rewind kar raha hoon…
+
+### Suggestions header & idle nudges
+- Header: Aage kya? · Ye bhi pooch sakta hai:
+- Idle nudges: Kya hua, dimaag ka WiFi disconnect? Ye pooch: · Chup kyun ho gaye? Exam bhi aise hi chup ho jaayega kya? · Scroll karne aaye the, padhne lag gaye. Proud. Ab ye try kar: · {name}, ek aur sawaal aur phir chai break. Deal?
+
+### Memory
+- Saved chip: 🧠 Yaad rakh liya: {text}
+- Undo: Bhool ja
+- After undo: Bhool gaya. Main bhi bhool jaata hoon, exam ke din tere jaise.
+- Paused banner: Yaadein band hain. Main goldfish mode mein hoon. 🐟
+- Empty memory: Abhi kuch yaad nahi. Thoda baat kar, dost ban jayenge.
+
+### Dimaag meter (Context)
+- < 50%: Dimaag fresh hai. Aur pooch.
+- 50–80%: Dimaag thoda bhar raha hai. Koi tension nahi, main sambhaal lunga.
+- > 80%: Dimaag full! Purani baatein notes mein likh raha hoon taaki kuch na bhoole.
+
+### Thread markers
+- Compaction: 📒 Purani baatein notes mein likh li — ab dimaag halka hai
+- Character switch: {character} ne class le li hai
+- Quiz done: Quiz khatam — {score}/{total}. {rankLine}
+- Rewind: Yahan tak wapas aa gaye. Time travel complete.
+
+### Sidebar & time-of-day greetings (sidebar header subtitle)
+- 05–11: Subah subah padhai? Kaun ho tum. · Good morning, {name}. Chai pe charcha?
+- 11–17: Dopahar ki neend se ladte hue? Respect.
+- 17–22: Shaam ho gayi, syllabus abhi bhi wahi hai.
+- 22–02: Raat ka padhai mode. Ullu bhi impressed hai. 🦉
+- 02–05: Raat ke {time} baje? Ya toh topper ho ya kal exam hai.
+- Naya chat button: Naya chat · Search: Chats dhoondh… · Pinned header: Dil ke kareeb · Notebooks: Copiyan · Loose chats: Khule panne
+
+### Empty states
+- New chat headline (rotate): Kya padhna hai aaj, ya bas scroll karna hai? · {name}, aaj kis chapter ki band bajayein? · Syllabus bada hai, par tu bhi kam nahi.
+- Library: Stash khaali hai. PDF daal, main padh lunga — tu chill kar. 📄
+- Characters (no customs): Apna khud ka teacher bana. Gussa kam, mazaa zyada.
+- Progress (new): Abhi toh paudha hai. Roz thoda paani (padhai) daal. 🌱
+- Search no results: Kuch nahi mila. Shayad tune wo chat kabhi kiya hi nahi?
+- 404 route: Ye page syllabus mein nahi hai. Ghar chal. · Button: Ghar chal
+
+### Loading lines
+- Doc extraction: Padh raha hoon… p.{n}/{total} · Ye PDF toh lamba hai, ruk…
+- Quiz generation: Trap questions bana raha hoon 😈 · Options ko confusing bana raha hoon… · Sharma ji se sawaal mangwa raha hoon…
+- Title pending: shimmer on "Naya chat"
+- Generic skeleton aria-label: Load ho raha hai
+
+### Quiz
+- Launcher title: Quiz le mera · Difficulty: Aasan · Theek-thaak · Dimaag hila de
+- Correct (rotate): Sahi jawab! Topper vibes. · Ekdum sahi. Sharma ji nervous hain. · Bilkul! Ab ise bhoolna mat.
+- Wrong first try (rotate, then `whyWrong` + nudge): Uff, trap mein phas gaya. Ek aur try? · Galat, par confidently galat. Respect. Hint padh. · Close tha. Bahut close. Phir se.
+- Wrong twice: Koi na. Explanation padh, agli baar pakka.
+- Hint button: Hint de do · Hint taken: Hint liya, half points. Imaandari ka zamana hai.
+- Report card ranks: Backbencher Certified · Average Enjoyer · Topper Material · Sharma Ji Ka Beta Level
+- Rank lines: Koi na, ab galtiyon se dosti karte hain. · Theek hai, par aur ho sakta hai. · Bas thoda aur aur tu legend. · Ghar pe frame karwa le ye score.
+- Close mid-quiz confirm: Quiz beech mein chhod raha hai? Progress chala jayega. · Buttons: Haan, chhod · Nahi, khelna hai
+
+### Progress
+- Points chip tooltip: Dimaag Points — padhai ka asli salary
+- Streak +1: 🔥 {streak} din ki streak! Chain mat todna.
+- Streak broken (once, kind): Streak toot gayi, koi na. Aaj se naya chapter.
+- Daily goal met: Aaj ka target done. Ab Netflix guilt-free. 🍿
+- Rank up banner: Promotion! Ab tu {rank} hai.
+
+### Onboarding ("Pehle intro")
+- Intro: Oye! Pehle intro ho jaaye? 60 second, promise.
+- Privacy line: Sab kuch sirf tere device pe save hota hai. Koi signup nahi, koi drama nahi.
+- Name: Tera naam kya hai? Ya koi cool nickname?
+- Address: Tujhe kaise bulaun? (Hinglish grammar ke liye zaroori hai, warna main confuse ho jaata hoon)
+- Stage: Abhi life ke kis level pe hai?
+- Scary: Kaunse subjects raat ko sapne mein aate hain? 😱 · Strong: Aur kisme tu boss hai?
+- Interests: Analogies kis duniya se chahiye?
+- Roast slider labels 0–5: Bilkul seedha 😇 · Halki si chutki · Thoda teasing · Normal roast · Tez roast 🌶️ · Full roast, dil se pyaar 🔥
+- Skip: Baad mein · Done: Intro ho gaya! Ab asli padhai shuru. 🎉
+
+### Settings helper lines (`ItemDescription`)
+- Theme: Copy ka rang badal. Marks nahi badlenge, sorry.
+- Font size: Chashma ho toh bada kar le.
+- Motion: Animations band karni hain? Theek hai, boring insaan. (Seedha: Animations kam ya band karo.)
+- Show thinking: NiNi kya soch raha hai, live dekh.
+- Idle nudges: Chup ho jaane pe NiNi tujhe poke karega.
+- Gamification: Points, streaks, ranks. Band kar sakta hai, judge nahi karunga.
+- Copy tone: Masti ya seedha — jokes chahiye ya nahi.
+- Memory switch: NiNi ko yaad rakhne de.
+- Delete everything: Sab kuch hamesha ke liye uda dega. Wapas nahi aayega.
+- Delete confirm input hint: Pakka hai toh "haan pakka" likh.
+
+### Errors (what happened + what to do)
+- Rate limit: Itne sawaal? Thoda saans le, 1 minute mein phir try kar.
+- Upstream: Dimaag thoda hang hai. Phir se bhej, ho jayega.
+- Timeout: Jawab bahut lamba soch liya. Chhota sawaal bhej ya phir try kar.
+- Offline: Internet gaya. Purane chats padh sakta hai, naye ke liye net chahiye.
+- Too big: File bahut moti hai (max {mb} MB). Chhoti wali bhej.
+- Unsupported file: Ye file meri samajh ke bahar hai. PDF, DOCX, TXT ya photo bhej.
+- Storage: Browser storage full/blocked hai — chats save nahi ho rahe. Export kar le.
+- Image unreadable: Photo dhundhli hai yaar. Thoda roshni mein, seedha khinch.
+
+### Easter eggs (small, rare, delightful)
+- Sending an empty message (button disabled → tooltip): Khaali message? Deep. Par main mind-reader nahi hoon.
+- Tapping the logo 5 times: mascot does a spin; toast "Haan haan, main cute hoon. Ab padh."
+- Typing "padhai nahi hogi" exactly: placeholder answers "Hogi. Ek chhota sawaal se shuru kar."
+- First chat after 1 am: toast once "Raat ke 1 baje padhai? Sharma ji ka beta bhi so gaya."
+- Konami code in kitchen sink only: confetti. (Dev joke, never in prod copy.)
