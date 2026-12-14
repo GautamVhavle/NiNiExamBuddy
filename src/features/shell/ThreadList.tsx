@@ -12,10 +12,11 @@ import {
 import { copy } from '@/copy'
 import type { Notebook, Thread } from '@/lib/db'
 import { useNotebooks } from '@/lib/repos/notebooks'
-import { purgeDeleted, useThreads } from '@/lib/repos/threads'
+import { listDeletedThreads, purgeDeleted, useThreads } from '@/lib/repos/threads'
 import { DeleteNotebookDialog, NotebookDialog } from './NotebookDialog'
 import { NotebookGroup } from './NotebookGroup'
 import { ThreadItem } from './ThreadItem'
+import { schedulePendingPurges, UNDO_WINDOW_MS } from './thread-delete'
 
 type LooseBucket = 'today' | 'yesterday' | 'week' | 'older'
 
@@ -104,15 +105,25 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
   )
   const [deleteTarget, setDeleteTarget] = useState<Notebook | null>(null)
 
-  // Reload safety: any chat left soft-deleted for longer than the undo window is purged.
+  // Reload safety: purge chats past their undo window, then reschedule timers
+  // for those still inside it so each purges after its own remaining window.
   useEffect(() => {
-    void purgeDeleted(Date.now() - 5_000)
+    void (async () => {
+      await purgeDeleted(Date.now() - UNDO_WINDOW_MS)
+      schedulePendingPurges(await listDeletedThreads())
+    })()
   }, [])
 
   const activeThreadId = useMemo(() => {
     if (!pathname.startsWith('/c/')) return null
     const segment = pathname.slice(3).split('/')[0]
-    return segment ? decodeURIComponent(segment) : null
+    if (!segment) return null
+    try {
+      return decodeURIComponent(segment)
+    } catch {
+      // Malformed percent-encoding (`/c/%`) must never crash the sidebar.
+      return segment
+    }
   }, [pathname])
 
   const sections = useMemo(() => buildSections(threads, notebooks), [threads, notebooks])

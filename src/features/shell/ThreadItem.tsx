@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { cn } from 'cn'
 import { motion } from 'motion/react'
-import { NavLink } from 'react-router'
+import { NavLink, useNavigate } from 'react-router'
 import {
   CheckIcon,
   FolderInputIcon,
@@ -12,7 +12,6 @@ import {
   PinOffIcon,
   Trash2Icon,
 } from 'lucide-react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -29,41 +28,10 @@ import { SidebarMenuButton } from '@/components/ui/sidebar'
 import { copy } from '@/copy'
 import { presets, spring, useMotionPrefs } from '@/lib/motion'
 import type { Notebook, Thread } from '@/lib/db'
-import { purgeDeleted, restoreThread, softDeleteThread, updateThread } from '@/lib/repos/threads'
+import { updateThread } from '@/lib/repos/threads'
+import { deleteThreadWithUndo } from './thread-delete'
 
-const UNDO_WINDOW_MS = 5_000
 const TITLE_MAX = 80
-
-/** Purge timers survive ThreadItem unmount so a soft-deleted chat can't leave a ghost. */
-const purgeTimers = new Map<string, ReturnType<typeof setTimeout>>()
-
-async function deleteThreadWithUndo(thread: Thread): Promise<void> {
-  const deleted = await softDeleteThread(thread.id)
-  if (!deleted) return
-  // Only purge chats soft-deleted before this one's undo window closes.
-  const cutoff = Date.now() + UNDO_WINDOW_MS
-  let undone = false
-  const existing = purgeTimers.get(thread.id)
-  if (existing) clearTimeout(existing)
-  const timer = setTimeout(() => {
-    purgeTimers.delete(thread.id)
-    if (!undone) void purgeDeleted(cutoff)
-  }, UNDO_WINDOW_MS)
-  purgeTimers.set(thread.id, timer)
-
-  toast(copy.toasts.chatDeleted, {
-    duration: UNDO_WINDOW_MS,
-    action: {
-      label: copy.toasts.undo,
-      onClick: () => {
-        undone = true
-        clearTimeout(timer)
-        purgeTimers.delete(thread.id)
-        void restoreThread(thread.id)
-      },
-    },
-  })
-}
 
 export type ThreadItemProps = {
   thread: Thread
@@ -84,6 +52,7 @@ export const ThreadItem = memo(function ThreadItem({
   onNavigate,
 }: ThreadItemProps) {
   const { reduced } = useMotionPrefs()
+  const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(thread.title)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -143,6 +112,13 @@ export const ThreadItem = memo(function ThreadItem({
   const moveTo = (notebookId: string | null) => {
     if ((thread.notebookId ?? null) === notebookId) return
     void updateThread(thread.id, { notebookId })
+  }
+
+  const handleDelete = () => {
+    void deleteThreadWithUndo(thread).then((deleted) => {
+      // The deleted chat's own route must not stay open while it's soft-deleted.
+      if (deleted && active) navigate('/')
+    })
   }
 
   return (
@@ -282,7 +258,7 @@ export const ThreadItem = memo(function ThreadItem({
               <DropdownMenuItem
                 variant="destructive"
                 className="min-h-11"
-                onClick={() => void deleteThreadWithUndo(thread)}
+                onClick={handleDelete}
               >
                 <Trash2Icon aria-hidden="true" />
                 {copy.sidebar.thread.delete}
