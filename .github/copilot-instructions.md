@@ -6,7 +6,7 @@ NiNiExamBuddy is a **really good chatbot platform** (exam-prep focused). Optimiz
 
 ## Current phase
 
-- The project is in initial setup. The user is about to share the product plan — do not invent large features ahead of it.
+- The product plan lives in [`PLAN.md`](../PLAN.md) (10 phases, checkboxes track progress). Execute it with the `nini-orchestrator` agent (`.github/agents/`). Do not invent large features outside it.
 - **Testing is intentionally deferred.** Do NOT write, add, or configure tests or test frameworks unless the user explicitly asks. Tests will be added at the very end of the project.
 
 ## Tech stack
@@ -15,7 +15,7 @@ NiNiExamBuddy is a **really good chatbot platform** (exam-prep focused). Optimiz
 - **Backend:** Vercel Functions in TypeScript under `api/` (Node.js runtime, Fluid Compute). Use Hono for routing/middleware once the API grows past a single handler.
 - **AI/LLM:** LangChain.js (LangChain 1.x, LangGraph when needed), LangSmith for tracing. Verify current APIs with the `langchain-build-agent` skill and the LangChain MCP servers before writing code.
 - **Deploy:** Vercel project `niniexambuddy` (`https://niniexambuddy.vercel.app`), connected to GitHub repo `GautamVhavle/NiNiExamBuddy`; pushes to `main` auto-deploy.
-- **Database/auth:** Not chosen yet — confirm before adding a database, ORM, or auth library.
+- **Database/auth:** None by design — the app is local-first (IndexedDB via Dexie in the browser; settings in `localStorage`). Confirm with the user before adding a database, ORM, or auth library.
 
 ## Commands
 
@@ -38,7 +38,7 @@ NiNiExamBuddy is a **really good chatbot platform** (exam-prep focused). Optimiz
 ## Architecture rules
 
 - Favor **deep modules** with small interfaces and clean seams (see the `codebase-design` skill). Keep files focused; split by responsibility, not by technical layer.
-- Serverless constraints: functions are stateless per invocation — persist chat threads/state in a database, never in memory; stream long LLM responses from the function; stay within Vercel limits (250 MB uncompressed bundle, 300s max duration on Hobby); keep secrets server-side in `process.env` only, never `VITE_*`.
+- Serverless constraints: functions are stateless per invocation — never keep chat state in function memory (the browser owns all data and sends the context each request); stream long LLM responses from the function; stay within Vercel limits (250 MB uncompressed bundle, 300s max duration on Hobby); keep secrets server-side in `process.env` only, never `VITE_*`.
 - Validate inputs at the API boundary; return typed JSON errors; never leak stack traces.
 - TypeScript strict everywhere; avoid `any`; use `import type`; match existing code style (no semicolons, single quotes).
 - Verify changes with `npm run typecheck`, `npm run lint`, and `npm run build` before finishing. Do not add tests.
