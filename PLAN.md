@@ -351,9 +351,9 @@ File ownership in parallel phases: 2/3 own `src/`, `index.html`; 4 owns `server/
 ### Task 1.3: Shared contracts
 **Files:** Create `shared/{types,tiers,personas,limits,tokens,progress,schemas}.ts`
 **Produces:** everything in §4.2; `TIERS: Record<TierId, TierInfo>` (budgets from docs/ai-engineering §3), `DEFAULT_TIER = 'medium'`; `BUILT_IN_PERSONAS: PersonaConfig[]` (all six, **copied exactly** from docs/ai-engineering §10.3), `DEFAULT_PERSONA_ID = 'nini'`; zod schemas `PersonaConfigSchema`, `SoulSchema`, `SoulPayloadSchema`, `MemoryOpsSchema`, `ThreadMemorySchema`, `ContextChunkSchema`, `ChatRequestSchema`, `QuizRequestSchema`, `QuizDraftSchema`, `TitleSchema`, `DigestSchema` — all string/array caps from `LIMITS`; message parts validated loosely (`z.looseObject`) with array caps.
-- [ ] Write the files.
-- [ ] Verify gate commands.
-- [ ] Commit `feat(shared): add chat, soul, memory, persona and quiz contracts`.
+- [x] Write the files.
+- [x] Verify gate commands.
+- [x] Commit `feat(shared): add chat, soul, memory, persona and quiz contracts`.
 
 ### Task 1.4: Hono API skeleton on one Vercel Function
 **Files:** Create `server/app.ts`, `server/env.ts`, `server/http/errors.ts`, `server/routes/health.ts`, `api/index.ts`, `vercel.json` · Delete `api/hello.ts` · Modify `src/App.tsx`
