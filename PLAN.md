@@ -332,11 +332,11 @@ File ownership in parallel phases: 2/3 own `src/`, `index.html`; 4 owns `server/
 
 ### Task 1.1: Secrets hygiene & env
 **Files:** Modify `.gitignore`, `README.md` · Create `.env.example`
-- [ ] Confirm `.gitignore` has `.env`, `.env.*`, `!.env.example`; add `scratch/`.
-- [ ] `.env.example`: `OPENCODE_API_KEY=`, `OPENCODE_BASE_URL=https://opencode.ai/inference/go/openai/v1`, `LANGSMITH_TRACING=false`, `LANGSMITH_API_KEY=`, `LANGSMITH_PROJECT=niniexambuddy`.
-- [ ] README "Setup": copy `.env.example` → `.env.local`, add key; production/preview via `vercel env add OPENCODE_API_KEY` (user runs it; agents never handle the raw key).
-- [ ] Verify: `git check-ignore .env.local .env` prints both; `git status` shows no env file.
-- [ ] Commit `chore: add env template and secret hygiene`.
+- [x] Confirm `.gitignore` has `.env`, `.env.*`, `!.env.example`; add `scratch/`.
+- [x] `.env.example`: `OPENCODE_API_KEY=`, `OPENCODE_BASE_URL=https://opencode.ai/inference/go/openai/v1`, `LANGSMITH_TRACING=false`, `LANGSMITH_API_KEY=`, `LANGSMITH_PROJECT=niniexambuddy`.
+- [x] README "Setup": copy `.env.example` → `.env.local`, add key; production/preview via `vercel env add OPENCODE_API_KEY` (user runs it; agents never handle the raw key).
+- [x] Verify: `git check-ignore .env.local .env` prints both; `git status` shows no env file.
+- [x] Commit `chore: add env template and secret hygiene`.
 
 ### Task 1.2: shadcn/ui + AI Elements foundation, aliases, fonts & dependencies
 **Files:** Modify `tsconfig.json`, `tsconfig.app.json`, `tsconfig.api.json`, `vite.config.ts`, `package.json`, `src/index.css`, `src/main.tsx` · Create `components.json`, `src/lib/utils.ts`, `src/lib/highlighter.tsx` (via Code Block), `src/styles/typeset.css`
