@@ -742,3 +742,12 @@ Placeholders are created in Task 2.2 at these paths (under `public/assets/`); re
 - **Spec coverage:** chat/streaming/reasoning (4.2, 5.1–5.2) · markdown/math/code/diagrams (5.2) · photos/PDF/DOCX (6.1–6.2) · local-first + export (3.1, 8.3) · context engineering & compaction (4.2, 5.1, 6.3, 7.1–7.2) · soul onboarding (7.3) · long-term memory (7.1, 7.4, 8.3) · sidebar/notebooks/titles (3.2, 7.2) · funny levels (1.3, 8.1) · characters + studio (1.3, 8.1–8.2) · quiz (9.1–9.2) · learning loop (7.2, 7.5) · progress (9.3) · settings page (8.3) · 6 themes (2.1, 8.3) · fluid motion (2.2 + signature moments in 5.x/7.x/9.x, 10.2) · Hinglish (copy module, prompts) · responsive (every gate, 10.2) · commits/pushes · secrets (1.1, 10.4) · assets (Appendix A) · orchestrator (`.github/agents/`) · AI Elements used for every chat surface (`docs/ai-elements.md` §3; tasks 1.2, 2.2, 5.2, 5.3, 6.3, 7.2, 7.3, 8.1, 9.2) · interface humour (`docs/copy-deck.md`; task 2.2 seeds it, every UI task draws from it).
 - **Deliberate deviations:** "local storage" is IndexedDB (localStorage's ~5 MB can't hold photos/PDF text); tests deferred per repo policy, so TDD steps are verification steps.
 - **Open risk (user decision):** OpenCode Go states it is designed for coding-agent traffic and monitors for abuse; a public student chatbot may fall outside that. The provider is isolated in `server/ai/models.ts` + `OPENCODE_BASE_URL`, so switching providers is a one-file change.
+
+## Follow-ups
+
+- Phase 1 · `README.md` — still references removed `api/hello.ts`; update the example to `api/index.ts` → `/api`.
+- Phase 1 · `shared/schemas.ts` — `CATCHPHRASE_MAX` is 65 so verbatim built-ins validate; Phase 8 UI validation must stay at `LIMITS.persona.catchphrase` (60) for custom characters.
+- Phase 1 · `shared/schemas.ts` (`QuizDraftSchema`) — Task 9.1 must add the "exactly one correct option" refinement + regenerate-once.
+- Phase 1 · `server/http/errors.ts` — collapse logged detail for non-`ApiError` errors (e.g. `err.name`) once Phase 4 adds upstream errors, so prompt/attachment/key-bearing URLs never reach logs.
+- Phase 1 · `server/env.ts` — `DEFAULT_APP_VERSION = '0.1.0'` disagrees with `package.json` `0.0.0`; align.
+- Phase 1 · `src/index.css` — shadcn init added `tw-animate-css`; KaTeX CSS sits before Streamdown `@source` lines (valid CSS, functionally equivalent to ai-elements §2).
