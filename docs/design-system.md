@@ -1,0 +1,159 @@
+# Design System Guide — "Rough Copy"
+
+Authoritative "how" for everything under `src/**`. `PLAN.md` §3 defines the direction and theme palettes; this file defines how to build UI that stays consistent, fluid and unbreakable. If a rule here conflicts with a component's default, this file wins.
+
+## 1. The feel in one paragraph
+
+Opening NiNiExamBuddy should feel like flipping open your favourite rough copy at 11 pm with a friend who's funnier than you. Chrome (sidebar, headers, settings) is calm, clean and quiet. The **page** — the chat sheet, sticky notes, highlighters, stamps, report cards — is where the personality lives. Every action answers back instantly with a small, physical response (a press, a slap, a swipe of ink). Learning progress is always visible and always celebrated, never guilt-tripped.
+
+## 2. Tokens (single source: `src/styles/themes.css` + `src/lib/motion.ts`)
+
+Components use **only** tokens — never raw hex, never ad-hoc pixel values outside the scale.
+
+| Group | Tokens |
+| --- | --- |
+| Colour | shadcn set (`background foreground card popover primary secondary muted accent destructive border input ring sidebar-*`) + `paper rule margin hl-1 hl-2 hl-3 sticky ink-shadow success warning` |
+| Type | `font-display` (Bagel Fat One) · `font-sans` (Figtree) · `font-hand` (Kalam) · `font-mono` (JetBrains Mono) |
+| Type scale | `text-xs 12` · `sm 14` · `base 16` · `lg 18` · `xl 20` · `2xl 24` · display `3xl 30 / 4xl 36 / 5xl 48`. Message body 16/1.65 (`fontScale` sm 15, lg 18). Inputs ≥ 16 px always. |
+| Spacing | Tailwind 4-pt scale only (`1 2 3 4 5 6 8 10 12 16`). |
+| Radius | `--radius: 0.875rem` (cards, inputs, sheets) · `rounded-md` chips · sticky notes `rounded-[6px]` · stamps `rounded-full`. |
+| Borders | Chrome: 1 px `border-border`. Playful paper objects (sticky notes, stamps, quiz options, report card): 2 px `border-foreground/80`. |
+| Shadows | `shadow-ink` = `3px 3px 0 var(--ink-shadow)` (playful objects only) · `shadow-soft` (popovers/sheets) · nothing else. |
+| Z-index | `z-base 0` · `z-header 20` · `z-composer 30` · `z-nudge 40` · `z-overlay 50` (sheet/drawer) · `z-dialog 60` · `z-toast 70` · `z-confetti 80`. Define in `@theme`; never use arbitrary z values. |
+| Breakpoints | phone < 640 · tablet 640–1023 · desktop ≥ 1024 · wide ≥ 1440. Use container queries (`@container`) inside messages and cards. |
+| Widths | Message column: `focused` 720 px, `wide` 920 px (setting). Composer matches column. Settings/library content max 760 px. |
+
+## 3. Motion system (`src/lib/motion.ts`)
+
+```ts
+export const duration = { instant: 0.09, fast: 0.15, base: 0.22, slow: 0.36 } as const
+export const ease = { out: [0.22, 1, 0.36, 1], inOut: [0.65, 0, 0.35, 1] } as const
+export const spring = {
+  snappy: { type: 'spring', stiffness: 520, damping: 34 },   // buttons, chips, toggles
+  bouncy: { type: 'spring', stiffness: 420, damping: 18 },   // sticky-note slap, stamps, rewards
+  gentle: { type: 'spring', stiffness: 220, damping: 28 },   // sheets, layout shifts
+} as const
+export const presets = { enterUp, pop, slap, stampPress, shake, listItem, fadeSwap }  // Motion `variants`
+export function useMotionPrefs(): { reduced: boolean; haptics: boolean }            // OS + settings.motion
+export function haptic(kind: 'tap' | 'success' | 'error'): void                     // navigator.vibrate 8 / [10,40,10] / 30; no-op if unsupported or off
+```
+
+Rules:
+1. Animate only `transform`, `opacity`, `clip-path`, `background-size`. Never width/height/top/left (use `layout` animations instead).
+2. Enter ≤ 360 ms; exit ≈ 70% of enter; everything interruptible (springs or Motion's default interruption).
+3. App root wraps `MotionConfig reducedMotion={reduced ? 'always' : 'user'}`. Reduced = fades only, no movement, no confetti, no shake.
+4. Animate the **turn container** once, never per streamed token. Streamed text appears without per-character animation (Streamdown handles incremental rendering).
+5. Stagger ≤ 40 ms per item, max 6 items; the rest appear together.
+6. `AnimatePresence` for everything that mounts/unmounts in place (chips, nudges, attachment chips, toasts). `LayoutGroup` + `layout` for lists that reorder (sidebar threads, memory list).
+7. Route changes: React Router `viewTransition` with a 150 ms cross-fade (CSS `::view-transition-*`), disabled under reduced motion.
+8. Nothing loops forever except the thinking shimmer and the active streak flame (which stops after 3 cycles).
+
+### Signature moments (build these exactly; they're the "addictive" layer)
+
+| Moment | Motion |
+| --- | --- |
+| Send message | Sticky note `slap`: from scale 1.06, rotate −2°, y 8 → rest with `bouncy`; `haptic('tap')` |
+| NiNi thinking | Margin mascot swaps to `thinking`, reasoning line shimmer |
+| Bold term streams in | Highlighter swipe: `background-size 0% → 100%` 350 ms `ease.out`, once per element |
+| Reply finishes | Feedback stamps `pop` in, stagger 40 ms |
+| Stamp pressed | `stampPress` (scale 1.12 → 1 with `bouncy`, rotate −4°), ink-splat SVG fades out 300 ms, `haptic('success')` |
+| Memory saved | "🧠 Yaad rakh liya" chip slides up + fades, auto-collapses after 4 s |
+| Title generated | Sidebar title cross-fades from shimmer to text |
+| Quiz correct | Option turns `hl-3`, small confetti burst from the option, mascot `smug`, +points counter ticks up |
+| Quiz wrong | `shake` ±6 px 300 ms, option turns `hl-2`, roast line types in, `haptic('error')` |
+| Points earned | Header points chip counts up (spring on number), flame bumps when streak increments |
+| Level up | Full-width paper banner drops in with the new rank stamp, confetti, dismiss on tap |
+| Idle nudge | Mascot peeks from composer edge (`gentle`), speech sticky note pops |
+
+## 4. Layout primitives (build once in Phase 2, use everywhere)
+
+| Component | Purpose |
+| --- | --- |
+| `AppFrame` | Sidebar + main region; `h-dvh`, safe-area padding, owns z-layers |
+| `PageShell` | Every non-chat route: sticky header (back button on phones, title, actions) + scroll body + centred max-width content. Settings, Library, Characters, Progress all use it — never a bespoke page layout. |
+| `PageSection` | Heading (Kalam eyebrow + Figtree title) + description + body; consistent vertical rhythm (`space-y-6` between sections) |
+| `SettingRow` | Label + Hinglish helper text left, control right; stacks on phones; whole row is the hit target for toggles |
+| `RuledSheet`, `StickyNote`, `Stamp`, `Highlight`, `Mascot`, `Logo` | Brand objects (Phase 2) |
+| `EmptyState` | Illustration + headline + one primary action. Every list/route has one. |
+| `ErrorState` | What happened + what to do + retry. Used by route error boundaries. |
+
+## 5. Unbreakable-layout rules
+
+1. Every flex/grid child containing text: `min-w-0`. Text that can be user-provided: `break-words [overflow-wrap:anywhere]`.
+2. Code blocks, tables, KaTeX display math and mermaid diagrams sit in `max-w-full overflow-x-auto` wrappers with a subtle edge fade; the page itself never scrolls horizontally.
+3. Images: `max-w-full h-auto object-contain`, explicit aspect ratio placeholders to avoid layout shift.
+4. Titles and names: `truncate` with full text in a tooltip (desktop) or visible on the detail screen (phone).
+5. No fixed heights on text containers. Composer textarea autosizes up to 40% of viewport height, then scrolls.
+6. Fixed bottom UI (composer, quiz actions, sheets) includes `pb-[max(env(safe-area-inset-bottom),0.75rem)]`. Full height uses `dvh`, never `vh`.
+7. Touch targets ≥ 44 × 44 px (pad icons up, don't enlarge glyphs). Spacing between adjacent targets ≥ 8 px.
+8. No hover-only affordances: actions visible on touch (`@media (hover: none)`), revealed on hover on desktop.
+9. Overlays: phone → bottom `Drawer` (vaul via shadcn) or full-screen route; desktop → `Sheet`/`Dialog`. Never a centred dialog taller than the viewport on phones.
+10. Every route has an error boundary (`ErrorState` + "Ghar chal" link) so one broken component never white-screens the app.
+11. Every async view has three explicit states: skeleton (same shape as content), empty, error.
+12. Copy can be 40% longer than you expect (Hinglish runs long): buttons wrap to two lines gracefully or use shorter copy keys.
+
+## 6. Component inventory (use these, don't hand-roll)
+
+| Need | Use |
+| --- | --- |
+| Chat thread, turns, scroll anchoring | AI Elements Chat + Message + Message Scroller |
+| Assistant reasoning | AI Elements Reasoning on `Trace` |
+| Composer with attachments | AI Elements Prompt Input (`InputGroup` + `Attachment`) |
+| Level & character pickers | AI Elements Model Selector pattern (`DropdownMenu`) |
+| Suggestion chips | AI Elements Suggestion |
+| Sources / citations | AI Elements Sources |
+| Onboarding & quiz questions | shadcn `Questionnaire` (restyled as paper cards) |
+| Markdown | Streamdown + `@streamdown/code`, `@streamdown/math`, `@streamdown/mermaid` |
+| Sidebar | shadcn `Sidebar` |
+| Search | shadcn `Command` (⌘K) |
+| Overlays | `Sheet`, `Drawer`, `Dialog`, `Popover`, `Tooltip` |
+| Forms | `Field`, `Input`, `Textarea`, `Slider`, `Switch`, `ToggleGroup`, `RadioGroup`, `Select` |
+| Feedback | `sonner` toasts (bottom-centre on phones, bottom-right on desktop) |
+| Progress | `Progress`, custom ring (SVG) for daily goal |
+
+## 7. Screen specs
+
+### Chat (`/`, `/c/:id`)
+- Header: sidebar trigger · title (tap to rename) · character avatar chip (opens picker) · **Quiz le mera** · `⋯` (rename, move to notebook, export as Markdown, delete).
+- Body: `RuledSheet` column; user turns are sticky notes on the right; assistant turns on the ruled page with the character's avatar in the red margin (phone: avatar above the turn, margin line stays).
+- Below the latest reply: feedback stamps → memory chip (if any) → suggestion chips (horizontal scroll on phones).
+- Composer: attach (+) · textarea · desktop shows character + level chips inline; phones collapse them into one chip "🦉 NiNi · M" · send ↔ stop.
+- Empty state: mascot, display headline, 4 starter sticky notes personalised from the soul (stage + scary subjects), and a "Kal ka chapter continue kar" card for the last thread.
+
+### First run — "Pehle intro" (`/welcome`, shown when no soul exists)
+- Feels like a chat, not a form: NiNi's lines appear as assistant turns, each question is a paper `Questionnaire` card in the thread; answers become sticky notes.
+- One question per step, big tappable chips (≥ 44 px), progress dots, **Baad mein** (skip) always visible, Back allowed. Finish in < 60 s.
+- Ends with a character carousel ("Tera study buddy chun") → personalised welcome reply streams in a new thread "Pehli mulaqat 👋".
+- Privacy line on the first card: "Sab kuch sirf tere device pe save hota hai. Koi signup nahi."
+
+### Settings (`/settings/:section?`)
+- Desktop: 240 px left section nav + content (`PageShell`, max 760 px). Phone: section list → section page with back button (iOS-settings pattern).
+- Changes save instantly with a tiny "Saved ✓" tick next to the row; no Save buttons except in the character editor.
+- Danger actions live in a bordered "Khatra zone" at the bottom of Data & privacy.
+
+### Characters studio (`/characters`, `/characters/:id`)
+- Grid of character cards (avatar, name, tagline, roast meter, accent band). First card: **Apna character bana**.
+- Editor: desktop two-pane (form left, live preview chat right); phone tabs *Banao* / *Test kar*. Sections: Basics · Soul · Teaching · Signature. Unsaved-changes guard.
+
+### Progress (`/progress`)
+- Top: streak flame + days, today's points ring vs daily goal, current rank stamp + bar to next rank.
+- Mastery map: concepts grouped by subject as highlighter-coloured pills (shaky `hl-2`, learning `hl-1`, solid `hl-3`); tap → "Isko revise kar" (new chat with re-explain) or "Iska quiz".
+- Quiz history list with report-card thumbnails.
+
+### Library — Mera Stash (`/library`)
+- Drop zone + upload button; doc cards grouped by notebook (name, kind icon, pages, size, date); tap → `Sheet` with text preview, *Is pe chat kar*, *Iska quiz bana*, delete.
+
+### Quiz (overlay)
+- Phone bottom `Drawer` (full height), desktop right `Sheet` (480 px). One question per view; options as paper cards A–D; sticky action bar (Hint, Next).
+
+## 8. Copy voice
+
+- Hinglish in Roman script, sentence case, short. Talk like a witty friend, not an app.
+- Buttons say exactly what happens ("Quiz le mera", "Chat uda de", "Bhool ja") and the follow-up toast echoes it ("Chat uda diya").
+- Errors: what happened + what to do, never blame the user. Empty states invite one action.
+- Roast the situation, never the person. No body, identity, intelligence or mental-health jokes.
+- All strings live in `src/copy/` keyed by feature; no inline literals in components.
+
+## 9. Kitchen sink (`/dev/kitchen-sink`, dev builds only)
+
+One page rendering every primitive and brand component, every message type (long reasoning, math, tables, code, mermaid, images, errors, interrupted), every state (empty/loading/error), the quiz card states and the settings rows — with a theme switcher (6 themes), width switcher (360 / 390 / 768 / 1440 frames) and a reduced-motion toggle. **Every UI task adds its components here** and is verified here in at least one light and one dark theme at 360 px and 1440 px before commit.

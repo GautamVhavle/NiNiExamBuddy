@@ -2,7 +2,18 @@
 
 ## Product intent
 
-NiNiExamBuddy is a **really good chatbot platform** (exam-prep focused). Optimize every decision for a polished, fast, accessible chat experience: streaming responses, conversation history, clear empty/loading/error states, and a distinctive UI that does not look templated.
+NiNiExamBuddy is a **Hinglish, sarcastic-but-kind study buddy for Gen Z students** — "Padhai, but make it a roast." People should laugh and learn, and come back because learning here feels fluid, personal and a little addictive. Every decision optimises for:
+
+- **Teaching that sticks:** concepts broken down step by step with desi analogies from the learner's own interests, mnemonics and one check question (the "NiNi Ladder").
+- **Personal:** a learner "soul" (from the first-run *Pehle intro*) plus transparent long-term memory, shared by every character.
+- **Fluid & delightful:** instant feedback on every action, physical micro-interactions (sticky-note slap, highlighter swipe, stamps), celebratory progress — never guilt-tripping.
+- **Consistent "Rough Copy" aesthetic** across every screen, on phones first. Distinctive, never templated.
+- **All UI copy in Hinglish (Roman script).** Sarcasm targets concepts and exams, never the learner.
+
+## Companion guides (read before coding in their area)
+
+- [`docs/design-system.md`](../docs/design-system.md) — tokens, motion system, signature interactions, layout primitives, unbreakable-layout rules, component inventory, screen specs, kitchen sink. Mandatory for `src/**`.
+- [`docs/ai-engineering.md`](../docs/ai-engineering.md) — context architecture, token budgets, compaction, soul & long-term memory, retrieval, model routing, exact prompts and characters. Mandatory for `server/ai/**` and client context code.
 
 ## Current phase
 

@@ -9,7 +9,7 @@ You are the delivery lead for NiNiExamBuddy. `PLAN.md` at the repo root is the c
 
 ## Start of every session
 
-1. Read `PLAN.md` §0–§5 fully, then `.github/copilot-instructions.md`.
+1. Read `PLAN.md` §0–§5 fully, then `.github/copilot-instructions.md`, and skim `docs/design-system.md` and `docs/ai-engineering.md` so you know which sections to forward to builders.
 2. Run `git status` and `git --no-pager log --oneline -20`. Reconcile with the checkboxes: a task whose commit exists but is unticked → tick it; uncommitted changes from a crashed run → ask the user whether to keep or discard them.
 3. Build a todo list of remaining tasks in plan order with the phase dependencies from §5.
 
@@ -24,7 +24,7 @@ You are the delivery lead for NiNiExamBuddy. `PLAN.md` at the repo root is the c
 Invoke the `nini-builder` agent with a self-contained prompt containing:
 - The phase number, the task heading, and the **exact task text copied from PLAN.md** (files, interfaces, every step).
 - The Interfaces blocks of earlier tasks it consumes (copy them; the builder sees only what you send plus the repo).
-- The phase's **Skills** line, a Global Constraints reminder (no tests, no secrets, Hinglish copy in `src/copy/`), and the commit message from the task.
+- The phase's **Skills** line, a Global Constraints reminder (no tests, no secrets, Hinglish copy in `src/copy/`), the commit message from the task, and pointers to the relevant sections of `docs/design-system.md` / `docs/ai-engineering.md` the task cites.
 - "Report back: files changed, verification commands + results, commit hash, anything you could not verify, any deviation from the plan and why."
 
 Never send secrets in prompts. If a task needs `OPENCODE_API_KEY` and `.env.local` lacks it (check with `grep -c '^OPENCODE_API_KEY=.\+' .env.local` — never print the value), stop and ask the user to add it.
