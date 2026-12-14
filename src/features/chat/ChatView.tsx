@@ -1,26 +1,23 @@
 // src/features/chat/ChatView.tsx — one mounted chat for one thread.
 // Owns `useChat<NiniUIMessage>` (throttled rendering), send/stop wiring and
-// Dexie persistence. Task 5.2 swaps MinimalTranscript for MessageList;
+// Dexie persistence. Transcript rendering lives in MessageList (Task 5.2);
 // Task 5.3 swaps MinimalComposer for the Prompt Input composer.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import { useChat } from '@ai-sdk/react'
 import { ArrowUpIcon, SquareIcon } from 'lucide-react'
 import { nanoid } from 'nanoid'
 import type { ChatIntent, NiniUIMessage } from '@shared/types'
-import { Bubble, BubbleContent } from '@/components/ui/bubble'
-import { Badge } from '@/components/ui/badge'
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupTextarea,
 } from '@/components/ui/input-group'
-import { Message, MessageContent } from '@/components/ui/message'
-import { RuledSheet } from '@/components/brand/RuledSheet'
 import { copy, pickLine } from '@/copy'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useSettings } from '@/stores/settings'
+import { MessageList } from './MessageList'
 import { createChatTransport } from './transport'
 import { persistTurnFinish, persistUserSend } from './persist'
 
@@ -42,14 +39,6 @@ function messageText(message: NiniUIMessage): string {
     if (part.type === 'text') texts.push(part.text)
   }
   return texts.join('\n')
-}
-
-function hasReasoning(message: NiniUIMessage): boolean {
-  return message.parts.some((part) => part.type === 'reasoning' && part.text.trim().length > 0)
-}
-
-function reasoningRunning(message: NiniUIMessage): boolean {
-  return message.parts.some((part) => part.type === 'reasoning' && part.state === 'streaming')
 }
 
 function chatErrorMessage(error: unknown): string {
@@ -82,83 +71,12 @@ function chatErrorMessage(error: unknown): string {
   return copy.errors.generic
 }
 
-function MinimalTurn({
-  message,
-  streaming,
-}: {
-  message: NiniUIMessage
-  streaming: boolean
-}) {
-  const text = messageText(message)
-
-  if (message.role === 'user') {
-    if (!text) return null
-    return (
-      <Message
-        align="end"
-        className="min-w-0"
-        data-role="user"
-        data-message-id={message.id}
-      >
-        <MessageContent>
-          <Bubble align="end" variant="sticky">
-            <BubbleContent className="whitespace-pre-wrap">{text}</BubbleContent>
-          </Bubble>
-        </MessageContent>
-      </Message>
-    )
-  }
-
-  if (message.role !== 'assistant') return null
-
-  const interrupted = message.metadata?.interrupted === true
-  const reasoning = hasReasoning(message)
-  const thinking = reasoningRunning(message) || (streaming && !text)
-  if (!text && !thinking && !interrupted) return null
-
-  const reasoningSeconds = Math.max(1, Math.round((message.metadata?.reasoningMs ?? 0) / 1000))
-  const reasoningLabel =
-    reasoning && !thinking
-      ? pickLine(copy.thinking.done, message.id, { s: String(reasoningSeconds) })
-      : copy.chat.thinking
-
-  return (
-    <Message
-      className="min-w-0"
-      data-role="assistant"
-      data-message-id={message.id}
-      data-interrupted={interrupted ? 'true' : undefined}
-    >
-      <RuledSheet className="min-w-0 gap-2">
-        {thinking || reasoning ? (
-          <p
-            role={thinking ? 'status' : undefined}
-            className={
-              thinking
-                ? 'shimmer font-hand text-sm text-muted-foreground'
-                : 'font-hand text-sm text-muted-foreground'
-            }
-          >
-            {reasoningLabel}
-          </p>
-        ) : null}
-        {text ? (
-          <p className="min-w-0 text-[length:var(--message-size)] leading-relaxed whitespace-pre-wrap wrap-break-word">
-            {text}
-          </p>
-        ) : null}
-        {interrupted ? <Badge variant="hand">{copy.chat.interrupted}</Badge> : null}
-      </RuledSheet>
-    </Message>
-  )
-}
-
 export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatViewProps) {
   const transport = useMemo(() => createChatTransport(), [])
   const isMobile = useIsMobile()
   const enterToSend = useSettings((state) => state.enterToSend)
   const [draft, setDraft] = useState('')
-  const scrollRef = useRef<HTMLDivElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const messagesRef = useRef<NiniUIMessage[]>(initialMessages)
   const persistQueueRef = useRef<Promise<void>>(Promise.resolve())
 
@@ -168,7 +86,7 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
     return next
   }, [])
 
-  const { messages, sendMessage, status, error, stop } = useChat<NiniUIMessage>({
+  const { messages, sendMessage, regenerate, status, error, stop } = useChat<NiniUIMessage>({
     id: threadId,
     messages: initialMessages,
     transport,
@@ -194,11 +112,19 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
   const busy = status === 'submitted' || status === 'streaming'
   const canSend = draft.trim().length > 0 && !busy
 
-  useEffect(() => {
-    const element = scrollRef.current
-    if (!element) return
-    element.scrollTop = element.scrollHeight
-  }, [messages])
+  const handleRegenerate = useCallback(
+    (messageId: string) => {
+      void regenerate({ messageId })
+    },
+    [regenerate],
+  )
+
+  const handleEditMessage = useCallback((message: NiniUIMessage) => {
+    const text = messageText(message)
+    if (!text) return
+    setDraft(text)
+    window.requestAnimationFrame(() => textareaRef.current?.focus())
+  }, [])
 
   const handleSend = async () => {
     const text = draft.trim()
@@ -240,29 +166,21 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
 
   return (
     <div data-slot="chat-view" className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div
-        ref={scrollRef}
-        data-slot="chat-transcript"
-        role="log"
-        aria-label={copy.chat.transcriptLabel}
-        className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain"
-      >
-        <div className="mx-auto flex w-full max-w-(--chat-width) min-w-0 flex-col gap-4 px-4 py-4 sm:px-6">
-          {messages.length === 0 ? (
-            <p className="py-10 text-center font-display text-xl leading-snug text-muted-foreground wrap-break-word">
-              {pickLine(copy.empty.newChatHeadline, threadId)}
-            </p>
-          ) : (
-            messages.map((message, index) => (
-              <MinimalTurn
-                key={message.id}
-                message={message}
-                streaming={busy && index === messages.length - 1}
-              />
-            ))
-          )}
+      {messages.length === 0 ? (
+        <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-y-auto px-4 py-10 sm:px-6">
+          <p className="max-w-lg text-center font-display text-xl leading-snug text-muted-foreground wrap-break-word">
+            {pickLine(copy.empty.newChatHeadline, threadId)}
+          </p>
         </div>
-      </div>
+      ) : (
+        <MessageList
+          messages={messages}
+          busy={busy}
+          onRegenerate={handleRegenerate}
+          onEditMessage={handleEditMessage}
+          className="min-h-0 flex-1"
+        />
+      )}
 
       {error ? (
         <div className="mx-auto w-full max-w-(--chat-width) shrink-0 px-4 pb-2 sm:px-6">
@@ -282,6 +200,7 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
         <form onSubmit={handleSubmit} className="mx-auto w-full max-w-(--chat-width)">
           <InputGroup>
             <InputGroupTextarea
+              ref={textareaRef}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={handleKeyDown}

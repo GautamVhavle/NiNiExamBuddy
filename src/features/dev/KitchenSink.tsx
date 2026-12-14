@@ -1,5 +1,7 @@
 import type * as React from 'react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useChat } from '@ai-sdk/react'
+import { createChat } from '@shadcn/helpers/ai-sdk'
 import {
   ArrowLeftIcon,
   BellIcon,
@@ -9,7 +11,7 @@ import {
   TypeIcon,
 } from 'lucide-react'
 import { MotionConfig } from 'motion/react'
-import type { ThemeId } from '@shared/types'
+import type { NiniUIMessage, ThemeId } from '@shared/types'
 import { applyAppearance, applyTheme, resolveTheme, THEMES } from '@/app/theme'
 import { Highlight } from '@/components/brand/Highlight'
 import { Logo } from '@/components/brand/Logo'
@@ -46,6 +48,7 @@ import { Switch } from '@/components/ui/switch'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { copy, pickLine } from '@/copy'
 import { AppHeader } from '@/features/shell/AppHeader'
+import { MessageList } from '@/features/chat/MessageList'
 import { CommandSearch } from '@/features/shell/CommandSearch'
 import { NotebookDialog } from '@/features/shell/NotebookDialog'
 import { NotebookGroup } from '@/features/shell/NotebookGroup'
@@ -181,6 +184,290 @@ function ToolbarGroup({
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <span className="font-hand text-xs font-bold text-muted-foreground">{label}</span>
       {children}
+    </div>
+  )
+}
+
+const KS_TIME = Date.parse('2026-12-15T10:00:00+05:30')
+
+const KS_LONG_REASONING = [
+  'Pehle main soch rahi hoon ki photosynthesis ko kaise todun taaki ekdum simple lage.',
+  'Light reaction thylakoid mein hota hai, Calvin cycle stroma mein — dono ko ek kahani banani hogi.',
+  'Formula wale hisse mein $$E = h\\nu$$ aur area ka display equation dikhana hai, phir ek TS function aur mermaid diagram.',
+  'Table mein step, jagah aur output teen columns rakhungi, aur notice chips bhi isi turn mein dikhenge.',
+  'Last mein ek lamba bina-space string bhi daalungi taaki page sideways na scroll kare.',
+].join(' ')
+
+const KS_UNBROKEN = 'x'.repeat(2000)
+
+const KS_BIG_ANSWER = [
+  'Chalo **photosynthesis** ko teen simple steps mein karte hain [S1].',
+  '',
+  'Pehle light reaction: sooraj ki roshni se energy milti hai, $$E = h\\nu$$. Pura formula:',
+  '',
+  '$$',
+  '\\text{Area} = \\pi r^2 \\quad \\text{aur} \\quad a^2 + b^2 = c^2',
+  '$$',
+  '',
+  '| Step | Kahan hota hai | Kya banta hai | Notes |',
+  '| --- | --- | --- | --- |',
+  '| Light reaction | Thylakoid membrane | ATP + NADPH | Sooraj ki roshni chahiye |',
+  '| Calvin cycle | Stroma | Glucose | Ye dark mein bhi chalta hai |',
+  '',
+  '```ts',
+  'export function energy(h: number, nu: number): number {',
+  '  return h * nu',
+  '}',
+  '```',
+  '',
+  '```mermaid',
+  'graph LR',
+  '  A[Sooraj] --> B[Light reaction]',
+  '  B --> C[Calvin cycle]',
+  '  C --> D[Glucose]',
+  '```',
+  '',
+  'Thodi aur detail chahiye toh [NASA ki photosynthesis page](https://science.nasa.gov) khol le.',
+  '',
+  'Ye raha ek 2 000-char bina space wala string — page kabhi sideways scroll nahi karega:',
+  '',
+  KS_UNBROKEN,
+].join('\n')
+
+const KS_LIVE_REASONING = [
+  'Ab quadratic ka discriminant samjhane wali hoon.',
+  'Pehle formula yaad karni hogi: $$D = b^2 - 4ac$$.',
+  'Phir TS function likhungi jisme teen cases hain — real, double aur complex.',
+  'Code fence band hone tak copy button disabled rakhna hai, uske baad hi copy allowed.',
+  'Aakhir mein ek chhoti table bhi dikhani hai taaki dono cases compare ho sakein.',
+  'Table aur math dono ko mobile width pe bhi fit rehna chahiye bina page scroll ke.',
+].join(' ')
+
+const KS_LIVE_ANSWER = [
+  'Chalo **discriminant** ko TS code mein likhte hain. Inline math: $$D = b^2 - 4ac$$',
+  '',
+  '```ts',
+  'export type Roots = { kind: \'real\' | \'double\' | \'complex\'; values: number[] }',
+  '',
+  'export function roots(a: number, b: number, c: number): Roots {',
+  '  if (a === 0) {',
+  "    throw new Error('a zero nahi ho sakta')",
+  '  }',
+  '  const d = b * b - 4 * a * c',
+  '  if (d > 0) {',
+  '    const sq = Math.sqrt(d)',
+  "    return { kind: 'real', values: [(-b + sq) / (2 * a), (-b - sq) / (2 * a)] }",
+  '  }',
+  '  if (d === 0) {',
+  "    return { kind: 'double', values: [-b / (2 * a)] }",
+  '  }',
+  "  return { kind: 'complex', values: [-b / (2 * a)] }",
+  '}',
+  '```',
+  '',
+  'Aur ek chhoti table:',
+  '',
+  '| Case | Discriminant | Roots |',
+  '| --- | --- | --- |',
+  '| Real | $$D > 0$$ | Do alag roots |',
+  '| Double | $$D = 0$$ | Ek hi root |',
+].join('\n')
+
+const ksChat = createChat<NiniUIMessage>({
+  messageIdPrefix: 'ks-msg',
+  sourceIdPrefix: 'ks-src',
+  now: new Date(KS_TIME),
+})
+  .user('Is diagram wale topic ko samjha de — formula, table, code aur diagram ke saath.', {
+    metadata: {
+      createdAt: KS_TIME,
+      attachments: [{ docId: 'ks-doc-bio', name: 'bio-notes.pdf', kind: 'pdf', pages: 12 }],
+    },
+    files: [
+      {
+        mediaType: 'image/svg+xml',
+        url: '/assets/onboarding/hello.svg',
+        filename: 'bio-photo.svg',
+      },
+    ],
+  })
+  .assistant(
+    ({ writer }) => {
+      writer.reasoning(KS_LONG_REASONING, { mode: 'instant' })
+      writer.sourceDocument({
+        sourceId: 'S1',
+        title: 'bio-notes.pdf · p.4',
+        mediaType: 'text/plain',
+        filename: 'bio-notes.pdf',
+      })
+      writer.sourceDocument({
+        sourceId: 'S2',
+        title: 'bio-notes.pdf · p.7',
+        mediaType: 'text/plain',
+        filename: 'bio-notes.pdf',
+      })
+      writer.data({
+        type: 'data-notice',
+        data: { kind: 'tier-fallback', text: copy.notices['tier-fallback'] },
+      })
+      writer.data({
+        type: 'data-notice',
+        data: { kind: 'context-trimmed', text: copy.notices['context-trimmed'] },
+      })
+      writer.text(KS_BIG_ANSWER, { mode: 'instant' })
+    },
+    {
+      metadata: {
+        createdAt: KS_TIME + 1200,
+        personaId: 'nini',
+        reasoningMs: 4200,
+        memoryIds: ['ks-mem-1', 'ks-mem-2'],
+      },
+    },
+  )
+  .user('Ek chhota follow-up bhi de?', { metadata: { createdAt: KS_TIME + 5000 } })
+  .assistant(
+    ({ writer }) => {
+      writer.text(
+        'Light reaction mein **photosystem II** pehle paani todta hai aur oxygen nikalti hai…',
+        { mode: 'instant' },
+      )
+    },
+    { metadata: { createdAt: KS_TIME + 5600, personaId: 'nini', interrupted: true } },
+  )
+  .user('Ab streaming wala turn chala — TS code ka copy pehle lock rakhna.', {
+    metadata: { createdAt: KS_TIME + 9000 },
+  })
+  .assistant(
+    ({ writer }) => {
+      writer.reasoning(KS_LIVE_REASONING, { delayMs: 12 })
+      writer.sourceDocument({
+        sourceId: 'S3',
+        title: 'maths-notes.pdf · p.2',
+        mediaType: 'text/plain',
+        filename: 'maths-notes.pdf',
+      })
+      writer.sleep(150)
+      writer.text(KS_LIVE_ANSWER, { delayMs: 25 })
+    },
+    { metadata: { createdAt: KS_TIME + 9500, personaId: 'nini', reasoningMs: 3200 } },
+  )
+  .user('Ab error wala turn chala de.', { metadata: { createdAt: KS_TIME + 14000 } })
+  .error(copy.errors.upstream)
+
+function messageText(message: NiniUIMessage): string {
+  return message.parts
+    .filter((part) => part.type === 'text')
+    .map((part) => part.text)
+    .join('\n')
+}
+
+function ScriptedChatDemo() {
+  const initialMessages = useMemo(() => ksChat.get(4), [])
+  const transport = useMemo(() => ksChat.transport({ delayMs: 18 }), [])
+  const { messages, sendMessage, regenerate, status, error, stop, setMessages, clearError } =
+    useChat<NiniUIMessage>({
+      messages: initialMessages,
+      transport,
+    })
+  const [edited, setEdited] = useState('')
+  const busy = status === 'submitted' || status === 'streaming'
+  const nextMessage = ksChat.next(messages)
+
+  const handleRegenerate = useCallback(
+    (messageId: string) => {
+      void regenerate({ messageId })
+    },
+    [regenerate],
+  )
+
+  const handleEdit = useCallback((message: NiniUIMessage) => {
+    setEdited(messageText(message))
+  }, [])
+
+  const handleReset = () => {
+    clearError()
+    setMessages(initialMessages)
+    setEdited('')
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          disabled={!nextMessage || busy}
+          onClick={() => {
+            if (nextMessage) void sendMessage(nextMessage)
+          }}
+        >
+          {nextMessage ? copy.kitchen.nextTurn : copy.kitchen.done}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          disabled={busy}
+          onClick={handleReset}
+        >
+          {copy.kitchen.reset}
+        </Button>
+        {busy ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-11"
+            onClick={() => {
+              void stop()
+            }}
+          >
+            {copy.chat.stop}
+          </Button>
+        ) : null}
+        {busy ? (
+          <span className="font-hand text-xs text-muted-foreground">{copy.kitchen.busy}</span>
+        ) : null}
+      </div>
+
+      {edited ? (
+        <p
+          className="min-w-0 font-hand text-xs text-muted-foreground [overflow-wrap:anywhere]"
+          data-testid="ks-edit-preview"
+        >
+          {copy.kitchen.editPreview} {edited}
+        </p>
+      ) : null}
+
+      {error ? (
+        <div
+          role="alert"
+          className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+          <span className="min-w-0 [overflow-wrap:anywhere]">
+            {error instanceof Error && error.message.length > 0
+              ? error.message
+              : copy.errors.upstream}
+          </span>
+          <Button type="button" variant="outline" className="min-h-11" onClick={handleReset}>
+            {copy.errors.retry}
+          </Button>
+        </div>
+      ) : null}
+
+      <div
+        data-slot="ks-chat-frame"
+        className="h-[620px] min-w-0 overflow-hidden rounded-xl border border-border bg-background"
+      >
+        <MessageList
+          messages={messages}
+          busy={busy}
+          onRegenerate={handleRegenerate}
+          onEditMessage={handleEdit}
+          className="h-full"
+        />
+      </div>
     </div>
   )
 }
@@ -485,6 +772,14 @@ export function KitchenSink() {
                 <p className="min-w-0 text-sm text-muted-foreground">
                   {pickLine(copy.stamps.toasts.gotIt, 'ks-got-it')}
                 </p>
+              </PageSection>
+
+              <PageSection
+                eyebrow="Chat"
+                title={copy.kitchen.chatTitle}
+                description={copy.kitchen.chatDescription}
+              >
+                <ScriptedChatDemo />
               </PageSection>
 
               <PageSection

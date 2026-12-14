@@ -91,6 +91,30 @@
   }
 }
 
+@layer components {
+  /* KaTeX display math scrolls inside its own wrapper (design-system §5). */
+  .katex-display {
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-block: 0.25em;
+  }
+
+  .katex-display > .katex {
+    white-space: normal;
+  }
+}
+
+/* Settings-driven reduced motion (AppProviders mirrors OS pref + settings.motion
+   onto <html data-motion>): stop CSS loops like shimmer, spinners and scroll-fade. */
+:root[data-motion='reduced'] *,
+:root[data-motion='reduced'] *::before,
+:root[data-motion='reduced'] *::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+}
+
 /* Route changes cross-fade (docs/design-system.md §3.7). Values mirror
    src/lib/motion.ts: duration.fast (150 ms) and ease.out. */
 ::view-transition-old(*),

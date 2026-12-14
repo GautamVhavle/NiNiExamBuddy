@@ -1,0 +1,276 @@
+// src/features/chat/AssistantTurn.tsx — one assistant reply (docs/ai-elements.md §4.3):
+// ruled sheet with the character avatar in the margin, WorkTrace, Markdown,
+// notices, interrupted badge and Message pattern footer actions.
+import { memo, useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
+import { CheckIcon, CopyIcon, RefreshCcwIcon } from 'lucide-react'
+import { cn } from 'cn'
+import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
+import type { NiniUIMessage, PersonaConfig } from '@shared/types'
+import { Mascot } from '@/components/brand/Mascot'
+import { RuledSheet } from '@/components/brand/RuledSheet'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import {
+  Message,
+  MessageAvatar,
+  MessageFooter,
+  MessageHeader,
+} from '@/components/ui/message'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { copy } from '@/copy'
+import { useSettings } from '@/stores/settings'
+import { Markdown } from './Markdown'
+import { NoticeBadge } from './NoticeBadge'
+import { WorkTrace } from './WorkTrace'
+import type { SourceDocumentPart } from './WorkTrace'
+
+export type AssistantTurnProps = {
+  message: NiniUIMessage
+  streaming?: boolean
+  persona?: PersonaConfig
+  /** False for earlier turns in a consecutive same-character MessageGroup. */
+  showAvatar?: boolean
+  onRegenerate?: (messageId: string) => void
+  onOpenSource?: (part: SourceDocumentPart) => void
+  onOpenMemory?: (memoryId: string) => void
+  className?: string
+}
+
+type NoticePart = Extract<NiniUIMessage['parts'][number], { type: 'data-notice' }>
+
+const TIME_FORMAT = new Intl.DateTimeFormat('en-IN', {
+  hour: 'numeric',
+  minute: '2-digit',
+})
+
+function formatTime(value: number): string {
+  return TIME_FORMAT.format(new Date(value))
+}
+
+function resolvePersona(message: NiniUIMessage, fallback?: PersonaConfig): PersonaConfig {
+  const fallbackPersona =
+    fallback ?? BUILT_IN_PERSONAS.find((item) => item.id === DEFAULT_PERSONA_ID)
+  const id = message.metadata?.personaId ?? fallbackPersona?.id ?? DEFAULT_PERSONA_ID
+  if (fallback && fallback.id === id) return fallback
+  const builtIn = BUILT_IN_PERSONAS.find((item) => item.id === id)
+  if (builtIn) return builtIn
+  return fallbackPersona ?? BUILT_IN_PERSONAS[0]
+}
+
+function CharacterAvatar({
+  persona,
+  thinking,
+}: {
+  persona: PersonaConfig
+  thinking: boolean
+}) {
+  if (persona.id === DEFAULT_PERSONA_ID) {
+    return <Mascot mood={thinking ? 'thinking' : 'default'} />
+  }
+
+  return (
+    <Avatar className="bg-paper after:border-foreground/30">
+      <AvatarImage
+        src={persona.avatar ?? `/assets/personas/${persona.id}.svg`}
+        alt=""
+        className="object-contain p-0.5"
+      />
+      <AvatarFallback className="bg-paper font-hand text-foreground">
+        {persona.emoji}
+      </AvatarFallback>
+    </Avatar>
+  )
+}
+
+function ActionButton({
+  label,
+  onClick,
+  disabled,
+  children,
+}: {
+  label: string
+  onClick?: () => void
+  disabled?: boolean
+  children: ReactNode
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={label}
+            className="size-11 sm:size-8"
+            disabled={disabled}
+            onClick={onClick}
+          />
+        }
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent>
+        <p>{label}</p>
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+function AssistantTurnImpl({
+  message,
+  streaming = false,
+  persona,
+  showAvatar = true,
+  onRegenerate,
+  onOpenSource,
+  onOpenMemory,
+  className,
+}: AssistantTurnProps) {
+  const showReasoning = useSettings((state) => state.showReasoning)
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    if (!copied) return
+    const timeout = window.setTimeout(() => setCopied(false), 2000)
+    return () => window.clearTimeout(timeout)
+  }, [copied])
+
+  const activePersona = resolvePersona(message, persona)
+  const textParts = message.parts.filter(
+    (part): part is Extract<NiniUIMessage['parts'][number], { type: 'text' }> =>
+      part.type === 'text' && part.text.trim().length > 0,
+  )
+  const replyText = textParts.map((part) => part.text).join('\n\n')
+  const notices = message.parts.filter(
+    (part): part is NoticePart => part.type === 'data-notice',
+  )
+  const hasReasoning = message.parts.some(
+    (part) => part.type === 'reasoning' && part.text.trim().length > 0,
+  )
+  const hasSources = message.parts.some((part) => part.type === 'source-document')
+  const hasMemory = (message.metadata?.memoryIds?.length ?? 0) > 0
+  const interrupted = message.metadata?.interrupted === true
+
+  const hasVisibleContent =
+    replyText.length > 0 ||
+    interrupted ||
+    notices.length > 0 ||
+    (showReasoning && hasReasoning) ||
+    hasSources ||
+    hasMemory ||
+    (streaming && showReasoning)
+
+  if (!hasVisibleContent) return null
+
+  const createdAt = message.metadata?.createdAt
+
+  const handleCopy = () => {
+    if (!replyText) return
+    if (typeof navigator === 'undefined' || !navigator.clipboard) return
+    void navigator.clipboard
+      .writeText(replyText)
+      .then(() => setCopied(true))
+      .catch(() => {})
+  }
+
+  return (
+    <Message
+      className={cn('min-w-0 max-sm:flex-col', className)}
+      data-role="assistant"
+      data-message-id={message.id}
+      data-streaming={streaming ? 'true' : undefined}
+      data-interrupted={interrupted ? 'true' : undefined}
+    >
+      {showAvatar ? (
+        <MessageAvatar className="mt-4 self-start translate-y-0!">
+          <CharacterAvatar persona={activePersona} thinking={streaming} />
+        </MessageAvatar>
+      ) : (
+        <MessageAvatar aria-hidden="true" className="mt-4 self-start translate-y-0!" />
+      )}
+      <RuledSheet className="min-w-0 gap-2">
+        <MessageHeader className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="font-display text-sm leading-none text-foreground">
+            {activePersona.name}
+          </span>
+          {typeof createdAt === 'number' ? (
+            <time
+              className="font-hand text-xs text-muted-foreground"
+              dateTime={new Date(createdAt).toISOString()}
+            >
+              {formatTime(createdAt)}
+            </time>
+          ) : null}
+        </MessageHeader>
+
+        <WorkTrace
+          message={message}
+          streaming={streaming}
+          personaId={activePersona.id}
+          onOpenSource={onOpenSource}
+          onOpenMemory={onOpenMemory}
+        />
+
+        {replyText ? (
+          <Markdown
+            text={replyText}
+            streaming={streaming}
+            accent={activePersona.accent}
+          />
+        ) : null}
+
+        {notices.length > 0 ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {notices.map((part, index) => (
+              <NoticeBadge
+                key={part.id ?? `${message.id}:notice:${index}`}
+                kind={part.data.kind}
+                text={part.data.text}
+              />
+            ))}
+          </div>
+        ) : null}
+
+        {interrupted ? (
+          <Badge
+            variant="hand"
+            role="status"
+            className="h-auto max-w-full min-w-0 whitespace-normal px-2.5 py-1 text-left leading-snug"
+          >
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {copy.chat.interrupted}
+            </span>
+          </Badge>
+        ) : null}
+
+        {replyText || interrupted ? (
+          <MessageFooter className="flex flex-wrap items-center gap-2">
+            <ActionButton
+              label={copied ? copy.chat.copied : copy.chat.copyReply}
+              onClick={handleCopy}
+              disabled={!replyText}
+            >
+              {copied ? <CheckIcon /> : <CopyIcon />}
+            </ActionButton>
+            {onRegenerate ? (
+              <ActionButton
+                label={copy.chat.retry}
+                onClick={() => onRegenerate(message.id)}
+                disabled={streaming}
+              >
+                <RefreshCcwIcon />
+              </ActionButton>
+            ) : null}
+          </MessageFooter>
+        ) : null}
+      </RuledSheet>
+    </Message>
+  )
+}
+
+/** Completed turns are memoised; only the streaming message re-renders. */
+export const AssistantTurn = memo(AssistantTurnImpl)
+AssistantTurn.displayName = 'AssistantTurn'
