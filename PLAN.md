@@ -435,12 +435,12 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 
 ### Task 3.2: Sidebar organisation & search
 **Files:** Create `src/features/shell/{ThreadList,ThreadItem,NotebookGroup,CommandSearch,NotebookDialog}.tsx` · Modify `AppSidebar.tsx`
-- [ ] Sections: Pinned · Notebooks (emoji + name, collapsible, count) · Loose chats grouped *Aaj / Kal / Is hafte / Pehle*. Active thread highlighted; `titleStatus: 'pending'` shows a shimmer. `LayoutGroup` animations on reorder.
-- [ ] Thread `⋯` menu (always visible on touch): Rename (inline), Pin/Unpin, Move to notebook, Delete → toast "Chat uda diya" + *Undo* (5 s) then purge.
-- [ ] Notebook dialog (name ≤ 30, 24-emoji picker, colour 0–2).
-- [ ] ⌘K / Ctrl-K `CommandSearch` over thread titles + notebooks + actions (Naya chat, Settings, Progress); Enter navigates.
-- [ ] Verify keyboard-only flow, phone layout, 200 seeded threads scroll smoothly.
-- [ ] Commit `feat(shell): add notebooks, thread management and command search`.
+- [x] Sections: Pinned · Notebooks (emoji + name, collapsible, count) · Loose chats grouped *Aaj / Kal / Is hafte / Pehle*. Active thread highlighted; `titleStatus: 'pending'` shows a shimmer. `LayoutGroup` animations on reorder.
+- [x] Thread `⋯` menu (always visible on touch): Rename (inline), Pin/Unpin, Move to notebook, Delete → toast "Chat uda diya" + *Undo* (5 s) then purge.
+- [x] Notebook dialog (name ≤ 30, 24-emoji picker, colour 0–2).
+- [x] ⌘K / Ctrl-K `CommandSearch` over thread titles + notebooks + actions (Naya chat, Settings, Progress); Enter navigates.
+- [x] Verify keyboard-only flow, phone layout, 200 seeded threads scroll smoothly.
+- [x] Commit `feat(shell): add notebooks, thread management and command search`.
 
 ---
 
