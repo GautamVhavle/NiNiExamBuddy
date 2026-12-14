@@ -76,19 +76,33 @@ export const copy = {
   },
   thinking: {
     labels: {
-      nini: ['Dimaag chal raha hai…', 'Ullu mode on…', 'Notes palat rahi hoon…'],
+      nini: [
+        'Soch rahi hoon…',
+        'Dimaag chal raha hai…',
+        'Ullu mode on…',
+        'Notes palat rahi hoon…',
+      ],
       'sharma-ji-ka-beta': [
         'Soch raha hoon…',
         'Calculating… obviously correctly',
         'Rank 1 wala dimaag load ho raha hai…',
       ],
-      'kota-bhaiya': ['Board pe likh raha hoon…', 'PYQ yaad kar raha hoon…'],
-      dadi: ['Chashma dhoondh rahi hoon…', 'Kahani yaad aa rahi hai…'],
+      'kota-bhaiya': [
+        'Soch raha hoon…',
+        'Board pe likh raha hoon…',
+        'PYQ yaad kar raha hoon…',
+      ],
+      dadi: [
+        'Soch rahi hoon…',
+        'Chashma dhoondh rahi hoon…',
+        'Kahani yaad aa rahi hai…',
+      ],
       'jugaadu-senior': [
+        'Soch raha hoon…',
         'Shortcut dhoondh raha hoon…',
         'Seniors ka secret khol raha hoon…',
       ],
-      'filmy-bhai': ['Scene set ho raha hai…', 'Lights… camera…'],
+      'filmy-bhai': ['Soch raha hoon…', 'Scene set ho raha hai…', 'Lights… camera…'],
     },
     done: ['Soch liya ({s}s)', '{s} second ka gyaan'],
   },
@@ -139,11 +153,13 @@ export const copy = {
       'dimaag-hila-de': 'Dimaag hila de',
     },
     correct: [
+      'Sahi jawab.',
       'Sahi jawab! Topper vibes.',
       'Ekdum sahi. Sharma ji nervous hain.',
       'Bilkul! Ab ise bhoolna mat.',
     ],
     wrongFirstTry: [
+      'Galat jawab. Ek aur try kar?',
       'Uff, trap mein phas gaya. Ek aur try?',
       'Galat, par confidently galat. Respect. Hint padh.',
       'Close tha. Bahut close. Phir se.',
@@ -158,6 +174,7 @@ export const copy = {
       sharma: 'Sharma Ji Ka Beta Level',
     },
     rankLines: [
+      'Theek hai, thoda aur practice kar.',
       'Koi na, ab galtiyon se dosti karte hain.',
       'Theek hai, par aur ho sakta hai.',
       'Bas thoda aur aur tu legend.',
@@ -231,6 +248,7 @@ export const copy = {
   },
   empty: {
     newChatHeadline: [
+      'Kya padhna hai aaj?',
       'Kya padhna hai aaj, ya bas scroll karna hai?',
       '{name}, aaj kis chapter ki band bajayein?',
       'Syllabus bada hai, par tu bhi kam nahi.',
@@ -244,6 +262,7 @@ export const copy = {
     loading: {
       docExtraction: ['Padh raha hoon… p.{n}/{total}', 'Ye PDF toh lamba hai, ruk…'],
       quizGeneration: [
+        'Sawaal bana raha hoon…',
         'Trap questions bana raha hoon 😈',
         'Options ko confusing bana raha hoon…',
         'Sharma ji se sawaal mangwa raha hoon…',
