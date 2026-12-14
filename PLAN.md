@@ -484,11 +484,11 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 `selectSoulPayload(input: { query: string; budget: number }): Promise<SoulPayload>` (stub: `{ profile: await getSoul(), memories: [], struggles: [] }`; full in 7.4) ·
 `createChatTransport(): DefaultChatTransport<NiniUIMessage>` (`api: '/api/chat'`, `prepareSendMessagesRequest` → `{ body: await buildChatRequest(...) }`; intent via `sendMessage(msg, { body: { intent } })`) ·
 `ChatView({ threadId, initialMessages })` owning `useChat<NiniUIMessage>({ id, messages, transport, onData, onFinish })` with render throttling (`experimental_throttle` ≈ 50 ms — verify the v7 option name).
-- [ ] `ChatRoute`: `/` mints `nanoid()`; first send creates the thread (`titleStatus: 'pending'`, current persona/tier) then `navigate('/c/' + id, { replace: true })`; `ChatView` keyed by id so it doesn't remount. `/c/:id` loads messages (skeleton) or "Ye chat exist hi nahi karta" empty state. `/` redirects to `/welcome` when `settings.onboarding === 'pending'` (route exists from 2.3; flow in 7.3).
-- [ ] One active stream per thread; switching threads aborts the old stream (which then persists as interrupted).
-- [ ] Persist the user message on send; `onFinish({ message, isAbort, isError })` → `saveMessages`, `metadata.interrupted` on abort/error (Review Focus 3), bump `updatedAt`, `userTurns`.
-- [ ] Verify: `/` → send → `/c/<id>` without flicker; reload restores; Stop keeps partial text; a 60 KB paste is middle-truncated in older turns and the request stays < cap.
-- [ ] Commit `feat(chat): wire useChat transport, request builder and persistence`.
+- [x] `ChatRoute`: `/` mints `nanoid()`; first send creates the thread (`titleStatus: 'pending'`, current persona/tier) then `navigate('/c/' + id, { replace: true })`; `ChatView` keyed by id so it doesn't remount. `/c/:id` loads messages (skeleton) or "Ye chat exist hi nahi karta" empty state. `/` redirects to `/welcome` when `settings.onboarding === 'pending'` (route exists from 2.3; flow in 7.3).
+- [x] One active stream per thread; switching threads aborts the old stream (which then persists as interrupted).
+- [x] Persist the user message on send; `onFinish({ message, isAbort, isError })` → `saveMessages`, `metadata.interrupted` on abort/error (Review Focus 3), bump `updatedAt`, `userTurns`.
+- [x] Verify: `/` → send → `/c/<id>` without flicker; reload restores; Stop keeps partial text; a 60 KB paste is middle-truncated in older turns and the request stays < cap.
+- [x] Commit `feat(chat): wire useChat transport, request builder and persistence`.
 
 ### Task 5.2: Message rendering with AI Elements — Chat, Message, Reasoning, Chain of Thought, Code Block
 **Files:** Create `src/features/chat/{MessageList,UserTurn,AssistantTurn,WorkTrace,ReasoningLine,Markdown,NoticeBadge}.tsx`
