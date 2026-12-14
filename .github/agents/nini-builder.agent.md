@@ -1,7 +1,7 @@
 ---
 name: NiNi Builder
 description: Implements exactly one task from NiNiExamBuddy's PLAN.md, verifies it, and commits it. Invoked by the NiNi Orchestrator.
-tools: ['read', 'edit', 'search', 'execute', 'web', 'todo']
+tools: ['read', 'edit', 'search', 'execute', 'web', 'todo', 'context7/*', 'langchain-docs/*', 'langchain-reference/*']
 user-invocable: false
 ---
 
@@ -30,12 +30,12 @@ You implement one task from `PLAN.md` — the task text you were given is your s
 ## Verify (evidence before claims)
 
 1. `npm run typecheck && npm run lint && npm run build` — all green.
-2. Run the task's own verification step exactly (curl, browser at 390×844 and 1440×900 via `vercel dev`, etc.). Stop any dev server you started.
+2. Run the task's own verification step exactly (curl, screens at 390×844 and 1440×900 via `vercel dev`, etc.). For screens use browser tools if available, else `npx -y playwright@latest screenshot --viewport-size=390,844 <url> scratch/<name>.png` and view the image (never add Playwright to `package.json`). Stop any dev server you started.
 3. If you cannot run a check (e.g. it needs a real phone), say so explicitly.
 
 ## Commit
 
-Stage only files belonging to this task (`git status` first; never `.env*`, `scratch/`, `dist/`). Commit with the message given in the task plus the trailer:
+If the orchestrator gave you a worktree path, work and commit only there. Stage only files belonging to this task (`git status` first; never `.env*`, `scratch/`, `dist/`). Commit with the message given in the task plus the trailer:
 
 ```
 Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>

@@ -113,7 +113,7 @@ Rules:
 | Suggestion chips | AI Elements Suggestion |
 | Sources / citations | AI Elements Sources |
 | Onboarding & quiz questions | shadcn `Questionnaire` (restyled as paper cards) |
-| Markdown | Streamdown + `@streamdown/code`, `@streamdown/math`, `@streamdown/mermaid` |
+| Markdown | Streamdown + `@streamdown/math`, `@streamdown/mermaid`; fenced code → shadcn `CodeBlock` (no `@streamdown/code`) |
 | Sidebar | shadcn `Sidebar` |
 | Search | shadcn `Command` (⌘K) |
 | Overlays | `Sheet`, `Drawer`, `Dialog`, `Popover`, `Tooltip` |

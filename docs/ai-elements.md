@@ -67,6 +67,7 @@ CSS (`src/index.css`, in this order): `@import "tailwindcss";` → `@import "sha
   </MessageScroller>
 </MessageScrollerProvider>
 ```
+- Rows whose only part is `data-marker` render `<ThreadMarker>` (§4.9) inside a plain `MessageScrollerItem` instead of `AssistantTurn`; markers are inserted with `setMessages` so `useChat` and Dexie stay the single source of truth.
 - `MotionMessageScrollerItem = motion.create(MessageScrollerItem)`; `initial={reduced ? false : 'initial'}`; animate only newly sent turns (not history on load).
 - Hide the viewport while `data-pending-scroll` is present (no jump on reload). `useMessageScroller().scrollToMessage` powers "jump to sources" and search hits.
 

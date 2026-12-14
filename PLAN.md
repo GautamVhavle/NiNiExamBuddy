@@ -1,6 +1,6 @@
 # NiNiExamBuddy — 10-Phase Implementation Plan
 
-> **For agentic workers:** Execute with the `nini-orchestrator` agent (`.github/agents/nini-orchestrator.agent.md`). It dispatches `nini-builder` per task and `nini-reviewer` per phase. Steps use `- [ ]` checkboxes — tick them as you go; they are the progress tracker.
+> **For agentic workers:** Execute with the **NiNi Orchestrator** agent (`.github/agents/nini-orchestrator.agent.md`). It dispatches **NiNi Builder** per task and **NiNi Reviewer** per phase. Steps use `- [ ]` checkboxes — tick them as you go; they are the progress tracker.
 
 **Goal:** A local-first, Hinglish, sarcastic-but-kind study chatbot for Gen Z students that explains any concept, reads photos and documents, streams its thinking live, remembers who you are across every character, and quizzes you until it sticks — fluid and fun enough to be addictive.
 
@@ -320,9 +320,9 @@ Exact prompt text, layer order, character cards and side-call prompts are in `do
 | 9 | Quiz & progress | 7 | 8 |
 | 10 | Polish, hardening & launch | 8, 9 | — |
 
-File ownership in parallel phases: 2/3 own `src/`, `index.html`; 4 owns `server/`, `api/`, `scripts/`, `vercel.json`. 8 owns `features/{personas,tiers,settings}`; 9 owns `features/{quiz,progress}`, `server/routes/quiz.ts`, `server/ai/prompts/quiz.ts`. Each may add **one mount line** in `AppHeader`, `AppSidebar`, `router.tsx`, `ChatView` or `server/app.ts` — rebase and re-run verification on conflict.
+File ownership in parallel phases: 2/3 own `src/`, `index.html`; 4 owns `server/`, `api/`, `scripts/`, `vercel.json`. 8 owns `features/{personas,tiers,settings}`; 9 owns `features/{quiz,progress}`, `server/routes/quiz.ts`, `server/ai/prompts/quiz.ts`. Each may add **one mount line or one hook call** in `AppHeader`, `AppSidebar`, `router.tsx`, `ChatView`, `SuggestionChips`, `Composer` or `server/app.ts` — rebase and re-run verification on conflict. Parallel tracks run in separate git worktrees (see the orchestrator agent).
 
-**Phase gate (every phase):** `npm run typecheck && npm run lint && npm run build` → kitchen sink + real screens checked at 390×844 and 1440×900 under `vercel dev` → `nini-reviewer` approves → tick boxes → `git push origin main`.
+**Phase gate (every phase):** `npm run typecheck && npm run lint && npm run build` → kitchen sink + real screens checked at 390×844 and 1440×900 under `vercel dev` → NiNi Reviewer approves → tick boxes → `git push origin main`.
 
 ---
 

@@ -19,7 +19,7 @@ NiNiExamBuddy is a **Hinglish, sarcastic-but-kind study buddy for Gen Z students
 
 ## Current phase
 
-- The product plan lives in [`PLAN.md`](../PLAN.md) (10 phases, checkboxes track progress). Execute it with the `nini-orchestrator` agent (`.github/agents/`). Do not invent large features outside it.
+- The product plan lives in [`PLAN.md`](../PLAN.md) (10 phases, checkboxes track progress). Execute it with the **NiNi Orchestrator** agent (`.github/agents/`). Do not invent large features outside it.
 - **Testing is intentionally deferred.** Do NOT write, add, or configure tests or test frameworks unless the user explicitly asks. Tests will be added at the very end of the project.
 
 ## Tech stack
