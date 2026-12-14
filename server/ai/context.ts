@@ -1,0 +1,480 @@
+// server/ai/context.ts — context engine: layered prompt assembly + server-side budget guard.
+// Implements docs/ai-engineering §2 (context architecture) and §3 (budgets & trim order).
+import { AIMessage, HumanMessage, SystemMessage } from '@langchain/core/messages'
+import type { BaseMessage, ContentBlock } from '@langchain/core/messages'
+import { LIMITS } from '../../shared/limits.ts'
+import { TIERS } from '../../shared/tiers.ts'
+import { estimateTokens } from '../../shared/tokens.ts'
+import type {
+  ChatIntent,
+  ChatRequestBody,
+  ContextChunk,
+  NiniUIMessage,
+  TierId,
+} from '../../shared/types.ts'
+import { buildSystemPrompt } from './prompts/system.ts'
+import { sanitiseUntrusted } from './safety.ts'
+
+const IMAGE_TOKENS = 1000 // docs/ai-engineering §3: an image counts as 1 000 tokens
+const FIXED_SYSTEM_TOKENS = 1800 // L0 + L1 are fixed (~1.8k tokens including the style example)
+const CONTEXT_CHUNK_TEXT_MAX = LIMITS.chunkChars * 4 // matches the merged-chunk cap in shared/schemas.ts
+const DOC_NAME_MAX = 255
+const REF_MAX = 16
+const LOCATOR_MAX = LIMITS.memory.text
+const FILENAME_MAX = 120
+const TRIM_PLACEHOLDER = '[Photo budget ke liye hata di]'
+
+type UserBlock =
+  | { type: 'text'; text: string }
+  | { type: 'image_url'; image_url: { url: string } }
+
+type HistoryItem = {
+  role: 'user' | 'assistant'
+  text: string
+  images: string[]
+  isLastUser: boolean
+}
+
+type BudgetPlan = {
+  systemText: string
+  items: HistoryItem[]
+  intent: ChatIntent
+  chunks: ContextChunk[]
+}
+
+export type FitToBudgetResult = {
+  messages: BaseMessage[]
+  trimmed: boolean
+  /** Refs of the study chunks that survived trimming (used for source-document parts). */
+  includedContextRefs: string[]
+}
+
+// assembleMessages keeps a structured plan keyed by the returned array so fitToBudget can
+// enforce the documented trim order (images → history → chunks → memories → concepts) without
+// re-parsing prompt text out of opaque BaseMessages.
+const budgetPlans = new WeakMap<BaseMessage[], BudgetPlan>()
+
+export function isImageMediaType(mediaType: string): boolean {
+  const normalized = mediaType.trim().toLowerCase()
+  return normalized.startsWith('image/') || normalized === 'image'
+}
+
+function isImageFilePart(part: NiniUIMessage['parts'][number]): boolean {
+  if (part.type !== 'file') return false
+  const mediaType = (part as { mediaType?: unknown }).mediaType
+  return typeof mediaType === 'string' && isImageMediaType(mediaType)
+}
+
+/** `hasImages` for model routing: any image/* file part in the last 2 user messages. */
+export function hasImageInLastTwoUserMessages(messages: NiniUIMessage[]): boolean {
+  let usersSeen = 0
+  for (let index = messages.length - 1; index >= 0 && usersSeen < 2; index -= 1) {
+    const message = messages[index]
+    if (message.role !== 'user') continue
+    usersSeen += 1
+    if (message.parts.some((part) => isImageFilePart(part))) return true
+  }
+  return false
+}
+
+function textPartsOf(message: NiniUIMessage): string[] {
+  const texts: string[] = []
+  for (const part of message.parts) {
+    if (part.type !== 'text') continue
+    const text = (part as { text?: unknown }).text
+    if (typeof text === 'string' && text.length > 0) texts.push(text)
+  }
+  return texts
+}
+
+/** Latest learner text (plain, without L5) for side-calls. */
+export function lastUserText(messages: NiniUIMessage[]): string {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (message.role === 'user') return textPartsOf(message).join('\n')
+  }
+  return ''
+}
+
+function renderStudyMaterial(chunks: ContextChunk[]): string {
+  if (chunks.length === 0) return ''
+  const lines = ['<study_material>']
+  for (const chunk of chunks) {
+    const ref = sanitiseUntrusted(chunk.ref, REF_MAX) || 'S'
+    const docName = sanitiseUntrusted(chunk.docName, DOC_NAME_MAX)
+    const locator = chunk.locator ? sanitiseUntrusted(chunk.locator, LOCATOR_MAX) : ''
+    lines.push(locator ? `[${ref}] ${docName} ${locator}` : `[${ref}] ${docName}`)
+    lines.push(sanitiseUntrusted(chunk.text, CONTEXT_CHUNK_TEXT_MAX))
+  }
+  lines.push('</study_material>')
+  return lines.join('\n')
+}
+
+/** docs/ai-engineering §2 — L5 block prepended to the last user message, never persisted. */
+function renderTurnContext(intent: ChatIntent, chunks: ContextChunk[]): string {
+  const lines: string[] = []
+  if (intent !== 'chat') lines.push(`<intent>${intent}</intent>`)
+  const material = renderStudyMaterial(chunks)
+  if (material) lines.push(material)
+  if (lines.length === 0) return ''
+  return ['<turn_context>', ...lines, '</turn_context>'].join('\n')
+}
+
+function extractUserContent(
+  message: NiniUIMessage,
+  keepImages: boolean,
+): { text: string; images: string[] } {
+  const texts = textPartsOf(message)
+  const images: string[] = []
+
+  for (const part of message.parts) {
+    if (!isImageFilePart(part)) continue
+    const url = (part as { url?: unknown }).url
+    if (typeof url !== 'string' || url.length === 0) continue
+
+    if (keepImages) {
+      if (images.length < LIMITS.imagesPerMessage) images.push(url)
+      continue
+    }
+
+    const filenameRaw = (part as { filename?: unknown }).filename
+    const filename =
+      typeof filenameRaw === 'string' ? sanitiseUntrusted(filenameRaw, FILENAME_MAX) : ''
+    texts.push(filename ? `[Photo pehle bheji thi: ${filename}]` : '[Photo pehle bheji thi]')
+  }
+
+  return { text: texts.join('\n'), images }
+}
+
+function buildUserMessage(text: string, images: string[]): HumanMessage {
+  if (images.length === 0) return new HumanMessage({ content: text })
+  const blocks: ContentBlock[] = []
+  if (text.length > 0) blocks.push({ type: 'text', text })
+  for (const url of images) {
+    blocks.push({ type: 'image_url', image_url: { url } })
+  }
+  return new HumanMessage({ content: blocks })
+}
+
+function joinL5(l5: string, text: string): string {
+  if (!l5) return text
+  return text.length > 0 ? `${l5}\n\n${text}` : l5
+}
+
+function buildHistoryItem(message: NiniUIMessage, keepImages: boolean, isLastUser: boolean): HistoryItem | null {
+  if (message.role === 'user') {
+    const { text, images } = extractUserContent(message, keepImages)
+    if (!isLastUser && text.length === 0 && images.length === 0) return null
+    return { role: 'user', text, images, isLastUser }
+  }
+
+  if (message.role === 'assistant') {
+    const text = textPartsOf(message).join('')
+    if (text.length === 0) return null
+    return { role: 'assistant', text, images: [], isLastUser: false }
+  }
+
+  // `system` messages are not part of the history protocol; the server owns the system prompt.
+  return null
+}
+
+function lastUserIndex(messages: NiniUIMessage[]): number {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    if (messages[index].role === 'user') return index
+  }
+  return -1
+}
+
+function lastTwoUserIndices(messages: NiniUIMessage[]): Set<number> {
+  const indices = new Set<number>()
+  for (let index = messages.length - 1; index >= 0 && indices.size < 2; index -= 1) {
+    if (messages[index].role === 'user') indices.add(index)
+  }
+  return indices
+}
+
+/**
+ * Builds the model input in docs/ai-engineering §2 order:
+ * [SystemMessage(L0+L1+L2+L3), ...compacted + window history, last user message with L5 prepended].
+ */
+export async function assembleMessages(
+  input: ChatRequestBody,
+  teachMode: boolean,
+): Promise<BaseMessage[]> {
+  const systemText = buildSystemPrompt({
+    persona: input.persona,
+    soul: input.soul,
+    threadMemory: input.threadMemory,
+    teachMode,
+  })
+
+  const combined: NiniUIMessage[] = [...(input.compact ?? []), ...input.messages]
+  const newestUserIndex = lastUserIndex(combined)
+  const recentUserIndices = lastTwoUserIndices(combined)
+
+  const items: HistoryItem[] = []
+  for (let index = 0; index < combined.length; index += 1) {
+    const isLastUser = index === newestUserIndex
+    const item = buildHistoryItem(combined[index], recentUserIndices.has(index), isLastUser)
+    if (item) items.push(item)
+  }
+
+  const l5 = renderTurnContext(input.intent, input.context)
+  const messages: BaseMessage[] = [new SystemMessage(systemText)]
+  for (const item of items) {
+    if (item.role === 'assistant') {
+      messages.push(new AIMessage(item.text))
+      continue
+    }
+    messages.push(
+      buildUserMessage(item.isLastUser ? joinL5(l5, item.text) : item.text, item.images),
+    )
+  }
+
+  budgetPlans.set(messages, {
+    systemText,
+    items: items.map((item) => ({ ...item, images: [...item.images] })),
+    intent: input.intent,
+    chunks: [...input.context],
+  })
+
+  return messages
+}
+
+// ---------------------------------------------------------------------------------------------
+// System prompt trimming (L2 memories → L3 thread-memory concepts). L0/L1 are never touched.
+// ---------------------------------------------------------------------------------------------
+
+function splitTaggedBlock(
+  text: string,
+  openTag: string,
+  closeTag: string,
+): { before: string; inner: string; after: string } | null {
+  const start = text.indexOf(openTag)
+  if (start === -1) return null
+  const end = text.indexOf(closeTag, start + openTag.length)
+  if (end === -1) return null
+  return {
+    before: text.slice(0, start + openTag.length),
+    inner: text.slice(start + openTag.length, end),
+    after: text.slice(end),
+  }
+}
+
+/** Removes the last memory line from `<learner_soul>` (unpinned/least-recently-used first). */
+function trimLastMemoryLine(systemText: string): string | null {
+  const block = splitTaggedBlock(systemText, '<learner_soul>', '</learner_soul>')
+  if (!block) return null
+
+  const lines = block.inner.split('\n')
+  const headerIndex = lines.findIndex((line) => line === 'Things you remember about them:')
+  if (headerIndex === -1) return null
+
+  let lastMemoryIndex = -1
+  for (let index = headerIndex + 1; index < lines.length; index += 1) {
+    if (lines[index].startsWith('- (')) lastMemoryIndex = index
+    else break
+  }
+  if (lastMemoryIndex === -1) return null
+
+  lines.splice(lastMemoryIndex, 1)
+  const stillHasMemories = lines.slice(headerIndex + 1).some((line) => line.startsWith('- ('))
+  if (!stillHasMemories) lines.splice(headerIndex, 1)
+
+  return `${block.before}${lines.join('\n')}${block.after}`
+}
+
+/** Removes the thread-memory `Concepts covered:` line; drops the block if it becomes empty. */
+function trimThreadMemoryConcepts(systemText: string): string | null {
+  const openTag = '<thread_memory>'
+  const closeTag = '</thread_memory>'
+  const block = splitTaggedBlock(systemText, openTag, closeTag)
+  if (!block) return null
+
+  const lines = block.inner.split('\n')
+  const conceptsIndex = lines.findIndex((line) => line.startsWith('Concepts covered:'))
+  if (conceptsIndex === -1) return null
+
+  lines.splice(conceptsIndex, 1)
+  const remaining = lines.filter((line) => line.trim().length > 0)
+  if (remaining.length === 0) {
+    const before = block.before.slice(0, -openTag.length).replace(/\n+$/, '')
+    const after = block.after.slice(closeTag.length)
+    return `${before}${after}`
+  }
+  return `${block.before}${lines.join('\n')}${block.after}`
+}
+
+// ---------------------------------------------------------------------------------------------
+// Budget enforcement (docs/ai-engineering §3)
+// ---------------------------------------------------------------------------------------------
+
+function computeUsage(
+  systemText: string,
+  items: HistoryItem[],
+  intent: ChatIntent,
+  chunks: ContextChunk[],
+): { system: number; history: number; context: number; total: number } {
+  const system = estimateTokens(systemText)
+  const context = estimateTokens(renderStudyMaterial(chunks))
+  const turnContextTokens = estimateTokens(renderTurnContext(intent, chunks))
+  const l5Extra = Math.max(0, turnContextTokens - context)
+
+  let history = 0
+  for (const item of items) {
+    history += estimateTokens(item.text) + item.images.length * IMAGE_TOKENS
+    if (item.isLastUser) history += l5Extra
+  }
+
+  return { system, history, context, total: system + history + context }
+}
+
+function includedRefs(chunks: ContextChunk[]): string[] {
+  const refs: string[] = []
+  const seen = new Set<string>()
+  for (const chunk of chunks) {
+    if (seen.has(chunk.ref)) continue
+    seen.add(chunk.ref)
+    refs.push(chunk.ref)
+  }
+  return refs
+}
+
+function fitPlan(plan: BudgetPlan, tier: TierId): FitToBudgetResult {
+  const budgets = TIERS[tier].budgets
+  const historyBudget = budgets.historyTokens
+  const contextBudget = budgets.contextTokens
+  const systemBudget = FIXED_SYSTEM_TOKENS + budgets.soulTokens + budgets.threadMemoryTokens
+  const totalBudget = systemBudget + historyBudget + contextBudget
+
+  let systemText = plan.systemText
+  const items: HistoryItem[] = plan.items.map((item) => ({ ...item, images: [...item.images] }))
+  const chunks: ContextChunk[] = [...plan.chunks]
+  let trimmed = false
+
+  let usage = computeUsage(systemText, items, plan.intent, chunks)
+  const refresh = () => {
+    usage = computeUsage(systemText, items, plan.intent, chunks)
+  }
+
+  const historyOver = () => usage.history > historyBudget || usage.total > totalBudget
+  const contextOver = () => usage.context > contextBudget || usage.total > totalBudget
+  const systemOver = () => usage.system > systemBudget || usage.total > totalBudget
+
+  // 1. Older images (never the last user message's images).
+  while (historyOver()) {
+    let removed = false
+    for (const item of items) {
+      if (item.isLastUser || item.images.length === 0) continue
+      item.images.shift()
+      if (item.text.length === 0 && item.images.length === 0) item.text = TRIM_PLACEHOLDER
+      removed = true
+      trimmed = true
+      break
+    }
+    if (!removed) break
+    refresh()
+  }
+
+  // 2. Oldest history messages (never fewer than the last 2, never the last user message).
+  while (historyOver() && items.length > 2 && !items[0].isLastUser) {
+    items.shift()
+    trimmed = true
+    refresh()
+  }
+
+  // 3. Lowest-scoring study chunks (chunks arrive ranked; drop from the tail).
+  while (contextOver() && chunks.length > 0) {
+    chunks.pop()
+    trimmed = true
+    refresh()
+  }
+
+  // 4. Unpinned memories (least recently used first — the client already ranked them).
+  while (systemOver()) {
+    const next = trimLastMemoryLine(systemText)
+    if (next === null) break
+    systemText = next
+    trimmed = true
+    refresh()
+  }
+
+  // 5. Thread-memory concepts list.
+  while (systemOver()) {
+    const next = trimThreadMemoryConcepts(systemText)
+    if (next === null) break
+    systemText = next
+    trimmed = true
+    refresh()
+  }
+
+  const l5 = renderTurnContext(plan.intent, chunks)
+  const messages: BaseMessage[] = [new SystemMessage(systemText)]
+  for (const item of items) {
+    if (item.role === 'assistant') {
+      if (item.text.length > 0) messages.push(new AIMessage(item.text))
+      continue
+    }
+    messages.push(
+      buildUserMessage(item.isLastUser ? joinL5(l5, item.text) : item.text, item.images),
+    )
+  }
+
+  return { messages, trimmed, includedContextRefs: includedRefs(chunks) }
+}
+
+function estimateMessageTokens(message: BaseMessage): number {
+  const content = message.content
+  if (typeof content === 'string') return estimateTokens(content)
+  if (!Array.isArray(content)) return 0
+
+  let tokens = 0
+  for (const block of content as UserBlock[]) {
+    if (block.type === 'text') tokens += estimateTokens(block.text)
+    else if (block.type === 'image_url') tokens += IMAGE_TOKENS
+  }
+  return tokens
+}
+
+/** Fallback for callers passing messages not produced by assembleMessages in this process. */
+function fitGeneric(messages: BaseMessage[], tier: TierId): FitToBudgetResult {
+  const budgets = TIERS[tier].budgets
+  const systemBudget = FIXED_SYSTEM_TOKENS + budgets.soulTokens + budgets.threadMemoryTokens
+  const historyBudget = budgets.historyTokens
+  const totalBudget = systemBudget + historyBudget + budgets.contextTokens
+
+  const output = [...messages]
+  let trimmed = false
+
+  let systemTokens = output.length > 0 && SystemMessage.isInstance(output[0]) ? estimateMessageTokens(output[0]) : 0
+  let history = output.filter((message) => !SystemMessage.isInstance(message))
+  let historyTokens = history.reduce((sum, message) => sum + estimateMessageTokens(message), 0)
+
+  while (
+    history.length > 2 &&
+    (historyTokens > historyBudget || systemTokens + historyTokens > totalBudget)
+  ) {
+    const removed = history.shift()
+    if (!removed) break
+    historyTokens -= estimateMessageTokens(removed)
+    trimmed = true
+  }
+
+  const head = output.length > 0 && SystemMessage.isInstance(output[0]) ? [output[0]] : []
+  const next = [...head, ...history]
+  if (next.length !== output.length) {
+    return { messages: next, trimmed, includedContextRefs: [] }
+  }
+  return { messages: output, trimmed, includedContextRefs: [] }
+}
+
+/**
+ * Enforces docs/ai-engineering §3 budgets. Trim order: older images → oldest history →
+ * low-score study chunks → unpinned memories → thread-memory concepts. Never trims L0, L1,
+ * the last user message text, or the last 2 history messages.
+ */
+export function fitToBudget(messages: BaseMessage[], tier: TierId): FitToBudgetResult {
+  const plan = budgetPlans.get(messages)
+  if (!plan) return fitGeneric(messages, tier)
+  return fitPlan(plan, tier)
+}

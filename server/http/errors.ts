@@ -21,6 +21,11 @@ const MESSAGE_BY_CODE: Record<ApiErrorCode, string> = {
 
 const NOT_FOUND_MESSAGE = 'Ye URL exist nahi karta. Path check karke phir try kar.'
 
+/** User-safe Hinglish message for an error code (also used for streamed errors). */
+export function messageForCode(code: ApiErrorCode): string {
+  return MESSAGE_BY_CODE[code]
+}
+
 export class ApiError extends Error {
   readonly code: ApiErrorCode
   readonly status: number
