@@ -1,0 +1,168 @@
+// shared/types.ts
+import type { UIMessage } from 'ai'
+
+export type TierId = 'chhota' | 'medium' | 'bada' | 'xl' | 'baahubali'
+export type ThemeId = 'rough-copy' | 'raat-2-baje' | 'chalk-duster' | 'bubblegum' | 'mango-lassi' | 'diwali-dhamaka'
+export type ChatIntent = 'chat' | 're-explain' | 'eli5' | 'example' | 'welcome'
+export type Feedback = 'got-it' | 'simpler' | 'lost'
+export type HinglishMix = 'hindi-heavy' | 'balanced' | 'english-heavy'
+export type TeachingStyle = 'analogies' | 'step-by-step' | 'story' | 'exam-hacks'
+
+export type PersonaConfig = {
+  id: string
+  name: string
+  emoji: string
+  avatar?: string
+  tagline: string
+  soul: string
+  sarcasm: 0 | 1 | 2 | 3 | 4 | 5
+  style: TeachingStyle
+  analogyWorlds: string[]
+  catchphrases: string[]
+  greeting: string
+  accent: 0 | 1 | 2
+  builtIn: boolean
+  createdAt?: number
+  updatedAt?: number
+}
+
+export type StudyStage =
+  | 'class-6-8'
+  | 'class-9-10'
+  | 'class-11-12-science'
+  | 'class-11-12-commerce'
+  | 'class-11-12-arts'
+  | 'jee'
+  | 'neet'
+  | 'college'
+  | 'govt-exams'
+  | 'curious'
+
+export type Soul = {
+  name: string
+  addressAs: 'bhai' | 'behen' | 'dost' | 'naam'
+  stage: StudyStage
+  examGoal?: string
+  examDate?: string
+  strongSubjects: string[]
+  scarySubjects: string[]
+  interests: string[]
+  learnStyle: TeachingStyle
+  hinglish: HinglishMix
+  roastLevel: 0 | 1 | 2 | 3 | 4 | 5
+  updatedAt: number
+}
+
+export type MemoryKind = 'preference' | 'struggle' | 'strength' | 'goal' | 'interest' | 'fact'
+
+export type MemoryItem = {
+  id: string
+  text: string
+  kind: MemoryKind
+  source: 'onboarding' | 'chat' | 'quiz' | 'user'
+  pinned: boolean
+  createdAt: number
+  updatedAt: number
+  lastUsedAt?: number
+}
+
+export type SoulPayload = {
+  profile: Soul | null
+  memories: Pick<MemoryItem, 'id' | 'text' | 'kind'>[]
+  struggles: string[]
+}
+
+export type MemoryOps = {
+  add: { text: string; kind: MemoryKind }[]
+  update: { id: string; text: string }[]
+  remove: string[]
+}
+
+export type ThreadMemory = {
+  summary: string
+  concepts: string[]
+  struggles: string[]
+  openLoops: string[]
+  upToMessageId: string
+}
+
+export type ContextChunk = { ref: string; docName: string; locator?: string; text: string } // ref = 'S1'…
+export type AttachmentRef = { docId: string; name: string; kind: 'pdf' | 'docx' | 'text'; pages?: number }
+
+export type NiniMetadata = {
+  createdAt: number
+  tier?: TierId
+  personaId?: string
+  reasoningMs?: number
+  promptVersion?: string
+  interrupted?: boolean
+  feedback?: Feedback
+  intent?: ChatIntent
+  attachments?: AttachmentRef[]
+  memoryIds?: string[] // memories sent with this turn (client-set, for the WorkTrace)
+  usage?: { inputTokens: number; outputTokens: number } // from the provider, for the Dimaag meter
+}
+
+export type NiniDataParts = {
+  suggestions: { items: string[] }
+  concept: { name: string; subject?: string }
+  title: { title: string } // transient
+  threadMemory: ThreadMemory // transient
+  memoryOps: MemoryOps // transient
+  notice: { kind: 'tier-fallback' | 'context-trimmed'; text: string }
+  marker: { kind: 'compaction' | 'character-switch' | 'level-switch' | 'quiz-done' | 'rewind'; text: string } // client-only thread markers
+}
+// Study-material citations travel as standard AI SDK `source-document` parts:
+// { type: 'source-document', sourceId: 'S1', mediaType: 'text/plain', title: 'notes.pdf · p.4', filename: 'notes.pdf' }
+
+export type NiniUIMessage = UIMessage<NiniMetadata, NiniDataParts>
+
+export type ChatRequestBody = {
+  id: string
+  messages: NiniUIMessage[]
+  tier: TierId
+  persona: PersonaConfig
+  soul: SoulPayload
+  intent: ChatIntent
+  threadMemory?: ThreadMemory
+  compact?: NiniUIMessage[]
+  context: ContextChunk[]
+  wantTitle: boolean
+  wantMemoryOps: boolean
+}
+
+export type QuizDifficulty = 'aasan' | 'theek-thaak' | 'dimaag-hila-de'
+
+export type QuizRequestBody = {
+  threadId: string
+  tier: TierId
+  persona: PersonaConfig
+  soul: SoulPayload
+  difficulty: QuizDifficulty
+  count: number
+  topic?: string
+  focusConcepts: string[]
+  transcript: string
+  context: ContextChunk[]
+}
+
+export type QuizOption = { id: 'a' | 'b' | 'c' | 'd'; text: string; whyWrong?: string }
+export type QuizQuestion = {
+  id: string
+  concept: string
+  prompt: string
+  options: QuizOption[]
+  correctId: QuizOption['id']
+  nudge: string
+  explanation: string
+}
+export type Quiz = { id: string; title: string; topic: string; difficulty: QuizDifficulty; questions: QuizQuestion[] }
+
+export type ApiErrorCode =
+  | 'BAD_REQUEST'
+  | 'PAYLOAD_TOO_LARGE'
+  | 'RATE_LIMITED'
+  | 'UPSTREAM_ERROR'
+  | 'UPSTREAM_TIMEOUT'
+  | 'INTERNAL'
+export type ApiErrorBody = { error: { code: ApiErrorCode; message: string } } // message: Hinglish, user-safe
