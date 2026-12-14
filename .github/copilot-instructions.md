@@ -1,0 +1,54 @@
+# NiNiExamBuddy — Copilot Instructions
+
+## Product intent
+
+NiNiExamBuddy is a **really good chatbot platform** (exam-prep focused). Optimize every decision for a polished, fast, accessible chat experience: streaming responses, conversation history, clear empty/loading/error states, and a distinctive UI that does not look templated.
+
+## Current phase
+
+- The project is in initial setup. The user is about to share the product plan — do not invent large features ahead of it.
+- **Testing is intentionally deferred.** Do NOT write, add, or configure tests or test frameworks unless the user explicitly asks. Tests will be added at the very end of the project.
+
+## Tech stack
+
+- **Frontend:** React 19, Vite 8, TypeScript (strict), Tailwind CSS v4 (`@tailwindcss/vite`), shadcn/ui, Motion (Framer Motion successor).
+- **Backend:** Vercel Functions in TypeScript under `api/` (Node.js runtime, Fluid Compute). Use Hono for routing/middleware once the API grows past a single handler.
+- **AI/LLM:** LangChain.js (LangChain 1.x, LangGraph when needed), LangSmith for tracing. Verify current APIs with the `langchain-build-agent` skill and the LangChain MCP servers before writing code.
+- **Deploy:** Vercel project `niniexambuddy` (`https://niniexambuddy.vercel.app`), connected to GitHub repo `GautamVhavle/NiNiExamBuddy`; pushes to `main` auto-deploy.
+- **Database/auth:** Not chosen yet — confirm before adding a database, ORM, or auth library.
+
+## Commands
+
+- `vercel dev` — full stack locally (Vite dev server + `/api` functions). Use for any API work.
+- `npm run dev` — frontend only; `/api` routes will not exist.
+- `npm run typecheck` — `tsc -b` across the app, node, and api tsconfigs.
+- `npm run lint` — oxlint.
+- `npm run build` — typecheck + production build.
+- `npx shadcn@latest add <component>` — add shadcn/ui components (once shadcn is initialized).
+
+## Repository layout
+
+- `src/` — React frontend (components, hooks, lib).
+- `api/` — Vercel Functions. **Every file in root `api/` becomes a separate function**, so keep shared server code (LangChain chains, prompts, schemas, DB clients) outside `api/`, e.g. in `server/`, and import it from `api/` entrypoints.
+- `.github/copilot-instructions.md` — repo-wide guidance (this file).
+- `.github/instructions/*.instructions.md` — file-scoped rules (see `frontend.instructions.md`, `api.instructions.md`).
+- `.github/skills/` — project Agent Skills (also reachable through the `.agents/skills` symlink for other agents). Invoke the relevant skill whenever its description matches; don't reinvent what a skill already covers.
+- `.mcp.json` — MCP servers available to Copilot: `context7`, `langchain-docs`, `langchain-reference`.
+
+## Architecture rules
+
+- Favor **deep modules** with small interfaces and clean seams (see the `codebase-design` skill). Keep files focused; split by responsibility, not by technical layer.
+- Serverless constraints: functions are stateless per invocation — persist chat threads/state in a database, never in memory; stream long LLM responses from the function; stay within Vercel limits (250 MB uncompressed bundle, 300s max duration on Hobby); keep secrets server-side in `process.env` only, never `VITE_*`.
+- Validate inputs at the API boundary; return typed JSON errors; never leak stack traces.
+- TypeScript strict everywhere; avoid `any`; use `import type`; match existing code style (no semicolons, single quotes).
+- Verify changes with `npm run typecheck`, `npm run lint`, and `npm run build` before finishing. Do not add tests.
+
+## Skills and docs map
+
+- **UI / design:** `shadcn`, `ui-ux-pro-max`, plus globally installed `frontend-design`, `tailwind-design-system`, `web-design-guidelines`.
+- **Motion / interaction:** `motion-framer`, `framer-motion-animator`, `animate`, `emil-design-eng`, `review-animations`, `improve-animations`, `choreograph`, `gestures`, `mobile-native`, `pick-ui-library`, `apple-design`.
+- **AI / LangChain:** `langchain-build-agent`, `langchain-architecture`, `langchain-agent-tracing`, `prompt-engineering-patterns`, `rag-implementation`.
+- **Backend:** `hono`, `api-design-principles`, `deploy-to-vercel`.
+- **Frontend quality:** `vercel-react-best-practices`, `vercel-composition-patterns`, `react-state-management`.
+- **Planning / architecture / process:** `brainstorming` before creative or feature work with an unclear spec; `writing-plans` + `executing-plans` for multi-step work; `codebase-design`, `domain-modeling`, `improve-codebase-architecture`, `diagnosing-bugs`, `research`, `code-review`, `implement`, `to-spec`, `to-tickets`, `grill-with-docs`, `verification-before-completion`, `writing-for-agents`.
+- **Documentation:** use the LangChain MCP servers (`langchain-docs`, `langchain-reference`) for LangChain/LangGraph/LangSmith APIs, and Context7 for Vercel, Hono, shadcn/ui, Tailwind, React, and Motion. Don't rely on memory for fast-moving APIs.

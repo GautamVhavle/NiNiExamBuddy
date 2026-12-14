@@ -1,0 +1,16 @@
+---
+name: "Backend conventions"
+description: "Conventions for Vercel Functions (TypeScript) using Hono and LangChain.js"
+applyTo: "api/**/*.ts,server/**/*.ts"
+---
+
+# API / backend conventions
+
+- **Runtime:** Vercel Functions on the Node.js runtime. Every file in root `api/` becomes a separate function — keep shared logic, prompts, schemas, LangChain chains, and DB clients in `server/` and import them from `api/` entrypoints.
+- **Routing:** for multiple routes, prefer one Hono app (Web-standard) exported from a single entry, e.g. `api/index.ts` (`export default app`) with rewrites in `vercel.json`. Native single-file handlers use Web-standard signatures (`export function GET(request: Request)`).
+- **Streaming:** return a Web `ReadableStream` response for LLM output with the right `Content-Type`; handle client aborts.
+- **Serverless rules:** no in-memory state between requests; no background work after the response unless using `waitUntil`; respect Vercel limits (250 MB uncompressed bundle, 300s max duration on Hobby); bundle only the provider packages you need.
+- **Secrets:** read from `process.env` only (e.g. `OPENAI_API_KEY`, `LANGSMITH_API_KEY`); never expose them to the frontend or `VITE_*` variables. Validate all input at the boundary with zod (or equivalent) and return safe, typed JSON errors.
+- **LangChain.js:** before writing LangChain/LangGraph code, consult the `langchain-build-agent` skill and the `langchain-docs` / `langchain-reference` MCP servers to avoid outdated APIs. Enable LangSmith tracing via environment variables when needed.
+- **Persistence:** LangGraph checkpoints, chat history, and vector stores must live in external storage (e.g. Postgres/Neon, Redis) — never in function memory.
+- Verify changes with `npm run typecheck`, `npm run lint`, and `npm run build`. Do not add tests unless the user asks.
