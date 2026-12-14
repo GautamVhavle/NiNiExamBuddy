@@ -1,0 +1,70 @@
+// server/ai/model.ts — ChatDeepSeek factory and per-thread call options
+import { ChatDeepSeek } from '@langchain/deepseek'
+import type { TierId } from '../../shared/types.ts'
+import { getAppVersion, getEnv } from '../env.ts'
+import { resolveModelChoice } from './models.ts'
+import type { ModelPurpose } from './models.ts'
+
+export type CreateChatModelOptions = {
+  tier: TierId
+  purpose: ModelPurpose
+  hasImages: boolean
+}
+
+export type ChatModelResult = {
+  model: ChatDeepSeek
+  fellBack: boolean
+  teachMode: boolean
+}
+
+export function createChatModel(opts: CreateChatModelOptions): ChatModelResult {
+  const env = getEnv()
+  const resolved = resolveModelChoice(opts)
+
+  const model = new ChatDeepSeek({
+    apiKey: env.OPENCODE_API_KEY,
+    model: resolved.model,
+    temperature: resolved.temperature,
+    maxTokens: resolved.maxOutputTokens,
+    streamUsage: true,
+    timeout: resolved.timeoutMs,
+    reasoning: { effort: resolved.effort },
+    // Installed @langchain/openai 1.8.8 drops `reasoning.effort` for non-OpenAI model names
+    // (its isReasoningModel() only matches o*/gpt-5/gpt-6), so also forward it via modelKwargs,
+    // which invocationParams() spreads straight into the request. `max` uses the same path (§9).
+    modelKwargs: { reasoning_effort: resolved.effort },
+    configuration: {
+      baseURL: env.OPENCODE_BASE_URL,
+      defaultHeaders: { 'User-Agent': `niniexambuddy/${env.APP_VERSION}` },
+    },
+  })
+
+  return { model, fellBack: resolved.fellBack, teachMode: resolved.teachMode }
+}
+
+export type SessionCallOptions = {
+  signal: AbortSignal
+  headers: Record<string, string>
+  options: { headers: Record<string, string> }
+}
+
+/**
+ * Call options for ChatDeepSeek.stream()/invoke() so the thread id travels as
+ * `x-opencode-session` on every request (prompt-cache affinity, docs/ai-engineering §1).
+ *
+ * LangChain 1.8.8 quirk: the streaming path reads top-level `headers` (ChatDeepSeekCallOptions),
+ * while invoke() reads nested `options.headers`; `configuration.defaultHeaders['User-Agent']` is
+ * overwritten by LangChain's own UA helper. We therefore send both shapes plus the User-Agent.
+ */
+export function sessionCallOptions(threadId: string, signal: AbortSignal): SessionCallOptions {
+  const headers: Record<string, string> = {
+    'x-opencode-session': threadId,
+    'User-Agent': `niniexambuddy/${getAppVersion()}`,
+  }
+
+  return {
+    signal,
+    headers: { ...headers },
+    options: { headers: { ...headers } },
+  }
+}
