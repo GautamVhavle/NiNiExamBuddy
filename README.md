@@ -2,6 +2,21 @@
 
 A chatbot platform built with React + Vite + TypeScript + Tailwind CSS, Vercel Functions, Hono, and LangChain.js.
 
+## Setup
+
+```bash
+cp .env.example .env.local
+# then open .env.local and fill in OPENCODE_API_KEY
+```
+
+`.env.local` is gitignored — never commit it or paste the key anywhere else. Only `OPENCODE_API_KEY` needs a real value locally; the other variables in `.env.example` already have safe defaults.
+
+For production and preview deployments, add the key as a Vercel environment variable (run this yourself — agents never handle the raw key):
+
+```bash
+vercel env add OPENCODE_API_KEY
+```
+
 ## Development
 
 ```bash
