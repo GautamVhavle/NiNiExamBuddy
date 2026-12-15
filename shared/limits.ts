@@ -1,4 +1,6 @@
 // shared/limits.ts
+import { TIERS } from './tiers.ts'
+
 export const LIMITS = {
   userTextChars: 8000,
   imagesPerMessage: 4,
@@ -27,3 +29,11 @@ export const LIMITS = {
   quizCount: { min: 3, max: 10, default: 5 },
   transcriptChars: 12_000,
 } as const
+
+/**
+ * Max study-material chunks in one request (derived from the largest tier's
+ * context budget). Shared by the zod request schemas and client retrieval so
+ * the client can never build a `context` array the server rejects.
+ */
+export const CONTEXT_MAX_CHUNKS =
+  Math.ceil((TIERS.baahubali.budgets.contextTokens * 3.5) / LIMITS.chunkChars) * 2

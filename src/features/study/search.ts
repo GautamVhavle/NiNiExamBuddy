@@ -1,17 +1,19 @@
 // src/features/study/search.ts — study-material retrieval for chat turns
 // (docs/ai-engineering.md §7):
-//   • scope = chunks of docs linked to this thread, its notebook, or pinned
-//     (docs attached in the last 3 turns)
+//   • scope = chunks of docs linked to this thread, its notebook, or attached in
+//     any message of this thread; pinned docs (last 3 turns) get a ×2 boost
 //   • MiniSearch over `text` + `docName` (`fuzzy: 0.2`, `prefix: true`), built
 //     lazily per thread + notebook and cached in memory (keyed by a docs
-//     signature so saves/deletes/imports refresh the index)
+//     signature so saves/deletes/imports refresh the index); tokenless /
+//     doc-only turns seed from attached or in-scope docs instead
 //   • ×2 boost for pinned docs, drop chunks scoring < 0.25 × top score, max 60%
 //     of the budget from one doc unless only one doc is relevant, merge
 //     adjacent chunks from the same doc, refs S1… in rank order
 //   • always returns ContextChunk[] whose rendered token estimate fits
-//     `tokenBudget`; empty query / no docs in scope / no match → []
+//     `tokenBudget` and at most CONTEXT_MAX_CHUNKS items; no docs in scope /
+//     no match → []
 import MiniSearch from 'minisearch'
-import { LIMITS } from '@shared/limits'
+import { CONTEXT_MAX_CHUNKS, LIMITS } from '@shared/limits'
 import { estimateTokens } from '@shared/tokens'
 import type { ContextChunk } from '@shared/types'
 import { db } from '@/lib/db'
@@ -510,6 +512,7 @@ async function seedFromDocs(
   let rank = 0
   outer: for (let index = 0; index < maxChunks; index += 1) {
     for (const doc of seedDocs) {
+      if (picked.length >= CONTEXT_MAX_CHUNKS) break outer
       const chunk = perDoc.get(doc.id)?.[index]
       if (!chunk) continue
       const remaining = budget - used
@@ -552,6 +555,7 @@ function toContextChunks(merged: readonly MergedChunk[], budget: number): Contex
   let used = 0
 
   for (const item of merged) {
+    if (chunks.length >= CONTEXT_MAX_CHUNKS) break
     const ref = `S${chunks.length + 1}`
     let text = item.text
     let cost = chunkCost(ref, item.docName, item.locator, text)
@@ -632,9 +636,11 @@ export async function searchStudyMaterial(
     let used = 0
 
     for (let rank = 0; rank < relevant.length; rank += 1) {
+      if (picked.length >= CONTEXT_MAX_CHUNKS) break
       const entry = relevant[rank]
       if (!entry) continue
       const { chunk } = entry
+      if (chunk.text.trim().length === 0) continue
       const remainingBudget = budget - used
       if (remainingBudget < MIN_PARTIAL_CHUNK_TOKENS) break
       const docUsed = docTokens.get(chunk.docId) ?? 0

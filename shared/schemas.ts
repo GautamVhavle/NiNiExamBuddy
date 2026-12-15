@@ -1,8 +1,7 @@
 // shared/schemas.ts — zod contracts at the API boundary (all caps derived from shared/limits.ts)
 import { z } from 'zod'
-import { LIMITS } from './limits.ts'
+import { CONTEXT_MAX_CHUNKS, LIMITS } from './limits.ts'
 import { BUILT_IN_PERSONAS } from './personas.ts'
-import { TIERS } from './tiers.ts'
 import type { NiniUIMessage } from './types.ts'
 
 // Caps that LIMITS does not name directly; values come from docs/ai-engineering.md.
@@ -27,8 +26,6 @@ const AVATAR_MAX_CHARS = Math.ceil(LIMITS.persona.avatarBytes / 3) * 4 + 64 // b
 const MAX_MESSAGE_PARTS = LIMITS.windowMaxMessages * 2
 const MAX_MESSAGES = LIMITS.windowMaxMessages * 10 // old clients may send more; server fitToBudget trims
 const CONTEXT_CHUNK_TEXT_MAX = LIMITS.chunkChars * 4 // merged adjacent chunks (§7)
-const CONTEXT_MAX_CHUNKS =
-  Math.ceil((TIERS.baahubali.budgets.contextTokens * 3.5) / LIMITS.chunkChars) * 2
 // One built-in catchphrase (NiNi, §10.3) is 65 chars, so the cap must accept the built-ins verbatim.
 const CATCHPHRASE_MAX = Math.max(
   LIMITS.persona.catchphrase,
