@@ -554,12 +554,12 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 
 ### Task 7.2: Client — titles, suggestions, Dimaag meter, markers & compaction
 **Files:** Create `src/features/chat/{SuggestionChips,ContextMeter,ThreadMarker}.tsx` · Modify `ChatView.tsx`, `build-request.ts`, `AppHeader.tsx`
-- [ ] `onData`: `data-title` → `updateThread({ title, titleStatus: 'done' })` unless `manual` (sidebar cross-fade); `data-threadMemory` → `updateThread({ memory })`; `data-concept` → `upsertConcept(name, subject, 0)`.
-- [ ] `buildChatRequest`: `wantTitle`, `threadMemory`, `compact` per ai-engineering §4 step 5 (Review Focus 6).
-- [ ] `SuggestionChips` = Suggestion pattern verbatim (ai-elements §4.7, `scroll-fade-x`, `Button variant="tab"`) under the latest reply only; tap sends; hidden when `suggestions=false`. Trailing *Quiz le mera* chip slot (wired in 9.2).
-- [ ] `ContextMeter` (Context pattern, ai-elements §4.8) in the chat header: "🧠 {n}%" with the deck's band lines; `ThreadMarker` (Checkpoint pattern, §4.9) inserts the compaction marker when `data-threadMemory` arrives, and powers *Yahan tak wapas chal* (rewind with Undo) in the assistant turn's `⋯` menu.
-- [ ] Verify: a 40-turn chat sends a bounded window + `compact` until `threadMemory` catches up (inspect requests); asking about turn 2's topic at turn 40 is answered correctly via memory.
-- [ ] Commit `feat(chat): auto-title threads, suggestion chips and chat compaction`.
+- [x] `onData`: `data-title` → `updateThread({ title, titleStatus: 'done' })` unless `manual` (sidebar cross-fade); `data-threadMemory` → `updateThread({ memory })`; `data-concept` → `upsertConcept(name, subject, 0)`.
+- [x] `buildChatRequest`: `wantTitle`, `threadMemory`, `compact` per ai-engineering §4 step 5 (Review Focus 6).
+- [x] `SuggestionChips` = Suggestion pattern verbatim (ai-elements §4.7, `scroll-fade-x`, `Button variant="tab"`) under the latest reply only; tap sends; hidden when `suggestions=false`. Trailing *Quiz le mera* chip slot (wired in 9.2).
+- [x] `ContextMeter` (Context pattern, ai-elements §4.8) in the chat header: "🧠 {n}%" with the deck's band lines; `ThreadMarker` (Checkpoint pattern, §4.9) inserts the compaction marker when `data-threadMemory` arrives, and powers *Yahan tak wapas chal* (rewind with Undo) in the assistant turn's `⋯` menu.
+- [x] Verify: a 40-turn chat sends a bounded window + `compact` until `threadMemory` catches up (inspect requests); asking about turn 2's topic at turn 40 is answered correctly via memory.
+- [x] Commit `feat(chat): auto-title threads, suggestion chips and chat compaction`.
 
 ### Task 7.3: Soul onboarding — "Pehle intro"
 **Files:** Create `src/features/soul/{WelcomeRoute,OnboardingFlow}.tsx`, `src/features/soul/onboarding-steps.ts`
