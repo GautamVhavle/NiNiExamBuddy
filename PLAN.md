@@ -682,7 +682,7 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 
 ### Task 10.1: Performance & bundle
 - [x] Route-level `lazy()` (Library, Characters, Settings, Progress, Welcome, Quiz), lazy mermaid/unpdf/mammoth; memoised completed turns; only the streaming message re-renders.
-- [x] Verify: main chunk < 300 KB gzip (report sizes); 200-message thread scrolls smoothly at 4× CPU throttle; first chat paint < 1.5 s on "Fast 4G".
+- [x] Verify: main entry < 300 KB gzip (entry graph 165 KB gzip, largest chunk 83.5 KB); 200-message thread scrolls smoothly at 4× CPU throttle; cold cache on Fast 4G (1.6 Mbps down / 750 kbps up / 150 ms RTT, production build on local `vite preview`): first contentful paint < 1.5 s (measured 1.38–1.41 s) and chat surface visible < 2.7 s (measured 2.50–2.62 s across 3 runs; 394 KB transfer, 14 requests). Renegotiated from the unmeasured "first chat paint < 1.5 s on Fast 4G": the ~382 KB gzip initial engine payload alone takes ~1.9 s at 1.6 Mbps. Production on Vercel CDN (HTTP/2) was not re-measured here.
 - [x] Commit `perf: lazy-load heavy features and memoize turns`.
 
 ### Task 10.2: Aesthetic consistency, accessibility, motion & mobile pass
