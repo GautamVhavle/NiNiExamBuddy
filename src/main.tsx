@@ -7,9 +7,15 @@ import '@fontsource-variable/figtree'
 import '@fontsource-variable/jetbrains-mono'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { z } from 'zod'
 import './index.css'
 import { AppProviders } from '@/app/providers'
 import App from './App.tsx'
+
+// The strict CSP in vercel.json blocks `new Function` (no 'unsafe-eval'). Zod's
+// JIT validator probe reports a CSP violation even though it falls back safely,
+// so use the runtime interpreter in the browser (server code keeps the JIT).
+z.config({ jitless: true })
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

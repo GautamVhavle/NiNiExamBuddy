@@ -2,6 +2,8 @@
 import { ChatDeepSeek } from '@langchain/deepseek'
 import type { TierId } from '../../shared/types.ts'
 import { getAppVersion, getEnv } from '../env.ts'
+import { ensureTracingFromEnv, traceRunConfig } from '../tracing.ts'
+import type { TraceContext } from '../tracing.ts'
 import { resolveModelChoice } from './models.ts'
 import type { ModelPurpose } from './models.ts'
 
@@ -18,6 +20,8 @@ export type ChatModelResult = {
 }
 
 export function createChatModel(opts: CreateChatModelOptions): ChatModelResult {
+  // Optional LangSmith tracing (docs/ai-engineering §11); off unless env opts in.
+  ensureTracingFromEnv()
   const env = getEnv()
   const resolved = resolveModelChoice(opts)
 
@@ -46,6 +50,9 @@ export type SessionCallOptions = {
   signal: AbortSignal
   headers: Record<string, string>
   options: { headers: Record<string, string> }
+  runName?: string
+  tags?: string[]
+  metadata?: Record<string, string>
 }
 
 /**
@@ -55,16 +62,27 @@ export type SessionCallOptions = {
  * LangChain 1.8.8 quirk: the streaming path reads top-level `headers` (ChatDeepSeekCallOptions),
  * while invoke() reads nested `options.headers`; `configuration.defaultHeaders['User-Agent']` is
  * overwritten by LangChain's own UA helper. We therefore send both shapes plus the User-Agent.
+ * When LangSmith tracing is enabled, `trace` adds run tags/metadata (docs/ai-engineering §11).
  */
-export function sessionCallOptions(threadId: string, signal: AbortSignal): SessionCallOptions {
+export function sessionCallOptions(
+  threadId: string,
+  signal: AbortSignal,
+  trace?: TraceContext,
+): SessionCallOptions {
   const headers: Record<string, string> = {
     'x-opencode-session': threadId,
     'User-Agent': `niniexambuddy/${getAppVersion()}`,
   }
 
-  return {
+  const options: SessionCallOptions = {
     signal,
     headers: { ...headers },
     options: { headers: { ...headers } },
   }
+
+  if (trace && ensureTracingFromEnv().enabled) {
+    Object.assign(options, traceRunConfig(trace))
+  }
+
+  return options
 }

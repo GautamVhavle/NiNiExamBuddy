@@ -323,7 +323,14 @@ async function invokeStructuredQuizDraft(
     method,
     name: QUIZ_SCHEMA_NAME,
   })
-  return structured.invoke(messages, sessionCallOptions(input.threadId, signal))
+  return structured.invoke(
+    messages,
+    sessionCallOptions(input.threadId, signal, {
+      purpose: 'quiz',
+      tier: input.tier,
+      personaId: input.persona.id,
+    }),
+  )
 }
 
 /**

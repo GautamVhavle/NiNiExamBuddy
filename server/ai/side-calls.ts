@@ -114,6 +114,7 @@ type StructuredInvoke = (
 async function callStructured(
   purpose: ModelPurpose,
   threadId: string,
+  personaId: string,
   signal: AbortSignal,
   invoke: StructuredInvoke,
 ): Promise<unknown> {
@@ -136,7 +137,15 @@ async function callStructured(
     for (const method of STRUCTURED_METHODS) {
       if (timeout.signal.aborted) return undefined
       try {
-        const result = await invoke(model, method, sessionCallOptions(threadId, timeout.signal))
+        const result = await invoke(
+          model,
+          method,
+          sessionCallOptions(threadId, timeout.signal, {
+            purpose,
+            tier: SIDE_CALL_TIER,
+            personaId,
+          }),
+        )
         if (result !== undefined && result !== null) return result
         console.error(`[side-calls] ${purpose} ${method} returned no result`)
       } catch {
@@ -188,6 +197,7 @@ async function runTitleTask(args: SideCallArgs): Promise<string | undefined> {
   const raw = await callStructured(
     'title',
     args.threadId,
+    args.persona.id,
     args.signal,
     async (model, method, callOptions) => {
       const prompt = buildTitlePrompt({
@@ -214,6 +224,7 @@ async function runDigestTask(args: SideCallArgs): Promise<DigestResult | undefin
   const raw = await callStructured(
     'digest',
     args.threadId,
+    args.persona.id,
     args.signal,
     async (model, method, callOptions) => {
       const prompt = buildDigestPrompt({
@@ -272,6 +283,7 @@ async function runCompactionTask(args: SideCallArgs): Promise<ThreadMemory | und
   const raw = await callStructured(
     'compaction',
     args.threadId,
+    args.persona.id,
     args.signal,
     async (model, method, callOptions) => {
       const prompt = buildCompactionPrompt({
@@ -334,6 +346,7 @@ async function runMemoryOpsTask(args: SideCallArgs): Promise<MemoryOps | undefin
   const raw = await callStructured(
     'memory',
     args.threadId,
+    args.persona.id,
     args.signal,
     async (model, method, callOptions) => {
       const prompt = buildMemoryOpsPrompt({

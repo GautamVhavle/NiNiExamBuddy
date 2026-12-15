@@ -314,7 +314,11 @@ export function streamChat(input: ChatRequestBody, signal: AbortSignal): Respons
       try {
         const rawStream = await model.stream(
           fitted.messages,
-          sessionCallOptions(input.id, signal),
+          sessionCallOptions(input.id, signal, {
+            purpose: 'chat',
+            tier: input.tier,
+            personaId: input.persona.id,
+          }),
         )
 
         for await (const chunk of rawStream) {
