@@ -649,10 +649,10 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 ### Task 9.1: `/api/quiz`
 **Files:** Create `server/routes/quiz.ts`, `server/ai/prompts/quiz.ts` · Modify `server/app.ts`
 **Produces:** `POST /api/quiz` → `Quiz` | `ApiErrorBody`; `generateQuiz(input: QuizRequestBody, signal): Promise<Quiz>`.
-- [ ] `QuizDraftSchema`: `{ title, topic, questions: [{ concept, prompt, options: [{ text, correct: boolean, whyWrong?: string }] (length 4), nudge, explanation }] }`; prompt per ai-engineering §10.5.
-- [ ] Validate exactly one `correct` per question; on failure regenerate once, then `UPSTREAM_ERROR` (Review Focus 5). Shuffle options, ids `a–d`, `nanoid` ids.
-- [ ] Verify via curl (photosynthesis transcript, `focusConcepts: ['light reaction']`): 5 valid questions, correct answers spread across a–d, at least 2 questions on the focus concept.
-- [ ] Commit `feat(quiz): generate misconception-driven quizzes`.
+- [x] `QuizDraftSchema`: `{ title, topic, questions: [{ concept, prompt, options: [{ text, correct: boolean, whyWrong?: string }] (length 4), nudge, explanation }] }`; prompt per ai-engineering §10.5.
+- [x] Validate exactly one `correct` per question; on failure regenerate once, then `UPSTREAM_ERROR` (Review Focus 5). Shuffle options, ids `a–d`, `nanoid` ids.
+- [x] Verify via curl (photosynthesis transcript, `focusConcepts: ['light reaction']`): 5 valid questions, correct answers spread across a–d, at least 2 questions on the focus concept.
+- [x] Commit `feat(quiz): generate misconception-driven quizzes`.
 
 ### Task 9.2: Quiz UI
 **Files:** Create `src/features/quiz/{QuizLauncher,QuizSheet,QuizQuestionCard,QuizReportCard}.tsx`, `src/features/quiz/useQuizRun.ts` · Modify `AppHeader.tsx`, `SuggestionChips.tsx`, `src/lib/api.ts`
