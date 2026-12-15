@@ -220,6 +220,7 @@ export const copy = {
       tooBig: 'Photo compress karke bhi bahut moti reh gayi. Thodi chhoti photo ya screenshot bhej.',
       unreadable: 'Ye file khul nahi payi. Doosri copy ya screenshot bhej de.',
       scanRender: 'Pages ki photo nahi ban payi. Screenshot bhej de.',
+      saveFailed: 'File save nahi hui. Storage bhar gaya ho sakta hai, thodi jagah banao aur phir try kar.',
       onlyPhotos: 'Abhi sirf photos attach hoti hain. Document support jald aayega.',
     },
   },
@@ -770,6 +771,7 @@ export const copy = {
     undoAria: 'Bhool ja: {text}',
     chipAria: 'Yaad rakhi hui baatein',
     undone: 'Bhool gaya. Main bhi bhool jaata hoon, exam ke din tere jaise.',
+    undoFailed: 'Yaad delete nahi hui. Phir se try kar.',
     paused: 'Yaadein band hain. Main goldfish mode mein hoon. 🐟',
     empty: 'Abhi kuch yaad nahi. Thoda baat kar, dost ban jayenge.',
   },
@@ -1722,6 +1724,7 @@ export const copy = {
     copied: 'Copy ho gaya',
     chatDeleted: 'Chat uda diya',
     undo: 'Wapas la',
+    undoFailed: 'Chat wapas nahi aa payi. Phir se try kar.',
   },
   time: {
     greetings: {

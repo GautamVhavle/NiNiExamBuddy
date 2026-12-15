@@ -120,13 +120,13 @@ export const ThreadItem = memo(function ThreadItem({
 
   const moveTo = (notebookId: string | null) => {
     if ((thread.notebookId ?? null) === notebookId) return
-    void updateThread(thread.id, { notebookId })
+    void updateThread(thread.id, { notebookId, updatedAt: thread.updatedAt })
   }
 
   const handleDelete = () => {
     void deleteThreadWithUndo(thread).then((deleted) => {
       // The deleted chat's own route must not stay open while it's soft-deleted.
-      if (deleted && active) navigate('/')
+      if (deleted && window.location.pathname === `/c/${thread.id}`) navigate('/')
     })
   }
 
@@ -216,7 +216,7 @@ export const ThreadItem = memo(function ThreadItem({
                   variant="ghost"
                   size="icon-lg"
                   className={cn(
-                    'absolute top-1/2 right-0 size-11 -translate-y-1/2 text-sidebar-foreground/80 transition-opacity',
+                    'absolute top-1/2 right-0 size-11 -translate-y-1/2 text-sidebar-foreground/85 transition-opacity',
                     'opacity-100',
                     'md:pointer-fine:opacity-0 md:pointer-fine:group-hover/thread-item:opacity-100 md:pointer-fine:group-focus-within/thread-item:opacity-100 md:pointer-fine:aria-expanded:opacity-100',
                   )}
@@ -233,7 +233,12 @@ export const ThreadItem = memo(function ThreadItem({
               </DropdownMenuItem>
               <DropdownMenuItem
                 className="min-h-11"
-                onClick={() => void updateThread(thread.id, { pinned: !thread.pinned })}
+                onClick={() =>
+                  void updateThread(thread.id, {
+                    pinned: !thread.pinned,
+                    updatedAt: thread.updatedAt,
+                  })
+                }
               >
                 {thread.pinned ? (
                   <PinOffIcon aria-hidden="true" />

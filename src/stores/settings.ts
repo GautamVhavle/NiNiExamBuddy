@@ -1,6 +1,6 @@
 import type { ThemeId, TierId } from '@shared/types'
 import { DEFAULT_PERSONA_ID } from '@shared/personas'
-import { DEFAULT_TIER } from '@shared/tiers'
+import { DEFAULT_TIER, TIERS } from '@shared/tiers'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
@@ -79,9 +79,57 @@ const toData = (state: Settings): SettingsData => ({
   onboarding: state.onboarding,
 })
 
-const mergeWithDefaults = (persisted: unknown): SettingsData => {
+const THEME_VALUES: readonly (ThemeId | 'system')[] = [
+  'system',
+  'rough-copy',
+  'raat-2-baje',
+  'chalk-duster',
+  'bubblegum',
+  'mango-lassi',
+  'diwali-dhamaka',
+]
+const FONT_SCALES: readonly FontScale[] = ['sm', 'md', 'lg']
+const DENSITIES: readonly Density[] = ['cozy', 'compact']
+const CHAT_WIDTHS: readonly ChatWidth[] = ['focused', 'wide']
+const MOTIONS: readonly MotionPref[] = ['system', 'full', 'reduced']
+const COPY_TONES: readonly CopyTone[] = ['masti', 'seedha']
+const DAILY_GOALS: readonly DailyGoal[] = [20, 50, 100]
+const ONBOARDING_STATES: readonly OnboardingState[] = ['pending', 'done', 'skipped']
+
+const oneOf = <T>(value: unknown, allowed: readonly T[], fallback: T): T =>
+  allowed.includes(value as T) ? (value as T) : fallback
+
+const boolOr = (value: unknown, fallback: boolean): boolean =>
+  typeof value === 'boolean' ? value : fallback
+
+/** Coerce untrusted persisted settings (old/edited localStorage) back into safe values. */
+const sanitizeSettings = (persisted: unknown): SettingsData => {
   if (!persisted || typeof persisted !== 'object') return { ...DEFAULT_SETTINGS }
-  return { ...DEFAULT_SETTINGS, ...(persisted as Partial<SettingsData>) }
+  const raw = persisted as Record<string, unknown>
+  const persona = typeof raw.defaultPersonaId === 'string' ? raw.defaultPersonaId.trim() : ''
+  const tier = typeof raw.defaultTier === 'string' && Object.hasOwn(TIERS, raw.defaultTier)
+    ? (raw.defaultTier as TierId)
+    : DEFAULT_TIER
+  return {
+    theme: oneOf(raw.theme, THEME_VALUES, DEFAULT_SETTINGS.theme),
+    fontScale: oneOf(raw.fontScale, FONT_SCALES, DEFAULT_SETTINGS.fontScale),
+    density: oneOf(raw.density, DENSITIES, DEFAULT_SETTINGS.density),
+    chatWidth: oneOf(raw.chatWidth, CHAT_WIDTHS, DEFAULT_SETTINGS.chatWidth),
+    motion: oneOf(raw.motion, MOTIONS, DEFAULT_SETTINGS.motion),
+    haptics: boolOr(raw.haptics, DEFAULT_SETTINGS.haptics),
+    highlighter: boolOr(raw.highlighter, DEFAULT_SETTINGS.highlighter),
+    showReasoning: boolOr(raw.showReasoning, DEFAULT_SETTINGS.showReasoning),
+    enterToSend: boolOr(raw.enterToSend, DEFAULT_SETTINGS.enterToSend),
+    suggestions: boolOr(raw.suggestions, DEFAULT_SETTINGS.suggestions),
+    idleNudges: boolOr(raw.idleNudges, DEFAULT_SETTINGS.idleNudges),
+    memoryEnabled: boolOr(raw.memoryEnabled, DEFAULT_SETTINGS.memoryEnabled),
+    gamification: boolOr(raw.gamification, DEFAULT_SETTINGS.gamification),
+    dailyGoal: oneOf(raw.dailyGoal, DAILY_GOALS, DEFAULT_SETTINGS.dailyGoal),
+    copyTone: oneOf(raw.copyTone, COPY_TONES, DEFAULT_SETTINGS.copyTone),
+    defaultPersonaId: persona.length > 0 ? persona : DEFAULT_SETTINGS.defaultPersonaId,
+    defaultTier: tier,
+    onboarding: oneOf(raw.onboarding, ONBOARDING_STATES, DEFAULT_SETTINGS.onboarding),
+  }
 }
 
 export const useSettings = create<Settings>()(
@@ -95,7 +143,8 @@ export const useSettings = create<Settings>()(
       name: 'nini:settings',
       version: 1,
       partialize: toData,
-      migrate: (persisted) => mergeWithDefaults(persisted),
+      migrate: (persisted) => sanitizeSettings(persisted),
+      merge: (persisted, current) => ({ ...current, ...sanitizeSettings(persisted) }),
     },
   ),
 )

@@ -430,7 +430,24 @@ export function Composer({
           }
           if (extracted.pages !== undefined) doc.pages = extracted.pages
           const chunks = chunkDocument(doc, extracted.pageTexts)
-          await saveDoc(doc, chunks)
+          const saved = await saveDoc(doc, chunks)
+          if (!saved) {
+            if (!mountedRef.current || controller.signal.aborted) return
+            commitAttachments((current) =>
+              current.map((attachment) =>
+                attachment.id === draft.id && attachment.kind === 'document'
+                  ? {
+                      ...attachment,
+                      status: 'error',
+                      progress: undefined,
+                      file: undefined,
+                      error: copy.attachments.errors.saveFailed,
+                    }
+                  : attachment,
+              ),
+            )
+            return
+          }
           // Removed or unmounted while saveDoc was in flight: clean the row up.
           if (
             !mountedRef.current ||

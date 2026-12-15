@@ -43,6 +43,15 @@ export async function deleteThreadWithUndo(thread: Thread): Promise<boolean> {
       onClick: () => {
         clearPurgeTimer(thread.id)
         void restoreThread(thread.id)
+          .then((restored) => {
+            if (restored) return
+            schedulePurge(thread.id, PURGE_GRACE_MS)
+            toast.error(copy.toasts.undoFailed)
+          })
+          .catch(() => {
+            schedulePurge(thread.id, PURGE_GRACE_MS)
+            toast.error(copy.toasts.undoFailed)
+          })
       },
     },
   })

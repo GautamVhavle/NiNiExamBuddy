@@ -139,13 +139,24 @@ export function MemoryChip({
   const handleForget = async (item: MemoryItem): Promise<void> => {
     if (pendingIds.has(item.id)) return
     setPendingIds((previous) => new Set(previous).add(item.id))
-    if (!preview) await forgetMemory(item.id)
-    setForgotten((previous) => new Set(previous).add(item.id))
+    let forgotten = true
+    if (!preview) {
+      try {
+        forgotten = await forgetMemory(item.id)
+      } catch {
+        forgotten = false
+      }
+    }
     setPendingIds((previous) => {
       const next = new Set(previous)
       next.delete(item.id)
       return next
     })
+    if (!forgotten) {
+      toast.error(copy.memory.undoFailed)
+      return
+    }
+    setForgotten((previous) => new Set(previous).add(item.id))
     onForgotten?.(item.id)
     toast(preview ? copy.kitchen.memoryForgotToast : copy.memory.undone)
   }

@@ -75,7 +75,8 @@ type ResponsiveOverlayProps = {
   onOpenChange: (open: boolean) => void
   title: string
   description: string
-  children: ReactNode
+  children?: ReactNode
+  footer?: ReactNode
 }
 
 /** Phones get a bottom Drawer; tablet/desktop get a centred Dialog (design-system §5.9). */
@@ -85,6 +86,7 @@ function ResponsiveOverlay({
   title,
   description,
   children,
+  footer,
 }: ResponsiveOverlayProps) {
   const isMobile = useIsMobile()
 
@@ -92,7 +94,7 @@ function ResponsiveOverlay({
     return (
       <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
         <DrawerContent>
-          <div className="flex min-w-0 items-start justify-between gap-2 px-4 pt-2">
+          <div className="flex min-w-0 shrink-0 items-start justify-between gap-2 px-4 pt-2">
             <DrawerHeader className="min-w-0 flex-1 p-0 pb-2 text-left">
               <DrawerTitle>{title}</DrawerTitle>
               <DrawerDescription>{description}</DrawerDescription>
@@ -111,9 +113,19 @@ function ResponsiveOverlay({
               <XIcon aria-hidden="true" />
             </DrawerClose>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
-            {children}
-          </div>
+          {children ? (
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+              {children}
+            </div>
+          ) : null}
+          {footer ? (
+            <div
+              className="shrink-0 border-t border-border/70 bg-popover px-4 pt-3"
+              style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+            >
+              {footer}
+            </div>
+          ) : null}
         </DrawerContent>
       </Drawer>
     )
@@ -121,8 +133,11 @@ function ResponsiveOverlay({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md" showCloseButton={false}>
-        <div className="flex min-w-0 items-start justify-between gap-2">
+      <DialogContent
+        className="flex max-h-[min(90dvh,44rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-md"
+        showCloseButton={false}
+      >
+        <div className="flex min-w-0 shrink-0 items-start justify-between gap-2 px-4 pt-4">
           <DialogHeader className="min-w-0 flex-1 gap-1">
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
@@ -141,7 +156,14 @@ function ResponsiveOverlay({
             <XIcon aria-hidden="true" />
           </DialogClose>
         </div>
-        {children}
+        {children ? (
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+            {children}
+          </div>
+        ) : null}
+        {footer ? (
+          <div className="shrink-0 border-t border-border/70 bg-muted/30 px-4 py-3">{footer}</div>
+        ) : null}
       </DialogContent>
     </Dialog>
   )
@@ -165,6 +187,7 @@ export function NotebookDialog({ open, notebook, onOpenChange }: NotebookDialogP
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const nameId = useId()
+  const formId = useId()
   const errorId = useId()
 
   useEffect(() => {
@@ -198,7 +221,7 @@ export function NotebookDialog({ open, notebook, onOpenChange }: NotebookDialogP
         >
           <ChevronRightIcon
             aria-hidden="true"
-            className="size-4 shrink-0 text-sidebar-foreground/60"
+            className="size-4 shrink-0 text-sidebar-foreground/70"
           />
           <NotebookIcon
             icon={previewIcon}
@@ -267,9 +290,25 @@ export function NotebookDialog({ open, notebook, onOpenChange }: NotebookDialogP
       onOpenChange={onOpenChange}
       title={isEdit ? copy.notebooks.editTitle : copy.notebooks.createTitle}
       description={isEdit ? copy.notebooks.editDescription : copy.notebooks.createDescription}
+      footer={
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={() => onOpenChange(false)}
+          >
+            {copy.notebooks.cancel}
+          </Button>
+          <Button type="submit" form={formId} className="min-h-11" disabled={saving}>
+            {isEdit ? copy.notebooks.save : copy.notebooks.createSubmit}
+          </Button>
+        </div>
+      }
     >
       <form
-        className="flex min-w-0 flex-col gap-4 pt-2 sm:max-h-[80dvh] sm:overflow-y-auto sm:pr-1"
+        id={formId}
+        className="flex min-w-0 flex-col gap-4 pt-2"
         onSubmit={(event) => void handleSubmit(event)}
       >
         <div className="flex min-w-0 items-end gap-2">
@@ -453,19 +492,6 @@ export function NotebookDialog({ open, notebook, onOpenChange }: NotebookDialogP
           </div>
         </div>
 
-        <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11"
-            onClick={() => onOpenChange(false)}
-          >
-            {copy.notebooks.cancel}
-          </Button>
-          <Button type="submit" className="min-h-11" disabled={saving}>
-            {isEdit ? copy.notebooks.save : copy.notebooks.createSubmit}
-          </Button>
-        </div>
       </form>
     </ResponsiveOverlay>
   )
@@ -503,26 +529,27 @@ export function DeleteNotebookDialog({
       onOpenChange={onOpenChange}
       title={copy.notebooks.deleteTitle}
       description={copy.notebooks.deleteDescription.replace('{name}', notebook?.name ?? '')}
-    >
-      <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          onClick={() => onOpenChange(false)}
-        >
-          {copy.notebooks.deleteConfirmNo}
-        </Button>
-        <Button
-          type="button"
-          variant="destructive"
-          className="min-h-11"
-          disabled={deleting || !notebook}
-          onClick={() => void handleDelete()}
-        >
-          {copy.notebooks.deleteConfirmYes}
-        </Button>
-      </div>
-    </ResponsiveOverlay>
+      footer={
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={() => onOpenChange(false)}
+          >
+            {copy.notebooks.deleteConfirmNo}
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            className="min-h-11"
+            disabled={deleting || !notebook}
+            onClick={() => void handleDelete()}
+          >
+            {copy.notebooks.deleteConfirmYes}
+          </Button>
+        </div>
+      }
+    />
   )
 }

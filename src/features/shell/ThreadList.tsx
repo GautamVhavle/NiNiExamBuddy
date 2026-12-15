@@ -15,12 +15,12 @@ import {
 } from '@/components/ui/sidebar'
 import { copy } from '@/copy'
 import type { Notebook, Thread } from '@/lib/db'
-import { useNotebooks } from '@/lib/repos/notebooks'
+import { useNotebooksState } from '@/lib/repos/notebooks'
 import { listDeletedThreads, purgeDeleted, useThreads } from '@/lib/repos/threads'
 import { DeleteNotebookDialog, NotebookDialog } from './NotebookDialog'
 import { NotebookGroup } from './NotebookGroup'
 import { ThreadItem } from './ThreadItem'
-import { schedulePendingPurges, UNDO_WINDOW_MS } from './thread-delete'
+import { PURGE_GRACE_MS, schedulePendingPurges, UNDO_WINDOW_MS } from './thread-delete'
 
 type LooseBucket = 'today' | 'yesterday' | 'week' | 'older'
 
@@ -42,7 +42,7 @@ const localDaysAgo = (todayStart: number, days: number): number => {
 const looseBucket = (updatedAt: number, todayStart: number): LooseBucket => {
   if (updatedAt >= todayStart) return 'today'
   if (updatedAt >= localDaysAgo(todayStart, 1)) return 'yesterday'
-  if (updatedAt >= localDaysAgo(todayStart, 6)) return 'week'
+  if (updatedAt >= localDaysAgo(todayStart, 8)) return 'week'
   return 'older'
 }
 
@@ -56,8 +56,12 @@ type Sections = {
  * Pinned is a quick-access cross-section list; pinned chats also stay in their
  * home notebook / loose bucket so notebook counts and grouping stay truthful.
  */
-const buildSections = (threads: readonly Thread[], notebooks: readonly Notebook[]): Sections => {
-  const todayStart = startOfLocalDay(Date.now())
+const buildSections = (
+  threads: readonly Thread[],
+  notebooks: readonly Notebook[],
+  notebooksLoaded: boolean,
+  todayStart: number,
+): Sections => {
   const notebookIds = new Set(notebooks.map((notebook) => notebook.id))
   const pinned: Thread[] = []
   const byNotebook = new Map<string, Thread[]>()
@@ -76,9 +80,12 @@ const buildSections = (threads: readonly Thread[], notebooks: readonly Notebook[
       const list = byNotebook.get(thread.notebookId)
       if (list) list.push(thread)
       else byNotebook.set(thread.notebookId, [thread])
+    } else if (notebooksLoaded) {
+      // Dangling folder reference (hand-edited import): never hide the chat;
+      // show it under loose chats instead. While notebooks are still loading,
+      // wait a tick so folder chats don't flash as loose.
+      loose[looseBucket(thread.updatedAt, todayStart)].push(thread)
     }
-    // A notebookId that isn't in `notebooks` yet means the notebooks live query
-    // hasn't settled: wait for it instead of flashing the thread as loose.
   }
 
   return {
@@ -103,21 +110,40 @@ export type ThreadListProps = {
  */
 export function ThreadList({ onNavigate }: ThreadListProps) {
   const threads = useThreads()
-  const notebooks = useNotebooks()
+  const notebooksState = useNotebooksState()
+  const notebooks = useMemo(() => notebooksState ?? [], [notebooksState])
+  const notebooksLoaded = notebooksState !== undefined
   const { pathname } = useLocation()
   const { setOpen } = useSidebar()
+  const [todayStart, setTodayStart] = useState(() => startOfLocalDay(Date.now()))
   const [notebookDialog, setNotebookDialog] = useState<{ notebook: Notebook | null } | null>(
     null,
   )
   const [deleteTarget, setDeleteTarget] = useState<Notebook | null>(null)
 
-  // Reload safety: purge chats past their undo window, then reschedule timers
-  // for those still inside it so each purges after its own remaining window.
+  // Reload safety: purge chats past their undo window + grace, then reschedule
+  // timers for those still inside it so each purges after its own remaining window.
   useEffect(() => {
     void (async () => {
-      await purgeDeleted(Date.now() - UNDO_WINDOW_MS)
+      await purgeDeleted(Date.now() - UNDO_WINDOW_MS - PURGE_GRACE_MS)
       schedulePendingPurges(await listDeletedThreads())
     })()
+  }, [])
+
+  // Re-bucket the loose chat timeline when the local day rolls over in a long-lived tab.
+  useEffect(() => {
+    const refresh = () => {
+      const next = startOfLocalDay(Date.now())
+      setTodayStart((current) => (current === next ? current : next))
+    }
+    const timer = window.setInterval(refresh, 60_000)
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
   }, [])
 
   const activeThreadId = useMemo(() => {
@@ -132,7 +158,10 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
     }
   }, [pathname])
 
-  const sections = useMemo(() => buildSections(threads, notebooks), [threads, notebooks])
+  const sections = useMemo(
+    () => buildSections(threads, notebooks, notebooksLoaded, todayStart),
+    [threads, notebooks, notebooksLoaded, todayStart],
+  )
 
   const openCreate = useCallback(() => setNotebookDialog({ notebook: null }), [])
   const openEdit = useCallback(
@@ -155,7 +184,7 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
         <LayoutGroup>
           {sections.pinned.length > 0 ? (
             <SidebarGroup className="px-2 py-1.5" data-section="pinned">
-              <SidebarGroupLabel className="h-auto px-2 py-1 font-hand text-sm font-bold tracking-wide text-sidebar-foreground/60">
+              <SidebarGroupLabel className="h-auto px-2 py-1 font-hand text-sm font-bold tracking-wide text-sidebar-foreground/80">
                 {copy.sidebar.pinnedHeader}
               </SidebarGroupLabel>
               <SidebarGroupContent>
@@ -178,14 +207,14 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
 
           <SidebarGroup className="px-2 py-1.5" data-section="notebooks">
             <div className="flex min-w-0 items-center justify-between gap-1.5 px-1">
-              <SidebarGroupLabel className="h-auto min-w-0 flex-1 px-1 py-1 font-hand text-sm font-bold tracking-wide text-sidebar-foreground/60">
+              <SidebarGroupLabel className="h-auto min-w-0 flex-1 px-1 py-1 font-hand text-sm font-bold tracking-wide text-sidebar-foreground/80">
                 {copy.sidebar.notebooks}
               </SidebarGroupLabel>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-11 shrink-0 gap-1 rounded-xl border border-dashed border-sidebar-border/90 px-2.5 text-[0.72rem] font-semibold text-sidebar-foreground/75 hover:border-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                className="h-11 shrink-0 gap-1 rounded-xl border border-dashed border-sidebar-border/90 px-2.5 text-[0.72rem] font-semibold text-sidebar-foreground/85 hover:border-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 aria-label={copy.notebooks.createLabel}
                 onClick={openCreate}
               >
@@ -195,7 +224,7 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
             </div>
             <SidebarGroupContent>
               {sections.notebookGroups.length === 0 ? (
-                <p className="mx-1 my-1 min-w-0 rounded-xl border border-dashed border-sidebar-border/80 px-3 py-2.5 font-hand text-xs leading-relaxed text-sidebar-foreground/65 wrap-break-word">
+                <p className="mx-1 my-1 min-w-0 rounded-xl border border-dashed border-sidebar-border/80 px-3 py-2.5 font-hand text-xs leading-relaxed text-sidebar-foreground/80 wrap-break-word">
                   {copy.sidebar.notebooksPlaceholder}
                 </p>
               ) : (
@@ -219,7 +248,7 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
 
           {looseCount > 0 ? (
             <SidebarGroup className="px-2 py-1.5" data-section="loose">
-              <SidebarGroupLabel className="h-auto px-2 py-1 font-hand text-sm font-bold tracking-wide text-sidebar-foreground/60">
+              <SidebarGroupLabel className="h-auto px-2 py-1 font-hand text-sm font-bold tracking-wide text-sidebar-foreground/80">
                 {copy.sidebar.looseChats}
               </SidebarGroupLabel>
               <SidebarGroupContent>
@@ -228,7 +257,7 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
                   if (bucketThreads.length === 0) return null
                   return (
                     <div key={bucket} data-bucket={bucket} className="min-w-0">
-                      <div className="px-2 pt-2 pb-0.5 font-hand text-xs font-bold tracking-wide text-sidebar-foreground/50">
+                      <div className="px-2 pt-2 pb-0.5 font-hand text-xs font-bold tracking-wide text-sidebar-foreground/75">
                         {copy.sidebar.timeBuckets[bucket]}
                       </div>
                       <SidebarMenu>
@@ -254,7 +283,7 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
           {threads.length === 0 ? (
             <p
               data-slot="thread-list-empty"
-              className="mx-3 my-1 min-w-0 rounded-xl border border-dashed border-sidebar-border/80 px-3 py-2.5 font-hand text-xs leading-relaxed text-sidebar-foreground/65 wrap-break-word"
+              className="mx-3 my-1 min-w-0 rounded-xl border border-dashed border-sidebar-border/80 px-3 py-2.5 font-hand text-xs leading-relaxed text-sidebar-foreground/80 wrap-break-word"
             >
               {copy.sidebar.emptyThreads}
             </p>

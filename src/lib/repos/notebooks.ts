@@ -56,7 +56,7 @@ export async function updateNotebook(
   }, null)
 }
 
-/** Deletes the notebook; its threads (and docs/chunks) become loose (notebookId: null). */
+/** Deletes the notebook; its chats (and library docs) become loose. */
 export async function deleteNotebook(id: string): Promise<boolean> {
   return withStorage(async () => {
     return db.transaction(
@@ -65,9 +65,19 @@ export async function deleteNotebook(id: string): Promise<boolean> {
       async (): Promise<boolean> => {
         const existing = await db.notebooks.get(id)
         if (!existing) return false
+        const docs = await db.docs.where('notebookId').equals(id).toArray()
+        const docIds = docs.map((doc) => doc.id)
         await db.threads.where('notebookId').equals(id).modify({ notebookId: null })
-        await db.docs.where('notebookId').equals(id).modify({ notebookId: null })
-        await db.chunks.where('notebookId').equals(id).modify({ notebookId: null })
+        // Library docs survive their folder; drop stale thread links so a later
+        // chat purge treats them as shared library files, not thread-only docs.
+        await db.docs.where('notebookId').equals(id).modify({ notebookId: null, threadId: null })
+        if (docIds.length > 0) {
+          await db.chunks
+            .where('docId')
+            .anyOf(docIds)
+            .modify({ notebookId: null, threadId: null })
+        }
+        await db.chunks.where('notebookId').equals(id).modify({ notebookId: null, threadId: null })
         await db.notebooks.delete(id)
         return true
       },
@@ -83,7 +93,18 @@ export async function listNotebooks(): Promise<Notebook[]> {
   return withStorage(async () => (await db.notebooks.toArray()).sort(sortNotebooks), [])
 }
 
+/** Live notebooks or `undefined` while the first IndexedDB read is in flight. */
+export function useNotebooksState(): Notebook[] | undefined {
+  return useLive<Notebook[] | undefined>(
+    async () => (await db.notebooks.toArray()).sort(sortNotebooks),
+    [],
+    undefined,
+  )
+}
+
 /** Live notebooks: pinned first, then oldest-created first. */
 export function useNotebooks(): Notebook[] {
-  return useLive(async () => (await db.notebooks.toArray()).sort(sortNotebooks), [], [])
+  return useNotebooksState() ?? EMPTY_NOTEBOOKS
 }
+
+const EMPTY_NOTEBOOKS: Notebook[] = []

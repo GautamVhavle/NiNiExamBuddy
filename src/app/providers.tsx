@@ -15,18 +15,17 @@ const Toaster = lazy(() =>
 /** Sonner theme is driven by our settings runtime, not next-themes. */
 function useToasterTheme(): 'light' | 'dark' {
   const preference = useSettings((state) => state.theme)
-  const [systemDark, setSystemDark] = useState(() => resolveTheme('system') === 'raat-2-baje')
+  const [resolved, setResolved] = useState<ThemeId>(() => resolveTheme(preference))
 
   useEffect(() => {
+    const update = () => setResolved(resolveTheme(preference))
+    update()
     if (typeof window.matchMedia !== 'function') return
     const media = window.matchMedia('(prefers-color-scheme: dark)')
-    const onChange = () => setSystemDark(media.matches)
-    media.addEventListener('change', onChange)
-    return () => media.removeEventListener('change', onChange)
-  }, [])
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [preference])
 
-  const resolved: ThemeId =
-    preference === 'system' ? (systemDark ? 'raat-2-baje' : 'rough-copy') : preference
   return isDarkTheme(resolved) ? 'dark' : 'light'
 }
 

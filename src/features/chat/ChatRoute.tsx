@@ -125,13 +125,19 @@ export default function ChatRoute() {
     const id = routeThreadId
     setLoaded((previous) => (previous?.threadId === id ? previous : null))
     void (async () => {
-      const [threadRow, stored] = await Promise.all([getThread(id), loadMessages(id)])
-      if (cancelled) return
-      setLoaded({
-        threadId: id,
-        exists: threadRow !== null && threadRow.deletedAt === undefined,
-        messages: stored.map(stripStored),
-      })
+      try {
+        const [threadRow, stored] = await Promise.all([getThread(id), loadMessages(id)])
+        if (cancelled) return
+        setLoaded({
+          threadId: id,
+          exists: threadRow !== null && threadRow.deletedAt === undefined,
+          messages: stored.map(stripStored),
+        })
+      } catch {
+        if (cancelled) return
+        // Never leave the chat skeleton spinning forever if IndexedDB fails.
+        setLoaded({ threadId: id, exists: false, messages: [] })
+      }
     })()
     return () => {
       cancelled = true

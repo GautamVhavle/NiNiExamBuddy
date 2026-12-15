@@ -325,28 +325,30 @@ function AssistantTurnImpl({
                 className="mr-auto"
               />
             ) : null}
-            <ActionButton
-              label={copied ? copy.chat.copied : copy.chat.copyReply}
-              onClick={handleCopy}
-              disabled={!replyText}
-            >
-              {copied ? <CheckIcon /> : <CopyIcon />}
-            </ActionButton>
-            {onRegenerate ? (
+            <div className="flex shrink-0 items-center gap-1">
               <ActionButton
-                label={copy.chat.retry}
-                onClick={() => onRegenerate(message.id)}
-                disabled={streaming}
+                label={copied ? copy.chat.copied : copy.chat.copyReply}
+                onClick={handleCopy}
+                disabled={!replyText}
               >
-                <RefreshCcwIcon />
+                {copied ? <CheckIcon /> : <CopyIcon />}
               </ActionButton>
-            ) : null}
-            {onRewind ? (
-              <AssistantTurnMenu
-                onRewind={() => onRewind(message.id)}
-                disabled={streaming}
-              />
-            ) : null}
+              {onRegenerate ? (
+                <ActionButton
+                  label={copy.chat.retry}
+                  onClick={() => onRegenerate(message.id)}
+                  disabled={streaming}
+                >
+                  <RefreshCcwIcon />
+                </ActionButton>
+              ) : null}
+              {onRewind ? (
+                <AssistantTurnMenu
+                  onRewind={() => onRewind(message.id)}
+                  disabled={streaming}
+                />
+              ) : null}
+            </div>
           </MessageFooter>
         ) : null}
       </RuledSheet>

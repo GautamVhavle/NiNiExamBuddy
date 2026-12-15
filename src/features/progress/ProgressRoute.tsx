@@ -616,7 +616,7 @@ export default function ProgressRoute() {
   const { events, loaded } = useProgressEventsState()
   const concepts = useConcepts()
   const quizzes = useQuizRecords()
-  const today = localDay()
+  const [today, setToday] = useState(() => localDay())
 
   const days = useMemo(() => recentDayStatuses(events, today, 7), [events, today])
   const groups = useMemo(() => groupConceptsBySubject(concepts), [concepts])
@@ -624,6 +624,23 @@ export default function ProgressRoute() {
   const [selectedConcept, setSelectedConcept] = useState<ConceptRecord | null>(null)
   const [quizConcept, setQuizConcept] = useState<ConceptRecord | null>(null)
   const quizLauncherRef = useRef<QuizLauncherHandle>(null)
+  const quizThreadRef = useRef<{ conceptId: string; threadId: string } | null>(null)
+
+  // Keep the day-dependent progress view correct across midnight and tab wake-up.
+  useEffect(() => {
+    const refresh = () => {
+      const next = localDay()
+      setToday((current) => (current === next ? current : next))
+    }
+    const timer = window.setInterval(refresh, 60_000)
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [])
 
   // Streak-break notice: waits for IDB, syncs the snapshot, then consumes once.
   useEffect(() => {
@@ -631,6 +648,11 @@ export default function ProgressRoute() {
     syncStreakSnapshot(events, today)
     if (consumeStreakBrokenNotice()) setBrokenNotice(true)
   }, [events, loaded, today, gamification])
+
+  // A repaired streak makes the old "tuta hua" notice stale.
+  useEffect(() => {
+    if (progress.streak > 0 && brokenNotice) setBrokenNotice(false)
+  }, [progress.streak, brokenNotice])
 
   // Fresh QuizLauncher per concept (initialTopic is read at mount).
   useEffect(() => {
@@ -679,20 +701,27 @@ export default function ProgressRoute() {
     setQuizConcept(concept)
   }, [])
 
-  const ensureQuizThread = useCallback(async (conceptName: string): Promise<string | null> => {
-    try {
-      const settings = useSettings.getState()
-      const thread = await createThread({
-        title: copy.progress.quizThreadTitle.replace('{concept}', conceptName),
-        titleStatus: 'manual',
-        personaId: settings.defaultPersonaId,
-        tier: settings.defaultTier,
-      })
-      return thread.id
-    } catch {
-      return null
-    }
-  }, [])
+  const ensureQuizThread = useCallback(
+    async (conceptId: string, conceptName: string): Promise<string | null> => {
+      if (quizThreadRef.current?.conceptId === conceptId) {
+        return quizThreadRef.current.threadId
+      }
+      try {
+        const settings = useSettings.getState()
+        const thread = await createThread({
+          title: copy.progress.quizThreadTitle.replace('{concept}', conceptName),
+          titleStatus: 'manual',
+          personaId: settings.defaultPersonaId,
+          tier: settings.defaultTier,
+        })
+        quizThreadRef.current = { conceptId, threadId: thread.id }
+        return thread.id
+      } catch {
+        return null
+      }
+    },
+    [],
+  )
 
   const hasAnyActivity =
     events.length > 0 || progress.totalPoints > 0 || concepts.length > 0 || quizzes.length > 0
@@ -827,7 +856,7 @@ export default function ProgressRoute() {
           threadId={`progress:${quizConcept.id}`}
           messages={EMPTY_MESSAGES}
           initialTopic={quizConcept.name}
-          ensureThread={() => ensureQuizThread(quizConcept.name)}
+          ensureThread={() => ensureQuizThread(quizConcept.id, quizConcept.name)}
           onReExplain={(message) => {
             const name = quizConcept.name
             setQuizConcept(null)

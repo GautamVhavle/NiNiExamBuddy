@@ -282,6 +282,7 @@ export default function ProfileSection() {
       }
       draftRef.current = toSave
       setDraftState(toSave)
+      setNameError(null)
       useSettings.getState().set({ defaultPersonaId: personaId, onboarding: 'done' })
       closeIntro()
       flash()

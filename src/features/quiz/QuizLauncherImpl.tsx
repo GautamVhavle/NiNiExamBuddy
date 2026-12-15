@@ -557,10 +557,10 @@ export function QuizLauncher({
 
       try {
         const request = await buildRequestBody(config)
-        focusUsedRef.current = request.focusConcepts
         if (controller.signal.aborted) return
         const generated = await requestQuiz(request, controller.signal)
         if (controller.signal.aborted) return
+        focusUsedRef.current = request.focusConcepts
         abortRef.current = null
         setQuiz(generated)
         applyPhase('ready')
