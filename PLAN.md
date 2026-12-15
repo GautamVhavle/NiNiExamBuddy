@@ -657,13 +657,13 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 ### Task 9.2: Quiz UI
 **Files:** Create `src/features/quiz/{QuizLauncher,QuizSheet,QuizQuestionCard,QuizReportCard}.tsx`, `src/features/quiz/useQuizRun.ts` · Modify `AppHeader.tsx`, `SuggestionChips.tsx`, `src/lib/api.ts`
 **Produces:** `requestQuiz(body: QuizRequestBody, signal?): Promise<Quiz>` (throws `ApiError`) · `useQuizRun(quiz)` → `{ index, current, pick(optionId), attempts, hinted, revealed, score, done, next(), hint() }` (right first try 1, after nudge/hint 0.5, else 0; max 2 attempts).
-- [ ] Launcher (header button + chip): popover with difficulty (Aasan / Theek-thaak / Dimaag hila de), count 3–10, optional topic → `QuizSheet`. `focusConcepts` = shaky concepts from this thread first. Loading: mascot `thinking` + rotating lines ("Trap questions bana raha hoon 😈").
-- [ ] Build on `Questionnaire` per ai-elements §4.10 (controlled, Shortcuts 1–4, custom validation for retry, Custom Progress); every line from the deck's Quiz section.
-- [ ] Question card: progress, prompt (Markdown), A–D paper options (keys 1–4). Wrong → `shake` + `whyWrong` + nudge, one retry. Right → confetti burst from the option + explanation. *Hint de do* reveals the nudge (caps at 0.5).
-- [ ] `QuizReportCard`: red-pen circled score + stamp (<40% Backbencher Certified · <70% Average Enjoyer · <90% Topper Material · else Sharma Ji Ka Beta Level); *Galtiyan samjha* (posts a user message listing missed concepts, `intent: 're-explain'`), *Ek aur round*, *Share* (copy text). Save `QuizRecord`; insert a `quiz-done` `ThreadMarker`; update concepts (ai-engineering §8); missed concepts → `struggle` memories when `memoryEnabled`.
-- [ ] Library *Iska quiz bana* uses that doc's chunks as `context`.
-- [ ] Verify the full loop on phone (thumb-reachable options; swipe-to-close mid-quiz asks to confirm) and desktop keyboard-only.
-- [ ] Commit `feat(quiz): add interactive quiz with nudges, roasts and report card`.
+- [x] Launcher (header button + chip): popover with difficulty (Aasan / Theek-thaak / Dimaag hila de), count 3–10, optional topic → `QuizSheet`. `focusConcepts` = shaky concepts from this thread first. Loading: mascot `thinking` + rotating lines ("Trap questions bana raha hoon 😈").
+- [x] Build on `Questionnaire` per ai-elements §4.10 (controlled, Shortcuts 1–4, custom validation for retry, Custom Progress); every line from the deck's Quiz section.
+- [x] Question card: progress, prompt (Markdown), A–D paper options (keys 1–4). Wrong → `shake` + `whyWrong` + nudge, one retry. Right → confetti burst from the option + explanation. *Hint de do* reveals the nudge (caps at 0.5).
+- [x] `QuizReportCard`: red-pen circled score + stamp (<40% Backbencher Certified · <70% Average Enjoyer · <90% Topper Material · else Sharma Ji Ka Beta Level); *Galtiyan samjha* (posts a user message listing missed concepts, `intent: 're-explain'`), *Ek aur round*, *Share* (copy text). Save `QuizRecord`; insert a `quiz-done` `ThreadMarker`; update concepts (ai-engineering §8); missed concepts → `struggle` memories when `memoryEnabled`.
+- [x] Library *Iska quiz bana* uses that doc's chunks as `context`.
+- [x] Verify the full loop on phone (thumb-reachable options; swipe-to-close mid-quiz asks to confirm) and desktop keyboard-only.
+- [x] Commit `feat(quiz): add interactive quiz with nudges, roasts and report card`.
 
 ### Task 9.3: Progress — streaks, Dimaag Points, ranks, mastery map
 **Files:** Create `src/features/progress/{ProgressRoute,PointsChip,RankBanner}.tsx`, `src/features/progress/record.ts` · Modify `AppSidebar.tsx` (one mount line), `ChatView.tsx` / `useQuizRun.ts` (call `record`)
