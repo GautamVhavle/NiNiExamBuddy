@@ -686,11 +686,11 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 - [x] Commit `perf: lazy-load heavy features and memoize turns`.
 
 ### Task 10.2: Aesthetic consistency, accessibility, motion & mobile pass
-- [ ] Screenshot every route + kitchen sink in all 6 themes at 390 and 1440 px; fix any off-token colour, spacing, radius, shadow or type that drifts from design-system §2.
-- [ ] Run `web-design-guidelines` + `review-animations` over `src/`; fix findings. Streaming region announces only completion ("Jawab aa gaya"); focus returns after overlays.
-- [ ] Mobile: `-webkit-tap-highlight-color: transparent`, `overscroll-behavior` on scrollers, `touch-action` on quiz cards, safe-area on all sheets, no hover-only actions.
-- [ ] PWA-lite: `public/manifest.webmanifest`, icons, apple-touch-icon (Appendix A). No service worker.
-- [ ] Commit `fix(ui): consistency, accessibility, motion and mobile polish`.
+- [x] Screenshot every route + kitchen sink in all 6 themes at 390 and 1440 px; fix any off-token colour, spacing, radius, shadow or type that drifts from design-system §2.
+- [x] Run `web-design-guidelines` + `review-animations` over `src/`; fix findings. Streaming region announces only completion ("Jawab aa gaya"); focus returns after overlays.
+- [x] Mobile: `-webkit-tap-highlight-color: transparent`, `overscroll-behavior` on scrollers, `touch-action` on quiz cards, safe-area on all sheets, no hover-only actions.
+- [x] PWA-lite: `public/manifest.webmanifest`, icons, apple-touch-icon (Appendix A). No service worker.
+- [x] Commit `fix(ui): consistency, accessibility, motion and mobile polish`.
 
 ### Task 10.3: Prompt tuning, abuse protection & security
 - [ ] Run `scripts/smoke-chat.ts` for all 6 characters × 3 cases; fix prompt issues; bump `PROMPT_VERSION`.
