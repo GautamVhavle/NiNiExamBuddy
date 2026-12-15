@@ -8,9 +8,6 @@ import type {
   NiniDataParts,
   NiniMetadata,
   NiniUIMessage,
-  PersonaConfig,
-  SoulPayload,
-  ThreadMemory,
 } from '../../shared/types.ts'
 import { messageForCode } from '../http/errors.ts'
 import {
@@ -21,6 +18,8 @@ import {
 } from './context.ts'
 import { createChatModel, sessionCallOptions } from './model.ts'
 import { PROMPT_VERSION } from './prompts/version.ts'
+import { runSideCalls } from './side-calls.ts'
+import type { SideCallResults } from './side-calls.ts'
 
 const TIER_FALLBACK_NOTICE =
   'Ye level text-only hai, isliye photo wala sawaal Chhota/Medium level pe solve kiya.'
@@ -32,35 +31,6 @@ const SOURCE_SNIPPET_CHARS = 160
 
 function sourceSnippet(text: string): string {
   return text.replace(/\s+/g, ' ').trim().slice(0, SOURCE_SNIPPET_CHARS)
-}
-
-export type SideCallArgs = {
-  threadId: string
-  learnerText: string
-  replyText: string
-  persona: PersonaConfig
-  wantTitle: boolean
-  wantMemoryOps: boolean
-  compact?: NiniUIMessage[]
-  threadMemory?: ThreadMemory
-  memories: SoulPayload['memories']
-  signal: AbortSignal
-}
-
-export type SideCallResults = {
-  suggestions?: NiniDataParts['suggestions']
-  concept?: NiniDataParts['concept']
-  title?: NiniDataParts['title']
-  threadMemory?: NiniDataParts['threadMemory']
-  memoryOps?: NiniDataParts['memoryOps']
-}
-
-/**
- * Side-call hook (digest, title, compaction, memory ops). Stubbed to `{}` until Task 7.1
- * replaces it with the real implementation (side-calls never fail the main reply).
- */
-export async function runSideCalls(_args: SideCallArgs): Promise<SideCallResults> {
-  return {}
 }
 
 type CaptureState = {
@@ -146,15 +116,35 @@ function extractTextContent(chunk: AIMessageChunk): string {
   return parts.join('')
 }
 
+/**
+ * Maps side-call results to AI SDK data parts (PLAN §4.2): `data-suggestions` and
+ * `data-concept` are persisted; `data-title`, `data-threadMemory` and `data-memoryOps`
+ * are transient. Only parts that have data are written, in this fixed order, before `finish`.
+ */
 function writeSideCallResults(
   writer: UIMessageStreamWriter<NiniUIMessage>,
   results: SideCallResults,
 ): void {
-  if (results.suggestions) writer.write({ type: 'data-suggestions', data: results.suggestions })
-  if (results.concept) writer.write({ type: 'data-concept', data: results.concept })
-  if (results.title) writer.write({ type: 'data-title', data: results.title, transient: true })
+  if (results.suggestions && results.suggestions.length > 0) {
+    const data: NiniDataParts['suggestions'] = { items: results.suggestions }
+    writer.write({ type: 'data-suggestions', data })
+  }
+  if (results.concept && results.concept.name.length > 0) {
+    const data: NiniDataParts['concept'] = results.concept.subject
+      ? { name: results.concept.name, subject: results.concept.subject }
+      : { name: results.concept.name }
+    writer.write({ type: 'data-concept', data })
+  }
+  if (results.title) {
+    const data: NiniDataParts['title'] = { title: results.title }
+    writer.write({ type: 'data-title', data, transient: true })
+  }
   if (results.threadMemory) {
-    writer.write({ type: 'data-threadMemory', data: results.threadMemory, transient: true })
+    writer.write({
+      type: 'data-threadMemory',
+      data: results.threadMemory,
+      transient: true,
+    })
   }
   if (results.memoryOps) {
     writer.write({ type: 'data-memoryOps', data: results.memoryOps, transient: true })
