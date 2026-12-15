@@ -564,8 +564,8 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 ### Task 7.3: Soul onboarding — "Pehle intro"
 **Files:** Create `src/features/soul/{WelcomeRoute,OnboardingFlow}.tsx`, `src/features/soul/onboarding-steps.ts`
 **Produces:** `ONBOARDING_STEPS` (typed config) and `OnboardingFlow({ initial?: Soul; onDone(soul: Soul, personaId: string): void; onSkip(): void })` — reused by Settings › Tu "Intro dobara de".
-- [ ] Build on `Questionnaire` per ai-elements §4.10 (controlled, Animated Items, Card composition, explicit Skip, Resume defaults); all copy from the deck's Onboarding section.
-- [ ] Steps (one per screen, chips ≥ 44 px, Back + *Baad mein* always visible, progress dots, NiNi's line above each card as a chat turn, answers echo as sticky notes):
+- [x] Build on `Questionnaire` per ai-elements §4.10 (controlled, Animated Items, Card composition, explicit Skip, Resume defaults); all copy from the deck's Onboarding section.
+- [x] Steps (one per screen, chips ≥ 44 px, Back + *Baad mein* always visible, progress dots, NiNi's line above each card as a chat turn, answers echo as sticky notes):
   1. "Tera naam kya hai? Ya koi cool nickname?" (text ≤ 30)
   2. "Tujhe kaise bulaun?" bhai / behen / dost / bas naam se (explains it's for Hinglish grammar)
   3. "Abhi life ke kis level pe hai?" → `StudyStage` chips
@@ -575,10 +575,10 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
   7. "Hinglish ka mix?" 3 cards with sample sentences · "Roast kitna sahega?" slider 0–5 with live sample line per level
   8. Optional: exam goal + month (skippable)
   9. "Tera study buddy chun" — character carousel (built-ins, greeting preview)
-- [ ] Done → `saveSoul`, seed memories (`source: 'onboarding'`: interests, scary subjects as struggles, goal), set `defaultPersonaId`, `settings.onboarding = 'done'`, create thread "Pehli mulaqat 👋", send a user message "Hi! Main aa gaya/gayi/aa gaye 👋" (grammar from `addressAs`) with `intent: 'welcome'` → personalised welcome streams in. Skip → `onboarding = 'skipped'`, normal empty chat with a dismissible "Intro de de, better samjhaunga" card.
-- [ ] Privacy line on step 1 (design-system §7). Transitions: `fadeSwap` between steps, chips `pop`, finish confetti (small).
-- [ ] Verify the full flow in < 60 s on a 360 px phone; keyboard-only; reload mid-flow resumes at step 1 without errors; welcome reply uses name, interests and correct verb gender.
-- [ ] Commit `feat(soul): add Pehle intro onboarding and personalised welcome`.
+- [x] Done → `saveSoul`, seed memories (`source: 'onboarding'`: interests, scary subjects as struggles, goal), set `defaultPersonaId`, `settings.onboarding = 'done'`, create thread "Pehli mulaqat 👋", send a user message "Hi! Main aa gaya/gayi/aa gaye 👋" (grammar from `addressAs`) with `intent: 'welcome'` → personalised welcome streams in. Skip → `onboarding = 'skipped'`, normal empty chat with a dismissible "Intro de de, better samjhaunga" card.
+- [x] Privacy line on step 1 (design-system §7). Transitions: `fadeSwap` between steps, chips `pop`, finish confetti (small).
+- [x] Verify the full flow in < 60 s on a 360 px phone; keyboard-only; reload mid-flow resumes at step 1 without errors; welcome reply uses name, interests and correct verb gender.
+- [x] Commit `feat(soul): add Pehle intro onboarding and personalised welcome`.
 
 ### Task 7.4: Long-term memory on the client
 **Files:** Create `src/features/memory/apply-ops.ts`, `src/features/chat/MemoryChip.tsx` · Modify `src/features/memory/select.ts`, `ChatView.tsx`, `build-request.ts`
