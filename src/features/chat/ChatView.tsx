@@ -5,6 +5,7 @@
 // EmptyState and error/interrupted recovery in ErrorTurn.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useChat } from '@ai-sdk/react'
+import type { ChatStatus } from 'ai'
 import { ChevronDownIcon } from 'lucide-react'
 import { nanoid } from 'nanoid'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
@@ -51,6 +52,10 @@ const TIER_LIST = Object.values(TIERS)
 
 function isTierId(value: unknown): value is TierId {
   return typeof value === 'string' && value in TIERS
+}
+
+function isBusyStatus(status: ChatStatus): boolean {
+  return status === 'submitted' || status === 'streaming'
 }
 
 function messageText(message: NiniUIMessage): string {
@@ -278,9 +283,12 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
   const defaultTier = useSettings((state) => state.defaultTier)
 
   const [editPrefill, setEditPrefill] = useState<{ text: string; nonce: number } | null>(null)
+  const [preparingThread, setPreparingThread] = useState(false)
   const messagesRef = useRef<NiniUIMessage[]>(initialMessages)
   const persistQueueRef = useRef<Promise<void>>(Promise.resolve())
   const setMessagesRef = useRef<((next: NiniUIMessage[]) => void) | null>(null)
+  const sendInFlightRef = useRef(false)
+  const mountedRef = useRef(true)
 
   const enqueuePersist = useCallback((task: () => Promise<void>): Promise<void> => {
     const next = persistQueueRef.current.then(task, task)
@@ -321,11 +329,22 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
       },
     })
 
+  const statusRef = useRef(status)
+  statusRef.current = status
+
   useEffect(() => {
     setMessagesRef.current = setMessages
   }, [setMessages])
 
-  const busy = status === 'submitted' || status === 'streaming'
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  const streaming = isBusyStatus(status)
+  const busy = streaming || preparingThread
 
   const personaId = liveThread?.personaId ?? defaultPersonaId
   const tierId = liveThread?.tier ?? defaultTier
@@ -355,7 +374,11 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
   const handleSend = useCallback(
     async (rawText: string): Promise<void> => {
       const text = rawText.trim()
-      if (!text || status === 'submitted' || status === 'streaming') return
+      if (!text || sendInFlightRef.current || isBusyStatus(statusRef.current)) return
+      // Synchronous guard: the composer stays mounted and `status` stays
+      // `ready` while `onEnsureThread` runs, so a double Enter / double tap
+      // must be dropped here, not re-checked after the await.
+      sendInFlightRef.current = true
 
       const intent: ChatIntent = 'chat'
       const userMessage: NiniUIMessage = {
@@ -365,17 +388,29 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
         metadata: { createdAt: Date.now(), intent },
       }
 
-      if (onEnsureThread) {
-        await onEnsureThread()
-      }
+      const needsThread = onEnsureThread !== undefined
+      if (needsThread) setPreparingThread(true)
+      try {
+        if (onEnsureThread) {
+          await onEnsureThread()
+        }
+        if (!mountedRef.current) return
+        if (isBusyStatus(statusRef.current)) return
 
-      const nextMessages = [...messagesRef.current, userMessage]
-      messagesRef.current = nextMessages
-      setEditPrefill(null)
-      void sendMessage(userMessage, { body: { intent } })
-      void enqueuePersist(() => persistUserSend(threadId, nextMessages))
+        const nextMessages = [...messagesRef.current, userMessage]
+        messagesRef.current = nextMessages
+        setEditPrefill(null)
+        void sendMessage(userMessage, { body: { intent } })
+        // useChat flips its internal status synchronously inside sendMessage;
+        // mirror it here so a re-entrant call before React re-renders is blocked.
+        statusRef.current = 'submitted'
+        void enqueuePersist(() => persistUserSend(threadId, nextMessages))
+      } finally {
+        if (needsThread && mountedRef.current) setPreparingThread(false)
+        sendInFlightRef.current = false
+      }
     },
-    [enqueuePersist, onEnsureThread, sendMessage, status, threadId],
+    [enqueuePersist, onEnsureThread, sendMessage, threadId],
   )
 
   const handleStarter = useCallback(
@@ -387,6 +422,7 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
 
   const handleRegenerate = useCallback(
     (messageId: string) => {
+      if (sendInFlightRef.current || isBusyStatus(statusRef.current)) return
       clearError()
       void regenerate({ messageId })
     },
@@ -421,7 +457,7 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
     <div data-slot="chat-view" className="flex min-h-0 min-w-0 flex-1 flex-col">
       <MessageList
         messages={messages}
-        busy={busy}
+        busy={streaming}
         onRegenerate={handleRegenerate}
         onEditMessage={handleEditMessage}
         empty={
@@ -445,6 +481,7 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
           className="mx-auto w-full max-w-(--chat-width)"
           onSend={handleSend}
           status={status}
+          submitting={preparingThread}
           onStop={handleStop}
           personaSlot={<PersonaMenu value={personaId} onChange={handlePersonaChange} />}
           tierSlot={<TierMenu value={tierId} onChange={handleTierChange} />}

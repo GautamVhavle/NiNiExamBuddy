@@ -94,6 +94,8 @@ export type ComposerProps = {
   onSend: (text: string, files: File[]) => void | Promise<void>
   status: ChatStatus
   onStop: () => void
+  /** True while a turn is starting (e.g. creating the thread before the first stream). */
+  submitting?: boolean
   /** Reason shown above the field; disables typing, attach and send. */
   disabledReason?: string
   /** Desktop Model Selector menu 1 (character). Hidden on phones. */
@@ -114,6 +116,7 @@ export function Composer({
   onSend,
   status,
   onStop,
+  submitting = false,
   disabledReason,
   personaSlot,
   tierSlot,
@@ -131,19 +134,24 @@ export function Composer({
   const initialToken = initialText !== undefined ? (prefillKey ?? initialText) : undefined
   const [text, setText] = useState(initialText ?? '')
   const [files, setFiles] = useState<File[]>([])
+  const [submitPending, setSubmitPending] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const lastPrefillRef = useRef<string | number | undefined>(initialToken)
+  const submitLockRef = useRef(false)
   const baseId = useId()
   const overLimitHintId = `${baseId}-limit`
   const disabledHintId = `${baseId}-disabled`
 
   const disabled = Boolean(disabledReason)
-  const busy = status === 'submitted' || status === 'streaming'
+  // `active` drives the send ↔ stop morph; `pending` also covers thread
+  // creation before useChat flips status to `submitted`.
+  const active = status === 'submitted' || status === 'streaming'
+  const pending = submitting || submitPending
   const limit = LIMITS.userTextChars
   const length = text.length
   const overLimit = length > limit
   const showCounter = length >= COUNTER_THRESHOLD
-  const canSend = !disabled && !overLimit && text.trim().length > 0
+  const canSend = !disabled && !overLimit && !pending && text.trim().length > 0
   const overLimitText = copy.composer.overLimit.replace('{max}', NUMBER_FORMAT.format(limit))
   const counterText = `${NUMBER_FORMAT.format(length)} / ${NUMBER_FORMAT.format(limit)}`
 
@@ -192,16 +200,21 @@ export function Composer({
   }, [initialText, prefillKey])
 
   const submit = async () => {
-    if (busy || disabled || overLimit) return
+    if (submitLockRef.current || active || disabled || pending || overLimit) return
     const trimmed = text.trim()
     if (!trimmed) return
     const outgoing = files
+    submitLockRef.current = true
+    setSubmitPending(true)
     try {
       await onSend(trimmed, outgoing)
       setText('')
       setFiles([])
     } catch {
       // Keep the draft: nothing the learner typed should vanish on a failed send.
+    } finally {
+      submitLockRef.current = false
+      setSubmitPending(false)
     }
   }
 
@@ -235,24 +248,25 @@ export function Composer({
 
   const sendButton = (
     <InputGroupButton
-      type={busy ? 'button' : 'submit'}
+      type={active ? 'button' : 'submit'}
       size="icon-sm"
       variant="default"
       className="size-11 shrink-0 rounded-full p-0"
-      aria-label={busy ? copy.chat.stop : copy.chat.send}
-      disabled={!busy && !canSend}
-      onClick={busy ? onStop : undefined}
+      aria-label={active ? copy.chat.stop : copy.chat.send}
+      aria-busy={pending && !active ? true : undefined}
+      disabled={!active && !canSend}
+      onClick={active ? onStop : undefined}
     >
       <AnimatePresence mode="wait" initial={false}>
         <motion.span
-          key={busy ? 'stop' : 'send'}
+          key={active ? 'stop' : 'send'}
           className="inline-flex items-center justify-center"
           variants={presets.pop}
           initial={reduced ? false : 'hidden'}
           animate="visible"
           exit="exit"
         >
-          {busy ? (
+          {active ? (
             <SquareIcon aria-hidden="true" className="size-4 fill-current" />
           ) : (
             <ArrowUpIcon aria-hidden="true" className="size-4" />
@@ -266,6 +280,8 @@ export function Composer({
     <form
       data-slot="composer"
       data-status={status}
+      data-submitting={pending && !active ? 'true' : undefined}
+      aria-busy={pending && !active ? true : undefined}
       onSubmit={handleSubmit}
       className={cn('flex min-w-0 flex-col gap-1.5', className)}
     >
@@ -365,7 +381,7 @@ export function Composer({
             {tierSlot}
           </div>
 
-          {!busy && !canSend ? (
+          {!active && !pending && !canSend ? (
             <Tooltip>
               <TooltipTrigger render={<span className="inline-flex shrink-0 rounded-full" />}>
                 {sendButton}
