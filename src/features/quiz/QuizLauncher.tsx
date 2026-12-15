@@ -69,6 +69,7 @@ import { getThread, updateThread } from '@/lib/repos/threads'
 import { selectSoulPayload } from '@/features/memory/select'
 import { searchStudyMaterial } from '@/features/study/search'
 import { useSettings } from '@/stores/settings'
+import { resolveQuizConcept } from './concept-match'
 import { QuizSheet } from './QuizSheet'
 import { formatQuizScore, rankBandFor } from './QuizReportCard'
 import type { QuizRunSummary } from './useQuizRun'
@@ -414,6 +415,7 @@ export function QuizLauncher({
   const phaseRef = useRef(phase)
   const flowOpenRef = useRef(flowOpen)
   const abortRef = useRef<AbortController | null>(null)
+  const focusUsedRef = useRef<string[]>([])
   const lastConfigRef = useRef<QuizConfigValues>({
     difficulty: 'theek-thaak',
     count: LIMITS.quizCount.default,
@@ -555,6 +557,7 @@ export function QuizLauncher({
 
       try {
         const request = await buildRequestBody(config)
+        focusUsedRef.current = request.focusConcepts
         if (controller.signal.aborted) return
         const generated = await requestQuiz(request, controller.signal)
         if (controller.signal.aborted) return
@@ -589,16 +592,20 @@ export function QuizLauncher({
         score: summary.score,
       })
 
+      const focusConcepts = focusUsedRef.current
       for (const result of summary.results) {
+        const concept = resolveQuizConcept(result.question.concept, focusConcepts)
         const delta =
           result.run.awarded >= 1 ? 2 : result.run.awarded > 0 ? 1 : -1
-        await upsertConcept(result.question.concept, undefined, delta, finalThreadId)
+        await upsertConcept(concept, undefined, delta, finalThreadId)
       }
 
       if (useSettings.getState().memoryEnabled && summary.missedConcepts.length > 0) {
         const existing = await listMemories()
         const seen = new Set(existing.map((item) => item.text.trim().toLowerCase()))
-        for (const concept of summary.missedConcepts) {
+        for (const rawConcept of summary.missedConcepts) {
+          const concept = resolveQuizConcept(rawConcept, focusConcepts)
+          if (!concept) continue
           const text = copy.quiz.struggleMemory
             .replace('{concept}', concept)
             .slice(0, LIMITS.memory.text)
