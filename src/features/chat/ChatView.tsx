@@ -11,7 +11,7 @@ import { ChevronDownIcon } from 'lucide-react'
 import { nanoid } from 'nanoid'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import { DEFAULT_TIER, TIERS } from '@shared/tiers'
-import type { ChatIntent, NiniUIMessage, TierId } from '@shared/types'
+import type { AttachmentRef, ChatIntent, NiniMetadata, NiniUIMessage, TierId } from '@shared/types'
 import { Badge } from '@/components/ui/badge'
 import {
   DropdownMenu,
@@ -25,6 +25,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { InputGroupButton } from '@/components/ui/input-group'
 import { copy } from '@/copy'
+import { isDocumentFile } from '@/features/study/extract'
+import { isImageFile } from '@/features/study/image'
 import { putMessageSync } from '@/lib/repos/messages'
 import { updateThread, useThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
@@ -110,21 +112,21 @@ function hasDraggedFiles(data: DataTransfer | null): boolean {
   return Array.from(data.types ?? []).includes('Files')
 }
 
-/** Images on the clipboard (screenshot paste, copied image file); empty lets text paste through. */
-function clipboardImageFiles(data: DataTransfer | null): File[] {
+/** Photos and documents on the clipboard; empty lets text paste through. */
+function clipboardFiles(data: DataTransfer | null): File[] {
   if (!data) return []
   const files: File[] = []
+  const accepts = (file: File): boolean => isImageFile(file) || isDocumentFile(file)
   if (data.items && data.items.length > 0) {
     for (const item of Array.from(data.items)) {
       if (item.kind !== 'file') continue
-      if (!item.type.toLowerCase().startsWith('image/')) continue
       const file = item.getAsFile()
-      if (file) files.push(file)
+      if (file && accepts(file)) files.push(file)
     }
   }
   if (files.length === 0 && data.files && data.files.length > 0) {
     for (const file of Array.from(data.files)) {
-      if (file.type.toLowerCase().startsWith('image/')) files.push(file)
+      if (accepts(file)) files.push(file)
     }
   }
   return files
@@ -517,9 +519,13 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
   )
 
   const handleSend = useCallback(
-    async (rawText: string, files: FileUIPart[] = []): Promise<void> => {
+    async (rawText: string, files: FileUIPart[] = [], docs: AttachmentRef[] = []): Promise<void> => {
       const text = rawText.trim()
-      if ((!text && files.length === 0) || sendInFlightRef.current || isBusyStatus(statusRef.current)) {
+      if (
+        (!text && files.length === 0 && docs.length === 0) ||
+        sendInFlightRef.current ||
+        isBusyStatus(statusRef.current)
+      ) {
         return
       }
       // Synchronous guard: the composer stays mounted and `status` stays
@@ -530,11 +536,16 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
       const intent: ChatIntent = 'chat'
       const parts: NiniUIMessage['parts'] = [...files]
       if (text) parts.push({ type: 'text', text })
+      else if (files.length === 0 && docs.length > 0) {
+        parts.push({ type: 'text', text: copy.attachments.docOnlyPrompt })
+      }
+      const metadata: NiniMetadata = { createdAt: Date.now(), intent }
+      if (docs.length > 0) metadata.attachments = docs
       const userMessage: NiniUIMessage = {
         id: nanoid(),
         role: 'user',
         parts,
-        metadata: { createdAt: Date.now(), intent },
+        metadata,
       }
 
       const needsThread = onEnsureThread !== undefined
@@ -610,10 +621,10 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
   }, [])
 
   const handlePaste = useCallback((event: ReactClipboardEvent<HTMLDivElement>) => {
-    const images = clipboardImageFiles(event.clipboardData)
-    if (images.length === 0) return
+    const files = clipboardFiles(event.clipboardData)
+    if (files.length === 0) return
     event.preventDefault()
-    composerRef.current?.addFiles(images)
+    composerRef.current?.addFiles(files)
   }, [])
 
   const handleRegenerate = useCallback(
@@ -713,6 +724,7 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
           ref={composerRef}
           className="mx-auto w-full max-w-(--chat-width)"
           onSend={handleSend}
+          notebookId={liveThread?.notebookId ?? null}
           status={status}
           submitting={preparingThread}
           onStop={handleStop}

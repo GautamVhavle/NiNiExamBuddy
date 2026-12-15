@@ -1,10 +1,11 @@
 // src/features/chat/Composer.tsx — Prompt Input + Model Selector slots
 // (docs/ai-elements.md §4.5): InputGroup with a PromptInputTextarea that
 // autosizes up to 40dvh, attach DropdownMenu (Photo khinch / Gallery se live,
-// Document / Stash stubs until 6.2/6.3), persona + tier slots (phone collapses
-// them into one chip via `mobilePickerSlot`), rotating placeholder and a
-// send ↔ stop primary button. Pending photos compress client-side and render
-// as AttachmentChips above the textarea.
+// Document live since 6.2, Stash stub until 6.3), persona + tier slots (phone
+// collapses them into one chip via `mobilePickerSlot`), rotating placeholder
+// and a send ↔ stop primary button. Pending photos compress client-side;
+// documents extract in the browser (progress + scanned → photos CTA) and save
+// as StudyDoc + DocChunk rows scoped to the thread/notebook.
 import {
   useCallback,
   useEffect,
@@ -37,6 +38,7 @@ import {
 } from 'lucide-react'
 import { cn } from 'cn'
 import { LIMITS } from '@shared/limits'
+import type { AttachmentRef } from '@shared/types'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -54,16 +56,38 @@ import {
 } from '@/components/ui/input-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { copy, pickLine } from '@/copy'
+import { chunkDocument } from '@/features/study/chunk'
+import {
+  DocExtractError,
+  docMaxMb,
+  extractDocument,
+  isDocumentFile,
+  renderPdfPagesAsImages,
+} from '@/features/study/extract'
 import { compressImage, ImageAttachError, isImageFile } from '@/features/study/image'
 import { presets, useMotionPrefs } from '@/lib/motion'
+import { deleteDoc, saveDoc } from '@/lib/repos/docs'
+import type { StudyDoc } from '@/lib/repos/docs'
 import { useSoul } from '@/lib/repos/soul'
 import { useSettings } from '@/stores/settings'
-import { AttachmentChips, attachmentsToFileParts, countActiveAttachments } from './AttachmentChips'
-import type { AttachmentDraft, ImageAttachmentDraft } from './AttachmentChips'
+import {
+  AttachmentChips,
+  attachmentsToDocRefs,
+  attachmentsToFileParts,
+  countActiveAttachments,
+} from './AttachmentChips'
+import type {
+  AttachmentDraft,
+  DocumentAttachmentDraft,
+  ImageAttachmentDraft,
+} from './AttachmentChips'
 
 const MAX_TEXTAREA_VH = 0.4
 const COUNTER_THRESHOLD = Math.ceil(LIMITS.userTextChars * 0.8)
 const NUMBER_FORMAT = new Intl.NumberFormat('en-IN')
+const DOC_ACCEPT =
+  '.pdf,.docx,.txt,.md,application/pdf,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+const SCAN_RENDER_PAGES = LIMITS.imagesPerMessage
 
 const COARSE_POINTER_QUERY = '(pointer: coarse), (hover: none)'
 
@@ -112,7 +136,7 @@ const ATTACH_ITEMS = [
     key: 'document',
     label: copy.composer.attach.document,
     icon: <FileTextIcon aria-hidden="true" />,
-    stub: true,
+    stub: false,
   },
   {
     key: 'stash',
@@ -128,9 +152,11 @@ export type ComposerHandle = {
 }
 
 export type ComposerProps = {
-  onSend: (text: string, files: FileUIPart[]) => void | Promise<void>
+  onSend: (text: string, files: FileUIPart[], docs?: AttachmentRef[]) => void | Promise<void>
   status: ChatStatus
   onStop: () => void
+  /** Notebook scope for study docs saved from this composer (`null` = loose chat). */
+  notebookId?: string | null
   /** True while a turn is starting (e.g. creating the thread before the first stream). */
   submitting?: boolean
   /** Reason shown above the field; disables typing, attach and send. */
@@ -155,6 +181,7 @@ export function Composer({
   onSend,
   status,
   onStop,
+  notebookId = null,
   submitting = false,
   disabledReason,
   personaSlot,
@@ -179,8 +206,10 @@ export function Composer({
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
   const galleryInputRef = useRef<HTMLInputElement>(null)
+  const documentInputRef = useRef<HTMLInputElement>(null)
   const attachmentsRef = useRef<AttachmentDraft[]>([])
   const previewUrlsRef = useRef<Map<string, string>>(new Map())
+  const docControllersRef = useRef<Map<string, AbortController>>(new Map())
   const mountedRef = useRef(true)
   const lastPrefillRef = useRef<string | number | undefined>(initialToken)
   const submitLockRef = useRef(false)
@@ -198,8 +227,13 @@ export function Composer({
   const overLimit = length > limit
   const showCounter = length >= COUNTER_THRESHOLD
   const readyFiles = attachmentsToFileParts(attachments)
-  const processing = attachments.some((attachment) => attachment.status === 'processing')
-  const hasSendable = text.trim().length > 0 || readyFiles.length > 0
+  const readyDocs = attachmentsToDocRefs(attachments)
+  const processing = attachments.some(
+    (attachment) =>
+      attachment.status === 'processing' ||
+      (attachment.kind === 'document' && attachment.converting === true),
+  )
+  const hasSendable = text.trim().length > 0 || readyFiles.length > 0 || readyDocs.length > 0
   const canSend = !disabled && !overLimit && !pending && !processing && hasSendable
   const overLimitText = copy.composer.overLimit.replace('{max}', NUMBER_FORMAT.format(limit))
   const counterText = `${NUMBER_FORMAT.format(length)} / ${NUMBER_FORMAT.format(limit)}`
@@ -265,6 +299,8 @@ export function Composer({
   }, [])
 
   const clearAttachments = useCallback(() => {
+    for (const controller of docControllersRef.current.values()) controller.abort()
+    docControllersRef.current.clear()
     for (const url of previewUrlsRef.current.values()) URL.revokeObjectURL(url)
     previewUrlsRef.current.clear()
     commitAttachments(() => [])
@@ -273,8 +309,11 @@ export function Composer({
   useEffect(() => {
     mountedRef.current = true
     const previews = previewUrlsRef.current
+    const controllers = docControllersRef.current
     return () => {
       mountedRef.current = false
+      for (const controller of controllers.values()) controller.abort()
+      controllers.clear()
       for (const url of previews.values()) URL.revokeObjectURL(url)
       previews.clear()
     }
@@ -282,6 +321,13 @@ export function Composer({
 
   const removeAttachment = useCallback(
     (id: string) => {
+      const target = attachmentsRef.current.find((attachment) => attachment.id === id)
+      if (target?.kind === 'document') {
+        docControllersRef.current.get(id)?.abort()
+        docControllersRef.current.delete(id)
+        // The doc was saved on attach; removing an unsent chip frees the row.
+        if (target.docId) void deleteDoc(target.docId)
+      }
       releasePreview(id)
       commitAttachments((current) => current.filter((attachment) => attachment.id !== id))
       setAttachNotice(null)
@@ -290,14 +336,16 @@ export function Composer({
   )
 
   const startCompression = useCallback(
-    (file: File, draft: AttachmentDraft) => {
+    (file: File, draft: ImageAttachmentDraft) => {
       void compressImage(file, {
         onProgress: (percent) => {
           if (!mountedRef.current) return
           const rounded = Math.max(0, Math.min(100, Math.round(percent)))
           commitAttachments((current) =>
             current.map((attachment) =>
-              attachment.id === draft.id && attachment.status === 'processing'
+              attachment.id === draft.id &&
+              attachment.kind === 'image' &&
+              attachment.status === 'processing'
                 ? { ...attachment, progress: rounded }
                 : attachment,
             ),
@@ -309,7 +357,7 @@ export function Composer({
           releasePreview(draft.id)
           commitAttachments((current) =>
             current.map((attachment) =>
-              attachment.id === draft.id
+              attachment.id === draft.id && attachment.kind === 'image'
                 ? {
                     ...attachment,
                     status: 'ready',
@@ -332,7 +380,7 @@ export function Composer({
             error instanceof ImageAttachError ? error.message : copy.errors.imageUnreadable
           commitAttachments((current) =>
             current.map((attachment) =>
-              attachment.id === draft.id
+              attachment.id === draft.id && attachment.kind === 'image'
                 ? {
                     ...attachment,
                     status: 'error',
@@ -348,44 +396,114 @@ export function Composer({
     [commitAttachments, releasePreview],
   )
 
-  const addFiles = useCallback(
-    (incoming: Iterable<File>) => {
-      const files = Array.from(incoming)
-      if (files.length === 0) return
+  const startDocExtraction = useCallback(
+    (file: File, draft: DocumentAttachmentDraft) => {
+      const controller = new AbortController()
+      docControllersRef.current.set(draft.id, controller)
+      const name = file.name.trim() || copy.attachments.fileFallback
+      void (async () => {
+        try {
+          const extracted = await extractDocument(file, {
+            signal: controller.signal,
+            onProgress: ({ page, total }) => {
+              if (!mountedRef.current || controller.signal.aborted) return
+              commitAttachments((current) =>
+                current.map((attachment) =>
+                  attachment.id === draft.id &&
+                  attachment.kind === 'document' &&
+                  attachment.status === 'processing'
+                    ? { ...attachment, progress: { page, total } }
+                    : attachment,
+                ),
+              )
+            },
+          })
+          if (!mountedRef.current || controller.signal.aborted) return
+          // Chip was removed while extracting: do not save an orphan doc.
+          if (!attachmentsRef.current.some((attachment) => attachment.id === draft.id)) return
 
-      const images: File[] = []
-      let rejected = 0
-      for (const file of files) {
-        if (isImageFile(file)) images.push(file)
-        else rejected += 1
-      }
+          const docId = nanoid()
+          const doc: StudyDoc = {
+            id: docId,
+            notebookId,
+            threadId: threadId ?? null,
+            name,
+            kind: extracted.kind,
+            bytes: file.size,
+            text: extracted.text,
+            needsOcr: extracted.needsOcr,
+            createdAt: Date.now(),
+          }
+          if (extracted.pages !== undefined) doc.pages = extracted.pages
+          const chunks = chunkDocument(doc, extracted.pageTexts)
+          await saveDoc(doc, chunks)
+          // Removed or unmounted while saveDoc was in flight: clean the row up.
+          if (
+            !mountedRef.current ||
+            controller.signal.aborted ||
+            !attachmentsRef.current.some((attachment) => attachment.id === draft.id)
+          ) {
+            void deleteDoc(docId)
+            return
+          }
 
-      if (images.length === 0) {
-        if (rejected > 0) setAttachNotice(copy.attachments.errors.onlyPhotos)
-        return
-      }
+          commitAttachments((current) =>
+            current.map((attachment) =>
+              attachment.id === draft.id && attachment.kind === 'document'
+                ? {
+                    ...attachment,
+                    name,
+                    docKind: extracted.kind,
+                    status: extracted.needsOcr ? 'needsOcr' : 'ready',
+                    pages: extracted.pages,
+                    truncated: extracted.truncated,
+                    docId,
+                    progress: undefined,
+                    file: extracted.needsOcr ? file : undefined,
+                    error: undefined,
+                  }
+                : attachment,
+            ),
+          )
+        } catch (error) {
+          if (!mountedRef.current || controller.signal.aborted) return
+          const message =
+            error instanceof DocExtractError
+              ? error.message
+              : copy.attachments.errors.unreadable
+          commitAttachments((current) =>
+            current.map((attachment) =>
+              attachment.id === draft.id && attachment.kind === 'document'
+                ? {
+                    ...attachment,
+                    status: 'error',
+                    progress: undefined,
+                    file: undefined,
+                    error: message,
+                  }
+                : attachment,
+            ),
+          )
+        } finally {
+          docControllersRef.current.delete(draft.id)
+        }
+      })()
+    },
+    [commitAttachments, notebookId, threadId],
+  )
 
+  const addImageFiles = useCallback(
+    (images: File[]): boolean => {
+      if (images.length === 0) return false
       const activeCount = countActiveAttachments(attachmentsRef.current)
       const slots = Math.max(0, LIMITS.imagesPerMessage - activeCount)
       const accepted = images.slice(0, slots)
       const overflow = images.length > accepted.length
-      const maxNotice = copy.attachments.maxNotice.replace(
-        '{max}',
-        String(LIMITS.imagesPerMessage),
-      )
-
-      if (accepted.length === 0) {
-        setAttachNotice(maxNotice)
-        return
-      }
-
-      if (overflow) setAttachNotice(maxNotice)
-      else if (rejected > 0) setAttachNotice(copy.attachments.errors.onlyPhotos)
-      else setAttachNotice(null)
+      if (accepted.length === 0) return overflow
 
       const drafts = accepted.map((file): ImageAttachmentDraft => {
         const id = nanoid()
-        const heicLike = /\\.(heic|heif)$/i.test(file.name) || /heic|heif/i.test(file.type)
+        const heicLike = /\.(heic|heif)$/i.test(file.name) || /heic|heif/i.test(file.type)
         let previewUrl: string | undefined
         if (!heicLike) {
           try {
@@ -410,8 +528,117 @@ export function Composer({
         const draft = drafts[index]
         if (draft) startCompression(file, draft)
       })
+      return overflow
     },
     [commitAttachments, startCompression],
+  )
+
+  const addDocumentFiles = useCallback(
+    (docs: File[]) => {
+      if (docs.length === 0) return
+      const maxMb = docMaxMb()
+      const drafts = docs.map((file): DocumentAttachmentDraft => {
+        const id = nanoid()
+        const name = file.name.trim() || copy.attachments.fileFallback
+        if (file.size > LIMITS.docMaxBytes) {
+          return {
+            id,
+            kind: 'document',
+            name,
+            status: 'error',
+            bytes: file.size,
+            error: copy.errors.tooBig.replace('{mb}', maxMb),
+          }
+        }
+        return {
+          id,
+          kind: 'document',
+          name,
+          status: 'processing',
+          bytes: file.size,
+          file,
+        }
+      })
+      commitAttachments((current) => [...current, ...drafts])
+      drafts.forEach((draft, index) => {
+        const file = docs[index]
+        if (file && draft.status === 'processing') startDocExtraction(file, draft)
+      })
+    },
+    [commitAttachments, startDocExtraction],
+  )
+
+  const convertScanned = useCallback(
+    async (attachment: DocumentAttachmentDraft) => {
+      const file = attachment.file
+      if (!file || attachment.converting) return
+      commitAttachments((current) =>
+        current.map((item) =>
+          item.id === attachment.id && item.kind === 'document'
+            ? { ...item, converting: true }
+            : item,
+        ),
+      )
+      try {
+        const pages = await renderPdfPagesAsImages(file, SCAN_RENDER_PAGES)
+        if (!mountedRef.current) return
+        if (pages.length === 0) {
+          throw new DocExtractError('unreadable', copy.attachments.errors.scanRender)
+        }
+        const overflow = addImageFiles(pages)
+        setAttachNotice(
+          overflow
+            ? copy.attachments.maxNotice.replace('{max}', String(LIMITS.imagesPerMessage))
+            : null,
+        )
+        // Replace the scanned doc chip with its rendered page photos; the
+        // saved StudyDoc (needsOcr: true) stays scoped to this thread.
+        commitAttachments((current) => current.filter((item) => item.id !== attachment.id))
+      } catch (error) {
+        if (!mountedRef.current) return
+        const message =
+          error instanceof DocExtractError ? error.message : copy.attachments.errors.scanRender
+        commitAttachments((current) =>
+          current.map((item) =>
+            item.id === attachment.id && item.kind === 'document'
+              ? { ...item, converting: false }
+              : item,
+          ),
+        )
+        setAttachNotice(message)
+      }
+    },
+    [addImageFiles, commitAttachments],
+  )
+
+  const addFiles = useCallback(
+    (incoming: Iterable<File>) => {
+      const files = Array.from(incoming)
+      if (files.length === 0) return
+
+      const images: File[] = []
+      const docs: File[] = []
+      let rejected = 0
+      for (const file of files) {
+        if (isImageFile(file)) images.push(file)
+        else if (isDocumentFile(file)) docs.push(file)
+        else rejected += 1
+      }
+
+      if (docs.length > 0) addDocumentFiles(docs)
+
+      let overflow = false
+      if (images.length > 0) overflow = addImageFiles(images)
+      const maxNotice = copy.attachments.maxNotice.replace(
+        '{max}',
+        String(LIMITS.imagesPerMessage),
+      )
+
+      if (overflow) setAttachNotice(maxNotice)
+      else if (rejected > 0) setAttachNotice(copy.errors.unsupportedFile)
+      else if (images.length > 0 || docs.length > 0) setAttachNotice(null)
+    },
+    [addDocumentFiles, addImageFiles],
   )
 
   useImperativeHandle(ref, () => ({ addFiles }), [addFiles])
@@ -425,6 +652,7 @@ export function Composer({
   const triggerAttach = (key: (typeof ATTACH_ITEMS)[number]['key']) => {
     if (key === 'photo') photoInputRef.current?.click()
     else if (key === 'gallery') galleryInputRef.current?.click()
+    else if (key === 'document') documentInputRef.current?.click()
     else toast(copy.composer.attach.soon)
   }
 
@@ -432,11 +660,14 @@ export function Composer({
     if (submitLockRef.current || active || disabled || pending || overLimit || processing) return
     const trimmed = text.trim()
     const outgoing = attachmentsToFileParts(attachmentsRef.current)
-    if (!trimmed && outgoing.length === 0) return
+    const docs = attachmentsToDocRefs(attachmentsRef.current)
+    const outgoingText =
+      !trimmed && outgoing.length === 0 && docs.length > 0 ? copy.attachments.docOnlyPrompt : trimmed
+    if (!outgoingText && outgoing.length === 0) return
     submitLockRef.current = true
     setSubmitPending(true)
     try {
-      await onSend(trimmed, outgoing)
+      await onSend(outgoingText, outgoing, docs.length > 0 ? docs : undefined)
       setText('')
       clearAttachments()
       setAttachNotice(null)
@@ -470,12 +701,19 @@ export function Composer({
       .filter((value): value is string => value !== null)
       .join(' ') || undefined
 
+  const processingDoc = attachments.some(
+    (attachment) =>
+      attachment.kind === 'document' &&
+      (attachment.status === 'processing' || attachment.converting === true),
+  )
   const sendHint = disabledReason
     ? disabledReason
     : overLimit
       ? overLimitText
       : processing
-        ? copy.attachments.processingHint
+        ? processingDoc
+          ? copy.attachments.extractingHint
+          : copy.attachments.processingHint
         : copy.easterEggs.emptyMessage
 
   const sendButton = (
@@ -559,11 +797,26 @@ export function Composer({
         data-slot="gallery-input"
         onChange={handleFileInput}
       />
+      <input
+        ref={documentInputRef}
+        type="file"
+        accept={DOC_ACCEPT}
+        multiple
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        data-slot="document-input"
+        onChange={handleFileInput}
+      />
 
       <InputGroup>
         {attachments.length > 0 ? (
           <InputGroupAddon align="block-start" className="flex-wrap gap-2 border-b">
-            <AttachmentChips attachments={attachments} onRemove={removeAttachment} />
+            <AttachmentChips
+              attachments={attachments}
+              onRemove={removeAttachment}
+              onConvertScanned={convertScanned}
+            />
           </InputGroupAddon>
         ) : null}
 

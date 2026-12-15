@@ -1,13 +1,15 @@
 // src/features/chat/AttachmentChips.tsx — Prompt Input attachment chips + the
 // chat drag-drop overlay (docs/ai-elements.md §4.5). Chips wrap the AI Elements
-// Attachment primitives: thumbnail (image), processing/progress state, error
-// state with Hinglish copy, and a 44 px labelled remove button. AnimatePresence
-// handles enter/exit per design-system §3. Task 6.2 extends `AttachmentDraft`
-// with documents.
+// Attachment primitives: thumbnail (image), document states (extracting page
+// progress, ready with pages/truncation note, scanned → pages-to-photos CTA,
+// error), a 44 px labelled remove button and AnimatePresence enter/exit per
+// design-system §3. Task 6.2 adds document drafts.
 import type { FileUIPart } from 'ai'
 import { AnimatePresence, motion } from 'motion/react'
-import { ImageIcon, ImageOffIcon, XIcon } from 'lucide-react'
+import { CameraIcon, FileTextIcon, ImageIcon, ImageOffIcon, XIcon } from 'lucide-react'
 import { cn } from 'cn'
+import { LIMITS } from '@shared/limits'
+import type { AttachmentRef } from '@shared/types'
 import {
   Attachment,
   AttachmentAction,
@@ -17,8 +19,10 @@ import {
   AttachmentMedia,
   AttachmentTitle,
 } from '@/components/ui/attachment'
+import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { copy } from '@/copy'
+import type { ExtractPageProgress, StudyDocKind } from '@/features/study/extract'
 import { presets, useMotionPrefs } from '@/lib/motion'
 
 export type ImageAttachmentDraft = {
@@ -38,12 +42,35 @@ export type ImageAttachmentDraft = {
   error?: string
 }
 
-/** Future document attachments (Task 6.2) join this union. */
-export type AttachmentDraft = ImageAttachmentDraft
+/** Document attachments: extracted in the browser and saved to Dexie (Task 6.2). */
+export type DocumentAttachmentDraft = {
+  id: string
+  kind: 'document'
+  name: string
+  status: 'processing' | 'ready' | 'needsOcr' | 'error'
+  docKind?: StudyDocKind
+  bytes?: number
+  pages?: number
+  /** Text hit `LIMITS.docMaxChars`; the chip shows the truncation note. */
+  truncated?: boolean
+  /** 1-based extraction progress while `status === 'processing'`. */
+  progress?: ExtractPageProgress
+  error?: string
+  /** Saved `StudyDoc` id once extraction finished. */
+  docId?: string
+  /** Original bytes kept while extracting and for the scanned → photos CTA. */
+  file?: File
+  /** True while rendering scanned pages to JPEGs. */
+  converting?: boolean
+}
+
+export type AttachmentDraft = ImageAttachmentDraft | DocumentAttachmentDraft
 
 export type AttachmentChipsProps = {
   attachments: readonly AttachmentDraft[]
   onRemove: (id: string) => void
+  /** Scanned PDF CTA: render the first pages as JPEG attachments. */
+  onConvertScanned?: (attachment: DocumentAttachmentDraft) => void
   className?: string
 }
 
@@ -54,10 +81,13 @@ export type DropOverlayProps = {
 
 const BYTE_KB = 1024
 const BYTE_MB = BYTE_KB * 1024
+const CHAR_FORMAT = new Intl.NumberFormat('en-IN')
 
-/** Counts attachments that occupy one of the `imagesPerMessage` slots. */
+/** Counts images that occupy one of the `imagesPerMessage` slots. */
 export function countActiveAttachments(attachments: readonly AttachmentDraft[]): number {
-  return attachments.filter((attachment) => attachment.status !== 'error').length
+  return attachments.filter(
+    (attachment) => attachment.kind === 'image' && attachment.status !== 'error',
+  ).length
 }
 
 /** Ready images as AI SDK file parts (`{ type: 'file', mediaType, url, filename }`). */
@@ -76,6 +106,24 @@ export function attachmentsToFileParts(attachments: readonly AttachmentDraft[]):
   return parts
 }
 
+/** Extracted documents as outgoing message `AttachmentRef`s (ready or scanned). */
+export function attachmentsToDocRefs(attachments: readonly AttachmentDraft[]): AttachmentRef[] {
+  const refs: AttachmentRef[] = []
+  for (const attachment of attachments) {
+    if (attachment.kind !== 'document') continue
+    if (attachment.status !== 'ready' && attachment.status !== 'needsOcr') continue
+    if (!attachment.docId) continue
+    const ref: AttachmentRef = {
+      docId: attachment.docId,
+      name: attachment.name,
+      kind: attachment.docKind ?? 'text',
+    }
+    if (typeof attachment.pages === 'number' && attachment.pages > 0) ref.pages = attachment.pages
+    refs.push(ref)
+  }
+  return refs
+}
+
 function formatBytes(bytes: number | undefined): string {
   if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return ''
   if (bytes < BYTE_KB) return `${Math.round(bytes)} B`
@@ -83,7 +131,7 @@ function formatBytes(bytes: number | undefined): string {
   return `${(bytes / BYTE_MB).toFixed(1)} MB`
 }
 
-function descriptionFor(attachment: AttachmentDraft): string {
+function imageDescription(attachment: ImageAttachmentDraft): string {
   if (attachment.status === 'error') {
     return attachment.error?.trim() || copy.errors.imageUnreadable
   }
@@ -99,22 +147,74 @@ function descriptionFor(attachment: AttachmentDraft): string {
   return copy.attachments.readyMeta.replace('{size}', formatBytes(attachment.bytes))
 }
 
+function documentMeta(attachment: DocumentAttachmentDraft): string {
+  const kind = copy.attachments.kind[attachment.docKind ?? 'text']
+  const size = formatBytes(attachment.bytes)
+  const pages =
+    typeof attachment.pages === 'number' && attachment.pages > 0
+      ? copy.attachments.pages.replace('{n}', String(attachment.pages))
+      : null
+  if (pages && size) {
+    return copy.attachments.docMeta
+      .replace('{kind}', kind)
+      .replace('{pages}', pages)
+      .replace('{size}', size)
+  }
+  if (pages) return copy.attachments.docMetaPages.replace('{kind}', kind).replace('{pages}', pages)
+  if (size) return copy.attachments.docMetaNoPages.replace('{kind}', kind).replace('{size}', size)
+  return kind
+}
+
+function documentDescription(attachment: DocumentAttachmentDraft): string {
+  if (attachment.status === 'error') {
+    return attachment.error?.trim() || copy.attachments.errors.unreadable
+  }
+  if (attachment.status === 'processing') {
+    const progress = attachment.progress
+    if (progress && progress.total > 0) {
+      return copy.empty.loading.docExtraction[0]
+        .replace('{n}', String(progress.page))
+        .replace('{total}', String(progress.total))
+    }
+    return copy.attachments.extracting
+  }
+  if (attachment.converting) return copy.attachments.scanConverting
+  if (attachment.status === 'needsOcr') return copy.attachments.docScanned
+  return documentMeta(attachment)
+}
+
 function AttachmentChip({
   attachment,
   onRemove,
+  onConvertScanned,
 }: {
   attachment: AttachmentDraft
   onRemove: (id: string) => void
+  onConvertScanned?: (attachment: DocumentAttachmentDraft) => void
 }) {
+  const isDoc = attachment.kind === 'document'
   const processing = attachment.status === 'processing'
+  const converting = isDoc && attachment.converting === true
   const failed = attachment.status === 'error'
+  const needsOcr = isDoc && attachment.status === 'needsOcr' && !converting
   const thumbnail =
-    attachment.kind === 'image'
-      ? (attachment.dataUrl ?? attachment.previewUrl)
-      : undefined
-  const state = failed ? 'error' : processing ? 'processing' : 'done'
+    attachment.kind === 'image' ? (attachment.dataUrl ?? attachment.previewUrl) : undefined
+  const state = failed ? 'error' : processing || converting ? 'processing' : needsOcr ? 'idle' : 'done'
   const name = attachment.name.trim() || copy.attachments.fileFallback
-  const removeLabel = copy.attachments.removeLabel.replace('{name}', name)
+  const removeLabel = isDoc
+    ? copy.attachments.removeDocLabel.replace('{name}', name)
+    : copy.attachments.removeLabel.replace('{name}', name)
+  const description = isDoc ? documentDescription(attachment) : imageDescription(attachment)
+  const truncatedNote =
+    isDoc && attachment.status === 'ready' && attachment.truncated
+      ? copy.attachments.docTruncated.replace('{n}', CHAR_FORMAT.format(LIMITS.docMaxChars))
+      : null
+  const mediaLabel =
+    processing && isDoc
+      ? copy.attachments.extracting
+      : converting
+        ? copy.attachments.scanConverting
+        : copy.attachments.compressing
 
   return (
     <Attachment
@@ -122,31 +222,62 @@ function AttachmentChip({
       state={state}
       data-attachment-id={attachment.id}
       data-attachment-status={attachment.status}
+      data-attachment-kind={attachment.kind}
       className={cn('max-w-full', failed && 'items-start')}
     >
       <AttachmentMedia variant={thumbnail ? 'image' : 'icon'}>
         {thumbnail ? (
           <img src={thumbnail} alt="" />
-        ) : failed ? (
+        ) : failed && !isDoc ? (
           <ImageOffIcon aria-hidden="true" />
+        ) : isDoc ? (
+          <FileTextIcon aria-hidden="true" />
         ) : (
           <ImageIcon aria-hidden="true" />
         )}
-        {processing ? (
+        {processing || converting ? (
           <span className="absolute inset-0 flex items-center justify-center bg-background/55">
-            <Spinner aria-label={copy.attachments.compressing} className="size-4" />
+            <Spinner aria-label={mediaLabel} className="size-4" />
           </span>
         ) : null}
       </AttachmentMedia>
-      <AttachmentContent>
+      <AttachmentContent className={isDoc ? 'max-w-full sm:max-w-72' : undefined}>
         <AttachmentTitle title={name}>{name}</AttachmentTitle>
         <AttachmentDescription
           className={cn(
-            failed && 'min-w-0 whitespace-normal [overflow-wrap:anywhere]',
+            (failed || isDoc) && 'min-w-0 whitespace-normal [overflow-wrap:anywhere]',
           )}
         >
-          {descriptionFor(attachment)}
+          {description}
         </AttachmentDescription>
+        {truncatedNote ? (
+          <span
+            data-slot="attachment-note"
+            className="mt-0.5 block min-w-0 text-xs text-muted-foreground wrap-break-word [overflow-wrap:anywhere]"
+          >
+            {truncatedNote}
+          </span>
+        ) : null}
+        {isDoc && (needsOcr || converting) && onConvertScanned ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-slot="scan-to-photos"
+            className="mt-1.5 min-h-11 max-w-full gap-1.5 whitespace-normal px-2.5 text-left text-xs"
+            disabled={converting}
+            onClick={() => onConvertScanned(attachment)}
+          >
+            {converting ? (
+              <Spinner aria-hidden="true" className="size-3.5 shrink-0" />
+            ) : (
+              <CameraIcon aria-hidden="true" className="size-3.5 shrink-0" />
+            )}
+            <span className="min-w-0 wrap-break-word [overflow-wrap:anywhere]">
+              {copy.attachments.scanToPhotos}
+            </span>
+          </Button>
+        ) : null}
       </AttachmentContent>
       <AttachmentActions>
         <AttachmentAction
@@ -161,13 +292,19 @@ function AttachmentChip({
   )
 }
 
-export function AttachmentChips({ attachments, onRemove, className }: AttachmentChipsProps) {
+export function AttachmentChips({
+  attachments,
+  onRemove,
+  onConvertScanned,
+  className,
+}: AttachmentChipsProps) {
   const { reduced } = useMotionPrefs()
+  const hasDocs = attachments.some((attachment) => attachment.kind === 'document')
 
   return (
     <ul
       data-slot="attachment-chips"
-      aria-label={copy.attachments.listLabel}
+      aria-label={hasDocs ? copy.attachments.docListLabel : copy.attachments.listLabel}
       className={cn(
         'm-0 flex min-w-0 list-none flex-wrap items-center gap-2 p-0',
         className,
@@ -184,7 +321,11 @@ export function AttachmentChips({ attachments, onRemove, className }: Attachment
             exit="exit"
             className="flex max-w-full min-w-0"
           >
-            <AttachmentChip attachment={attachment} onRemove={onRemove} />
+            <AttachmentChip
+              attachment={attachment}
+              onRemove={onRemove}
+              onConvertScanned={onConvertScanned}
+            />
           </motion.li>
         ))}
       </AnimatePresence>

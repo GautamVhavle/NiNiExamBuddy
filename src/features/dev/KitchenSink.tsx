@@ -51,7 +51,7 @@ import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { copy, pickLine } from '@/copy'
 import { AppHeader } from '@/features/shell/AppHeader'
 import { AttachmentChips, DropOverlay } from '@/features/chat/AttachmentChips'
-import type { AttachmentDraft } from '@/features/chat/AttachmentChips'
+import type { AttachmentDraft, DocumentAttachmentDraft } from '@/features/chat/AttachmentChips'
 import { Composer } from '@/features/chat/Composer'
 import { ChatEmptyState } from '@/features/chat/EmptyState'
 import { ErrorTurn } from '@/features/chat/ErrorTurn'
@@ -622,6 +622,52 @@ const SAMPLE_ATTACHMENTS: readonly AttachmentDraft[] = [
     status: 'error',
     error: copy.attachments.errors.heic,
   },
+  {
+    id: 'ks-doc-processing',
+    kind: 'document',
+    name: 'physics-notes.pdf',
+    status: 'processing',
+    bytes: 2_800_000,
+    progress: { page: 3, total: 12 },
+  },
+  {
+    id: 'ks-doc-ready',
+    kind: 'document',
+    name: 'biology-chapter-4.pdf',
+    docKind: 'pdf',
+    status: 'ready',
+    bytes: 2_400_000,
+    pages: 12,
+    docId: 'ks-doc-ready-id',
+  },
+  {
+    id: 'ks-doc-truncated',
+    kind: 'document',
+    name: 'history-notes.docx',
+    docKind: 'docx',
+    status: 'ready',
+    bytes: 1_200_000,
+    truncated: true,
+    docId: 'ks-doc-truncated-id',
+  },
+  {
+    id: 'ks-doc-scanned',
+    kind: 'document',
+    name: 'scanned-test-paper.pdf',
+    docKind: 'pdf',
+    status: 'needsOcr',
+    bytes: 5_000_000,
+    pages: 6,
+    docId: 'ks-doc-scanned-id',
+  },
+  {
+    id: 'ks-doc-error',
+    kind: 'document',
+    name: 'semester-notes.pdf',
+    status: 'error',
+    bytes: 18_000_000,
+    error: copy.errors.tooBig.replace('{mb}', '15'),
+  },
 ]
 
 function AttachmentSamples() {
@@ -631,6 +677,11 @@ function AttachmentSamples() {
     const target = items.find((item) => item.id === id)
     setItems((current) => current.filter((item) => item.id !== id))
     if (target) toast(copy.kitchen.attachmentRemoved.replace('{name}', target.name))
+  }
+
+  const handleConvertScanned = (attachment: DocumentAttachmentDraft) => {
+    toast(copy.kitchen.attachmentScanDemo)
+    setItems((current) => current.filter((item) => item.id !== attachment.id))
   }
 
   return (
@@ -651,7 +702,11 @@ function AttachmentSamples() {
           </Button>
         </div>
         {items.length > 0 ? (
-          <AttachmentChips attachments={items} onRemove={handleRemove} />
+          <AttachmentChips
+            attachments={items}
+            onRemove={handleRemove}
+            onConvertScanned={handleConvertScanned}
+          />
         ) : (
           <p className="min-w-0 font-hand text-xs text-muted-foreground">
             {copy.kitchen.attachmentEmpty}
