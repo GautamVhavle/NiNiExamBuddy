@@ -702,9 +702,9 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 
 ### Task 10.4: Launch
 - [ ] Ask the user to confirm `OPENCODE_API_KEY` exists in Vercel (production + preview) — `vercel env ls` shows names only.
-- [ ] Update `README.md` (features, setup, env, architecture from §4.3, asset replacement guide) and `.github/copilot-instructions.md` "Current phase".
+- [x] Update `README.md` (features, setup, env, architecture from §4.3, asset replacement guide) and `.github/copilot-instructions.md` "Current phase".
 - [ ] `git push origin main` → verify production on a real phone: onboarding → welcome, chat with reasoning, photo, PDF, memory chip, quiz, progress, settings theme switch, export.
-- [ ] Commit `docs: update README for launch`.
+- [x] Commit `docs: update README for launch`.
 
 ---
 
@@ -840,3 +840,9 @@ Placeholders are created in Task 2.2 at these paths (under `public/assets/`); re
 - Phase 9 · `src/features/dev/KitchenSink.tsx` — missing gamification-off ProgressRoute state sample (`copy.kitchen.progressOffLabel` unused).
 - Phase 9 · `server/routes/quiz.ts` — single 90s timeout shared by up to 4 invocations (2 attempts × functionCalling/jsonMode); give per-attempt budget so regeneration is reachable. Real 5-question medium (flash) quiz timed out ~49–91s in dev while bada (pro) finished ~41s — watch default-tier latency.
 - Phase 9 · `src/lib/api.ts` — `isQuizResponse` doesn't verify exactly one correct option (server enforces; harden client check if shape drifts).
+- Phase 10 · `PLAN.md:685` — paint citation says FCP 1.38–1.41 s (pre shell-fix runs) while post-fix run was 1.43 s; widen citation to 1.38–1.43 s.
+- Phase 10 · `src/features/chat/build-request.ts:156-164` — latest assistant message clamp uses `min(64k, 25% history threshold)` instead of `ASSISTANT_TEXT_MAX`; use `ASSISTANT_TEXT_MAX` for a trailing assistant message if ever sent.
+- Phase 10 · `server/tracing.ts:63-66` — legacy `LANGCHAIN_HIDE_*=false` can override modern `LANGSMITH_HIDE_*=true`; resolve modern-first with legacy fallback.
+- Phase 10 · `src/features/chat/ChatRoute.tsx:136-147` — thread/message load IIFE has no catch; an IndexedDB failure leaves the skeleton up forever; catch and surface error/not-found state.
+- Phase 10 · performance evidence — 200-message scroll at 4× CPU throttle result (58.8 FPS @390 / 53.6 FPS @1280) came from the 10.1 report; re-record `scratch/scroll-perf.cjs` output during a future perf pass.
+- Phase 10 · prompts — 8-case smoke still had one `\(dv = dx\)` slip in the integration case and Jugaadu stress said "kaafi marks ban jaate hain"; consider tightening in a later prompt-tuning pass.
