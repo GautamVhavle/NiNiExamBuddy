@@ -155,8 +155,10 @@ async function callStructured(
     hasImages: false,
   }).timeoutMs
   const deadline = Date.now() + timeoutMs
-  // Keep ~40% of the purpose budget for the jsonMode fallback.
-  const firstAttemptCap = Math.max(1000, timeoutMs - Math.ceil(timeoutMs * 0.4))
+  // Keep a small reserve for the jsonMode fallback without cutting the primary
+  // functionCalling attempt short on cold starts or long replies.
+  const fallbackReserve = Math.min(3000, Math.ceil(timeoutMs * 0.2))
+  const firstAttemptCap = Math.max(1000, timeoutMs - fallbackReserve)
 
   try {
     for (let index = 0; index < STRUCTURED_METHODS.length; index += 1) {
