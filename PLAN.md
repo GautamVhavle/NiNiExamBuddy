@@ -233,8 +233,14 @@ export type NiniDataParts = {
   title: { title: string }            // transient
   threadMemory: ThreadMemory          // transient
   memoryOps: MemoryOps                // transient
+  memoryChip: AppliedMemoryOps        // additive (Task 7.4): client-only persisted chip + undo snapshot for one turn
   notice: { kind: 'tier-fallback' | 'context-trimmed'; text: string }
   marker: { kind: 'compaction' | 'character-switch' | 'level-switch' | 'quiz-done' | 'rewind'; text: string }  // client-only thread markers
+}
+// Additive (Task 7.4): result of applying a MemoryOps batch on the client.
+export type AppliedMemoryOps = {
+  threadId?: string; added: MemoryItem[]; updated: MemoryItem[]; removed: MemoryItem[]
+  previous?: { updated: MemoryItem[]; evicted: MemoryItem[] }
 }
 // Study-material citations travel as standard AI SDK `source-document` parts:
 // { type: 'source-document', sourceId: 'S1', mediaType: 'text/plain', title: 'notes.pdf · p.4', filename: 'notes.pdf' }
@@ -801,3 +807,15 @@ Placeholders are created in Task 2.2 at these paths (under `public/assets/`); re
 - Phase 6 · `src/features/chat/build-request.ts` — doc-only detection matches only exact `docOnlyPrompt`; treat `latestDocIds.length > 0 && latestText.length === 0` as doc-only too. Image-only turns skip retrieval entirely (consider previous query with hint off).
 - Phase 6 · `src/lib/repos/docs.ts` — `linkLooseDocToThread` check-then-write not in one rw transaction; re-linking soft-deleted (mid-undo) thread loses doc link.
 - Phase 6 · `src/copy/index.ts` — `citationAria` "Source {ref}" and `deleteDescription` "chunks" are English/jargon; use Hinglish learner-plain strings.
+- Phase 7 · `src/features/memory/apply-ops.ts` + `MemoryChip.tsx` — `undoMemoryOps` is never called; *Bhool ja* only renders for added entries, so updated/removed/eviction snapshots have no UI undo path; wire a "Wapas" action or drop `previous`.
+- Phase 7 · `server/ai/safety.ts:48` — school regex includes `iit|nit|iiit|aiims`, dropping valid goal memories like "IIT 2027 ka target hai"; allow public-institution tokens when the text is a goal, keep school/college/university/coaching/tuition/vidyalaya/institute.
+- Phase 7 · `src/features/soul/WelcomeRoute.tsx` — onboarding seed memories bypass `filterMemoryOps`; custom scary-subject/interest strings could save sensitive/injection text verbatim. Share a client-side deny-list/normaliser or validate custom chips.
+- Phase 7 · `src/features/memory/select.ts` — all pinned memories added before budget check; heavily pinned lists can exceed `soulTokens` and server trims blind; budget-fit pinned too or annotate pinned lines for server trim priority.
+- Phase 7 · `src/features/soul/onboarding-steps.ts` — subject/interest labels live outside `src/copy/` (data vocabulary); move to copy if strict. Validation requires both scary and strong subjects while copy says at least one — align.
+- Phase 7 · `src/features/soul/OnboardingFlow.tsx` — scary and strong custom-subject inputs share one `aria-label`; give distinct names. `CONFETTI_Z = 80` hard-codes z-index; read from token constant.
+- Phase 7 · `src/features/chat/ChatView.tsx` — `handleFeedback` falls back to `latestConceptInTranscript`, so stamping an older reply can change a newer unrelated concept; restrict fallback to the target message/per-turn concept.
+- Phase 7 · `src/features/chat/MemoryChip.tsx` — `handleForget` ignores `forgetMemory` boolean; on Dexie failure UI says forgotten while memory remains; check result + error toast.
+- Phase 7 · `src/features/soul/WelcomeRoute.tsx` — `saveSoul`/`seedOnboardingMemories`/`saveMessages` results unchecked; on blocked storage onboarding still marked done with no persisted welcome message; handle fallback.
+- Phase 7 · `server/ai/side-calls.ts` — one timeout covers both functionCalling and jsonMode attempts, so retry may be unreachable if first consumes budget; per-attempt timeout or remaining budget.
+- Phase 7 · `src/features/chat/FeedbackStamps.tsx` — stamps mount `initial='hidden'` so they pop-stagger on initial load for historical replies too; gate animation on newest/streaming turn.
+- Phase 7 · `src/features/chat/ThreadMarker.tsx` — `role="status"` on every marker row re-announces historical markers on load; scope live region to newly inserted markers.
