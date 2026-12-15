@@ -210,7 +210,10 @@ export function ErrorTurn({
     <div
       data-slot="error-turn"
       data-error-code={resolved.code}
-      role={inline ? undefined : 'alert'}
+      // Inline interruptions caused by Stop are announced by ChatView's reply
+      // announcer; only inline errors (with an error/code) use the alert role,
+      // so a stop/error is never announced twice.
+      role={inline ? (error !== undefined || code !== undefined ? 'alert' : undefined) : 'alert'}
       className={cn('flex min-w-0 flex-col gap-2.5', className)}
     >
       {inline ? null : (

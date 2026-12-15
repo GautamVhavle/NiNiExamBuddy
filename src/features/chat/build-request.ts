@@ -1,7 +1,7 @@
 // src/features/chat/build-request.ts — client-side request assembly for POST /api/chat.
 // Implements docs/ai-engineering §4 steps 1–9: window + compaction, soul
 // selection (features/memory/select.ts, §6.4) and the §6.3 memory-ops cadence.
-import { LIMITS } from '@shared/limits'
+import { ASSISTANT_TEXT_MAX, LIMITS } from '@shared/limits'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import { TIERS } from '@shared/tiers'
 import { estimateTokens } from '@shared/tokens'
@@ -146,17 +146,23 @@ function truncateMessage(message: NiniUIMessage, maxChars: number): NiniUIMessag
 
 /**
  * Step 3: non-latest messages over 25% of the history budget are middle-truncated.
- * User messages are additionally capped at `LIMITS.userTextChars`; the latest
- * message is left intact (the server never trims it).
+ * User messages are additionally capped at `LIMITS.userTextChars`; assistant
+ * messages are always clamped to `ASSISTANT_TEXT_MAX` (even the latest) so the
+ * client can never send a message the server schema rejects.
  */
 function capLongMessages(messages: NiniUIMessage[], tier: TierId): NiniUIMessage[] {
   const historyBudget = TIERS[tier].budgets.historyTokens
   const thresholdChars = Math.floor(historyBudget * LONG_MESSAGE_SHARE * CHARS_PER_TOKEN)
-  const assistantMax = Math.max(TRUNCATION_MARKER.length + 2, thresholdChars)
+  const assistantMax = Math.max(
+    TRUNCATION_MARKER.length + 2,
+    Math.min(ASSISTANT_TEXT_MAX, thresholdChars),
+  )
   const userMax = Math.max(TRUNCATION_MARKER.length + 2, Math.min(LIMITS.userTextChars, thresholdChars))
   return messages.map((message, index) => {
-    if (index === messages.length - 1) return message
-    return truncateMessage(message, message.role === 'user' ? userMax : assistantMax)
+    const isAssistant = message.role === 'assistant'
+    const max = isAssistant ? assistantMax : userMax
+    if (index === messages.length - 1 && !isAssistant) return message
+    return truncateMessage(message, max)
   })
 }
 

@@ -37,3 +37,10 @@ export const LIMITS = {
  */
 export const CONTEXT_MAX_CHUNKS =
   Math.ceil((TIERS.baahubali.budgets.contextTokens * 3.5) / LIMITS.chunkChars) * 2
+
+/**
+ * Max characters of assistant message text accepted at the API boundary.
+ * Shared by the zod schemas, server context trimming and the client history
+ * cap so the client can never send a schema-invalid assistant message.
+ */
+export const ASSISTANT_TEXT_MAX = 64_000

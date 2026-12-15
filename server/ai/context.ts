@@ -2,7 +2,7 @@
 // Implements docs/ai-engineering §2 (context architecture) and §3 (budgets & trim order).
 import { AIMessage, HumanMessage, SystemMessage } from '@langchain/core/messages'
 import type { BaseMessage, ContentBlock } from '@langchain/core/messages'
-import { LIMITS } from '../../shared/limits.ts'
+import { ASSISTANT_TEXT_MAX, LIMITS } from '../../shared/limits.ts'
 import { isAllowedImageDataUrl, isAllowedImageMediaType } from '../../shared/schemas.ts'
 import { TIERS } from '../../shared/tiers.ts'
 import { estimateTokens } from '../../shared/tokens.ts'
@@ -23,7 +23,6 @@ const DOC_NAME_MAX = 255
 const REF_MAX = 16
 const LOCATOR_MAX = LIMITS.memory.text
 const FILENAME_MAX = 120
-const ASSISTANT_TEXT_MAX = 64_000 // matches shared/schemas.ts assistant message cap
 const TRIM_PLACEHOLDER = '[Photo budget ke liye hata di]'
 const TRUNCATION_MARKER = '\n…[beech ka hissa kaat diya]…\n'
 // Turn-context hint (docs/ai-engineering §7 + study_material_rules): notes exist in this

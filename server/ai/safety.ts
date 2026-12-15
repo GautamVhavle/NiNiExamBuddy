@@ -325,6 +325,10 @@ function isDeniedMemoryText(text: string): boolean {
   const normalised = normaliseForDeny(text)
   if (MEMORY_DENY_PATTERNS.some((pattern) => pattern.test(normalised))) return true
 
+  // Phone numbers must be tested before leet-folding turns digits into letters
+  // (e.g. 5 -> s, 7 -> t, 0 -> o, 1 -> i/l would mask a plain phone number).
+  if (COMPACT_PHONE_PATTERN.test(compactDenyText(normalised))) return true
+
   const compactI = compactDenyText(foldLeet(normalised, 'i'))
   const compactL = compactDenyText(foldLeet(normalised, 'l'))
   for (const keyword of COMPACT_DENY_KEYWORDS) {

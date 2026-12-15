@@ -1,6 +1,6 @@
 // shared/schemas.ts — zod contracts at the API boundary (all caps derived from shared/limits.ts)
 import { z } from 'zod'
-import { CONTEXT_MAX_CHUNKS, LIMITS } from './limits.ts'
+import { ASSISTANT_TEXT_MAX, CONTEXT_MAX_CHUNKS, LIMITS } from './limits.ts'
 import { BUILT_IN_PERSONAS } from './personas.ts'
 import type { NiniUIMessage } from './types.ts'
 
@@ -28,8 +28,7 @@ const AVATAR_MAX_CHARS = Math.ceil(LIMITS.persona.avatarBytes / 3) * 4 + 64 // b
 const MAX_MESSAGE_PARTS = LIMITS.windowMaxMessages * 2
 const MAX_MESSAGES = LIMITS.windowMaxMessages * 10 // old clients may send more; server fitToBudget trims
 const CONTEXT_CHUNK_TEXT_MAX = LIMITS.chunkChars * 4 // merged adjacent chunks (§7)
-// Assistant replies can be long, but still bounded; user text uses LIMITS.userTextChars.
-const ASSISTANT_TEXT_MAX = 64_000
+// Assistant replies can be long, but still bounded (ASSISTANT_TEXT_MAX); user text uses LIMITS.userTextChars.
 const IMAGE_DATA_URL_MAX_CHARS = Math.ceil(LIMITS.imageMaxBytes * 1.4) + 1024 // base64 expansion
 const ALLOWED_IMAGE_MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const
 const IMAGE_DATA_URL_PATTERN = /^data:image\/(?:jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/
