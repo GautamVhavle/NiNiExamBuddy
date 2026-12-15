@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>NiNi Game Frame</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      ;(function () {
+        function receive(event) {
+          if (event.source !== window.parent) return
+          var data = event.data
+          if (!data || data.type !== 'nini-game-load' || typeof data.html !== 'string') return
+          try {
+            document.open()
+            document.write(data.html)
+            document.close()
+          } catch (error) {
+            window.parent.postMessage(
+              {
+                type: 'nini-game-error',
+                message: String((error && error.message) || error || 'Game load failed'),
+              },
+              '*',
+            )
+          }
+        }
+        window.addEventListener('message', receive)
+        window.parent.postMessage({ type: 'nini-game-frame-ready' }, '*')
+      })()
+    </script>
+  </body>
+</html>

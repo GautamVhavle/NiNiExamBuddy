@@ -157,6 +157,10 @@ export type ComposerProps = {
   className?: string
   /** Chat tools menu: opens the chat-specific quiz setup. */
   onOpenQuiz?: () => void
+  /** Chat tools menu: studio generators using the current chat context. */
+  onOpenGame?: () => void
+  onOpenCheatSheet?: () => void
+  onOpenVisual?: () => void
   /** Lets the chat screen push pasted / dropped files into the same queue. */
   ref?: Ref<ComposerHandle>
 }
@@ -177,6 +181,9 @@ export function Composer({
   initialText,
   prefillKey,
   onOpenQuiz,
+  onOpenGame,
+  onOpenCheatSheet,
+  onOpenVisual,
   className,
   ref,
 }: ComposerProps) {
@@ -187,6 +194,7 @@ export function Composer({
   const touchPrimary = useTouchPrimary()
 
   const initialToken = initialText !== undefined ? (prefillKey ?? initialText) : undefined
+  const hasTools = Boolean(onOpenQuiz || onOpenGame || onOpenCheatSheet || onOpenVisual)
   const [text, setText] = useState(initialText ?? '')
   const [attachments, setAttachments] = useState<AttachmentDraft[]>([])
   const [attachNotice, setAttachNotice] = useState<string | null>(null)
@@ -943,8 +951,14 @@ export function Composer({
             >
               <span className="inline-flex items-center gap-1.5">
                 <AttachMenu disabled={disabled} onPick={triggerAttach} />
-                {onOpenQuiz ? (
-                  <ToolsMenu disabled={disabled} onOpenQuiz={onOpenQuiz} />
+                {hasTools ? (
+                  <ToolsMenu
+                    disabled={disabled}
+                    onOpenQuiz={onOpenQuiz ?? (() => undefined)}
+                    onOpenGame={onOpenGame}
+                    onOpenCheatSheet={onOpenCheatSheet}
+                    onOpenVisual={onOpenVisual}
+                  />
                 ) : null}
               </span>
             </Suspense>
@@ -959,7 +973,7 @@ export function Composer({
               >
                 <PlusIcon aria-hidden="true" />
               </InputGroupButton>
-              {onOpenQuiz ? (
+              {hasTools ? (
                 <InputGroupButton
                   size="icon-sm"
                   variant="outline"

@@ -151,11 +151,16 @@ If `profile` is null: `<learner_soul>New learner, no profile yet. Use gender-neu
 | digest (suggestions + concept) and title | flash | low | 0.7 | 400 | 15 s |
 | compaction | flash | low | 0.2 | 900 | 20 s |
 | memory ops | flash | low | 0.1 | 400 | 15 s |
-| quiz | flash (chhota/medium) · pro (bada+) | high | 0.7 | 4 000 | 90 s |
+| quiz | flash (chhota/medium) · pro (bada+) | low (chhota/medium) · high (bada+) | 0.7 | 4 000 | 90 s |
+| game | flash (chhota/medium) · pro (bada+) | low (chhota/medium) · high (bada+) | 0.85 | 8 000 | 120 s |
+| cheatsheet | flash (chhota/medium) · pro (bada+) | low (chhota/medium) · high (bada+) | 0.6 | 5 000 | 90 s |
+| visual | flash (chhota/medium) · pro (bada+) | low (chhota/medium) · high (bada+) | 0.65 | 5 000 | 90 s |
 
 \*Send `temperature` only if the provider accepts it with reasoning on; on a 400 drop it and retry once.
 
-Structured output: `withStructuredOutput(zodSchema, { method: 'functionCalling', name })` → on provider error retry once with `{ method: 'jsonMode' }` → then drop (side-calls) or `UPSTREAM_ERROR` (quiz). Side-calls send the thread's `x-opencode-session` header too.
+Structured output: `withStructuredOutput(zodSchema, { method: 'functionCalling', name })` → on provider error retry once with `{ method: 'jsonMode' }` → then drop (side-calls) or `UPSTREAM_ERROR` (quiz and studio tools). Side-calls send the thread's `x-opencode-session` header too.
+
+Studio tools (`server/routes/studio.ts`: `/api/studio/game`, `/api/studio/game/revise`, `/api/studio/cheatsheet`, `/api/studio/visual`) accept an abstract `model` preference (`auto` / `fast` / `pro`). `auto` uses the table above; `fast` forces flash at low effort and `pro` forces pro at high effort. Generated games are single-file offline HTML rendered inside the sandboxed `/game-frame.html` shell (relaxed, network-blocked CSP; no `allow-same-origin`). Prompt text and visual caps are tuned so posters fit 16:9 on desktop; the viewer falls back to a scrollable wider poster when dense content overflows on small screens.
 
 ## 10. Prompts
 

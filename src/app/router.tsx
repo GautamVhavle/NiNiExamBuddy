@@ -170,6 +170,33 @@ const shellRoutes: RouteObject[] = [
     ErrorBoundary: RouteError,
   },
   {
+    path: 'games',
+    lazy: lazyPage(() =>
+      import('@/features/studio/StudioLibraryPages').then((module) => ({
+        default: module.GamesRoute,
+      })),
+    ),
+    ErrorBoundary: RouteError,
+  },
+  {
+    path: 'cheatsheets',
+    lazy: lazyPage(() =>
+      import('@/features/studio/StudioLibraryPages').then((module) => ({
+        default: module.CheatSheetsRoute,
+      })),
+    ),
+    ErrorBoundary: RouteError,
+  },
+  {
+    path: 'visualisations',
+    lazy: lazyPage(() =>
+      import('@/features/studio/StudioLibraryPages').then((module) => ({
+        default: module.VisualisationsRoute,
+      })),
+    ),
+    ErrorBoundary: RouteError,
+  },
+  {
     path: 'settings/:section?',
     lazy: lazyPage(() => import('@/features/settings/SettingsRoute')),
     ErrorBoundary: RouteError,

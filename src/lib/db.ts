@@ -1,13 +1,18 @@
 // src/lib/db.ts, Dexie database (v1), storage resilience bus, live-query helper
 // and JSON backup / restore. Repositories in src/lib/repos/* own table-specific reads.
-import { SoulSchema } from '@shared/schemas'
+import { CheatSheetDraftSchema, SoulSchema, VisualDraftSchema } from '@shared/schemas'
 import { isNotebookColorIndex, type NotebookColorIndex } from '@/lib/notebook-style'
 import type {
   MemoryItem,
   NiniUIMessage,
+  CheatSheetData,
   PersonaConfig,
   Quiz,
   Soul,
+  StudioFormFactor,
+  StudioModelChoice,
+  VisualMode,
+  VisualisationData,
   ThreadMemory,
   TierId,
 } from '@shared/types'
@@ -102,6 +107,73 @@ export type StoredSoul = Soul & { key: 'me' }
 
 export const SOUL_KEY = 'me' as const
 
+export type StudioKind = 'game' | 'cheatsheet' | 'visual'
+
+export type StudioFolder = {
+  id: string
+  kind: StudioKind
+  parentId?: string | null
+  name: string
+  emoji: string
+  icon?: string
+  colorIndex: NotebookColorIndex
+  createdAt: number
+  updatedAt: number
+}
+
+export type GameRecord = {
+  id: string
+  folderId: string | null
+  title: string
+  topic: string
+  description: string
+  howToPlay: string[]
+  explanation: string
+  html: string
+  /** Original learner prompt, reused when requesting changes. */
+  prompt: string
+  personaId: string
+  personaName: string
+  personaEmoji: string
+  model: StudioModelChoice
+  device: StudioFormFactor
+  sourceThreadId?: string | null
+  revisions: number
+  createdAt: number
+  updatedAt: number
+}
+
+export type CheatSheetRecord = {
+  id: string
+  folderId: string | null
+  title: string
+  topic: string
+  data: CheatSheetData
+  prompt: string
+  personaId: string
+  model: StudioModelChoice
+  device: StudioFormFactor
+  sourceThreadId?: string | null
+  createdAt: number
+  updatedAt: number
+}
+
+export type VisualRecord = {
+  id: string
+  folderId: string | null
+  title: string
+  topic: string
+  mode: VisualMode
+  data: VisualisationData
+  prompt: string
+  personaId: string
+  model: StudioModelChoice
+  device: StudioFormFactor
+  sourceThreadId?: string | null
+  createdAt: number
+  updatedAt: number
+}
+
 export class NiniDatabase extends Dexie {
   notebooks!: Table<Notebook, string>
   threads!: Table<Thread, string>
@@ -114,6 +186,10 @@ export class NiniDatabase extends Dexie {
   memories!: Table<MemoryItem, string>
   concepts!: Table<ConceptRecord, string>
   progress!: Table<ProgressEvent, string>
+  studioFolders!: Table<StudioFolder, string>
+  games!: Table<GameRecord, string>
+  cheatsheets!: Table<CheatSheetRecord, string>
+  visuals!: Table<VisualRecord, string>
 
   constructor() {
     super('nini')
@@ -133,6 +209,12 @@ export class NiniDatabase extends Dexie {
     })
     this.version(2).stores({
       notebooks: 'id, parentId, pinned, updatedAt',
+    })
+    this.version(3).stores({
+      studioFolders: 'id, kind, parentId, updatedAt',
+      games: 'id, folderId, createdAt, updatedAt',
+      cheatsheets: 'id, folderId, createdAt, updatedAt',
+      visuals: 'id, folderId, createdAt, updatedAt',
     })
   }
 }
@@ -355,6 +437,10 @@ export type ExportTableName =
   | 'memories'
   | 'concepts'
   | 'progress'
+  | 'studioFolders'
+  | 'games'
+  | 'cheatsheets'
+  | 'visuals'
 
 export type NiniExportTables = {
   notebooks: Notebook[]
@@ -368,6 +454,10 @@ export type NiniExportTables = {
   memories: MemoryItem[]
   concepts: ConceptRecord[]
   progress: ProgressEvent[]
+  studioFolders: StudioFolder[]
+  games: GameRecord[]
+  cheatsheets: CheatSheetRecord[]
+  visuals: VisualRecord[]
 }
 
 export type NiniExport = {
@@ -442,6 +532,10 @@ const STUDY_STAGES = [
 ] as const
 const ADDRESS_AS = ['bhai', 'behen', 'dost', 'naam'] as const
 const QUIZ_DIFFICULTIES = ['aasan', 'theek-thaak', 'dimaag-hila-de'] as const
+const STUDIO_KINDS = ['game', 'cheatsheet', 'visual'] as const
+const STUDIO_MODELS = ['auto', 'fast', 'pro'] as const
+const STUDIO_DEVICES = ['mobile', 'tablet', 'desktop'] as const
+const VISUAL_MODES = ['nini', 'professional'] as const
 const QUIZ_OPTION_IDS = ['a', 'b', 'c', 'd'] as const
 
 const isThreadMemory = (value: unknown): value is ThreadMemory =>
@@ -617,23 +711,92 @@ const isProgressEvent = (value: unknown): value is ProgressEvent =>
   isString(value.day) &&
   /^\d{4}-\d{2}-\d{2}$/.test(value.day)
 
+
+const isStudioFolder = (value: unknown): value is StudioFolder =>
+  isRecord(value) &&
+  isString(value.id) &&
+  isOneOf(value.kind, STUDIO_KINDS) &&
+  (value.parentId === undefined || isNullableString(value.parentId)) &&
+  isString(value.name) &&
+  isString(value.emoji) &&
+  (value.icon === undefined || isString(value.icon)) &&
+  isNotebookColorIndex(value.colorIndex) &&
+  isNumber(value.createdAt) &&
+  isNumber(value.updatedAt)
+
+const hasStudioMeta = (value: Record<string, unknown>): boolean =>
+  isString(value.id) &&
+  isNullableString(value.folderId) &&
+  isString(value.title) &&
+  isString(value.topic) &&
+  isString(value.prompt) &&
+  isString(value.personaId) &&
+  isOneOf(value.model, STUDIO_MODELS) &&
+  isOneOf(value.device, STUDIO_DEVICES) &&
+  (value.sourceThreadId === undefined || isNullableString(value.sourceThreadId)) &&
+  isNumber(value.createdAt) &&
+  isNumber(value.updatedAt)
+
+const isGameRecord = (value: unknown): value is GameRecord =>
+  isRecord(value) &&
+  hasStudioMeta(value) &&
+  isString(value.description) &&
+  isStringArray(value.howToPlay) &&
+  isString(value.explanation) &&
+  isString(value.html) &&
+  isString(value.personaName) &&
+  isString(value.personaEmoji) &&
+  isNumber(value.revisions)
+
+const isCheatSheetRecord = (value: unknown): value is CheatSheetRecord =>
+  isRecord(value) &&
+  hasStudioMeta(value) &&
+  isRecord(value.data) &&
+  CheatSheetDraftSchema.safeParse(value.data).success
+
+const isVisualRecord = (value: unknown): value is VisualRecord =>
+  isRecord(value) &&
+  hasStudioMeta(value) &&
+  isOneOf(value.mode, VISUAL_MODES) &&
+  isRecord(value.data) &&
+  VisualDraftSchema.safeParse(value.data).success
+
 /** Serialises every table into a download-ready JSON backup blob. */
 export async function exportAll(): Promise<Blob> {
   const snapshot = await withStorage<NiniExport | null>(async () => {
-    const [notebooks, threads, messages, docs, chunks, personas, quizzes, soul, memories, concepts, progress] =
-      await Promise.all([
-        db.notebooks.toArray(),
-        db.threads.toArray(),
-        db.messages.toArray(),
-        db.docs.toArray(),
-        db.chunks.toArray(),
-        db.personas.toArray(),
-        db.quizzes.toArray(),
-        db.soul.toArray(),
-        db.memories.toArray(),
-        db.concepts.toArray(),
-        db.progress.toArray(),
-      ])
+    const [
+      notebooks,
+      threads,
+      messages,
+      docs,
+      chunks,
+      personas,
+      quizzes,
+      soul,
+      memories,
+      concepts,
+      progress,
+      studioFolders,
+      games,
+      cheatsheets,
+      visuals,
+    ] = await Promise.all([
+      db.notebooks.toArray(),
+      db.threads.toArray(),
+      db.messages.toArray(),
+      db.docs.toArray(),
+      db.chunks.toArray(),
+      db.personas.toArray(),
+      db.quizzes.toArray(),
+      db.soul.toArray(),
+      db.memories.toArray(),
+      db.concepts.toArray(),
+      db.progress.toArray(),
+      db.studioFolders.toArray(),
+      db.games.toArray(),
+      db.cheatsheets.toArray(),
+      db.visuals.toArray(),
+    ])
     return {
       schemaVersion: DATA_SCHEMA_VERSION,
       exportedAt: Date.now(),
@@ -649,6 +812,10 @@ export async function exportAll(): Promise<Blob> {
         memories,
         concepts,
         progress,
+        studioFolders,
+        games,
+        cheatsheets,
+        visuals,
       },
     }
   }, null)
@@ -689,6 +856,10 @@ function parseImportTables(rawTables: Record<string, unknown>): NiniExportTables
     memories: readTable(rawTables, 'memories', isMemoryItem),
     concepts: readTable(rawTables, 'concepts', isConceptRecord),
     progress: readTable(rawTables, 'progress', isProgressEvent),
+    studioFolders: readTable(rawTables, 'studioFolders', isStudioFolder),
+    games: readTable(rawTables, 'games', isGameRecord),
+    cheatsheets: readTable(rawTables, 'cheatsheets', isCheatSheetRecord),
+    visuals: readTable(rawTables, 'visuals', isVisualRecord),
   }
 }
 
@@ -738,6 +909,10 @@ export async function importAll(file: File): Promise<ImportSummary> {
         db.memories,
         db.concepts,
         db.progress,
+        db.studioFolders,
+        db.games,
+        db.cheatsheets,
+        db.visuals,
       ],
       async () => {
         if (tables.notebooks.length > 0) await db.notebooks.bulkPut(tables.notebooks)
@@ -751,6 +926,10 @@ export async function importAll(file: File): Promise<ImportSummary> {
         if (tables.memories.length > 0) await db.memories.bulkPut(tables.memories)
         if (tables.concepts.length > 0) await db.concepts.bulkPut(tables.concepts)
         if (tables.progress.length > 0) await db.progress.bulkPut(tables.progress)
+        if (tables.studioFolders.length > 0) await db.studioFolders.bulkPut(tables.studioFolders)
+        if (tables.games.length > 0) await db.games.bulkPut(tables.games)
+        if (tables.cheatsheets.length > 0) await db.cheatsheets.bulkPut(tables.cheatsheets)
+        if (tables.visuals.length > 0) await db.visuals.bulkPut(tables.visuals)
       },
     )
   })
@@ -771,6 +950,10 @@ export async function importAll(file: File): Promise<ImportSummary> {
       memories: tables.memories.length,
       concepts: tables.concepts.length,
       progress: tables.progress.length,
+      studioFolders: tables.studioFolders.length,
+      games: tables.games.length,
+      cheatsheets: tables.cheatsheets.length,
+      visuals: tables.visuals.length,
     },
   }
 }
@@ -792,6 +975,10 @@ export async function wipeAll(): Promise<void> {
         db.memories,
         db.concepts,
         db.progress,
+        db.studioFolders,
+        db.games,
+        db.cheatsheets,
+        db.visuals,
       ],
       async () => {
         await db.notebooks.clear()
@@ -805,6 +992,10 @@ export async function wipeAll(): Promise<void> {
         await db.memories.clear()
         await db.concepts.clear()
         await db.progress.clear()
+        await db.studioFolders.clear()
+        await db.games.clear()
+        await db.cheatsheets.clear()
+        await db.visuals.clear()
       },
     )
   })

@@ -2,6 +2,8 @@
 import type { UIMessage } from 'ai'
 
 export type TierId = 'chhota' | 'medium' | 'bada' | 'xl' | 'baahubali'
+/** Abstract model speed/quality choice for studio generators; provider ids stay server-side. */
+export type StudioModelChoice = 'auto' | 'fast' | 'pro'
 export type ThemeId = 'rough-copy' | 'raat-2-baje' | 'chalk-duster' | 'bubblegum' | 'mango-lassi' | 'diwali-dhamaka'
 export type ChatIntent = 'chat' | 're-explain' | 'eli5' | 'example' | 'welcome'
 export type Feedback = 'got-it' | 'simpler' | 'lost'
@@ -178,6 +180,112 @@ export type QuizQuestion = {
   explanation: string
 }
 export type Quiz = { id: string; title: string; topic: string; difficulty: QuizDifficulty; questions: QuizQuestion[] }
+
+export type StudioFormFactor = 'mobile' | 'tablet' | 'desktop'
+export type StudioDeviceInfo = {
+  formFactor: StudioFormFactor
+  width: number
+  height: number
+  touch: boolean
+  orientation: 'portrait' | 'landscape'
+}
+
+export type StudioBaseRequestBody = {
+  threadId: string
+  tier: TierId
+  persona: PersonaConfig
+  soul: SoulPayload
+  prompt: string
+  topic?: string
+  model: StudioModelChoice
+  device: StudioDeviceInfo
+  transcript: string
+  context: ContextChunk[]
+}
+
+export type GameRequestBody = StudioBaseRequestBody
+
+export type GameReviseRequestBody = StudioBaseRequestBody & {
+  previousHtml: string
+  title: string
+  originalPrompt?: string
+  originalTopic?: string
+}
+
+export type GamePayload = {
+  title: string
+  topic: string
+  description: string
+  howToPlay: string[]
+  explanation: string
+  html: string
+}
+
+export type CheatSheetSection = {
+  heading: string
+  badge: string
+  points: string[]
+}
+
+export type CheatSheetFormula = {
+  name: string
+  formula: string
+  note: string
+}
+
+export type CheatSheetExample = {
+  prompt: string
+  steps: string[]
+  answer: string
+}
+
+export type CheatSheetData = {
+  title: string
+  topic: string
+  hook: string
+  metaphor: string
+  sections: CheatSheetSection[]
+  formulas: CheatSheetFormula[]
+  mnemonics: string[]
+  examples: CheatSheetExample[]
+  traps: string[]
+  quickRecall: string[]
+}
+
+export type VisualSection = {
+  heading: string
+  points: string[]
+}
+
+export type VisualFlowStep = {
+  label: string
+  detail: string
+}
+
+export type VisualExample = {
+  question: string
+  steps: string[]
+  answer: string
+}
+
+export type VisualMode = 'nini' | 'professional'
+
+export type VisualisationData = {
+  title: string
+  subtitle: string
+  topic: string
+  bigIdea: string
+  sections: VisualSection[]
+  flow: VisualFlowStep[]
+  formulas: CheatSheetFormula[]
+  example: VisualExample
+  memoryHook: string
+  traps: string[]
+  quickRecall: string[]
+  takeaway: string
+}
+
+export type VisualRequestBody = StudioBaseRequestBody & { mode: VisualMode }
 
 export type ApiErrorCode =
   | 'BAD_REQUEST'

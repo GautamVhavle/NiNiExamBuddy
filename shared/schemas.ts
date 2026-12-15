@@ -335,3 +335,137 @@ export const DigestSchema = z.object({
   suggestions: z.tuple([DigestSuggestionSchema, DigestSuggestionSchema, DigestSuggestionSchema]),
   concept: DigestConceptSchema.nullable(),
 })
+
+// ---------------------------------------------------------------------------
+// Studio generators (mini game, cheat sheet, one-page visualisation)
+// ---------------------------------------------------------------------------
+
+const STUDIO_ITEM_MAX = LIMITS.studioTextItemChars
+const STUDIO_HEADING_MAX = 80
+const STUDIO_LONG_TEXT_MAX = 260
+
+export const StudioDeviceInfoSchema = z.object({
+  formFactor: z.enum(['mobile', 'tablet', 'desktop']),
+  width: z.number().int().min(0).max(10_000),
+  height: z.number().int().min(0).max(10_000),
+  touch: z.boolean(),
+  orientation: z.enum(['portrait', 'landscape']),
+})
+
+export const StudioBaseRequestSchema = z.object({
+  threadId: IdSchema,
+  tier: z.enum(TIER_IDS),
+  persona: PersonaConfigSchema,
+  soul: SoulPayloadSchema,
+  prompt: z.string().trim().min(1).max(LIMITS.studioPromptChars),
+  topic: z.string().max(LIMITS.memory.text).optional(),
+  model: z.enum(['auto', 'fast', 'pro']),
+  device: StudioDeviceInfoSchema,
+  transcript: z.string().max(LIMITS.transcriptChars),
+  context: z.array(ContextChunkSchema).max(CONTEXT_MAX_CHUNKS),
+})
+
+export const GameRequestSchema = StudioBaseRequestSchema
+
+export const GameReviseRequestSchema = StudioBaseRequestSchema.extend({
+  previousHtml: z.string().min(1).max(LIMITS.gameHtmlMaxChars),
+  title: z.string().trim().min(1).max(TITLE_MAX),
+  originalPrompt: z.string().max(LIMITS.studioPromptChars).optional(),
+  originalTopic: z.string().max(LIMITS.memory.text).optional(),
+})
+
+export const CheatSheetRequestSchema = StudioBaseRequestSchema
+
+export const VisualRequestSchema = StudioBaseRequestSchema.extend({
+  mode: z.enum(['nini', 'professional']),
+})
+
+const StudioListSchema = (min: number, max: number, itemMax: number = STUDIO_ITEM_MAX) =>
+  z.array(z.string().trim().min(1).max(itemMax)).min(min).max(max)
+
+const StudioFormulaSchema = z.object({
+  name: z.string().trim().min(1).max(STUDIO_HEADING_MAX),
+  formula: z.string().trim().min(1).max(200),
+  note: z.string().trim().max(200),
+})
+
+const StudioExampleSchema = z.object({
+  prompt: z.string().trim().min(1).max(STUDIO_LONG_TEXT_MAX),
+  steps: StudioListSchema(1, 5, 220),
+  answer: z.string().trim().min(1).max(220),
+})
+
+export const GameDraftSchema = z.object({
+  title: z.string().trim().min(1).max(TITLE_MAX),
+  topic: z.string().trim().min(1).max(LIMITS.memory.text),
+  description: z.string().trim().min(1).max(STUDIO_LONG_TEXT_MAX),
+  howToPlay: StudioListSchema(2, 6, 220),
+  explanation: z.string().trim().min(20).max(LIMITS.gameExplanationChars),
+  html: z.string().trim().min(200).max(LIMITS.gameHtmlMaxChars),
+})
+export type GameDraft = z.infer<typeof GameDraftSchema>
+
+export const CheatSheetDraftSchema = z.object({
+  title: z.string().trim().min(1).max(TITLE_MAX),
+  topic: z.string().trim().min(1).max(LIMITS.memory.text),
+  hook: z.string().trim().min(1).max(STUDIO_LONG_TEXT_MAX),
+  metaphor: z.string().trim().max(STUDIO_LONG_TEXT_MAX),
+  sections: z
+    .array(
+      z.object({
+        heading: z.string().trim().min(1).max(STUDIO_HEADING_MAX),
+        badge: z.string().trim().max(24),
+        points: StudioListSchema(1, LIMITS.cheatSheetPointsMax),
+      }),
+    )
+    .min(2)
+    .max(LIMITS.cheatSheetSectionsMax),
+  formulas: z.array(StudioFormulaSchema).max(6),
+  mnemonics: StudioListSchema(1, 3, 220),
+  examples: z.array(StudioExampleSchema).min(1).max(2),
+  traps: StudioListSchema(1, 4, 220),
+  quickRecall: StudioListSchema(2, 5, 180),
+})
+export type CheatSheetDraft = z.infer<typeof CheatSheetDraftSchema>
+
+const VisualFormulaSchema = z.object({
+  name: z.string().trim().min(1).max(50),
+  formula: z.string().trim().min(1).max(80),
+  note: z.string().trim().max(60),
+})
+
+export const VisualDraftSchema = z.object({
+  title: z.string().trim().min(1).max(TITLE_MAX),
+  subtitle: z.string().trim().min(1).max(110),
+  topic: z.string().trim().min(1).max(LIMITS.memory.text),
+  bigIdea: z.string().trim().min(20).max(230),
+  sections: z
+    .array(
+      z.object({
+        heading: z.string().trim().min(1).max(45),
+        points: StudioListSchema(2, 3, 100),
+      }),
+    )
+    .min(2)
+    .max(4),
+  flow: z
+    .array(
+      z.object({
+        label: z.string().trim().min(1).max(45),
+        detail: z.string().trim().max(70),
+      }),
+    )
+    .min(2)
+    .max(4),
+  formulas: z.array(VisualFormulaSchema).max(3),
+  example: z.object({
+    question: z.string().trim().min(1).max(130),
+    steps: StudioListSchema(1, 3, 80),
+    answer: z.string().trim().min(1).max(100),
+  }),
+  memoryHook: z.string().trim().min(1).max(110),
+  traps: StudioListSchema(1, 3, 100),
+  quickRecall: StudioListSchema(2, 4, 60),
+  takeaway: z.string().trim().min(1).max(110),
+})
+export type VisualDraft = z.infer<typeof VisualDraftSchema>

@@ -132,6 +132,7 @@ import { AppHeader } from '@/features/shell/AppHeader'
 import { isDocumentFile } from '@/features/study/extract'
 import { isImageFile } from '@/features/study/image'
 import { upsertConcept } from '@/lib/repos/concepts'
+import { isPageHidden, notifyIfEnabled } from '@/lib/notifications'
 import { linkLooseDocToThread } from '@/lib/repos/docs'
 import {
   putMessageSync,
@@ -147,9 +148,12 @@ import { DropOverlay } from './AttachmentChips'
 import { Composer } from './Composer'
 import type { ComposerHandle } from './Composer'
 import { ContextMeterSlot } from './ContextMeterSlot'
+import type { StudioKind } from '@/lib/db'
+import { StudioCreateDialog } from '@/features/studio/StudioCreateDialog'
 import { ChatEmptyState } from './EmptyState'
 import { ErrorTurn } from './ErrorTurn'
 import { IdleNudge } from './IdleNudge'
+import { NotificationAsk } from './NotificationAsk'
 import { MessageList } from './MessageList'
 import {
   buildInterruptedCheckpoint,
@@ -512,6 +516,7 @@ export function ChatView({
   const welcomeStartedRef = useRef(false)
   const chatQuizLauncherRef = useRef<QuizLauncherHandle>(null)
   const composerRef = useRef<ComposerHandle>(null)
+  const [studioKind, setStudioKind] = useState<StudioKind | null>(null)
   const composerBarRef = useRef<HTMLDivElement>(null)
   const dragDepthRef = useRef(0)
   const messagesRef = useRef<NiniUIMessage[]>(initialMessages)
@@ -667,6 +672,13 @@ export function ChatView({
           announce(copy.chat.announcement.stopped)
         } else if (!isError) {
           announce(copy.chat.announcement.done)
+          if (isPageHidden()) {
+            notifyIfEnabled(copy.notifications.chatDoneTitle, {
+              body: copy.notifications.chatDoneBody,
+              tag: `nini-chat-${threadId}`,
+              onClick: () => window.focus(),
+            })
+          }
         }
         // Stop periodic checkpoints before the final snapshot is queued, so no
         // late tick can re-insert an interrupted placeholder after completion.
@@ -1353,6 +1365,13 @@ export function ChatView({
     ) : null
   const currentPersona = getPersona(personaId)
   const currentTier = TIERS[tierId] ?? TIERS.medium
+  const studioContext = {
+    threadId: liveThread ? threadId : null,
+    messages,
+    notebookId: liveThread?.notebookId ?? null,
+    personaId,
+    tier: tierId,
+  }
   const personaFallback = (
     <PickerFallback emoji={currentPersona.emoji} name={currentPersona.name} />
   )
@@ -1419,6 +1438,7 @@ export function ChatView({
         }
         actions={<ContextMeterSlot tier={tierId} usedTokens={usedTokens} />}
       />
+      <NotificationAsk />
       <QuizLauncher
         ref={chatQuizLauncherRef}
         showTrigger={false}
@@ -1428,6 +1448,14 @@ export function ChatView({
         personaId={personaId}
         messages={messages}
         ensureThread={handleQuizEnsureThread}
+      />
+      <StudioCreateDialog
+        open={studioKind !== null}
+        kind={studioKind ?? 'game'}
+        onOpenChange={(open) => {
+          if (!open) setStudioKind(null)
+        }}
+        context={studioContext}
       />
       <MessageList
         messages={messages}
@@ -1492,6 +1520,9 @@ export function ChatView({
           className="mx-auto w-full max-w-(--chat-width)"
           onSend={handleSend}
           onOpenQuiz={handleQuiz}
+          onOpenGame={() => setStudioKind('game')}
+          onOpenCheatSheet={() => setStudioKind('cheatsheet')}
+          onOpenVisual={() => setStudioKind('visual')}
           onDraftChange={setComposerHasDraft}
           notebookId={liveThread?.notebookId ?? null}
           status={status}

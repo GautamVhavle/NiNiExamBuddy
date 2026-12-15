@@ -350,3 +350,88 @@
 :root[data-paper-style='plain'] [data-slot='sidebar'][data-mobile='true'] {
   background-image: none;
 }
+
+/* One-page visualisation sheet: 16:9 landscape poster that scales with its
+   container width (container query units) and stays readable on phones. */
+.visual-sheet {
+  container-type: inline-size;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3px, 0.65cqw, 10px);
+  padding: clamp(6px, 1.5cqw, 24px);
+}
+.visual-sheet-title {
+  font-size: clamp(11px, 2.8cqw, 40px);
+  line-height: 1.1;
+}
+.visual-sheet-subtitle {
+  font-size: clamp(7px, 0.95cqw, 13px);
+  line-height: 1.24;
+}
+.visual-sheet-heading {
+  font-size: clamp(7px, 1.02cqw, 15px);
+  line-height: 1.2;
+}
+.visual-sheet-body {
+  font-size: clamp(6.5px, 0.88cqw, 12.5px);
+  line-height: 1.26;
+}
+.visual-sheet-small {
+  font-size: clamp(6px, 0.72cqw, 10.5px);
+  line-height: 1.24;
+}
+.visual-sheet-bigidea {
+  font-size: clamp(7.5px, 1.1cqw, 16px);
+  line-height: 1.28;
+}
+.visual-sheet-wrap {
+  width: min(100%, calc((100dvh - 5.75rem) * 16 / 9));
+  max-width: 1400px;
+}
+.visual-sheet-wrap-portrait {
+  width: min(100%, 1400px);
+}
+.visual-sheet-wrap-scroll {
+  width: min(100%, 1400px);
+  max-width: 1400px;
+}
+.visual-sheet-wrap-scroll .visual-sheet {
+  aspect-ratio: auto;
+  overflow: visible;
+}
+
+@media (max-width: 1023px) and (orientation: portrait) {
+  .visual-viewer-stage .visual-sheet-wrap {
+    visibility: hidden;
+    position: absolute;
+    pointer-events: none;
+  }
+  .visual-viewer-stage .visual-rotate-gate {
+    display: flex;
+  }
+}
+
+@keyframes visual-phone-rotate {
+  0%,
+  20% {
+    transform: rotate(0deg);
+  }
+  55%,
+  80% {
+    transform: rotate(-90deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+.visual-phone-rotate {
+  animation: visual-phone-rotate 2.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .visual-phone-rotate {
+    animation: none;
+  }
+}

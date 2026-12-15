@@ -1,0 +1,64 @@
+// Global host that renders the active full-screen viewer (game, cheat sheet or
+// visualisation) above the app shell. Loaded lazily by AppProviders.
+import { Suspense, lazy } from 'react'
+import { Spinner } from '@/components/ui/spinner'
+import { copy } from '@/copy'
+import { useStudioViewer } from '@/stores/studio-viewer'
+
+const GamePlayer = lazy(() =>
+  import('./GamePlayer').then((module) => ({ default: module.GamePlayer })),
+)
+const CheatSheetViewer = lazy(() =>
+  import('./CheatSheetViewer').then((module) => ({ default: module.CheatSheetViewer })),
+)
+const VisualViewer = lazy(() =>
+  import('./VisualViewer').then((module) => ({ default: module.VisualViewer })),
+)
+
+function ViewerFallback() {
+  return (
+    <div
+      role="status"
+      aria-label={copy.empty.loading.skeletonAria}
+      className="fixed inset-0 z-dialog flex items-center justify-center bg-background/80"
+    >
+      <Spinner className="size-6 text-muted-foreground" />
+    </div>
+  )
+}
+
+export function StudioViewerHost() {
+  const active = useStudioViewer((state) => state.active)
+  const close = useStudioViewer((state) => state.close)
+  const updateGame = useStudioViewer((state) => state.updateGame)
+
+  if (!active) return null
+
+  return (
+    <Suspense fallback={<ViewerFallback />}>
+      {active.kind === 'game' ? (
+        <GamePlayer
+          game={active.record}
+          onOpenChange={(open) => {
+            if (!open) close()
+          }}
+          onUpdated={updateGame}
+        />
+      ) : active.kind === 'cheatsheet' ? (
+        <CheatSheetViewer
+          sheet={active.record}
+          onOpenChange={(open) => {
+            if (!open) close()
+          }}
+        />
+      ) : (
+        <VisualViewer
+          visual={active.record}
+          onOpenChange={(open) => {
+            if (!open) close()
+          }}
+        />
+      )}
+    </Suspense>
+  )
+}

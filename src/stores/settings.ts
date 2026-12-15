@@ -29,6 +29,7 @@ export type Settings = {
   gamification: boolean
   dailyGoal: DailyGoal
   copyTone: CopyTone
+  browserNotifications: boolean
   paperStyle: PaperStyle
   defaultPersonaId: string
   defaultTier: TierId
@@ -55,6 +56,7 @@ export const DEFAULT_SETTINGS: SettingsData = {
   gamification: false,
   dailyGoal: 20,
   copyTone: 'masti',
+  browserNotifications: false,
   paperStyle: 'ruled',
   defaultPersonaId: DEFAULT_PERSONA_ID,
   defaultTier: DEFAULT_TIER,
@@ -77,6 +79,7 @@ const toData = (state: Settings): SettingsData => ({
   gamification: state.gamification,
   dailyGoal: state.dailyGoal,
   copyTone: state.copyTone,
+  browserNotifications: state.browserNotifications,
   paperStyle: state.paperStyle,
   defaultPersonaId: state.defaultPersonaId,
   defaultTier: state.defaultTier,
@@ -131,6 +134,7 @@ const sanitizeSettings = (persisted: unknown): SettingsData => {
     gamification: boolOr(raw.gamification, DEFAULT_SETTINGS.gamification),
     dailyGoal: oneOf(raw.dailyGoal, DAILY_GOALS, DEFAULT_SETTINGS.dailyGoal),
     copyTone: oneOf(raw.copyTone, COPY_TONES, DEFAULT_SETTINGS.copyTone),
+    browserNotifications: boolOr(raw.browserNotifications, DEFAULT_SETTINGS.browserNotifications),
     paperStyle: oneOf(raw.paperStyle, PAPER_STYLES, DEFAULT_SETTINGS.paperStyle),
     defaultPersonaId: persona.length > 0 ? persona : DEFAULT_SETTINGS.defaultPersonaId,
     defaultTier: tier,
@@ -147,12 +151,14 @@ export const useSettings = create<Settings>()(
     }),
     {
       name: 'nini:settings',
-      version: 2,
+      version: 3,
       partialize: toData,
       migrate: (persisted, version) => {
         const next = sanitizeSettings(persisted)
         // v2: gamification is opt-in, so existing users start with it off.
         if (version < 2) next.gamification = false
+        // v3: browser notifications default off until the learner opts in.
+        if (version < 3) next.browserNotifications = false
         return next
       },
       merge: (persisted, current) => ({ ...current, ...sanitizeSettings(persisted) }),

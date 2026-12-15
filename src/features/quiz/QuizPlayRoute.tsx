@@ -36,6 +36,7 @@ import {
 import type { QuizLaunchDraft } from './draft'
 import { QuizQuestionCard } from './QuizQuestionCard'
 import { QuizReportCard, formatQuizScore } from './QuizReportCard'
+import { broadcastQuizStatus } from './quiz-status'
 import { QuizResultScreen } from './QuizResultScreen'
 import { useQuizRun } from './useQuizRun'
 import type { QuizRunSummary } from './useQuizRun'
@@ -653,6 +654,7 @@ export default function QuizPlayRoute() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const draftId = searchParams.get('draft') ?? ''
+  const openerId = searchParams.get('opener') ?? ''
   const [phase, setPhase] = useState<LoadPhase>(draftId ? 'waiting' : 'error')
   const [draft, setDraft] = useState<QuizLaunchDraft | null>(null)
   const [quiz, setQuiz] = useState<Quiz | null>(null)
@@ -661,26 +663,76 @@ export default function QuizPlayRoute() {
   )
   const abortRef = useRef<AbortController | null>(null)
   const draftRef = useRef<QuizLaunchDraft | null>(null)
+  const startedInitialRef = useRef<string | null>(null)
+  const mountedRef = useRef(false)
+  const phaseRef = useRef<LoadPhase>(phase)
 
-  const generate = useCallback(async (target: QuizLaunchDraft) => {
-    abortRef.current?.abort()
-    const controller = new AbortController()
-    abortRef.current = controller
-    setPhase('loading')
-    setError(null)
-    setQuiz(null)
-    try {
-      const generated = await requestQuiz(target.request, controller.signal)
-      if (controller.signal.aborted) return
-      setQuiz(generated)
-      setPhase('ready')
-      removeQuizDraft(target.id)
-    } catch (caught) {
-      if (controller.signal.aborted) return
-      setError(errorMessage(caught))
-      setPhase('error')
+  useEffect(() => {
+    phaseRef.current = phase
+  }, [phase])
+
+  // Abort an in-flight generation only on a real unmount. Deferring by a tick
+  // keeps React StrictMode's dev mount → cleanup → remount from cancelling a
+  // valid request or firing it twice.
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      const controller = abortRef.current
+      window.setTimeout(() => {
+        if (!mountedRef.current) controller?.abort()
+      }, 0)
     }
   }, [])
+
+  // If the learner closes this tab while the paper is still preparing, let the
+  // opener tab know instead of leaving its status toast spinning forever.
+  useEffect(() => {
+    if (!draftId) return
+    const onPageHide = () => {
+      if (phaseRef.current !== 'waiting' && phaseRef.current !== 'loading') return
+      broadcastQuizStatus({
+        draftId,
+        openerId,
+        phase: 'error',
+        message: copy.quiz.tabClosedMessage,
+      })
+    }
+    window.addEventListener('pagehide', onPageHide)
+    return () => window.removeEventListener('pagehide', onPageHide)
+  }, [draftId, openerId])
+
+  const generate = useCallback(
+    async (target: QuizLaunchDraft) => {
+      abortRef.current?.abort()
+      const controller = new AbortController()
+      abortRef.current = controller
+      setPhase('loading')
+      setError(null)
+      setQuiz(null)
+      broadcastQuizStatus({ draftId: target.id, openerId, phase: 'generating' })
+      try {
+        const generated = await requestQuiz(target.request, controller.signal)
+        if (controller.signal.aborted) return
+        setQuiz(generated)
+        setPhase('ready')
+        removeQuizDraft(target.id)
+        broadcastQuizStatus({
+          draftId: target.id,
+          openerId,
+          phase: 'ready',
+          title: generated.title,
+        })
+      } catch (caught) {
+        if (controller.signal.aborted) return
+        const message = errorMessage(caught)
+        setError(message)
+        setPhase('error')
+        broadcastQuizStatus({ draftId: target.id, openerId, phase: 'error', message })
+      }
+    },
+    [draftId, openerId],
+  )
 
   useEffect(() => {
     if (!draftId) return
@@ -694,28 +746,48 @@ export default function QuizPlayRoute() {
       if (slot?.status === 'error') {
         setError(slot.message)
         setPhase('error')
+        broadcastQuizStatus({
+          draftId,
+          openerId,
+          phase: 'error',
+          message: slot.message,
+        })
         return
       }
       if (slot?.status === 'ready') {
         draftRef.current = slot.draft
         setDraft(slot.draft)
-        void generate(slot.draft)
+        if (startedInitialRef.current !== draftId) {
+          startedInitialRef.current = draftId
+          void generate(slot.draft)
+        }
         return
       }
       if (Date.now() - startedAt > 30_000) {
-        setError(copy.quiz.draftTimeout)
+        const message = copy.quiz.draftTimeout
+        setError(message)
         setPhase('error')
+        broadcastQuizStatus({ draftId, openerId, phase: 'error', message })
         return
       }
-      timer = window.setTimeout(check, 80)
+      timer = window.setTimeout(check, 120)
+    }
+    const onStorage = (event: StorageEvent) => {
+      if (!event.key || !event.key.endsWith(draftId)) return
+      if (timer !== undefined) {
+        window.clearTimeout(timer)
+        timer = undefined
+      }
+      check()
     }
     check()
+    window.addEventListener('storage', onStorage)
     return () => {
       cancelled = true
       if (timer !== undefined) window.clearTimeout(timer)
-      abortRef.current?.abort()
+      window.removeEventListener('storage', onStorage)
     }
-  }, [draftId, generate])
+  }, [draftId, openerId, generate])
 
   const goBack = useCallback(() => {
     try {

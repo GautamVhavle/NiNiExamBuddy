@@ -6,11 +6,18 @@
 import type {
   ApiErrorBody,
   ApiErrorCode,
+  CheatSheetData,
+  GamePayload,
+  GameRequestBody,
+  GameReviseRequestBody,
   Quiz,
   QuizDifficulty,
   QuizOption,
   QuizQuestion,
   QuizRequestBody,
+  StudioBaseRequestBody,
+  VisualRequestBody,
+  VisualisationData,
 } from '@shared/types'
 import { copy } from '@/copy'
 
@@ -200,4 +207,145 @@ export async function requestQuiz(
   signal?: AbortSignal,
 ): Promise<Quiz> {
   return postJson('/api/quiz', body, isQuizResponse, signal)
+}
+
+// ---------------------------------------------------------------------------
+// Studio generators (mini game, cheat sheet, one-page visualisation)
+// ---------------------------------------------------------------------------
+
+function isStringList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string')
+}
+
+function isGamePayload(value: unknown): value is GamePayload {
+  return (
+    isRecord(value) &&
+    isNonEmptyString(value.title) &&
+    isNonEmptyString(value.topic) &&
+    isNonEmptyString(value.description) &&
+    isStringList(value.howToPlay) &&
+    value.howToPlay.length > 0 &&
+    isNonEmptyString(value.explanation) &&
+    isNonEmptyString(value.html)
+  )
+}
+
+function isFormulaList(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (item) =>
+        isRecord(item) &&
+        typeof item.name === 'string' &&
+        typeof item.formula === 'string' &&
+        typeof item.note === 'string',
+    )
+  )
+}
+
+function isCheatSheetData(value: unknown): value is CheatSheetData {
+  if (!isRecord(value)) return false
+  if (
+    !isNonEmptyString(value.title) ||
+    !isNonEmptyString(value.topic) ||
+    !isNonEmptyString(value.hook) ||
+    typeof value.metaphor !== 'string' ||
+    !isStringList(value.mnemonics) ||
+    !isStringList(value.traps) ||
+    !isStringList(value.quickRecall) ||
+    !isFormulaList(value.formulas)
+  ) {
+    return false
+  }
+  const sectionsOk =
+    Array.isArray(value.sections) &&
+    value.sections.every(
+      (section) =>
+        isRecord(section) &&
+        typeof section.heading === 'string' &&
+        typeof section.badge === 'string' &&
+        isStringList(section.points),
+    )
+  const examplesOk =
+    Array.isArray(value.examples) &&
+    value.examples.every(
+      (example) =>
+        isRecord(example) &&
+        typeof example.prompt === 'string' &&
+        isStringList(example.steps) &&
+        typeof example.answer === 'string',
+    )
+  return sectionsOk && examplesOk
+}
+
+function isVisualData(value: unknown): value is VisualisationData {
+  if (!isRecord(value)) return false
+  if (
+    !isNonEmptyString(value.title) ||
+    !isNonEmptyString(value.subtitle) ||
+    !isNonEmptyString(value.topic) ||
+    !isNonEmptyString(value.bigIdea) ||
+    !isNonEmptyString(value.memoryHook) ||
+    !isNonEmptyString(value.takeaway) ||
+    !isStringList(value.traps) ||
+    !isStringList(value.quickRecall) ||
+    !isFormulaList(value.formulas)
+  ) {
+    return false
+  }
+  const sectionsOk =
+    Array.isArray(value.sections) &&
+    value.sections.every(
+      (section) =>
+        isRecord(section) &&
+        typeof section.heading === 'string' &&
+        isStringList(section.points),
+    )
+  const flowOk =
+    Array.isArray(value.flow) &&
+    value.flow.every(
+      (step) =>
+        isRecord(step) &&
+        typeof step.label === 'string' &&
+        typeof step.detail === 'string',
+    )
+  const example = value.example
+  const exampleOk =
+    isRecord(example) &&
+    typeof example.question === 'string' &&
+    isStringList(example.steps) &&
+    typeof example.answer === 'string'
+  return sectionsOk && flowOk && exampleOk
+}
+
+/** Generates a single-file HTML mini game via `POST /api/studio/game`. */
+export async function requestGame(
+  body: GameRequestBody,
+  signal?: AbortSignal,
+): Promise<GamePayload> {
+  return postJson('/api/studio/game', body, isGamePayload, signal)
+}
+
+/** Revises an existing game via `POST /api/studio/game/revise`. */
+export async function reviseGame(
+  body: GameReviseRequestBody,
+  signal?: AbortSignal,
+): Promise<GamePayload> {
+  return postJson('/api/studio/game/revise', body, isGamePayload, signal)
+}
+
+/** Generates compact chit-style notes via `POST /api/studio/cheatsheet`. */
+export async function requestCheatSheet(
+  body: StudioBaseRequestBody,
+  signal?: AbortSignal,
+): Promise<CheatSheetData> {
+  return postJson('/api/studio/cheatsheet', body, isCheatSheetData, signal)
+}
+
+/** Generates one landscape study poster via `POST /api/studio/visual`. */
+export async function requestVisual(
+  body: VisualRequestBody,
+  signal?: AbortSignal,
+): Promise<VisualisationData> {
+  return postJson('/api/studio/visual', body, isVisualData, signal)
 }

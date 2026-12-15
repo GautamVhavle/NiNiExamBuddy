@@ -1,13 +1,20 @@
 import { Suspense, lazy, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
 import {
+  ChevronDownIcon,
+  Gamepad2Icon,
+  LayersIcon,
   LibraryIcon,
+  NotebookPenIcon,
   PlusIcon,
+  PresentationIcon,
   SearchIcon,
   SettingsIcon,
   TrendingUpIcon,
   UsersIcon,
 } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { cn } from 'cn'
 import { Logo } from '@/components/brand/Logo'
 import { Kbd } from '@/components/ui/kbd'
 import {
@@ -22,6 +29,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { copy } from '@/copy'
+import { duration, ease, useMotionPrefs } from '@/lib/motion'
 import { PointsChip } from '@/features/progress/PointsChip'
 import { openCommandSearch, useCommandSearch } from '@/stores/command-search'
 import { ThreadList } from './ThreadList'
@@ -90,6 +98,8 @@ export function AppSidebar() {
   const collapsed = !isMobile && state === 'collapsed'
   const searchOpen = useCommandSearch((state) => state.open)
   const [searchRequested, setSearchRequested] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(() => pathname.startsWith('/visualisations'))
+  const { reduced } = useMotionPrefs()
 
   const closeSheet = useCallback(() => setOpenMobile(false), [setOpenMobile])
 
@@ -191,6 +201,69 @@ export function AppSidebar() {
               active={isActive('/library')}
               onNavigate={closeSheet}
             />
+            <SidebarNavLink
+              to="/games"
+              label={copy.nav.games}
+              icon={<Gamepad2Icon />}
+              active={isActive('/games')}
+              onNavigate={closeSheet}
+            />
+            <SidebarNavLink
+              to="/cheatsheets"
+              label={copy.nav.cheatSheets}
+              icon={<NotebookPenIcon />}
+              active={isActive('/cheatsheets')}
+              onNavigate={closeSheet}
+            />
+            <div className="group-data-[collapsible=icon]:hidden">
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  type="button"
+                  size="lg"
+                  aria-expanded={moreOpen}
+                  aria-label={copy.sidebar.moreAria}
+                  aria-controls="sidebar-more-panel"
+                  className={cn(
+                    `${MENU_BUTTON} rounded-xl`,
+                    pathname.startsWith('/visualisations') && 'bg-sidebar-accent text-sidebar-accent-foreground',
+                  )}
+                  onClick={() => setMoreOpen((value) => !value)}
+                >
+                  <LayersIcon />
+                  <span className="min-w-0 flex-1 truncate text-left">{copy.sidebar.more}</span>
+                  <ChevronDownIcon
+                    aria-hidden="true"
+                    className={cn(
+                      'size-4 shrink-0 transition-transform duration-150 motion-reduce:transition-none',
+                      moreOpen && 'rotate-180',
+                    )}
+                  />
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <AnimatePresence initial={false}>
+                {moreOpen ? (
+                  <motion.div
+                    id="sidebar-more-panel"
+                    key="sidebar-more-panel"
+                    initial={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                    animate={reduced ? { opacity: 1 } : { height: 'auto', opacity: 1 }}
+                    exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                    transition={{ duration: duration.fast, ease: ease.out }}
+                    className="overflow-hidden"
+                  >
+                    <SidebarMenu className="gap-0.5 pt-0.5 pl-2">
+                      <SidebarNavLink
+                        to="/visualisations"
+                        label={copy.nav.visualisations}
+                        icon={<PresentationIcon />}
+                        active={isActive('/visualisations')}
+                        onNavigate={closeSheet}
+                      />
+                    </SidebarMenu>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            </div>
             <SidebarNavLink
               to="/progress"
               label={copy.nav.progress}

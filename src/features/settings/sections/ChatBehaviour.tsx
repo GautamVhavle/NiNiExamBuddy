@@ -1,12 +1,20 @@
 // ChatBehaviour.tsx, Settings › Chat ka mood (Task 8.3): thinking visibility,
 // enter-to-send, suggestions, idle nudges and copy tone (Masti / Seedha).
-import { BellIcon, BrainIcon, MessageSquareIcon, PaletteIcon, SparklesIcon } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { BellIcon, BellRingIcon, BrainIcon, MessageSquareIcon, PaletteIcon, SparklesIcon } from 'lucide-react'
+import { toast } from 'sonner'
 import { PageSection } from '@/components/layout/PageSection'
 import { SettingRow } from '@/components/layout/SettingRow'
 import { ItemGroup } from '@/components/ui/item'
+import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Switch } from '@/components/ui/switch'
 import { copy, pickLine } from '@/copy'
+import {
+  getNotificationPermission,
+  requestNotificationPermission,
+  type NotifyPermission,
+} from '@/lib/notifications'
 import { useSettings } from '@/stores/settings'
 import { ChoiceGroup } from '../ChoiceGroup'
 import { useSavedFlash } from '../SavedNotice'
@@ -17,15 +25,63 @@ export default function ChatBehaviourSection() {
   const suggestions = useSettings((state) => state.suggestions)
   const idleNudges = useSettings((state) => state.idleNudges)
   const copyTone = useSettings((state) => state.copyTone)
+  const browserNotifications = useSettings((state) => state.browserNotifications)
   const setSettings = useSettings((state) => state.set)
   const flash = useSavedFlash()
   const section = copy.settings.chat
   const helpers = copy.settings.helpers
+  const [permission, setPermission] = useState<NotifyPermission>(() =>
+    getNotificationPermission(),
+  )
+  const [requesting, setRequesting] = useState(false)
+
+  useEffect(() => {
+    const refresh = () => setPermission(getNotificationPermission())
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [])
 
   const update = (patch: Parameters<typeof setSettings>[0]) => {
     setSettings(patch)
     flash()
   }
+
+  const enableNotifications = () => {
+    if (requesting) return
+    if (permission === 'granted') {
+      update({ browserNotifications: true })
+      return
+    }
+    if (permission === 'denied') {
+      toast.error(copy.notifications.promptDenied)
+      return
+    }
+    setRequesting(true)
+    void requestNotificationPermission()
+      .then((next) => {
+        setPermission(next)
+        if (next === 'granted') {
+          update({ browserNotifications: true })
+          toast.success(copy.notifications.promptGranted)
+        } else if (next === 'denied') {
+          toast.error(copy.notifications.promptDenied)
+        }
+      })
+      .finally(() => setRequesting(false))
+  }
+
+  const notificationsDescription =
+    permission === 'unsupported'
+      ? section.browserNotificationsDescUnsupported
+      : permission === 'denied'
+        ? section.browserNotificationsDescDenied
+        : permission === 'granted'
+          ? section.browserNotificationsDescGranted
+          : pickLine(helpers.browserNotifications, 'settings-browser-notifications')
 
   const toneOptions = [
     {
@@ -92,6 +148,39 @@ export default function ChatBehaviourSection() {
                 checked={suggestions}
                 onCheckedChange={(checked) => update({ suggestions: checked })}
               />
+            }
+          />
+          <SettingRow
+            icon={<BellRingIcon />}
+            title={section.browserNotificationsTitle}
+            description={notificationsDescription}
+            htmlFor={
+              permission === 'granted' ? 'settings-browser-notifications' : undefined
+            }
+            actions={
+              permission === 'unsupported' ? null : permission === 'denied' ? (
+                <span className="rounded-full border border-border bg-muted px-3 py-1.5 font-hand text-xs font-bold text-muted-foreground">
+                  {section.browserNotificationsBlocked}
+                </span>
+              ) : permission === 'default' ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 px-4"
+                  disabled={requesting}
+                  onClick={enableNotifications}
+                >
+                  {copy.notifications.promptAllow}
+                </Button>
+              ) : (
+                <Switch
+                  className="after:-inset-x-3 after:-inset-y-3.5"
+                  id="settings-browser-notifications"
+                  aria-label={section.browserNotificationsTitle}
+                  checked={browserNotifications}
+                  onCheckedChange={(checked) => update({ browserNotifications: checked })}
+                />
+              )
             }
           />
           <SettingRow

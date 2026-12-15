@@ -56,7 +56,9 @@ quiz.post('/', async (c) => {
     `[quiz] request tier=${input.tier} persona=${input.persona.id} count=${input.count} difficulty=${input.difficulty}`,
   )
 
+  const startedAt = Date.now()
   const generated = await generateQuiz(input, c.req.raw.signal)
+  console.info(`[quiz] generated ms=${Date.now() - startedAt} count=${generated.questions.length}`)
   return c.json(generated)
 })
 

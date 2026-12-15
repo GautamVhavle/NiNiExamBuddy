@@ -84,6 +84,10 @@ import { MessageList } from '@/features/chat/MessageList'
 import { pickNudge } from '@/features/chat/nudges'
 import { WorkTrace } from '@/features/chat/WorkTrace'
 import { SourcesLine } from '@/features/chat/SourcesLine'
+import { CheatSheetSheet } from '@/features/studio/CheatSheetViewer'
+import { GameFrame } from '@/features/studio/GameFrame'
+import { VisualSheet } from '@/features/studio/VisualSheet'
+import type { CheatSheetRecord, VisualRecord } from '@/lib/db'
 import type { SourceDocumentPart } from '@/features/chat/SourcesLine'
 import { SuggestionChips } from '@/features/chat/SuggestionChips'
 import { ThreadMarker } from '@/features/chat/ThreadMarker'
@@ -313,6 +317,89 @@ type CopySample = {
   key: string
   vars?: Record<string, string | undefined>
 }
+
+const KS_STUDIO_CHEAT: CheatSheetRecord = {
+  id: 'ks-cheat',
+  folderId: null,
+  title: 'Newton ke Laws: Chit Pack',
+  topic: 'Newton Laws',
+  prompt: 'Newton laws chit pack',
+  personaId: 'nini',
+  model: 'auto',
+  device: 'desktop',
+  createdAt: 1,
+  updatedAt: 1,
+  data: {
+    title: 'Newton ke Laws: Chit Pack',
+    topic: 'Newton Laws',
+    hook: 'Force nahi, inertia ka khel hai. Jo chal raha hai wo chalega.',
+    metaphor: 'Cricket: ball ki speed aur bat ka force, dono alag kahani.',
+    sections: [
+      {
+        heading: 'First Law',
+        badge: 'Inertia',
+        points: ['Object apni state tab tak rakhta hai jab tak net force na lage.'],
+      },
+      {
+        heading: 'Second Law',
+        badge: 'F=ma',
+        points: ['Acceleration net force ke direct proportional hoti hai.'],
+      },
+    ],
+    formulas: [{ name: 'Second law', formula: 'F = m a', note: 'Net force lena hai.' }],
+    mnemonics: ['FAM: Force divide Mass = Acceleration.'],
+    examples: [
+      {
+        prompt: '5 kg block pe 20 N force lage toh a?',
+        steps: ['a = F / m', 'a = 20 / 5'],
+        answer: '4 m/s^2',
+      },
+    ],
+    traps: ['Mass aur weight ko same mat samajh.'],
+    quickRecall: ['F = m a', 'W = m g'],
+  },
+}
+
+const KS_STUDIO_VISUAL: VisualRecord = {
+  id: 'ks-visual',
+  folderId: null,
+  title: 'Newton Laws: One Page',
+  topic: 'Newton Laws',
+  mode: 'nini',
+  prompt: 'Newton laws one page',
+  personaId: 'nini',
+  model: 'auto',
+  device: 'desktop',
+  createdAt: 1,
+  updatedAt: 1,
+  data: {
+    title: 'Newton Laws: One Page',
+    subtitle: 'Force, inertia aur momentum ek nazar mein',
+    topic: 'Newton Laws',
+    bigIdea:
+      'Object rest ya motion mein tab tak rehta hai jab tak net external force na lage.',
+    sections: [
+      { heading: 'Inertia', points: ['Rest pe object rest pe rehta hai.', 'Mass = inertia.'] },
+      { heading: 'Second Law', points: ['F = m a net force se.', 'Double mass = aadha a.'] },
+    ],
+    flow: [
+      { label: 'Force lagao', detail: 'Net force identify karo' },
+      { label: 'Acceleration aayega', detail: 'a = F / m' },
+    ],
+    formulas: [{ name: 'Second law', formula: 'F = m a', note: 'Net force ke liye.' }],
+    example: {
+      question: '2 kg ball pe 10 N force?',
+      steps: ['a = 10 / 2'],
+      answer: '5 m/s^2',
+    },
+    memoryHook: 'FAM: Force divide Mass = Acceleration.',
+    traps: ['Weight ko mass mat samajh.'],
+    quickRecall: ['F = m a', 'W = m g'],
+    takeaway: 'Net force dhoondho, motion samjho.',
+  },
+}
+
+const KS_GAME_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui;background:#fff3c4;color:#1f2937}button{min-height:48px;padding:0 18px;border:2px solid #1f2937;border-radius:12px;background:#a5f3fc;font-weight:700;font-size:16px;box-shadow:3px 3px 0 #1f2937}button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #1f2937}</style></head><body><main style="text-align:center"><p id="s" style="font-family:monospace;font-weight:700">Runs: 0</p><button id="b">Hit</button></main><script>let n=0;document.getElementById('b').addEventListener('click',()=>{n+=1;document.getElementById('s').textContent='Runs: '+n;});</script></body></html>`
 
 const COPY_SAMPLES: readonly CopySample[] = [
   {
@@ -2725,6 +2812,22 @@ export function KitchenSink() {
                 description={copy.kitchen.memoryDescription}
               >
                 <MemorySamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Studio tools"
+                title="Mini game, Cheat sheet & 1-page visual"
+                description="Sandboxed game frame, compact chit-style cheat sheet and the landscape 16:9 visual poster."
+              >
+                <div className="flex min-w-0 flex-col gap-4">
+                  <div className="aspect-video w-full max-w-xl overflow-hidden rounded-xl border-2 border-foreground/80 bg-paper shadow-ink">
+                    <GameFrame html={KS_GAME_HTML} title="Kitchen sink mini game" />
+                  </div>
+                  <CheatSheetSheet sheet={KS_STUDIO_CHEAT} />
+                  <div className="visual-sheet-wrap visual-sheet-wrap-portrait mx-auto w-full">
+                    <VisualSheet visual={KS_STUDIO_VISUAL} />
+                  </div>
+                </div>
               </PageSection>
 
               <PageSection

@@ -7,9 +7,15 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { useAfterRoutePaint } from '@/hooks/use-after-route-paint'
 import { useMotionPrefs } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
+import { QuizStatusBridge } from '@/features/quiz/QuizStatusBridge'
 
 const Toaster = lazy(() =>
   import('@/components/ui/sonner').then((module) => ({ default: module.Toaster })),
+)
+const StudioViewerHost = lazy(() =>
+  import('@/features/studio/StudioViewerHost').then((module) => ({
+    default: module.StudioViewerHost,
+  })),
 )
 
 /** Sonner theme is driven by our settings runtime, not next-themes. */
@@ -64,6 +70,12 @@ export function AppProviders({ children }: AppProvidersProps) {
   return (
     <MotionConfig reducedMotion={reduced ? 'always' : 'user'}>
       {children}
+      <QuizStatusBridge />
+      {toastReady ? (
+        <Suspense fallback={null}>
+          <StudioViewerHost />
+        </Suspense>
+      ) : null}
       {toastReady ? (
         <Suspense fallback={null}>
           <Toaster

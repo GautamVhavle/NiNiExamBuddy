@@ -1,6 +1,6 @@
 // server/ai/model.ts, ChatDeepSeek factory and per-thread call options
 import { ChatDeepSeek } from '@langchain/deepseek'
-import type { TierId } from '../../shared/types.ts'
+import type { StudioModelChoice, TierId } from '../../shared/types.ts'
 import { getAppVersion, getEnv } from '../env.ts'
 import { ensureTracingFromEnv, traceRunConfig } from '../tracing.ts'
 import type { TraceContext } from '../tracing.ts'
@@ -11,6 +11,7 @@ export type CreateChatModelOptions = {
   tier: TierId
   purpose: ModelPurpose
   hasImages: boolean
+  modelPreference?: StudioModelChoice
 }
 
 export type ChatModelResult = {
@@ -23,7 +24,12 @@ export function createChatModel(opts: CreateChatModelOptions): ChatModelResult {
   // Optional LangSmith tracing (docs/ai-engineering §11); off unless env opts in.
   ensureTracingFromEnv()
   const env = getEnv()
-  const resolved = resolveModelChoice(opts)
+  const resolved = resolveModelChoice({
+    tier: opts.tier,
+    purpose: opts.purpose,
+    hasImages: opts.hasImages,
+    ...(opts.modelPreference ? { modelPreference: opts.modelPreference } : {}),
+  })
 
   const model = new ChatDeepSeek({
     apiKey: env.OPENCODE_API_KEY,

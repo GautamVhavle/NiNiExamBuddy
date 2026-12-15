@@ -30,6 +30,14 @@ export const LIMITS = {
   quizPromptChars: 200,
   quizTopicChars: 60,
   transcriptChars: 12_000,
+  studioPromptChars: 320,
+  studioTopicChars: 80,
+  studioContextTokens: 5_000,
+  studioTextItemChars: 240,
+  gameHtmlMaxChars: 80_000,
+  gameExplanationChars: 5_000,
+  cheatSheetPointsMax: 6,
+  cheatSheetSectionsMax: 6,
 } as const
 
 /**

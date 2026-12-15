@@ -1,11 +1,20 @@
 // server/ai/models.ts, server-only model routing (PLAN §4.2, docs/ai-engineering §9)
 // Provider model ids live only in this file and are never sent to the client.
 import { TIERS } from '../../shared/tiers.ts'
-import type { TierId } from '../../shared/types.ts'
+import type { StudioModelChoice, TierId } from '../../shared/types.ts'
 
 export type ModelId = 'deepseek-v4.1-flash' | 'deepseek-v4-pro'
 export type ModelEffort = 'low' | 'high' | 'max'
-export type ModelPurpose = 'chat' | 'digest' | 'title' | 'compaction' | 'memory' | 'quiz'
+export type ModelPurpose =
+  | 'chat'
+  | 'digest'
+  | 'title'
+  | 'compaction'
+  | 'memory'
+  | 'quiz'
+  | 'game'
+  | 'cheatsheet'
+  | 'visual'
 
 export type ModelRoute = {
   model: ModelId
@@ -30,7 +39,7 @@ export const MODEL_ROUTES: Record<TierId, ModelRoute> = {
  * - `'quiz-tier'` → flash for chhota/medium, pro for bada+ (docs/ai-engineering §9 quiz row).
  */
 export type PurposeModel = ModelId | 'tier' | 'quiz-tier'
-export type PurposeEffort = ModelEffort | 'tier'
+export type PurposeEffort = ModelEffort | 'tier' | 'tiered-light'
 
 export type PurposeParams = {
   model: PurposeModel
@@ -47,13 +56,18 @@ export const PURPOSE_PARAMS: Record<ModelPurpose, PurposeParams> = {
   title: { model: FLASH_MODEL, effort: 'low', temperature: 0.7, maxOutputTokens: 400, timeoutMs: 15_000 },
   compaction: { model: FLASH_MODEL, effort: 'low', temperature: 0.2, maxOutputTokens: 900, timeoutMs: 20_000 },
   memory: { model: FLASH_MODEL, effort: 'low', temperature: 0.1, maxOutputTokens: 400, timeoutMs: 15_000 },
-  quiz: { model: 'quiz-tier', effort: 'high', temperature: 0.7, maxOutputTokens: 4_000, timeoutMs: 90_000 },
+  quiz: { model: 'quiz-tier', effort: 'tiered-light', temperature: 0.7, maxOutputTokens: 4_000, timeoutMs: 90_000 },
+  game: { model: 'quiz-tier', effort: 'tiered-light', temperature: 0.85, maxOutputTokens: 8_000, timeoutMs: 120_000 },
+  cheatsheet: { model: 'quiz-tier', effort: 'tiered-light', temperature: 0.6, maxOutputTokens: 5_000, timeoutMs: 90_000 },
+  visual: { model: 'quiz-tier', effort: 'tiered-light', temperature: 0.65, maxOutputTokens: 5_000, timeoutMs: 90_000 },
 }
 
 export type ModelChoiceInput = {
   tier: TierId
   purpose: ModelPurpose
   hasImages: boolean
+  /** Optional user pick from the studio dialogs (auto / fast / pro). */
+  modelPreference?: StudioModelChoice
 }
 
 export type ResolvedModelChoice = {
@@ -77,7 +91,10 @@ function resolvePurposeModel(model: PurposeModel, tier: TierId): ModelId {
 }
 
 function resolvePurposeEffort(effort: PurposeEffort, tier: TierId): ModelEffort {
-  return effort === 'tier' ? MODEL_ROUTES[tier].effort : effort
+  if (effort === 'tier') return MODEL_ROUTES[tier].effort
+  // Lightweight tiers run the fast model at low effort; bigger tiers get high effort.
+  if (effort === 'tiered-light') return isSmallTier(tier) ? 'low' : 'high'
+  return effort
 }
 
 /**
@@ -90,7 +107,14 @@ export function resolveModelChoice(input: ModelChoiceInput): ResolvedModelChoice
   const isChat = input.purpose === 'chat'
 
   let model = resolvePurposeModel(params.model, input.tier)
-  const effort = resolvePurposeEffort(params.effort, input.tier)
+  let effort = resolvePurposeEffort(params.effort, input.tier)
+  if (input.modelPreference === 'fast') {
+    model = FLASH_MODEL
+    effort = 'low'
+  } else if (input.modelPreference === 'pro') {
+    model = PRO_MODEL
+    effort = 'high'
+  }
   const maxOutputTokens =
     params.maxOutputTokens === 'tier'
       ? TIERS[input.tier].budgets.maxOutputTokens

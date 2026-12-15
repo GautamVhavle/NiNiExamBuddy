@@ -26,6 +26,7 @@ import {
   XIcon,
 } from 'lucide-react'
 import { nanoid } from 'nanoid'
+import { toast } from 'sonner'
 import { cn } from 'cn'
 import { LIMITS, CONTEXT_MAX_CHUNKS } from '@shared/limits'
 import type {
@@ -76,6 +77,7 @@ import {
   collectFocusConcepts,
   loadThreadMessages,
 } from './quiz-context'
+import { QUIZ_TAB_ID, quizToastId, useQuizStatus } from './quiz-status'
 
 export type QuizLauncherHandle = {
   /** Opens the centered setup dialog (header trigger, chat tools, Library, Progress). */
@@ -549,12 +551,22 @@ export function QuizLauncher({
     setStarting(true)
     const draftId = nanoid()
     // Open the tab inside the click gesture so popup blockers allow it.
-    const tab = window.open(`/quiz?draft=${encodeURIComponent(draftId)}`, '_blank')
+    const tab = window.open(
+      `/quiz?draft=${encodeURIComponent(draftId)}&opener=${encodeURIComponent(QUIZ_TAB_ID)}`,
+      '_blank',
+    )
     if (!tab) {
       setFormError(copy.quiz.popupBlocked)
       setStarting(false)
       return
     }
+    // The original tab keeps a live status while the exam tab builds the paper,
+    // and can update it (or notify) when the exam tab broadcasts progress.
+    useQuizStatus.getState().begin(draftId)
+    toast.loading(copy.quiz.examOpenedToast, {
+      id: quizToastId(draftId),
+      description: copy.quiz.examOpenedHint,
+    })
 
     const config: QuizSetupConfig = {
       difficulty,
@@ -602,6 +614,17 @@ export function QuizLauncher({
         } catch {
           // tab may already be closed
         }
+        useQuizStatus.getState().update(draftId, { phase: 'error', message })
+        toast.error(copy.quiz.statusErrorToast, {
+          id: quizToastId(draftId),
+          description: message,
+        })
+        window.setTimeout(() => {
+          const pending = useQuizStatus.getState().pending
+          if (pending?.draftId === draftId && pending.phase === 'error') {
+            useQuizStatus.getState().clear(draftId)
+          }
+        }, 8_000)
         setFormError(message)
         setStarting(false)
       }
