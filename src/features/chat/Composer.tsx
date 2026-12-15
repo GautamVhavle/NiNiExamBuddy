@@ -1,11 +1,29 @@
 // src/features/chat/Composer.tsx — Prompt Input + Model Selector slots
 // (docs/ai-elements.md §4.5): InputGroup with a PromptInputTextarea that
-// autosizes up to 40dvh, attach DropdownMenu (items stubbed until 6.1), persona
-// + tier slots (phone collapses them into one chip via `mobilePickerSlot`),
-// rotating placeholder and a send ↔ stop primary button.
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
-import type { ChatStatus } from 'ai'
+// autosizes up to 40dvh, attach DropdownMenu (Photo khinch / Gallery se live,
+// Document / Stash stubs until 6.2/6.3), persona + tier slots (phone collapses
+// them into one chip via `mobilePickerSlot`), rotating placeholder and a
+// send ↔ stop primary button. Pending photos compress client-side and render
+// as AttachmentChips above the textarea.
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
+import type {
+  ChangeEvent,
+  FormEvent,
+  KeyboardEvent as ReactKeyboardEvent,
+  ReactNode,
+  Ref,
+} from 'react'
+import type { ChatStatus, FileUIPart } from 'ai'
+import { nanoid } from 'nanoid'
 import { toast } from 'sonner'
 import { AnimatePresence, motion } from 'motion/react'
 import {
@@ -16,18 +34,9 @@ import {
   LibraryBigIcon,
   PlusIcon,
   SquareIcon,
-  XIcon,
 } from 'lucide-react'
 import { cn } from 'cn'
 import { LIMITS } from '@shared/limits'
-import {
-  Attachment,
-  AttachmentAction,
-  AttachmentActions,
-  AttachmentContent,
-  AttachmentMedia,
-  AttachmentTitle,
-} from '@/components/ui/attachment'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,9 +54,12 @@ import {
 } from '@/components/ui/input-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { copy, pickLine } from '@/copy'
+import { compressImage, ImageAttachError, isImageFile } from '@/features/study/image'
 import { presets, useMotionPrefs } from '@/lib/motion'
 import { useSoul } from '@/lib/repos/soul'
 import { useSettings } from '@/stores/settings'
+import { AttachmentChips, attachmentsToFileParts, countActiveAttachments } from './AttachmentChips'
+import type { AttachmentDraft, ImageAttachmentDraft } from './AttachmentChips'
 
 const MAX_TEXTAREA_VH = 0.4
 const COUNTER_THRESHOLD = Math.ceil(LIMITS.userTextChars * 0.8)
@@ -84,14 +96,39 @@ function resizeTextarea(element: HTMLTextAreaElement | null): void {
 }
 
 const ATTACH_ITEMS = [
-  { key: 'photo', label: copy.composer.attach.photo, icon: <CameraIcon /> },
-  { key: 'gallery', label: copy.composer.attach.gallery, icon: <ImageIcon /> },
-  { key: 'document', label: copy.composer.attach.document, icon: <FileTextIcon /> },
-  { key: 'stash', label: copy.composer.attach.stash, icon: <LibraryBigIcon /> },
+  {
+    key: 'photo',
+    label: copy.composer.attach.photo,
+    icon: <CameraIcon aria-hidden="true" />,
+    stub: false,
+  },
+  {
+    key: 'gallery',
+    label: copy.composer.attach.gallery,
+    icon: <ImageIcon aria-hidden="true" />,
+    stub: false,
+  },
+  {
+    key: 'document',
+    label: copy.composer.attach.document,
+    icon: <FileTextIcon aria-hidden="true" />,
+    stub: true,
+  },
+  {
+    key: 'stash',
+    label: copy.composer.attach.stash,
+    icon: <LibraryBigIcon aria-hidden="true" />,
+    stub: true,
+  },
 ] as const
 
+export type ComposerHandle = {
+  /** Adds picked / pasted / dropped files to the pending attachment queue. */
+  addFiles: (files: Iterable<File>) => void
+}
+
 export type ComposerProps = {
-  onSend: (text: string, files: File[]) => void | Promise<void>
+  onSend: (text: string, files: FileUIPart[]) => void | Promise<void>
   status: ChatStatus
   onStop: () => void
   /** True while a turn is starting (e.g. creating the thread before the first stream). */
@@ -110,6 +147,8 @@ export type ComposerProps = {
   initialText?: string
   prefillKey?: string | number
   className?: string
+  /** Lets the chat screen push pasted / dropped files into the same queue. */
+  ref?: Ref<ComposerHandle>
 }
 
 export function Composer({
@@ -125,6 +164,7 @@ export function Composer({
   initialText,
   prefillKey,
   className,
+  ref,
 }: ComposerProps) {
   const { reduced } = useMotionPrefs()
   const enterToSend = useSettings((state) => state.enterToSend)
@@ -133,9 +173,15 @@ export function Composer({
 
   const initialToken = initialText !== undefined ? (prefillKey ?? initialText) : undefined
   const [text, setText] = useState(initialText ?? '')
-  const [files, setFiles] = useState<File[]>([])
+  const [attachments, setAttachments] = useState<AttachmentDraft[]>([])
+  const [attachNotice, setAttachNotice] = useState<string | null>(null)
   const [submitPending, setSubmitPending] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const photoInputRef = useRef<HTMLInputElement>(null)
+  const galleryInputRef = useRef<HTMLInputElement>(null)
+  const attachmentsRef = useRef<AttachmentDraft[]>([])
+  const previewUrlsRef = useRef<Map<string, string>>(new Map())
+  const mountedRef = useRef(true)
   const lastPrefillRef = useRef<string | number | undefined>(initialToken)
   const submitLockRef = useRef(false)
   const baseId = useId()
@@ -151,7 +197,10 @@ export function Composer({
   const length = text.length
   const overLimit = length > limit
   const showCounter = length >= COUNTER_THRESHOLD
-  const canSend = !disabled && !overLimit && !pending && text.trim().length > 0
+  const readyFiles = attachmentsToFileParts(attachments)
+  const processing = attachments.some((attachment) => attachment.status === 'processing')
+  const hasSendable = text.trim().length > 0 || readyFiles.length > 0
+  const canSend = !disabled && !overLimit && !pending && !processing && hasSendable
   const overLimitText = copy.composer.overLimit.replace('{max}', NUMBER_FORMAT.format(limit))
   const counterText = `${NUMBER_FORMAT.format(length)} / ${NUMBER_FORMAT.format(limit)}`
 
@@ -199,17 +248,198 @@ export function Composer({
     })
   }, [initialText, prefillKey])
 
+  const commitAttachments = useCallback(
+    (updater: (current: AttachmentDraft[]) => AttachmentDraft[]) => {
+      const next = updater(attachmentsRef.current)
+      attachmentsRef.current = next
+      setAttachments(next)
+    },
+    [],
+  )
+
+  const releasePreview = useCallback((id: string) => {
+    const url = previewUrlsRef.current.get(id)
+    if (!url) return
+    URL.revokeObjectURL(url)
+    previewUrlsRef.current.delete(id)
+  }, [])
+
+  const clearAttachments = useCallback(() => {
+    for (const url of previewUrlsRef.current.values()) URL.revokeObjectURL(url)
+    previewUrlsRef.current.clear()
+    commitAttachments(() => [])
+  }, [commitAttachments])
+
+  useEffect(() => {
+    mountedRef.current = true
+    const previews = previewUrlsRef.current
+    return () => {
+      mountedRef.current = false
+      for (const url of previews.values()) URL.revokeObjectURL(url)
+      previews.clear()
+    }
+  }, [])
+
+  const removeAttachment = useCallback(
+    (id: string) => {
+      releasePreview(id)
+      commitAttachments((current) => current.filter((attachment) => attachment.id !== id))
+      setAttachNotice(null)
+    },
+    [commitAttachments, releasePreview],
+  )
+
+  const startCompression = useCallback(
+    (file: File, draft: AttachmentDraft) => {
+      void compressImage(file, {
+        onProgress: (percent) => {
+          if (!mountedRef.current) return
+          const rounded = Math.max(0, Math.min(100, Math.round(percent)))
+          commitAttachments((current) =>
+            current.map((attachment) =>
+              attachment.id === draft.id && attachment.status === 'processing'
+                ? { ...attachment, progress: rounded }
+                : attachment,
+            ),
+          )
+        },
+      })
+        .then((compressed) => {
+          if (!mountedRef.current) return
+          releasePreview(draft.id)
+          commitAttachments((current) =>
+            current.map((attachment) =>
+              attachment.id === draft.id
+                ? {
+                    ...attachment,
+                    status: 'ready',
+                    name: compressed.name,
+                    dataUrl: compressed.dataUrl,
+                    mediaType: compressed.mediaType,
+                    bytes: compressed.bytes,
+                    previewUrl: undefined,
+                    progress: 100,
+                    error: undefined,
+                  }
+                : attachment,
+            ),
+          )
+        })
+        .catch((error: unknown) => {
+          if (!mountedRef.current) return
+          releasePreview(draft.id)
+          const message =
+            error instanceof ImageAttachError ? error.message : copy.errors.imageUnreadable
+          commitAttachments((current) =>
+            current.map((attachment) =>
+              attachment.id === draft.id
+                ? {
+                    ...attachment,
+                    status: 'error',
+                    previewUrl: undefined,
+                    progress: undefined,
+                    error: message,
+                  }
+                : attachment,
+            ),
+          )
+        })
+    },
+    [commitAttachments, releasePreview],
+  )
+
+  const addFiles = useCallback(
+    (incoming: Iterable<File>) => {
+      const files = Array.from(incoming)
+      if (files.length === 0) return
+
+      const images: File[] = []
+      let rejected = 0
+      for (const file of files) {
+        if (isImageFile(file)) images.push(file)
+        else rejected += 1
+      }
+
+      if (images.length === 0) {
+        if (rejected > 0) setAttachNotice(copy.attachments.errors.onlyPhotos)
+        return
+      }
+
+      const activeCount = countActiveAttachments(attachmentsRef.current)
+      const slots = Math.max(0, LIMITS.imagesPerMessage - activeCount)
+      const accepted = images.slice(0, slots)
+      const overflow = images.length > accepted.length
+      const maxNotice = copy.attachments.maxNotice.replace(
+        '{max}',
+        String(LIMITS.imagesPerMessage),
+      )
+
+      if (accepted.length === 0) {
+        setAttachNotice(maxNotice)
+        return
+      }
+
+      if (overflow) setAttachNotice(maxNotice)
+      else if (rejected > 0) setAttachNotice(copy.attachments.errors.onlyPhotos)
+      else setAttachNotice(null)
+
+      const drafts = accepted.map((file): ImageAttachmentDraft => {
+        const id = nanoid()
+        const heicLike = /\\.(heic|heif)$/i.test(file.name) || /heic|heif/i.test(file.type)
+        let previewUrl: string | undefined
+        if (!heicLike) {
+          try {
+            previewUrl = URL.createObjectURL(file)
+          } catch {
+            previewUrl = undefined
+          }
+        }
+        if (previewUrl) previewUrlsRef.current.set(id, previewUrl)
+        return {
+          id,
+          kind: 'image',
+          name: file.name.trim() || copy.attachments.defaultImageName,
+          status: 'processing',
+          previewUrl,
+          progress: 0,
+        }
+      })
+
+      commitAttachments((current) => [...current, ...drafts])
+      accepted.forEach((file, index) => {
+        const draft = drafts[index]
+        if (draft) startCompression(file, draft)
+      })
+    },
+    [commitAttachments, startCompression],
+  )
+
+  useImperativeHandle(ref, () => ({ addFiles }), [addFiles])
+
+  const handleFileInput = (event: ChangeEvent<HTMLInputElement>) => {
+    const selected = event.target.files
+    if (selected && selected.length > 0) addFiles(selected)
+    event.target.value = ''
+  }
+
+  const triggerAttach = (key: (typeof ATTACH_ITEMS)[number]['key']) => {
+    if (key === 'photo') photoInputRef.current?.click()
+    else if (key === 'gallery') galleryInputRef.current?.click()
+    else toast(copy.composer.attach.soon)
+  }
+
   const submit = async () => {
-    if (submitLockRef.current || active || disabled || pending || overLimit) return
+    if (submitLockRef.current || active || disabled || pending || overLimit || processing) return
     const trimmed = text.trim()
-    if (!trimmed) return
-    const outgoing = files
+    const outgoing = attachmentsToFileParts(attachmentsRef.current)
+    if (!trimmed && outgoing.length === 0) return
     submitLockRef.current = true
     setSubmitPending(true)
     try {
       await onSend(trimmed, outgoing)
       setText('')
-      setFiles([])
+      clearAttachments()
+      setAttachNotice(null)
     } catch {
       // Keep the draft: nothing the learner typed should vanish on a failed send.
     } finally {
@@ -244,7 +474,9 @@ export function Composer({
     ? disabledReason
     : overLimit
       ? overLimitText
-      : copy.easterEggs.emptyMessage
+      : processing
+        ? copy.attachments.processingHint
+        : copy.easterEggs.emptyMessage
 
   const sendButton = (
     <InputGroupButton
@@ -295,30 +527,43 @@ export function Composer({
         </p>
       ) : null}
 
+      {attachNotice ? (
+        <p
+          data-slot="attach-notice"
+          role="status"
+          className="min-w-0 px-1 font-hand text-xs font-bold text-muted-foreground wrap-break-word [overflow-wrap:anywhere]"
+        >
+          {attachNotice}
+        </p>
+      ) : null}
+
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        data-slot="photo-input"
+        onChange={handleFileInput}
+      />
+      <input
+        ref={galleryInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        data-slot="gallery-input"
+        onChange={handleFileInput}
+      />
+
       <InputGroup>
-        {files.length > 0 ? (
+        {attachments.length > 0 ? (
           <InputGroupAddon align="block-start" className="flex-wrap gap-2 border-b">
-            {files.map((file, index) => (
-              <Attachment key={`${file.name}:${index}`} size="sm" state="done">
-                <AttachmentMedia>
-                  <FileTextIcon />
-                </AttachmentMedia>
-                <AttachmentContent>
-                  <AttachmentTitle>{file.name}</AttachmentTitle>
-                </AttachmentContent>
-                <AttachmentActions>
-                  <AttachmentAction
-                    aria-label={`${copy.composer.removeFile}: ${file.name}`}
-                    className="size-11 sm:size-7"
-                    onClick={() =>
-                      setFiles((current) => current.filter((_, partIndex) => partIndex !== index))
-                    }
-                  >
-                    <XIcon />
-                  </AttachmentAction>
-                </AttachmentActions>
-              </Attachment>
-            ))}
+            <AttachmentChips attachments={attachments} onRemove={removeAttachment} />
           </InputGroupAddon>
         ) : null}
 
@@ -359,11 +604,13 @@ export function Composer({
                   <DropdownMenuItem
                     key={item.key}
                     className="min-h-11 gap-2"
-                    onClick={() => toast(copy.composer.attach.soon)}
+                    onClick={() => triggerAttach(item.key)}
                   >
                     {item.icon}
                     <span className="min-w-0">{item.label}</span>
-                    <DropdownMenuShortcut>{copy.composer.attach.soonTag}</DropdownMenuShortcut>
+                    {item.stub ? (
+                      <DropdownMenuShortcut>{copy.composer.attach.soonTag}</DropdownMenuShortcut>
+                    ) : null}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuGroup>

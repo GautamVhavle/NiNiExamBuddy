@@ -4,8 +4,9 @@
 // the Prompt Input composer in Composer (Task 5.3), the empty state in
 // EmptyState and error/interrupted recovery in ErrorTurn.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ClipboardEvent as ReactClipboardEvent, DragEvent as ReactDragEvent } from 'react'
 import { useChat } from '@ai-sdk/react'
-import type { ChatStatus } from 'ai'
+import type { ChatStatus, FileUIPart } from 'ai'
 import { ChevronDownIcon } from 'lucide-react'
 import { nanoid } from 'nanoid'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
@@ -27,7 +28,9 @@ import { copy } from '@/copy'
 import { putMessageSync } from '@/lib/repos/messages'
 import { updateThread, useThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
+import { DropOverlay } from './AttachmentChips'
 import { Composer } from './Composer'
+import type { ComposerHandle } from './Composer'
 import { ChatEmptyState } from './EmptyState'
 import { ErrorTurn } from './ErrorTurn'
 import { MessageList } from './MessageList'
@@ -100,6 +103,31 @@ function messageText(message: NiniUIMessage): string {
     if (part.type === 'text') texts.push(part.text)
   }
   return texts.join('\n')
+}
+
+function hasDraggedFiles(data: DataTransfer | null): boolean {
+  if (!data) return false
+  return Array.from(data.types ?? []).includes('Files')
+}
+
+/** Images on the clipboard (screenshot paste, copied image file); empty lets text paste through. */
+function clipboardImageFiles(data: DataTransfer | null): File[] {
+  if (!data) return []
+  const files: File[] = []
+  if (data.items && data.items.length > 0) {
+    for (const item of Array.from(data.items)) {
+      if (item.kind !== 'file') continue
+      if (!item.type.toLowerCase().startsWith('image/')) continue
+      const file = item.getAsFile()
+      if (file) files.push(file)
+    }
+  }
+  if (files.length === 0 && data.files && data.files.length > 0) {
+    for (const file of Array.from(data.files)) {
+      if (file.type.toLowerCase().startsWith('image/')) files.push(file)
+    }
+  }
+  return files
 }
 
 function resolveBuiltInPersona(id: string) {
@@ -320,6 +348,9 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
 
   const [editPrefill, setEditPrefill] = useState<{ text: string; nonce: number } | null>(null)
   const [preparingThread, setPreparingThread] = useState(false)
+  const [dragActive, setDragActive] = useState(false)
+  const composerRef = useRef<ComposerHandle>(null)
+  const dragDepthRef = useRef(0)
   const messagesRef = useRef<NiniUIMessage[]>(initialMessages)
   const persistQueueRef = useRef<Promise<void>>(Promise.resolve())
   const setMessagesRef = useRef<((next: NiniUIMessage[]) => void) | null>(null)
@@ -486,19 +517,23 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
   )
 
   const handleSend = useCallback(
-    async (rawText: string): Promise<void> => {
+    async (rawText: string, files: FileUIPart[] = []): Promise<void> => {
       const text = rawText.trim()
-      if (!text || sendInFlightRef.current || isBusyStatus(statusRef.current)) return
+      if ((!text && files.length === 0) || sendInFlightRef.current || isBusyStatus(statusRef.current)) {
+        return
+      }
       // Synchronous guard: the composer stays mounted and `status` stays
       // `ready` while `onEnsureThread` runs, so a double Enter / double tap
       // must be dropped here, not re-checked after the await.
       sendInFlightRef.current = true
 
       const intent: ChatIntent = 'chat'
+      const parts: NiniUIMessage['parts'] = [...files]
+      if (text) parts.push({ type: 'text', text })
       const userMessage: NiniUIMessage = {
         id: nanoid(),
         role: 'user',
-        parts: [{ type: 'text', text }],
+        parts,
         metadata: { createdAt: Date.now(), intent },
       }
 
@@ -545,6 +580,41 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
     },
     [handleSend],
   )
+
+  const handleDragEnter = useCallback((event: ReactDragEvent<HTMLDivElement>) => {
+    if (!hasDraggedFiles(event.dataTransfer)) return
+    event.preventDefault()
+    dragDepthRef.current += 1
+    setDragActive(true)
+  }, [])
+
+  const handleDragOver = useCallback((event: ReactDragEvent<HTMLDivElement>) => {
+    if (!hasDraggedFiles(event.dataTransfer)) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'copy'
+  }, [])
+
+  const handleDragLeave = useCallback(() => {
+    if (dragDepthRef.current === 0) return
+    dragDepthRef.current -= 1
+    if (dragDepthRef.current === 0) setDragActive(false)
+  }, [])
+
+  const handleDrop = useCallback((event: ReactDragEvent<HTMLDivElement>) => {
+    const files = event.dataTransfer?.files ? Array.from(event.dataTransfer.files) : []
+    dragDepthRef.current = 0
+    setDragActive(false)
+    if (!hasDraggedFiles(event.dataTransfer) && files.length === 0) return
+    event.preventDefault()
+    if (files.length > 0) composerRef.current?.addFiles(files)
+  }, [])
+
+  const handlePaste = useCallback((event: ReactClipboardEvent<HTMLDivElement>) => {
+    const images = clipboardImageFiles(event.clipboardData)
+    if (images.length === 0) return
+    event.preventDefault()
+    composerRef.current?.addFiles(images)
+  }, [])
 
   const handleRegenerate = useCallback(
     (messageId: string) => {
@@ -607,7 +677,15 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
     ) : null
 
   return (
-    <div data-slot="chat-view" className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <div
+      data-slot="chat-view"
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      onPaste={handlePaste}
+    >
       <MessageList
         messages={messages}
         busy={streaming}
@@ -632,6 +710,7 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
         className="relative z-composer shrink-0 border-t border-border px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:px-6"
       >
         <Composer
+          ref={composerRef}
           className="mx-auto w-full max-w-(--chat-width)"
           onSend={handleSend}
           status={status}
@@ -652,6 +731,8 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
           prefillKey={editPrefill?.nonce}
         />
       </div>
+
+      <DropOverlay open={dragActive} />
     </div>
   )
 }

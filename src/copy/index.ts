@@ -90,8 +90,9 @@ export const copy = {
       document: 'Document',
       stash: 'Stash se',
       soonTag: 'jald',
-      soon: 'Attachments jald aa rahe hain. Tab tak type karke poochh le.',
+      soon: 'Document aur Stash jald aa rahe hain. Tab tak photo bhej de.',
     },
+    dropOverlay: 'Phenk de yahan 📄',
     removeFile: 'File hata de',
     counterLabel: 'Akshar gine hue',
     overLimit: 'Message {max} akshar se lamba hai. Thoda chhota karke bhej.',
@@ -167,6 +168,20 @@ export const copy = {
     fileFallback: 'File',
     kind: { pdf: 'PDF', docx: 'DOCX', text: 'Text file' },
     pages: '{n} page',
+    listLabel: 'Attach ki hui photos',
+    compressing: 'Compress ho rahi hai…',
+    compressingProgress: 'Compress ho rahi hai… {percent}%',
+    processingHint: 'Photo compress ho rahi hai… ek second ruk ja.',
+    removeLabel: 'Photo hata de: {name}',
+    readyMeta: 'JPEG · {size}',
+    defaultImageName: 'photo.jpg',
+    maxNotice: 'Ek message mein sirf {max} photos ja sakti hain. Baaki agle message mein bhej.',
+    errors: {
+      heic: 'HEIC photo yahan khul nahi rahi. Gallery se JPG/PNG bhej ya screenshot le le.',
+      unsupported: 'Ye file photo nahi hai. JPG, PNG ya WEBP photo bhej.',
+      tooBig: 'Photo compress karke bhi bahut moti reh gayi. Thodi chhoti photo ya screenshot bhej.',
+      onlyPhotos: 'Abhi sirf photos attach hoti hain. Document support jald aayega.',
+    },
   },
   kitchen: {
     chatTitle: 'Turns, markdown & AI Elements',
@@ -190,6 +205,15 @@ export const copy = {
     errorTurnDescription:
       'Assistant-style error turn for rate limit, upstream and interrupted replies.',
     retryClicks: 'retry clicks: {count}',
+    attachmentsTitle: 'Attachments — photo chips & drop overlay',
+    attachmentsDescription:
+      'Compress progress, ready thumbnail, error state (HEIC), removable chips (AnimatePresence) and the chat drag-drop overlay.',
+    attachmentRemoved: 'Chip hata diya: {name}',
+    attachmentReset: 'Samples wapas la',
+    attachmentEmpty: 'Sab chips hat gaye. Reset dabao.',
+    attachmentsChipsLabel: 'Chips: ready · processing · error',
+    attachmentsOverlayLabel: 'Drop overlay',
+    composerSentFiles: 'Bheja: {count} photo ke saath',
   },
   stamps: {
     labels: {

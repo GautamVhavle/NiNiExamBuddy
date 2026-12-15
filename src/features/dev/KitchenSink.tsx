@@ -1,6 +1,6 @@
 import type * as React from 'react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { ChatStatus } from 'ai'
+import type { ChatStatus, FileUIPart } from 'ai'
 import { useChat } from '@ai-sdk/react'
 import { createChat } from '@shadcn/helpers/ai-sdk'
 import {
@@ -50,6 +50,8 @@ import { Switch } from '@/components/ui/switch'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { copy, pickLine } from '@/copy'
 import { AppHeader } from '@/features/shell/AppHeader'
+import { AttachmentChips, DropOverlay } from '@/features/chat/AttachmentChips'
+import type { AttachmentDraft } from '@/features/chat/AttachmentChips'
 import { Composer } from '@/features/chat/Composer'
 import { ChatEmptyState } from '@/features/chat/EmptyState'
 import { ErrorTurn } from '@/features/chat/ErrorTurn'
@@ -499,8 +501,12 @@ function ComposerSamples() {
   const [status, setStatus] = useState<ChatStatus>('streaming')
   const [log, setLog] = useState('')
 
-  const handleSend = (text: string) => {
-    setLog(copy.kitchen.composerSent.replace('{text}', text))
+  const handleSend = (text: string, files: FileUIPart[]) => {
+    setLog(
+      files.length > 0
+        ? copy.kitchen.composerSentFiles.replace('{count}', String(files.length))
+        : copy.kitchen.composerSent.replace('{text}', text),
+    )
     setStatus('streaming')
   }
 
@@ -579,6 +585,86 @@ function ComposerSamples() {
           threadId="ks-composer-disabled"
           {...slots}
         />
+      </div>
+    </div>
+  )
+}
+
+const SAMPLE_PHOTO =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="rgb(244,247,255)"/><text x="14" y="66" font-family="cursive" font-size="24" fill="rgb(39,67,214)">2x+3=11</text></svg>',
+  )
+
+const SAMPLE_ATTACHMENTS: readonly AttachmentDraft[] = [
+  {
+    id: 'ks-att-ready',
+    kind: 'image',
+    name: 'handwritten-math.jpg',
+    status: 'ready',
+    dataUrl: SAMPLE_PHOTO,
+    mediaType: 'image/jpeg',
+    bytes: 246_000,
+    progress: 100,
+  },
+  {
+    id: 'ks-att-processing',
+    kind: 'image',
+    name: 'physics-notes.png',
+    status: 'processing',
+    previewUrl: SAMPLE_PHOTO,
+    progress: 42,
+  },
+  {
+    id: 'ks-att-error',
+    kind: 'image',
+    name: 'IMG_2034.HEIC',
+    status: 'error',
+    error: copy.attachments.errors.heic,
+  },
+]
+
+function AttachmentSamples() {
+  const [items, setItems] = useState<AttachmentDraft[]>(() => [...SAMPLE_ATTACHMENTS])
+
+  const handleRemove = (id: string) => {
+    const target = items.find((item) => item.id === id)
+    setItems((current) => current.filter((item) => item.id !== id))
+    if (target) toast(copy.kitchen.attachmentRemoved.replace('{name}', target.name))
+  }
+
+  return (
+    <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-background p-3">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.attachmentsChipsLabel}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-11"
+            onClick={() => setItems([...SAMPLE_ATTACHMENTS])}
+          >
+            {copy.kitchen.attachmentReset}
+          </Button>
+        </div>
+        {items.length > 0 ? (
+          <AttachmentChips attachments={items} onRemove={handleRemove} />
+        ) : (
+          <p className="min-w-0 font-hand text-xs text-muted-foreground">
+            {copy.kitchen.attachmentEmpty}
+          </p>
+        )}
+      </div>
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.attachmentsOverlayLabel}
+        </span>
+        <div className="relative h-56 min-w-0 overflow-hidden rounded-xl border border-border bg-paper">
+          <DropOverlay open />
+        </div>
       </div>
     </div>
   )
@@ -955,6 +1041,14 @@ export function KitchenSink() {
                 description={copy.kitchen.composerDescription}
               >
                 <ComposerSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Chat"
+                title={copy.kitchen.attachmentsTitle}
+                description={copy.kitchen.attachmentsDescription}
+              >
+                <AttachmentSamples />
               </PageSection>
 
               <PageSection
