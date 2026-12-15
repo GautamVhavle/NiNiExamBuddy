@@ -20,6 +20,8 @@ export type ChoiceGroupProps<T extends string> = {
   options: readonly ChoiceOption<T>[]
   ariaLabel: string
   layout?: ChoiceGroupLayout
+  /** Card column count on ≥sm (default 2; use 3 for 3-option sets like daily goals). */
+  columns?: 2 | 3
   className?: string
 }
 
@@ -32,6 +34,7 @@ export function ChoiceGroup<T extends string>({
   options,
   ariaLabel,
   layout = 'chips',
+  columns = 2,
   className,
 }: ChoiceGroupProps<T>) {
   const isList = layout === 'list'
@@ -59,7 +62,12 @@ export function ChoiceGroup<T extends string>({
             isChips && 'items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium',
             !isList &&
               !isChips &&
-              'w-full flex-col items-stretch justify-start gap-1 rounded-lg px-3 py-3 sm:w-[calc(50%-0.25rem)] sm:grow-0 sm:basis-[calc(50%-0.25rem)]',
+              cn(
+                'w-full flex-col items-stretch justify-start gap-1 rounded-lg px-3 py-3 sm:grow-0',
+                columns === 3
+                  ? 'sm:w-[calc(33.333%-0.34rem)] sm:basis-[calc(33.333%-0.34rem)]'
+                  : 'sm:w-[calc(50%-0.25rem)] sm:basis-[calc(50%-0.25rem)]',
+              ),
           )}
         >
           {isChips ? (

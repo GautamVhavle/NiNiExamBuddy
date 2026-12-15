@@ -115,7 +115,7 @@ function SourcePreviewSheet({
         className={
           isMobile
             ? 'max-h-[75dvh] pb-[max(env(safe-area-inset-bottom),1rem)]'
-            : 'w-full sm:max-w-md'
+            : 'data-[side=right]:w-full data-[side=right]:sm:max-w-md'
         }
       >
         {meta ? (

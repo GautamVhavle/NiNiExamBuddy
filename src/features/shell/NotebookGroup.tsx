@@ -56,12 +56,12 @@ export const NotebookGroup = memo(function NotebookGroup({
         data-slot="folder-row"
         data-active={containsActive ? 'true' : undefined}
         style={style}
-        className="sidebar-folder-row group/folder-row flex min-w-0 items-center gap-0.5 rounded-xl"
+        className="sidebar-folder-row group/folder-row relative flex min-w-0 items-center gap-0.5 rounded-xl"
       >
         <CollapsibleTrigger
           render={<button type="button" />}
           title={notebook.name}
-          className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl px-1.5 text-left text-sm font-medium text-sidebar-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-xl px-1.5 text-left text-sm font-medium text-sidebar-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
           <ChevronRightIcon
             aria-hidden="true"
@@ -80,7 +80,7 @@ export const NotebookGroup = memo(function NotebookGroup({
         </CollapsibleTrigger>
 
         <span
-          className="shrink-0 rounded-full px-1.5 py-0.5 text-[0.68rem] font-semibold tabular-nums text-sidebar-foreground"
+          className="folder-count shrink-0 rounded-full px-1.5 py-0.5 text-[0.68rem] font-semibold tabular-nums text-sidebar-foreground transition-opacity"
           style={{ backgroundColor: notebookTint(notebook.colorIndex, 20) }}
           aria-label={countLabel}
         >
@@ -94,7 +94,7 @@ export const NotebookGroup = memo(function NotebookGroup({
                 type="button"
                 variant="ghost"
                 size="icon-lg"
-                className="size-11 shrink-0 text-sidebar-foreground/85 opacity-100 transition-opacity md:pointer-fine:opacity-0 md:pointer-fine:group-hover/folder-row:opacity-100 md:pointer-fine:group-focus-within/folder-row:opacity-100 md:pointer-fine:aria-expanded:opacity-100"
+                className="size-11 shrink-0 text-sidebar-foreground/85 opacity-100 transition-opacity md:pointer-fine:absolute md:pointer-fine:top-1/2 md:pointer-fine:right-0 md:pointer-fine:size-8 md:pointer-fine:-translate-y-1/2 md:pointer-fine:opacity-0 md:pointer-fine:group-hover/folder-row:opacity-100 md:pointer-fine:group-focus-within/folder-row:opacity-100 md:pointer-fine:aria-expanded:opacity-100"
                 aria-label={`${copy.notebooks.actionsLabel}: ${notebook.name}`}
               />
             }

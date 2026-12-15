@@ -41,7 +41,10 @@ export function PageShell({
         </h1>
         {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
       </header>
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">
+      <div
+        data-slot="page-shell-body"
+        className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain"
+      >
         <div className={cn('mx-auto flex w-full max-w-(--content-width) min-w-0 flex-col gap-6 px-4 py-6 sm:px-6', contentClassName)}>
           {children}
         </div>

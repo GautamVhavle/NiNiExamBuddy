@@ -144,7 +144,7 @@ export function DocCard({
       variant="outline"
       size="default"
       data-slot="doc-card"
-      className={cn('min-w-0 items-start gap-3 px-3 py-3', className)}
+      className={cn('relative min-w-0 items-start gap-3 px-3 py-3', className)}
     >
       <ItemMedia
         variant="icon"
@@ -153,25 +153,27 @@ export function DocCard({
         <KindIcon kind={doc.kind} />
       </ItemMedia>
       <ItemContent className="min-w-0 gap-1.5">
-        <ItemTitle className="max-w-full min-w-0">
-          {onOpen ? (
-            <button
-              type="button"
-              title={doc.name}
-              onClick={() => onOpen(doc)}
-              className="flex min-h-11 min-w-11 max-w-full items-center text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring sm:min-h-0"
-            >
-              <span className="min-w-0 truncate">{doc.name}</span>
-            </button>
-          ) : (
-            <span className="min-w-0 truncate" title={doc.name}>
-              {doc.name}
-            </span>
-          )}
-        </ItemTitle>
-        <ItemDescription className="line-clamp-none min-w-0 text-xs wrap-break-word [overflow-wrap:anywhere]">
-          {meta}
-        </ItemDescription>
+        <div className="flex min-w-0 flex-col gap-1.5 pr-11">
+          <ItemTitle className="max-w-full min-w-0">
+            {onOpen ? (
+              <button
+                type="button"
+                title={doc.name}
+                onClick={() => onOpen(doc)}
+                className="flex min-h-11 min-w-11 max-w-full items-center text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring sm:min-h-0"
+              >
+                <span className="min-w-0 truncate">{doc.name}</span>
+              </button>
+            ) : (
+              <span className="min-w-0 truncate" title={doc.name}>
+                {doc.name}
+              </span>
+            )}
+          </ItemTitle>
+          <ItemDescription className="line-clamp-none min-w-0 text-xs wrap-break-word [overflow-wrap:anywhere]">
+            {meta}
+          </ItemDescription>
+        </div>
         {doc.needsOcr || notebook || linkedToChat ? (
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             {doc.needsOcr ? (
@@ -195,16 +197,16 @@ export function DocCard({
             {linkedToChat ? <Badge variant="outline">{copy.library.linkedToChat}</Badge> : null}
           </div>
         ) : null}
-        {onChat || onStartQuiz || onDelete ? (
-          <ItemActions className="mt-1 flex w-full min-w-0 flex-wrap items-center gap-2">
+        {onChat || onStartQuiz ? (
+          <ItemActions className="mt-1 flex w-full min-w-0 items-center gap-2">
             {onChat ? (
               <Button
                 type="button"
                 size="sm"
-                className="min-h-11 px-3 sm:min-h-8"
+                className="min-h-11 min-w-0 flex-1 px-2 sm:min-h-8 sm:flex-none sm:px-3"
                 onClick={() => onChat(doc)}
               >
-                <MessageCircleIcon data-icon="inline-start" />
+                <MessageCircleIcon data-icon="inline-start" className="hidden sm:block" />
                 {copy.library.chatWithDoc}
               </Button>
             ) : null}
@@ -213,28 +215,28 @@ export function DocCard({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="min-h-11 px-3 sm:min-h-8"
+                className="min-h-11 min-w-0 flex-1 px-2 sm:min-h-8 sm:flex-none sm:px-3"
                 onClick={() => onStartQuiz(doc)}
               >
-                <ListChecksIcon data-icon="inline-start" />
+                <ListChecksIcon data-icon="inline-start" className="hidden sm:block" />
                 {copy.library.quizDoc}
-              </Button>
-            ) : null}
-            {onDelete ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="size-11 shrink-0 text-muted-foreground hover:text-destructive sm:size-8"
-                aria-label={copy.library.deleteAria.replace('{name}', doc.name)}
-                onClick={() => onDelete(doc)}
-              >
-                <Trash2Icon aria-hidden="true" />
               </Button>
             ) : null}
           </ItemActions>
         ) : null}
       </ItemContent>
+      {onDelete ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-lg"
+          className="absolute top-1.5 right-1.5 size-11 shrink-0 text-muted-foreground hover:text-destructive sm:size-9"
+          aria-label={copy.library.deleteAria.replace('{name}', doc.name)}
+          onClick={() => onDelete(doc)}
+        >
+          <Trash2Icon aria-hidden="true" />
+        </Button>
+      ) : null}
     </Item>
   )
 }

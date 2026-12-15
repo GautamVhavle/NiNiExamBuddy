@@ -163,20 +163,35 @@ function PreviewSheet({
         className={
           isMobile
             ? 'max-h-[85dvh] pb-[max(env(safe-area-inset-bottom),1rem)]'
-            : 'w-full sm:max-w-lg'
+            : 'data-[side=right]:w-full data-[side=right]:sm:max-w-lg'
         }
       >
         {doc ? (
           <>
-            <SheetHeader className="min-w-0">
-              <SheetTitle className="min-w-0 font-display text-lg wrap-break-word [overflow-wrap:anywhere]">
-                {doc.name}
-              </SheetTitle>
-              <SheetDescription className="min-w-0 wrap-break-word">
-                {copy.library.sheetDescription}
-              </SheetDescription>
-            </SheetHeader>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4">
+            <div className="flex min-w-0 shrink-0 items-start justify-between gap-2 px-4 pt-4">
+              <SheetHeader className="min-w-0 flex-1 gap-0.5 p-0 text-left">
+                <SheetTitle className="min-w-0 font-display text-lg wrap-break-word [overflow-wrap:anywhere]">
+                  {doc.name}
+                </SheetTitle>
+                <SheetDescription className="min-w-0 wrap-break-word">
+                  {copy.library.sheetDescription}
+                </SheetDescription>
+              </SheetHeader>
+              <SheetClose
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-lg"
+                    className="size-11 shrink-0"
+                    aria-label={copy.common.close}
+                  />
+                }
+              >
+                <XIcon aria-hidden="true" />
+              </SheetClose>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-2">
               {doc.needsOcr ? (
                 <p className="mb-3 min-w-0 rounded-md border border-warning/60 bg-warning/10 px-3 py-2 font-hand text-sm text-foreground wrap-break-word">
                   {copy.library.needsOcr}
@@ -192,13 +207,17 @@ function PreviewSheet({
               ) : null}
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border px-4 py-3">
-              <Button type="button" className="min-h-11 px-4" onClick={() => onChat(doc)}>
+              <Button
+                type="button"
+                className="min-h-11 px-3 sm:px-4"
+                onClick={() => onChat(doc)}
+              >
                 {copy.library.chatWithDoc}
               </Button>
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11 px-4"
+                className="min-h-11 px-3 sm:px-4"
                 onClick={() => onQuiz(doc)}
               >
                 {copy.library.quizDoc}
@@ -211,11 +230,6 @@ function PreviewSheet({
               >
                 {copy.library.delete}
               </Button>
-              <SheetClose
-                render={<Button type="button" variant="ghost" className="ml-auto min-h-11 px-4" />}
-              >
-                {copy.common.close}
-              </SheetClose>
             </div>
           </>
         ) : null}
@@ -308,10 +322,9 @@ function DeleteConfirm({
   )
 }
 
-function groupDocs(
-  docs: readonly StudyDoc[],
-  notebooks: readonly Notebook[],
-): { key: string; notebook: Notebook | null; docs: StudyDoc[] }[] {
+type DocGroup = { key: string; notebook: Notebook | null; docs: StudyDoc[] }
+
+function groupDocs(docs: readonly StudyDoc[], notebooks: readonly Notebook[]): DocGroup[] {
   const byNotebook = new Map<string, StudyDoc[]>()
   const loose: StudyDoc[] = []
   const known = new Set(notebooks.map((notebook) => notebook.id))
@@ -324,7 +337,7 @@ function groupDocs(
       loose.push(doc)
     }
   }
-  const groups: { key: string; notebook: Notebook | null; docs: StudyDoc[] }[] = []
+  const groups: DocGroup[] = []
   for (const notebook of notebooks) {
     const list = byNotebook.get(notebook.id)
     if (list && list.length > 0) groups.push({ key: notebook.id, notebook, docs: list })
@@ -552,6 +565,26 @@ export default function LibraryRoute() {
 
   const notebookById = new Map(notebooks.map((notebook) => [notebook.id, notebook]))
   const groups = groupDocs(docs, notebooks)
+  const notebookGroups = groups.filter(
+    (group): group is DocGroup & { notebook: Notebook } => group.notebook !== null,
+  )
+  const looseGroup = groups.find((group) => group.notebook === null) ?? null
+  const renderDocGroup = (list: readonly StudyDoc[]) => (
+    <ItemGroup className="min-w-0 gap-2.5">
+      {list.map((doc) => (
+        <DocCard
+          key={doc.id}
+          doc={doc}
+          notebook={doc.notebookId ? (notebookById.get(doc.notebookId) ?? null) : null}
+          linkedToChat={doc.threadId !== null}
+          onOpen={(item) => setPreviewId(item.id)}
+          onChat={(item) => void handleChat(item)}
+          onStartQuiz={handleQuiz}
+          onDelete={requestDelete}
+        />
+      ))}
+    </ItemGroup>
+  )
   const storageBlocked = health === 'unavailable' && docs.length === 0
   const showEmpty = loaded && !storageBlocked && docs.length === 0
 
@@ -681,42 +714,46 @@ export default function LibraryRoute() {
           }
         />
       ) : (
-        groups.map((group) => (
-          <PageSection
-            key={group.key}
-            eyebrow={group.notebook ? copy.library.groupEyebrow : copy.library.looseEyebrow}
-            title={
-              group.notebook ? (
-                <span className="flex min-w-0 items-center gap-2">
-                  <NotebookIcon
-                    icon={group.notebook.icon}
-                    emoji={group.notebook.emoji}
-                    colorIndex={group.notebook.colorIndex}
-                    size="md"
-                  />
-                  <span className="min-w-0 truncate">{group.notebook.name}</span>
-                </span>
-              ) : (
-                copy.library.looseGroup
-              )
-            }
-          >
-            <ItemGroup className="min-w-0 gap-2.5">
-              {group.docs.map((doc) => (
-                <DocCard
-                  key={doc.id}
-                  doc={doc}
-                  notebook={doc.notebookId ? (notebookById.get(doc.notebookId) ?? null) : null}
-                  linkedToChat={doc.threadId !== null}
-                  onOpen={(item) => setPreviewId(item.id)}
-                  onChat={(item) => void handleChat(item)}
-                  onStartQuiz={handleQuiz}
-                  onDelete={requestDelete}
-                />
-              ))}
-            </ItemGroup>
-          </PageSection>
-        ))
+        <div className="flex min-w-0 flex-col gap-6">
+          {notebookGroups.length > 0 ? (
+            <section data-slot="library-folders" className="flex min-w-0 flex-col gap-3">
+              <p className="font-hand text-sm font-bold text-muted-foreground">
+                {copy.library.groupEyebrow}
+              </p>
+              <div className="flex min-w-0 flex-col gap-5">
+                {notebookGroups.map((group) => (
+                  <section
+                    key={group.key}
+                    data-slot="library-group"
+                    className="flex min-w-0 flex-col gap-2.5"
+                  >
+                    <h2 className="flex min-w-0 items-center gap-2 font-sans text-lg font-semibold tracking-tight text-foreground">
+                      <NotebookIcon
+                        icon={group.notebook.icon}
+                        emoji={group.notebook.emoji}
+                        colorIndex={group.notebook.colorIndex}
+                        size="md"
+                      />
+                      <span className="min-w-0 truncate">{group.notebook.name}</span>
+                    </h2>
+                    {renderDocGroup(group.docs)}
+                  </section>
+                ))}
+              </div>
+            </section>
+          ) : null}
+          {looseGroup ? (
+            <section
+              data-slot="library-loose"
+              className="flex min-w-0 flex-col gap-2.5"
+            >
+              <h2 className="min-w-0 font-sans text-lg font-semibold tracking-tight text-foreground wrap-break-word">
+                {copy.library.looseGroup}
+              </h2>
+              {renderDocGroup(looseGroup.docs)}
+            </section>
+          ) : null}
+        </div>
       )}
 
       <PreviewSheet

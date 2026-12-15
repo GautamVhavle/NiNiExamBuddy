@@ -176,6 +176,26 @@
   border-color: color-mix(in oklch, var(--folder-accent, var(--hl-1)) 28%, transparent);
 }
 
+@media (min-width: 768px) and (pointer: fine) {
+  .sidebar-folder-row:hover .folder-count,
+  .sidebar-folder-row:focus-within .folder-count,
+  .sidebar-folder-row:has([aria-haspopup='menu'][aria-expanded='true']) .folder-count {
+    opacity: 0;
+  }
+
+  /* Desktop hover menu sits over the row's trailing edge; match the row tint so
+     it covers long titles cleanly instead of overlapping letters. */
+  [data-slot='thread-item']:hover .thread-menu,
+  [data-slot='thread-item']:focus-within .thread-menu {
+    background-color: color-mix(in oklch, var(--row-accent, var(--sidebar-primary)) 12%, var(--sidebar));
+  }
+
+  [data-slot='thread-item'][data-active='true']:hover .thread-menu,
+  [data-slot='thread-item'][data-active='true']:focus-within .thread-menu {
+    background-color: color-mix(in oklch, var(--row-accent, var(--sidebar-primary)) 20%, var(--sidebar));
+  }
+}
+
 .sidebar-thread-row {
   position: relative;
   transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);

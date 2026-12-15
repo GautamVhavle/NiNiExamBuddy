@@ -170,9 +170,14 @@ function SettingsLayout() {
   const ActiveSection = currentDef.component
   const showList = !isDesktop && activeId === null
 
+  // Reset the PageShell scroll body on section/list changes without letting
+  // scrollIntoView eat the shell's top padding and clip the section eyebrow.
   useEffect(() => {
-    contentRef.current?.scrollIntoView({ block: 'start' })
-  }, [currentId])
+    const body = contentRef.current
+      ?.closest('[data-slot="page-shell"]')
+      ?.querySelector<HTMLElement>('[data-slot="page-shell-body"]')
+    if (body) body.scrollTop = 0
+  }, [activeId, isDesktop])
 
   if (!known) {
     return <Navigate to="/settings" replace />

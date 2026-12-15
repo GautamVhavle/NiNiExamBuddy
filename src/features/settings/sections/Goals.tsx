@@ -94,6 +94,7 @@ export default function GoalsSection() {
             options={options}
             ariaLabel={section.dailyGoalAria}
             layout="cards"
+            columns={3}
           />
         </Field>
       </FieldGroup>

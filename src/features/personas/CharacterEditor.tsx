@@ -1253,10 +1253,10 @@ function CharacterEditorInner({
       <PageShell
         title={pageTitle}
         back={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 sm:gap-2">
             <SidebarTrigger
               aria-label={copy.sidebar.toggle}
-              className="size-11 shrink-0"
+              className="hidden size-11 shrink-0 md:inline-flex"
             />
             <Button
               variant="ghost"
@@ -1273,14 +1273,14 @@ function CharacterEditorInner({
         actions={
           <Button
             type="button"
-            className="min-h-11 px-4"
+            className="min-h-11 px-3 sm:px-4"
             disabled={saving}
             onClick={handleSave}
           >
             {saving ? (
               <Spinner className="size-3.5" aria-hidden="true" />
             ) : (
-              <SaveIcon data-icon="inline-start" aria-hidden="true" />
+              <SaveIcon data-icon="inline-start" className="hidden sm:block" aria-hidden="true" />
             )}
             {saving ? copy.characters.editor.saving : copy.characters.editor.save}
           </Button>
