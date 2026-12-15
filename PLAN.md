@@ -830,3 +830,13 @@ Placeholders are created in Task 2.2 at these paths (under `public/assets/`); re
 - Phase 8 · export/wipe/import — `exportAll` snapshots only Dexie tables (not settings), so wiping then importing doesn't restore theme/default persona/default tier/motion; include settings in backup or preserve them across wipe.
 - Phase 8 · `ChatView.tsx:657-661` — pickers briefly show settings defaults while `useThread` resolves for `/c/:id`; gate on `liveThread`.
 - Phase 8 · `CharacterPreview.tsx` — `selectSoulPayload` touches `lastUsedAt` during preview; consider a skip-touch flag.
+- Phase 9 · `src/features/quiz/QuizLauncher.tsx:560` — `focusUsedRef` assigned before abort check; a superseded `startQuiz` call can overwrite the active quiz's focus list (move next to `setQuiz`).
+- Phase 9 · `src/features/quiz/concept-match.ts:6` — suffix regex accepts a hyphen with no whitespace, collapsing distinct hyphenated concepts (e.g. focus `light` vs `light-dependent reactions`); require whitespace before `-`/`–`/`—` or only `:`.
+- Phase 9 · `src/features/memory/apply-ops.ts` — `saveMemoryWithCap` read/evict/insert spans three IndexedDB calls (non-atomic, can exceed 60 or lose evicted item if insert fails); `addMemory` ignores `persist()` failure; fold into one `rw` transaction or restore on failure.
+- Phase 9 · `server/ai/prompts/quiz.ts:109,116` — output rule says `concept ≤ 4 words` while also requiring exact focus concept name; state exact focus name wins even if longer.
+- Phase 9 · `src/features/quiz/QuizQuestionCard.tsx:272` — `copy.quiz.whyWrongFallback` unused; use `pickedOption?.whyWrong ?? copy.quiz.whyWrongFallback`.
+- Phase 9 · `src/features/progress/ProgressRoute.tsx` — `brokenNotice` state never cleared when streak > 0; `ensureQuizThread` creates a brand-new "Quiz: {concept}" thread on every completion/round (reuse thread id); `today = localDay()` captured at render so midnight rollover is stale (recompute on visibility/focus or tick).
+- Phase 9 · `src/features/quiz/QuizLauncher.tsx:514-520` — quiz retrieval passes empty `pinnedDocIds` and no `scopeDocIds`/`seedDocIds`; reuse build-request attachment scope inputs.
+- Phase 9 · `src/features/dev/KitchenSink.tsx` — missing gamification-off ProgressRoute state sample (`copy.kitchen.progressOffLabel` unused).
+- Phase 9 · `server/routes/quiz.ts` — single 90s timeout shared by up to 4 invocations (2 attempts × functionCalling/jsonMode); give per-attempt budget so regeneration is reachable. Real 5-question medium (flash) quiz timed out ~49–91s in dev while bada (pro) finished ~41s — watch default-tier latency.
+- Phase 9 · `src/lib/api.ts` — `isQuizResponse` doesn't verify exactly one correct option (server enforces; harden client check if shape drifts).
