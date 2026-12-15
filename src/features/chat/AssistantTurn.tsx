@@ -1,7 +1,7 @@
 // src/features/chat/AssistantTurn.tsx — one assistant reply (docs/ai-elements.md §4.3):
 // ruled sheet with the character avatar in the margin, WorkTrace, Markdown,
 // notices, interrupted badge and Message pattern footer actions.
-import { memo, useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, memo, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { CheckIcon, CopyIcon, RefreshCcwIcon } from 'lucide-react'
@@ -19,18 +19,34 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { copy } from '@/copy'
 import { hasMemoryChanges } from '@/features/memory/apply-ops'
-import { PersonaAvatar } from '@/features/personas/PersonaPicker'
+import { PersonaAvatar } from '@/features/personas/PersonaAvatar'
 import { presets, useMotionPrefs } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
 import { ErrorTurn } from './ErrorTurn'
 import { FeedbackStamps } from './FeedbackStamps'
-import { Markdown } from './Markdown'
 import { MemoryChip } from './MemoryChip'
 import { NoticeBadge } from './NoticeBadge'
 import { collectSources } from './SourcesLine'
 import type { SourceDocumentPart } from './SourcesLine'
 import { AssistantTurnMenu } from './ThreadMarker'
 import { WorkTrace } from './WorkTrace'
+
+// Streamdown, math and mermaid are heavy and irrelevant until a reply exists:
+// the Markdown chunk loads on first assistant turn, with plain text as fallback.
+const Markdown = lazy(() =>
+  import('./Markdown').then((module) => ({ default: module.Markdown })),
+)
+
+function MarkdownFallback({ text }: { text: string }) {
+  return (
+    <div
+      data-slot="markdown-loading"
+      className="typeset typeset-nini min-w-0 max-w-full whitespace-pre-wrap wrap-break-word [overflow-wrap:anywhere]"
+    >
+      {text}
+    </div>
+  )
+}
 
 export type AssistantTurnProps = {
   message: NiniUIMessage
@@ -253,12 +269,14 @@ function AssistantTurnImpl({
         />
 
         {replyText ? (
-          <Markdown
-            text={replyText}
-            streaming={streaming}
-            accent={activePersona.accent}
-            sources={sources}
-          />
+          <Suspense fallback={<MarkdownFallback text={replyText} />}>
+            <Markdown
+              text={replyText}
+              streaming={streaming}
+              accent={activePersona.accent}
+              sources={sources}
+            />
+          </Suspense>
         ) : null}
 
         {notices.length > 0 ? (

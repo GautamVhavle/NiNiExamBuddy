@@ -1,13 +1,16 @@
 import type * as React from 'react'
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { MotionConfig } from 'motion/react'
 import type { ThemeId } from '@shared/types'
 import { initThemeRuntime, isDarkTheme, resolveTheme } from '@/app/theme'
-import { Toaster } from '@/components/ui/sonner'
-import { TooltipProvider } from '@/components/ui/tooltip'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { useAfterRoutePaint } from '@/hooks/use-after-route-paint'
 import { useMotionPrefs } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
+
+const Toaster = lazy(() =>
+  import('@/components/ui/sonner').then((module) => ({ default: module.Toaster })),
+)
 
 /** Sonner theme is driven by our settings runtime, not next-themes. */
 function useToasterTheme(): 'light' | 'dark' {
@@ -33,13 +36,15 @@ export type AppProvidersProps = {
 
 /**
  * App-level providers: theme runtime, MotionConfig (reduced motion from OS +
- * settings), tooltips and the sonner Toaster (bottom-centre on phones,
- * bottom-right on desktop per docs/design-system.md §6).
+ * settings) and the sonner Toaster (bottom-centre on phones, bottom-right on
+ * desktop per docs/design-system.md §6). Tooltips carry their own delay on
+ * TooltipTrigger so the heavy Base UI tooltip/positioner stays out of entry.
  */
 export function AppProviders({ children }: AppProvidersProps) {
   const { reduced } = useMotionPrefs()
   const isMobile = useIsMobile()
   const toasterTheme = useToasterTheme()
+  const toastReady = useAfterRoutePaint()
 
   useEffect(() => initThemeRuntime(), [])
 
@@ -53,15 +58,17 @@ export function AppProviders({ children }: AppProvidersProps) {
 
   return (
     <MotionConfig reducedMotion={reduced ? 'always' : 'never'}>
-      <TooltipProvider>
-        {children}
-        <Toaster
-          theme={toasterTheme}
-          position={isMobile ? 'bottom-center' : 'bottom-right'}
-          className="toaster group z-toast!"
-          mobileOffset={{ bottom: 'calc(env(safe-area-inset-bottom) + 0.75rem)' }}
-        />
-      </TooltipProvider>
+      {children}
+      {toastReady ? (
+        <Suspense fallback={null}>
+          <Toaster
+            theme={toasterTheme}
+            position={isMobile ? 'bottom-center' : 'bottom-right'}
+            className="toaster group z-toast!"
+            mobileOffset={{ bottom: 'calc(env(safe-area-inset-bottom) + 0.75rem)' }}
+          />
+        </Suspense>
+      ) : null}
     </MotionConfig>
   )
 }

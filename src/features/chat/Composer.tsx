@@ -7,6 +7,8 @@
 // documents extract in the browser (progress + scanned → photos CTA) and save
 // as StudyDoc + DocChunk rows scoped to the thread/notebook.
 import {
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useId,
@@ -26,35 +28,18 @@ import type {
 import type { ChatStatus, FileUIPart } from 'ai'
 import { nanoid } from 'nanoid'
 import { AnimatePresence, motion } from 'motion/react'
-import {
-  ArrowUpIcon,
-  CameraIcon,
-  FileTextIcon,
-  ImageIcon,
-  LibraryBigIcon,
-  PlusIcon,
-  SquareIcon,
-} from 'lucide-react'
+import { ArrowUpIcon, PlusIcon, SquareIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { LIMITS } from '@shared/limits'
 import type { AttachmentRef } from '@shared/types'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupTextarea,
 } from '@/components/ui/input-group'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { copy, pickLine } from '@/copy'
+import { useAfterPaint } from '@/hooks/use-after-paint'
 import { chunkDocument } from '@/features/study/chunk'
 import {
   DocExtractError,
@@ -64,8 +49,23 @@ import {
   renderPdfPagesAsImages,
 } from '@/features/study/extract'
 import { compressImage, ImageAttachError, isImageFile } from '@/features/study/image'
-import { StashPicker } from '@/features/study/StashPicker'
 import { presets, useMotionPrefs } from '@/lib/motion'
+
+// "Stash se" picker pulls DocCard/DocPreview + Markdown — load it on first open.
+const StashPicker = lazy(() =>
+  import('@/features/study/StashPicker').then((module) => ({ default: module.StashPicker })),
+)
+// Attach menu (Base UI menu) and the disabled-send hint tooltip load after the
+// first chat paint so neither sits on the critical path.
+const AttachMenu = lazy(() =>
+  import('./AttachMenu').then((module) => ({ default: module.AttachMenu })),
+)
+const HintTooltip = lazy(() =>
+  import('@/components/ui/hint-tooltip').then((module) => ({
+    default: module.HintTooltip,
+  })),
+)
+import type { AttachKey } from './AttachMenu'
 import { deleteDoc, saveDoc } from '@/lib/repos/docs'
 import type { StudyDoc } from '@/lib/repos/docs'
 import { useSoul } from '@/lib/repos/soul'
@@ -120,32 +120,6 @@ function resizeTextarea(element: HTMLTextAreaElement | null): void {
   element.style.overflowY = element.scrollHeight > max ? 'auto' : 'hidden'
 }
 
-const ATTACH_ITEMS = [
-  {
-    key: 'photo',
-    label: copy.composer.attach.photo,
-    icon: <CameraIcon aria-hidden="true" />,
-    stub: false,
-  },
-  {
-    key: 'gallery',
-    label: copy.composer.attach.gallery,
-    icon: <ImageIcon aria-hidden="true" />,
-    stub: false,
-  },
-  {
-    key: 'document',
-    label: copy.composer.attach.document,
-    icon: <FileTextIcon aria-hidden="true" />,
-    stub: false,
-  },
-  {
-    key: 'stash',
-    label: copy.composer.attach.stash,
-    icon: <LibraryBigIcon aria-hidden="true" />,
-    stub: false,
-  },
-] as const
 
 export type ComposerHandle = {
   /** Adds picked / pasted / dropped files to the pending attachment queue. */
@@ -198,6 +172,7 @@ export function Composer({
   ref,
 }: ComposerProps) {
   const { reduced } = useMotionPrefs()
+  const afterPaint = useAfterPaint()
   const enterToSend = useSettings((state) => state.enterToSend)
   const soul = useSoul()
   const touchPrimary = useTouchPrimary()
@@ -208,6 +183,7 @@ export function Composer({
   const [attachNotice, setAttachNotice] = useState<string | null>(null)
   const [submitPending, setSubmitPending] = useState(false)
   const [stashOpen, setStashOpen] = useState(false)
+  const [stashLoaded, setStashLoaded] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
   const galleryInputRef = useRef<HTMLInputElement>(null)
@@ -667,11 +643,14 @@ export function Composer({
     event.target.value = ''
   }
 
-  const triggerAttach = (key: (typeof ATTACH_ITEMS)[number]['key']) => {
+  const triggerAttach = (key: AttachKey) => {
     if (key === 'photo') photoInputRef.current?.click()
     else if (key === 'gallery') galleryInputRef.current?.click()
     else if (key === 'document') documentInputRef.current?.click()
-    else setStashOpen(true)
+    else {
+      setStashLoaded(true)
+      setStashOpen(true)
+    }
   }
 
   const handleStashPicked = useCallback(
@@ -891,39 +870,33 @@ export function Composer({
         />
 
         <InputGroupAddon align="block-end" className="flex-wrap items-center gap-1.5">
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
+          {afterPaint ? (
+            <Suspense
+              fallback={
                 <InputGroupButton
                   size="icon-sm"
                   variant="outline"
                   className="size-11 shrink-0 rounded-full"
                   aria-label={copy.composer.attach.label}
                   disabled={disabled}
-                />
+                >
+                  <PlusIcon aria-hidden="true" />
+                </InputGroupButton>
               }
             >
+              <AttachMenu disabled={disabled} onPick={triggerAttach} />
+            </Suspense>
+          ) : (
+            <InputGroupButton
+              size="icon-sm"
+              variant="outline"
+              className="size-11 shrink-0 rounded-full"
+              aria-label={copy.composer.attach.label}
+              disabled={disabled}
+            >
               <PlusIcon aria-hidden="true" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" side="top" className="min-w-52">
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>{copy.composer.attach.menuLabel}</DropdownMenuLabel>
-                {ATTACH_ITEMS.map((item) => (
-                  <DropdownMenuItem
-                    key={item.key}
-                    className="min-h-11 gap-2"
-                    onClick={() => triggerAttach(item.key)}
-                  >
-                    {item.icon}
-                    <span className="min-w-0">{item.label}</span>
-                    {item.stub ? (
-                      <DropdownMenuShortcut>{copy.composer.attach.soonTag}</DropdownMenuShortcut>
-                    ) : null}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+            </InputGroupButton>
+          )}
 
           {/* Phones (< 640px): one collapsed chip for character + level. */}
           <div
@@ -943,14 +916,17 @@ export function Composer({
           </div>
 
           {!active && !pending && !canSend ? (
-            <Tooltip>
-              <TooltipTrigger render={<span className="inline-flex shrink-0 rounded-full" />}>
-                {sendButton}
-              </TooltipTrigger>
-              <TooltipContent side="top" className="max-w-56">
-                <p className="min-w-0 wrap-break-word [overflow-wrap:anywhere]">{sendHint}</p>
-              </TooltipContent>
-            </Tooltip>
+            afterPaint ? (
+              <Suspense
+                fallback={<span className="inline-flex shrink-0 rounded-full">{sendButton}</span>}
+              >
+                <HintTooltip content={sendHint} side="top">
+                  {sendButton}
+                </HintTooltip>
+              </Suspense>
+            ) : (
+              <span className="inline-flex shrink-0 rounded-full">{sendButton}</span>
+            )
           ) : (
             sendButton
           )}
@@ -982,13 +958,17 @@ export function Composer({
         </div>
       ) : null}
       </form>
-      <StashPicker
-        open={stashOpen}
-        onOpenChange={setStashOpen}
-        threadId={threadId ?? null}
-        excludeDocIds={attachedDocIds}
-        onPicked={handleStashPicked}
-      />
+      {stashLoaded ? (
+        <Suspense fallback={null}>
+          <StashPicker
+            open={stashOpen}
+            onOpenChange={setStashOpen}
+            threadId={threadId ?? null}
+            excludeDocIds={attachedDocIds}
+            onPicked={handleStashPicked}
+          />
+        </Suspense>
+      ) : null}
     </>
   )
 }

@@ -1,17 +1,13 @@
-import { ViewTransition } from 'react'
+import { Suspense, ViewTransition, lazy } from 'react'
 import type { CSSProperties, ComponentType } from 'react'
 import { createBrowserRouter, Link, Outlet, useRouteError } from 'react-router'
 import type { RouteObject } from 'react-router'
 import { AppFrame } from '@/components/layout/AppFrame'
-import { EmptyState } from '@/components/layout/EmptyState'
-import { ErrorState } from '@/components/layout/ErrorState'
-import { PageShell } from '@/components/layout/PageShell'
 import { buttonVariants } from '@/components/ui/button'
-import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import { SidebarProvider } from '@/components/ui/sidebar-core'
 import { Spinner } from '@/components/ui/spinner'
-import { AppSidebar } from '@/features/shell/AppSidebar'
-import { RankBanner } from '@/features/progress/RankBanner'
 import { copy } from '@/copy'
+import { useAfterRoutePaint } from '@/hooks/use-after-route-paint'
 import { useMotionPrefs } from '@/lib/motion'
 
 type LazyPageModule = { default: ComponentType }
@@ -19,6 +15,32 @@ type LazyPageModule = { default: ComponentType }
 const lazyPage = (load: () => Promise<LazyPageModule>) => async () => ({
   Component: (await load()).default,
 })
+
+// Shell-only chunks: sidebar (threads, command search) and the rank banner
+// (confetti + motion) stay out of the entry chunk; placeholders hold layout.
+const AppSidebar = lazy(() =>
+  import('@/features/shell/AppSidebar').then((module) => ({ default: module.AppSidebar })),
+)
+const RankBanner = lazy(() =>
+  import('@/features/progress/RankBanner').then((module) => ({
+    default: module.RankBanner,
+  })),
+)
+const ErrorState = lazy(() =>
+  import('@/components/layout/ErrorState').then((module) => ({
+    default: module.ErrorState,
+  })),
+)
+
+function SidebarFallback() {
+  return (
+    <aside
+      aria-hidden="true"
+      data-slot="sidebar-fallback"
+      className="hidden h-dvh w-64 shrink-0 border-r border-sidebar-border bg-sidebar md:block"
+    />
+  )
+}
 
 /**
  * Shell layout route: SidebarProvider → AppFrame → route content.
@@ -28,18 +50,34 @@ const lazyPage = (load: () => Promise<LazyPageModule>) => async () => ({
  */
 function ShellLayout() {
   const { reduced } = useMotionPrefs()
+  const shellReady = useAfterRoutePaint()
   const providerStyle = { '--sidebar-width-icon': '3.75rem' } as CSSProperties
 
   return (
     <SidebarProvider className="h-dvh min-h-0" style={providerStyle}>
-      <AppFrame sidebar={<AppSidebar />} className="min-w-0 flex-1">
+      <AppFrame
+        sidebar={
+          shellReady ? (
+            <Suspense fallback={<SidebarFallback />}>
+              <AppSidebar />
+            </Suspense>
+          ) : (
+            <SidebarFallback />
+          )
+        }
+        className="min-w-0 flex-1"
+      >
         <ViewTransition default={reduced ? 'none' : undefined}>
           <div data-slot="shell-outlet" className="flex min-h-0 min-w-0 flex-1 flex-col">
             <Outlet />
           </div>
         </ViewTransition>
       </AppFrame>
-      <RankBanner />
+      {shellReady ? (
+        <Suspense fallback={null}>
+          <RankBanner />
+        </Suspense>
+      ) : null}
     </SidebarProvider>
   )
 }
@@ -53,16 +91,24 @@ function RouteError() {
       data-slot="route-error"
       className="flex min-h-dvh w-full min-w-0 flex-col items-center justify-center overflow-y-auto bg-background p-4 text-foreground sm:p-6"
     >
-      <ErrorState
-        className="w-full max-w-xl"
-        error={error}
-        onRetry={() => window.location.reload()}
-        actions={
-          <Link to="/" className={buttonVariants({ variant: 'outline', className: 'min-h-11' })}>
-            {copy.empty.notFoundCta}
-          </Link>
+      <Suspense
+        fallback={
+          <p role="alert" className="min-w-0 text-sm text-muted-foreground">
+            {copy.errors.generic}
+          </p>
         }
-      />
+      >
+        <ErrorState
+          className="w-full max-w-xl"
+          error={error}
+          onRetry={() => window.location.reload()}
+          actions={
+            <Link to="/" className={buttonVariants({ variant: 'outline', className: 'min-h-11' })}>
+              {copy.empty.notFoundCta}
+            </Link>
+          }
+        />
+      </Suspense>
     </div>
   )
 }
@@ -73,25 +119,6 @@ function RouteLoading() {
     <div className="flex min-h-dvh w-full items-center justify-center bg-background text-foreground">
       <Spinner aria-label={copy.empty.loading.skeletonAria} className="size-6 text-muted-foreground" />
     </div>
-  )
-}
-
-function NotFoundRoute() {
-  return (
-    <PageShell
-      title="404"
-      back={<SidebarTrigger aria-label={copy.sidebar.toggle} className="size-11 shrink-0" />}
-    >
-      <EmptyState
-        mood="sleepy"
-        title={copy.empty.notFound}
-        actions={
-          <Link to="/" className={buttonVariants({ className: 'min-h-11 px-4' })}>
-            {copy.empty.notFoundCta}
-          </Link>
-        }
-      />
-    </PageShell>
   )
 }
 
@@ -142,7 +169,7 @@ const shellRoutes: RouteObject[] = [
     lazy: lazyPage(() => import('@/features/settings/SettingsRoute')),
     ErrorBoundary: RouteError,
   },
-  { path: '*', Component: NotFoundRoute },
+  { path: '*', lazy: lazyPage(() => import('@/features/shell/NotFoundRoute')) },
 ]
 
 const routes: RouteObject[] = [

@@ -40,7 +40,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import { SidebarTrigger } from '@/components/ui/sidebar'
+import { SidebarTrigger } from '@/components/ui/sidebar-core'
 import { copy } from '@/copy'
 import { QuizLauncher } from '@/features/quiz/QuizLauncher'
 import type { QuizLauncherHandle } from '@/features/quiz/QuizLauncher'

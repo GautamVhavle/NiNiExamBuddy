@@ -1,4 +1,4 @@
-import { useCallback, useEffect, type ReactNode } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
 import {
   LibraryIcon,
@@ -23,9 +23,13 @@ import {
 } from '@/components/ui/sidebar'
 import { copy } from '@/copy'
 import { PointsChip } from '@/features/progress/PointsChip'
-import { openCommandSearch } from '@/stores/command-search'
-import { CommandSearch } from './CommandSearch'
+import { openCommandSearch, useCommandSearch } from '@/stores/command-search'
 import { ThreadList } from './ThreadList'
+
+// cmdk + dialog/drawer only load once the palette is opened for the first time.
+const CommandSearch = lazy(() =>
+  import('./CommandSearch').then((module) => ({ default: module.CommandSearch })),
+)
 
 /** 44 px touch targets; the icon rail is widened to 60 px in `router.tsx` to fit them. */
 const MENU_BUTTON =
@@ -72,12 +76,32 @@ export function AppSidebar() {
   const navigate = useNavigate()
   const { isMobile, state, setOpenMobile } = useSidebar()
   const collapsed = !isMobile && state === 'collapsed'
+  const searchOpen = useCommandSearch((state) => state.open)
+  const [searchRequested, setSearchRequested] = useState(false)
 
   const closeSheet = useCallback(() => setOpenMobile(false), [setOpenMobile])
 
   useEffect(() => {
     setOpenMobile(false)
   }, [pathname, setOpenMobile])
+
+  useEffect(() => {
+    if (searchOpen) setSearchRequested(true)
+  }, [searchOpen])
+
+  // ⌘K / Ctrl+K toggles the palette from anywhere without mounting cmdk early.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat) return
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        const store = useCommandSearch.getState()
+        store.setOpen(!store.open)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   // ⌘, / Ctrl+, opens Settings from anywhere in the app (docs/design-system §7).
   useEffect(() => {
@@ -177,7 +201,11 @@ export function AppSidebar() {
           </SidebarMenu>
         </SidebarFooter>
       </Sidebar>
-      <CommandSearch />
+      {searchRequested ? (
+        <Suspense fallback={null}>
+          <CommandSearch />
+        </Suspense>
+      ) : null}
     </>
   )
 }

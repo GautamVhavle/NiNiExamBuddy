@@ -20,8 +20,9 @@ function Tooltip({ ...props }: TooltipPrimitive.Root.Props) {
   return <TooltipPrimitive.Root data-slot="tooltip" {...props} />
 }
 
-function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
+function TooltipTrigger({ delay = 0, ...props }: TooltipPrimitive.Trigger.Props) {
+  // No global TooltipProvider in entry: default to instant open per trigger.
+  return <TooltipPrimitive.Trigger delay={delay} data-slot="tooltip-trigger" {...props} />
 }
 
 function TooltipContent({

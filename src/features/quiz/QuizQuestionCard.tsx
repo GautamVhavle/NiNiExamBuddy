@@ -6,7 +6,6 @@
 // burst from the correct option (design-system §3; reduced motion respected).
 import { useCallback, useEffect, useId, useMemo, useRef } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
-import confetti from 'canvas-confetti'
 import { motion } from 'motion/react'
 import { CheckIcon, LightbulbIcon, XIcon } from 'lucide-react'
 import { cn } from 'cn'
@@ -31,6 +30,7 @@ import {
 } from '@/components/ui/questionnaire'
 import { copy, pickLine } from '@/copy'
 import { Markdown } from '@/features/chat/Markdown'
+import { fireConfetti, themeConfettiColors } from '@/lib/confetti'
 import { haptic, presets, useMotionPrefs } from '@/lib/motion'
 import type { QuizQuestionRun } from './useQuizRun'
 
@@ -40,10 +40,7 @@ const CONFETTI_Z = 80 // mirrors the z-confetti token (design-system §2)
 function fireOptionConfetti(element: HTMLElement | null, reduced: boolean): void {
   if (reduced) return
   try {
-    const styles = getComputedStyle(document.documentElement)
-    const colors = ['--hl-1', '--hl-2', '--hl-3', '--primary']
-      .map((token) => styles.getPropertyValue(token).trim())
-      .filter((value) => value.length > 0)
+    const colors = themeConfettiColors()
     const rect = element?.getBoundingClientRect()
     const origin =
       rect && window.innerWidth > 0 && window.innerHeight > 0
@@ -52,7 +49,7 @@ function fireOptionConfetti(element: HTMLElement | null, reduced: boolean): void
             y: Math.min(0.95, Math.max(0.05, (rect.top + rect.height / 2) / window.innerHeight)),
           }
         : { x: 0.5, y: 0.55 }
-    void confetti({
+    void fireConfetti({
       particleCount: 28,
       spread: 58,
       startVelocity: 22,
@@ -61,7 +58,6 @@ function fireOptionConfetti(element: HTMLElement | null, reduced: boolean): void
       gravity: 0.9,
       origin,
       colors: colors.length > 0 ? colors : undefined,
-      disableForReducedMotion: true,
       zIndex: CONFETTI_Z,
     })
   } catch {

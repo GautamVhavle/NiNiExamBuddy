@@ -3,7 +3,7 @@
 // and Dexie persistence. Transcript rendering lives in MessageList (Task 5.2),
 // the Prompt Input composer in Composer (Task 5.3), the empty state in
 // EmptyState and error/interrupted recovery in ErrorTurn.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   ClipboardEvent as ReactClipboardEvent,
   DragEvent as ReactDragEvent,
@@ -12,7 +12,6 @@ import type {
 import { useChat } from '@ai-sdk/react'
 import type { ChatStatus, FileUIPart } from 'ai'
 import { nanoid } from 'nanoid'
-import { toast } from 'sonner'
 import type {
   AppliedMemoryOps,
   AttachmentRef,
@@ -25,12 +24,11 @@ import type {
   NiniUIMessage,
   TierId,
 } from '@shared/types'
+import { TIERS } from '@shared/tiers'
 import { copy, pickLine } from '@/copy'
+import { useAfterPaint } from '@/hooks/use-after-paint'
+import { showToast } from '@/lib/toast'
 import { applyMemoryOps, hasMemoryChanges } from '@/features/memory/apply-ops'
-import {
-  MobileCharacterTierPicker,
-  PersonaPicker,
-} from '@/features/personas/PersonaPicker'
 import { usePersonas } from '@/features/personas/usePersonas'
 import { QuizLauncher } from '@/features/quiz/QuizLauncher'
 import type { QuizCompletedEvent, QuizLauncherHandle } from '@/features/quiz/QuizLauncher'
@@ -41,7 +39,91 @@ import {
   claimLearnTurn,
   recordProgress,
 } from '@/features/progress/record'
-import { TierPicker } from '@/features/tiers/TierPicker'
+
+// Picker menus (Base UI dropdowns) load on demand; a static chip holds the
+// slot so first chat paint never waits on them.
+const PersonaPicker = lazy(() =>
+  import('@/features/personas/PersonaPicker').then((module) => ({
+    default: module.PersonaPicker,
+  })),
+)
+const MobileCharacterTierPicker = lazy(() =>
+  import('@/features/personas/PersonaPicker').then((module) => ({
+    default: module.MobileCharacterTierPicker,
+  })),
+)
+const TierPicker = lazy(() =>
+  import('@/features/tiers/TierPicker').then((module) => ({ default: module.TierPicker })),
+)
+
+function PickerFallback({
+  emoji,
+  name,
+  compactOnMobile = false,
+}: {
+  emoji: string
+  name: string
+  compactOnMobile?: boolean
+}) {
+  return (
+    <span
+      data-slot="picker-fallback"
+      className={
+        compactOnMobile
+          ? 'inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-input bg-background px-2 text-sm font-medium text-foreground sm:max-w-44 sm:justify-start sm:px-3'
+          : 'inline-flex h-11 max-w-44 min-w-0 items-center gap-1.5 rounded-full border border-input bg-background px-3 text-sm font-medium text-foreground'
+      }
+    >
+      <span aria-hidden="true" className="text-base leading-none">
+        {emoji}
+      </span>
+      <span
+        className={
+          compactOnMobile ? 'hidden min-w-0 truncate sm:inline' : 'min-w-0 truncate'
+        }
+      >
+        {name}
+      </span>
+    </span>
+  )
+}
+
+function TierFallback({ size, label }: { size: string; label: string }) {
+  return (
+    <span className="inline-flex h-11 max-w-52 min-w-0 items-center gap-1.5 rounded-full border border-input bg-background px-3 text-sm font-medium text-foreground">
+      <span className="shrink-0 rounded-full bg-secondary px-1.5 text-xs font-bold text-secondary-foreground">
+        {size}
+      </span>
+      <span aria-hidden="true" className="shrink-0 text-muted-foreground">
+        ·
+      </span>
+      <span className="min-w-0 truncate">{label}</span>
+    </span>
+  )
+}
+
+function MobilePickerFallback({
+  emoji,
+  name,
+  size,
+}: {
+  emoji: string
+  name: string
+  size: string
+}) {
+  return (
+    <span className="inline-flex h-11 max-w-44 min-w-0 items-center gap-1.5 rounded-full border border-input bg-background px-2.5 text-sm font-medium text-foreground">
+      <span aria-hidden="true" className="text-base leading-none">
+        {emoji}
+      </span>
+      <span className="min-w-0 truncate">{name}</span>
+      <span aria-hidden="true" className="shrink-0 text-muted-foreground">
+        ·
+      </span>
+      <span className="shrink-0 font-mono text-xs font-bold">{size}</span>
+    </span>
+  )
+}
 import { AppHeader } from '@/features/shell/AppHeader'
 import { isDocumentFile } from '@/features/study/extract'
 import { isImageFile } from '@/features/study/image'
@@ -60,7 +142,7 @@ import { useSettings } from '@/stores/settings'
 import { DropOverlay } from './AttachmentChips'
 import { Composer } from './Composer'
 import type { ComposerHandle } from './Composer'
-import { ContextMeter } from './ContextMeter'
+import { ContextMeterSlot } from './ContextMeterSlot'
 import { ChatEmptyState } from './EmptyState'
 import { ErrorTurn } from './ErrorTurn'
 import { IdleNudge } from './IdleNudge'
@@ -382,6 +464,7 @@ export function ChatView({
   const idleNudgesEnabled = useSettings((state) => state.idleNudges)
   const soul = useSoul()
   const { get: getPersona } = usePersonas()
+  const afterPaint = useAfterPaint()
 
   // Draft (`/`) picks live here until the first send creates the thread; a
   // real thread reads its persona/tier from the Thread row.
@@ -934,7 +1017,7 @@ export function ChatView({
 
       if (feedback === 'got-it') {
         setQuizHighlight(true)
-        toast(pickLine(copy.stamps.toasts.gotIt, `${messageId}:got-it`))
+        showToast(pickLine(copy.stamps.toasts.gotIt, `${messageId}:got-it`))
         // +5 once per reply even if the learner switches stamps and returns.
         if (claimGotIt(messageId)) {
           void recordProgress({ type: 'got-it' })
@@ -943,13 +1026,13 @@ export function ChatView({
         }
       } else if (feedback === 'simpler') {
         setQuizHighlight(false)
-        toast(pickLine(copy.stamps.toasts.simpler, `${messageId}:simpler`))
+        showToast(pickLine(copy.stamps.toasts.simpler, `${messageId}:simpler`))
         void handleSend(copy.stamps.followUps.simpler, [], [], 're-explain').catch(
           () => undefined,
         )
       } else {
         setQuizHighlight(false)
-        toast(pickLine(copy.stamps.toasts.lost, `${messageId}:lost`))
+        showToast(pickLine(copy.stamps.toasts.lost, `${messageId}:lost`))
         void handleSend(copy.stamps.followUps.lost, [], [], 'eli5').catch(() => undefined)
       }
     },
@@ -1147,7 +1230,7 @@ export function ChatView({
         if (clearMemory) patch.memory = undefined
         await updateThread(threadId, patch)
 
-        toast(copy.chat.markers.rewind, {
+        showToast(copy.chat.markers.rewind, {
           duration: REWIND_UNDO_MS,
           action: {
             label: copy.toasts.undo,
@@ -1189,6 +1272,11 @@ export function ChatView({
     error && status === 'error' && !hasInterruptedTurn ? (
       <ErrorTurn error={error} onRetry={handleRetryError} />
     ) : null
+  const currentPersona = getPersona(personaId)
+  const currentTier = TIERS[tierId] ?? TIERS.medium
+  const personaFallback = (
+    <PickerFallback emoji={currentPersona.emoji} name={currentPersona.name} />
+  )
 
   return (
     <div
@@ -1204,14 +1292,32 @@ export function ChatView({
         title={title}
         titlePending={titlePending}
         personaPicker={
-          <PersonaPicker
-            value={personaId}
-            onChange={handlePersonaChange}
-            disabled={busy}
-            compactOnMobile
-            side="bottom"
-            align="end"
-          />
+          afterPaint ? (
+            <Suspense
+              fallback={
+                <PickerFallback
+                  emoji={currentPersona.emoji}
+                  name={currentPersona.name}
+                  compactOnMobile
+                />
+              }
+            >
+              <PersonaPicker
+                value={personaId}
+                onChange={handlePersonaChange}
+                disabled={busy}
+                compactOnMobile
+                side="bottom"
+                align="end"
+              />
+            </Suspense>
+          ) : (
+            <PickerFallback
+              emoji={currentPersona.emoji}
+              name={currentPersona.name}
+              compactOnMobile
+            />
+          )
         }
         quiz={
           <QuizLauncher
@@ -1225,7 +1331,7 @@ export function ChatView({
             onQuizCompleted={handleQuizCompleted}
           />
         }
-        actions={<ContextMeter tier={tierId} usedTokens={usedTokens} />}
+        actions={<ContextMeterSlot tier={tierId} usedTokens={usedTokens} />}
       />
       <MessageList
         messages={messages}
@@ -1293,27 +1399,59 @@ export function ChatView({
           submitting={preparingThread}
           onStop={handleStop}
           personaSlot={
-            <PersonaPicker
-              value={personaId}
-              onChange={handlePersonaChange}
-              disabled={busy}
-            />
+            afterPaint ? (
+              <Suspense fallback={personaFallback}>
+                <PersonaPicker
+                  value={personaId}
+                  onChange={handlePersonaChange}
+                  disabled={busy}
+                />
+              </Suspense>
+            ) : (
+              personaFallback
+            )
           }
           tierSlot={
-            <TierPicker
-              value={tierId}
-              onChange={handleTierChange}
-              disabled={busy}
-            />
+            afterPaint ? (
+              <Suspense
+                fallback={<TierFallback size={currentTier.size} label={currentTier.label} />}
+              >
+                <TierPicker
+                  value={tierId}
+                  onChange={handleTierChange}
+                  disabled={busy}
+                />
+              </Suspense>
+            ) : (
+              <TierFallback size={currentTier.size} label={currentTier.label} />
+            )
           }
           mobilePickerSlot={
-            <MobileCharacterTierPicker
-              personaId={personaId}
-              tierId={tierId}
-              onPersonaChange={handlePersonaChange}
-              onTierChange={handleTierChange}
-              disabled={busy}
-            />
+            afterPaint ? (
+              <Suspense
+                fallback={
+                  <MobilePickerFallback
+                    emoji={currentPersona.emoji}
+                    name={currentPersona.name}
+                    size={currentTier.size}
+                  />
+                }
+              >
+                <MobileCharacterTierPicker
+                  personaId={personaId}
+                  tierId={tierId}
+                  onPersonaChange={handlePersonaChange}
+                  onTierChange={handleTierChange}
+                  disabled={busy}
+                />
+              </Suspense>
+            ) : (
+              <MobilePickerFallback
+                emoji={currentPersona.emoji}
+                name={currentPersona.name}
+                size={currentTier.size}
+              />
+            )
           }
           threadId={threadId}
           initialText={editPrefill?.text}

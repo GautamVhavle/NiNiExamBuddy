@@ -14,11 +14,6 @@ import type {
 } from '@shared/types'
 import { copy } from '@/copy'
 import { selectSoulPayload } from '@/features/memory/select'
-import {
-  hasSearchTokens,
-  hasStudyDocsInScope,
-  searchStudyMaterial,
-} from '@/features/study/search'
 import { getPersona } from '@/lib/repos/personas'
 import { getThread } from '@/lib/repos/threads'
 import type { Thread } from '@/lib/repos/threads'
@@ -527,6 +522,10 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
   let notesInScope = false
   if (!noQuestionTurn) {
     const query = docOnlyTurn ? '' : buildStudyQuery(input.messages)
+    // MiniSearch + retrieval only load when a turn actually goes out, not on
+    // the first chat paint.
+    const { hasSearchTokens, hasStudyDocsInScope, searchStudyMaterial } =
+      await import('@/features/study/search')
     context = await searchStudyMaterial({
       threadId: input.threadId,
       notebookId,

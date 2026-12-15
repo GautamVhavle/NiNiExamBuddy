@@ -3,10 +3,10 @@
 // up). Mounted once in the shell (connected to the rank-up store); the
 // controlled `rank`/`onDismiss` props power the kitchen-sink preview.
 import { useEffect, useRef } from 'react'
-import confetti from 'canvas-confetti'
 import { AnimatePresence, motion } from 'motion/react'
 import { cn } from 'cn'
 import { copy } from '@/copy'
+import { fireConfetti, themeConfettiColors } from '@/lib/confetti'
 import { duration, ease, spring, useMotionPrefs } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
 import { useRankUpStore } from './rank-up'
@@ -16,11 +16,8 @@ const CONFETTI_Z = 80 // mirrors the z-confetti token (design-system §2)
 
 function fireRankConfetti(): void {
   try {
-    const styles = getComputedStyle(document.documentElement)
-    const colors = ['--hl-1', '--hl-2', '--hl-3', '--primary']
-      .map((token) => styles.getPropertyValue(token).trim())
-      .filter((value) => value.length > 0)
-    void confetti({
+    const colors = themeConfettiColors()
+    void fireConfetti({
       particleCount: 60,
       spread: 74,
       startVelocity: 26,
@@ -29,7 +26,6 @@ function fireRankConfetti(): void {
       gravity: 1,
       origin: { x: 0.5, y: 0.12 },
       colors: colors.length > 0 ? colors : undefined,
-      disableForReducedMotion: true,
       zIndex: CONFETTI_Z,
     })
   } catch {

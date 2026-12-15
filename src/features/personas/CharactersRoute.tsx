@@ -58,7 +58,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { SidebarTrigger } from '@/components/ui/sidebar'
+import { SidebarTrigger } from '@/components/ui/sidebar-core'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { copy } from '@/copy'
@@ -71,7 +71,8 @@ import {
   exportCharacter,
   importCharacter,
 } from './character-card'
-import { PersonaAvatar, RoastMeter } from './PersonaPicker'
+import { PersonaAvatar } from './PersonaAvatar'
+import { RoastMeter } from './PersonaPicker'
 import { usePersonas } from './usePersonas'
 
 const ACCENT_BAND: Record<PersonaConfig['accent'], string> = {

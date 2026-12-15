@@ -3,7 +3,7 @@
 // `typeset typeset-nini`, highlighter bold, external links and `[S1]` Inline
 // Citation hover cards (HoverCard + Button, tap toggles on touch) built from the
 // message's `source-document` parts.
-import { createContext, useContext, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   Streamdown,
@@ -12,11 +12,11 @@ import {
   type ExtraProps,
   type MermaidErrorComponentProps,
   type MermaidOptions,
+  type PluginConfig,
   type StreamdownTranslations,
 } from 'streamdown'
-import { math } from '@streamdown/math'
-import { mermaid } from '@streamdown/mermaid'
 import { cn } from 'cn'
+import 'katex/dist/katex.min.css'
 import { Highlight } from '@/components/brand/Highlight'
 import { Button } from '@/components/ui/button'
 import {
@@ -51,8 +51,71 @@ export type MarkdownProps = {
 
 const MarkdownAccentContext = createContext<MarkdownAccent>(0)
 const MarkdownSourceContext = createContext<ReadonlyMap<string, SourceDocumentPart>>(new Map())
+const MarkdownMermaidReadyContext = createContext(false)
 
-const plugins = { math, mermaid }
+// Math (KaTeX) and mermaid are heavy: their plugin chunks load only when a
+// message actually contains math or a mermaid fence. Non-matching replies pay
+// neither download nor parse cost.
+const MATH_SYNTAX =
+  /(?<!\\)\$\$|\\\(|\\\[|\\begin\{|(?<!\\)\$(?!\s)[^$\n]+\$/
+const MERMAID_FENCE = /(?:```|~~~)\s*mermaid\b/i
+
+let mathPluginPromise: Promise<PluginConfig['math']> | null = null
+function loadMathPlugin(): Promise<PluginConfig['math']> {
+  mathPluginPromise ??= import('@streamdown/math').then((module) => module.math)
+  return mathPluginPromise
+}
+
+let mermaidPluginPromise: Promise<PluginConfig['mermaid']> | null = null
+function loadMermaidPlugin(): Promise<PluginConfig['mermaid']> {
+  mermaidPluginPromise ??= import('@streamdown/mermaid').then((module) => module.mermaid)
+  return mermaidPluginPromise
+}
+
+function useMarkdownPlugins(text: string): {
+  plugins: PluginConfig
+  mermaidReady: boolean
+} {
+  const [mathPlugin, setMathPlugin] = useState<PluginConfig['math']>()
+  const [mermaidPlugin, setMermaidPlugin] = useState<PluginConfig['mermaid']>()
+  const needsMath = MATH_SYNTAX.test(text)
+  const needsMermaid = MERMAID_FENCE.test(text)
+
+  useEffect(() => {
+    if (!needsMath || mathPlugin) return
+    let active = true
+    loadMathPlugin()
+      .then((plugin) => {
+        if (active) setMathPlugin(() => plugin)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [needsMath, mathPlugin])
+
+  useEffect(() => {
+    if (!needsMermaid || mermaidPlugin) return
+    let active = true
+    loadMermaidPlugin()
+      .then((plugin) => {
+        if (active) setMermaidPlugin(() => plugin)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [needsMermaid, mermaidPlugin])
+
+  const plugins = useMemo<PluginConfig>(() => {
+    const next: PluginConfig = {}
+    if (mathPlugin) next.math = mathPlugin
+    if (mermaidPlugin) next.mermaid = mermaidPlugin
+    return next
+  }, [mathPlugin, mermaidPlugin])
+
+  return { plugins, mermaidReady: mermaidPlugin !== undefined }
+}
 
 const translations: Partial<StreamdownTranslations> = {
   mermaidAriaLabel: copy.markdown.mermaidLabel,
@@ -247,10 +310,11 @@ const DefaultCode = defaultComponents.code
 
 function MarkdownMermaid({ code }: { code: string }) {
   const incomplete = useIsCodeFenceIncomplete()
+  const mermaidReady = useContext(MarkdownMermaidReadyContext)
 
-  // While the fence is still open show the Code Block; once it closes let
-  // Streamdown's mermaid plugin path render the diagram.
-  if (incomplete) {
+  // While the fence is open (or the mermaid plugin chunk is still on its way)
+  // show the Code Block; once both are ready let Streamdown render the diagram.
+  if (incomplete || !mermaidReady) {
     return <MarkdownCodeBlock code={code} language="mermaid" />
   }
 
@@ -324,6 +388,7 @@ export function Markdown({
   sources,
   className,
 }: MarkdownProps) {
+  const { plugins, mermaidReady } = useMarkdownPlugins(text)
   const sourceMap = useMemo(() => {
     const map = new Map<string, SourceDocumentPart>()
     for (const source of sources ?? []) {
@@ -335,24 +400,26 @@ export function Markdown({
   return (
     <MarkdownAccentContext.Provider value={accent}>
       <MarkdownSourceContext.Provider value={sourceMap}>
-        <div
-          data-slot="markdown"
-          data-accent={accent}
-          className={cn('typeset typeset-nini min-w-0 max-w-full', className)}
-        >
-          <Streamdown
-            className="min-w-0 [&_p]:[overflow-wrap:anywhere] [&_li]:[overflow-wrap:anywhere]"
-            plugins={plugins}
-            components={markdownComponents}
-            parseIncompleteMarkdown
-            isAnimating={streaming}
-            controls={false}
-            translations={translations}
-            mermaid={mermaidOptions}
+        <MarkdownMermaidReadyContext.Provider value={mermaidReady}>
+          <div
+            data-slot="markdown"
+            data-accent={accent}
+            className={cn('typeset typeset-nini min-w-0 max-w-full', className)}
           >
-            {linkifyCitations(text)}
-          </Streamdown>
-        </div>
+            <Streamdown
+              className="min-w-0 [&_p]:[overflow-wrap:anywhere] [&_li]:[overflow-wrap:anywhere]"
+              plugins={plugins}
+              components={markdownComponents}
+              parseIncompleteMarkdown
+              isAnimating={streaming}
+              controls={false}
+              translations={translations}
+              mermaid={mermaidOptions}
+            >
+              {linkifyCitations(text)}
+            </Streamdown>
+          </div>
+        </MarkdownMermaidReadyContext.Provider>
       </MarkdownSourceContext.Provider>
     </MarkdownAccentContext.Provider>
   )

@@ -1,20 +1,24 @@
 import * as React from "react"
 
-import { loadHighlighter } from "@/lib/highlighter"
+import type { CodeHighlighter } from "@/lib/highlighter"
 
 export function useHighlightedCode(value: string, language: string) {
   // A trailing newline would render as an extra empty line.
   const code = value.endsWith("\n") ? value.slice(0, -1) : value
   const [loaded, setLoaded] = React.useState<{
     language: string
-    highlighter: Awaited<ReturnType<typeof loadHighlighter>>
+    highlighter: CodeHighlighter | null
   } | null>(null)
   const highlighter = loaded?.language === language ? loaded.highlighter : null
 
   React.useEffect(() => {
+    const normalized = language.trim().toLowerCase()
+    // Plain fences and mermaid (rendered by its own plugin) need no Shiki.
+    if (!normalized || normalized === "mermaid") return
     let cancelled = false
 
-    loadHighlighter(language)
+    import("@/lib/highlighter")
+      .then(({ loadHighlighter }) => loadHighlighter(language))
       .then((next) => {
         if (!cancelled) {
           setLoaded({ language, highlighter: next })

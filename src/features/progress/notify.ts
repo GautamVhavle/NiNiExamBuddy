@@ -1,5 +1,5 @@
 // src/features/progress/notify.ts — optional toasts after a recorded progress event.
-import { toast } from 'sonner'
+import { showToast } from '@/lib/toast'
 import { copy } from '@/copy'
 import { readProgress } from './record'
 import type { RecordProgressResult } from './record'
@@ -12,7 +12,7 @@ export async function announceProgress(result: RecordProgressResult): Promise<vo
   if (!result.streakChanged) return
   try {
     const progress = await readProgress()
-    toast(copy.progress.streakPlusOne.replace('{streak}', String(progress.streak)))
+    showToast(copy.progress.streakPlusOne.replace('{streak}', String(progress.streak)))
   } catch {
     // Toast is a nicety; ignore failures.
   }

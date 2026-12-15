@@ -67,7 +67,7 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { SidebarTrigger } from '@/components/ui/sidebar'
+import { SidebarTrigger } from '@/components/ui/sidebar-core'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Slider } from '@/components/ui/slider'
 import { Spinner } from '@/components/ui/spinner'
@@ -94,7 +94,7 @@ import {
 } from './character-card'
 import type { PersonaDraft, PersonaDraftErrors } from './character-card'
 import { CharacterPreview } from './CharacterPreview'
-import { PersonaAvatar } from './PersonaPicker'
+import { PersonaAvatar } from './PersonaAvatar'
 
 const DESKTOP_QUERY = '(min-width: 1024px)'
 const AVATAR_KB = Math.round(LIMITS.persona.avatarBytes / 1000)

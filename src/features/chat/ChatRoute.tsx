@@ -16,7 +16,7 @@ import type { StoredMessage } from '@/lib/repos/messages'
 import { createThread, getThread, useThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
 import { ChatView } from './ChatView'
-import { ContextMeter } from './ContextMeter'
+import { ContextMeterSlot } from './ContextMeterSlot'
 
 const EMPTY_MESSAGES: NiniUIMessage[] = []
 
@@ -226,7 +226,7 @@ export default function ChatRoute() {
           title={headerTitle}
           titlePending={titlePending}
           actions={
-            deleted ? undefined : <ContextMeter tier={meterTier} usedTokens={usedTokens} />
+            deleted ? undefined : <ContextMeterSlot tier={meterTier} usedTokens={usedTokens} />
           }
         />
       ) : null}

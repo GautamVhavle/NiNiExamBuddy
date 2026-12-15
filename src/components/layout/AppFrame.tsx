@@ -1,6 +1,15 @@
+import { Suspense, lazy } from 'react'
 import type * as React from 'react'
 import { cn } from 'cn'
-import { StorageBanner } from '@/features/shell/StorageBanner'
+import { useAfterRoutePaint } from '@/hooks/use-after-route-paint'
+
+// Storage health pulls Dexie + backup code; mount it after first paint instead
+// of holding the whole shell behind the database layer. Shows only on failure.
+const StorageBanner = lazy(() =>
+  import('@/features/shell/StorageBanner').then((module) => ({
+    default: module.StorageBanner,
+  })),
+)
 
 export type AppFrameProps = React.ComponentProps<'div'> & {
   /** Sidebar region (shadcn Sidebar or placeholder). Hidden off-canvas by the Sidebar itself on phones. */
@@ -12,6 +21,7 @@ export type AppFrameProps = React.ComponentProps<'div'> & {
  * `h-dvh`, top safe-area padding and the z-layer base for route content.
  */
 export function AppFrame({ sidebar, className, children, ...props }: AppFrameProps) {
+  const bannerReady = useAfterRoutePaint()
   return (
     <div
       data-slot="app-frame"
@@ -26,7 +36,11 @@ export function AppFrame({ sidebar, className, children, ...props }: AppFramePro
         data-slot="app-frame-main"
         className="relative z-base flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
       >
-        <StorageBanner />
+        {bannerReady ? (
+          <Suspense fallback={null}>
+            <StorageBanner />
+          </Suspense>
+        ) : null}
         {children}
       </div>
     </div>

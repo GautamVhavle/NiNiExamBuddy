@@ -3,7 +3,6 @@
 @import "shadcn/tailwind.css";
 @import "./styles/typeset.css";
 @import "./styles/themes.css";
-@import "katex/dist/katex.min.css";
 
 @source "../node_modules/streamdown/dist/*.js";
 @source "../node_modules/@streamdown/math/dist/*.js";
@@ -102,6 +101,13 @@
 
   .katex-display > .katex {
     white-space: normal;
+  }
+
+  /* While a reply streams, completed-turn stamps pause via CSS so no completed
+     turn needs a React re-render (ChatView's handler also ignores the tap). */
+  [data-transcript-busy='true'] [data-slot='feedback-stamps'] {
+    pointer-events: none;
+    opacity: 0.5;
   }
 }
 

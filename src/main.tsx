@@ -1,6 +1,8 @@
-import '@fontsource/bagel-fat-one'
-import '@fontsource/kalam/400.css'
-import '@fontsource/kalam/700.css'
+// Hinglish is Roman script: load only the Latin subsets so the initial CSS
+// doesn't ship ~90 unused Bagel Fat One @font-face blocks.
+import '@fontsource/bagel-fat-one/latin.css'
+import '@fontsource/kalam/latin-400.css'
+import '@fontsource/kalam/latin-700.css'
 import '@fontsource-variable/figtree'
 import '@fontsource-variable/jetbrains-mono'
 import { StrictMode } from 'react'

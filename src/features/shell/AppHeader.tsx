@@ -1,6 +1,6 @@
 import type * as React from 'react'
 import { cn } from 'cn'
-import { SidebarTrigger } from '@/components/ui/sidebar'
+import { SidebarTrigger } from '@/components/ui/sidebar-core'
 import { copy } from '@/copy'
 import { useMotionPrefs } from '@/lib/motion'
 

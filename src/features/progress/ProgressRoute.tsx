@@ -37,7 +37,7 @@ import {
   ItemTitle,
 } from '@/components/ui/item'
 import { Progress } from '@/components/ui/progress'
-import { SidebarTrigger } from '@/components/ui/sidebar'
+import { SidebarTrigger } from '@/components/ui/sidebar-core'
 import { Skeleton } from '@/components/ui/skeleton'
 import { copy, pickLine } from '@/copy'
 import { useIsMobile } from '@/hooks/use-mobile'

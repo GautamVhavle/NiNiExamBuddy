@@ -165,30 +165,15 @@ export function CommandSearch() {
   // Base UI's dialog focus management can win over React's autoFocus; make sure
   // the search input always owns focus once the palette (dialog or drawer) mounts.
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      setQuery('')
+      return
+    }
     const frame = requestAnimationFrame(() => {
       document.querySelector<HTMLInputElement>('[data-slot="command-input"]')?.focus()
     })
     return () => cancelAnimationFrame(frame)
   }, [open])
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.repeat) return
-      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
-        const store = useCommandSearch.getState()
-        if (store.open) {
-          store.setOpen(false)
-          setQuery('')
-        } else {
-          store.setOpen(true)
-        }
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next)

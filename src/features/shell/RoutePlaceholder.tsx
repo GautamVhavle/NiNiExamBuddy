@@ -1,7 +1,7 @@
 import type * as React from 'react'
 import { PageSection } from '@/components/layout/PageSection'
 import { PageShell } from '@/components/layout/PageShell'
-import { SidebarTrigger } from '@/components/ui/sidebar'
+import { SidebarTrigger } from '@/components/ui/sidebar-core'
 import { copy } from '@/copy'
 
 export type RoutePlaceholderProps = {

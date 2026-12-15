@@ -47,7 +47,7 @@ import { WorkTrace } from '@/features/chat/WorkTrace'
 import { selectSoulPayload } from '@/features/memory/select'
 import { previewPersonaFromDraft, validatePersonaDraft } from './character-card'
 import type { PersonaDraft } from './character-card'
-import { PersonaAvatar } from './PersonaPicker'
+import { PersonaAvatar } from './PersonaAvatar'
 
 export type CharacterPreviewProps = {
   draft: PersonaDraft

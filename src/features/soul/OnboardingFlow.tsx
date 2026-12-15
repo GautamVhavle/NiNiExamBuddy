@@ -4,7 +4,6 @@
 // defaults from `initial` (reused by Settings › Tu "Intro dobara de").
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import confetti from 'canvas-confetti'
 import { motion } from 'motion/react'
 import type { Variants } from 'motion/react'
 import { ArrowLeftIcon, ArrowRightIcon, LockIcon, PlusIcon } from 'lucide-react'
@@ -53,6 +52,7 @@ import {
 import { Slider } from '@/components/ui/slider'
 import { Spinner } from '@/components/ui/spinner'
 import { copy } from '@/copy'
+import { fireConfetti, themeConfettiColors } from '@/lib/confetti'
 import { haptic, presets, spring, useMotionPrefs } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
 import {
@@ -104,11 +104,8 @@ const CONFETTI_Z = 80 // mirrors the z-confetti token (design-system §2)
 
 function fireFinishConfetti(): void {
   try {
-    const styles = getComputedStyle(document.documentElement)
-    const colors = ['--hl-1', '--hl-2', '--hl-3', '--primary']
-      .map((token) => styles.getPropertyValue(token).trim())
-      .filter((value) => value.length > 0)
-    void confetti({
+    const colors = themeConfettiColors()
+    void fireConfetti({
       particleCount: 32,
       spread: 55,
       startVelocity: 22,
@@ -117,7 +114,6 @@ function fireFinishConfetti(): void {
       gravity: 0.9,
       origin: { x: 0.5, y: 0.68 },
       colors: colors.length > 0 ? colors : undefined,
-      disableForReducedMotion: true,
       zIndex: CONFETTI_Z,
     })
   } catch {

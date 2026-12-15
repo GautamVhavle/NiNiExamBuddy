@@ -2,7 +2,6 @@
 // (docs/ai-elements.md §4.8, Context pattern: HoverCard + Progress).
 // `used` is the latest assistant reply's `metadata.usage.inputTokens`; `limit`
 // is the tier's input budgets (soul + thread memory + study context + history).
-import { DEFAULT_TIER, TIERS } from '@shared/tiers'
 import type { TierId } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
@@ -13,23 +12,13 @@ import {
 import { Progress } from '@/components/ui/progress'
 import { copy } from '@/copy'
 import { cn } from 'cn'
+import { contextBudgetTokens } from './context-budget'
 
 export type ContextMeterProps = {
   tier: TierId
   /** Provider-reported input tokens of the latest assistant reply (0 before any usage). */
   usedTokens: number
   className?: string
-}
-
-/** Sum of the tier's input budgets (every budget except the output allowance). */
-function contextBudgetTokens(tier: TierId): number {
-  const budgets = (TIERS[tier] ?? TIERS[DEFAULT_TIER]).budgets
-  return (
-    budgets.soulTokens +
-    budgets.threadMemoryTokens +
-    budgets.contextTokens +
-    budgets.historyTokens
-  )
 }
 
 type ContextBand = 'low' | 'mid' | 'high'

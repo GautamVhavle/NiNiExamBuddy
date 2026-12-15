@@ -2,12 +2,12 @@
 // AI Elements Chat = MessageScroller*: opens at the last anchor without a flash,
 // follows the reply while pinned at the bottom, and shows "jump to latest" when
 // the reader scrolls up mid-stream. Completed turns are memoised.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { cn } from 'cn'
 import { DEFAULT_PERSONA_ID } from '@shared/personas'
-import type { Feedback, NiniDataParts, NiniUIMessage } from '@shared/types'
+import type { Feedback, NiniDataParts, NiniUIMessage, PersonaConfig } from '@shared/types'
 import { MessageGroup } from '@/components/ui/message'
 import {
   MessageScroller,
@@ -20,11 +20,38 @@ import {
 import { copy } from '@/copy'
 import { usePersonas } from '@/features/personas/usePersonas'
 import { haptic, presets, useMotionPrefs } from '@/lib/motion'
-import { AssistantTurn } from './AssistantTurn'
-import { ThreadMarker } from './ThreadMarker'
-import { UserTurn } from './UserTurn'
 
 const MotionMessageScrollerItem = motion.create(MessageScrollerItem)
+
+// Turn renderers load only when the thread actually has rows (a `data-marker`
+// row, a user note or an assistant reply). Empty chat fetches none of them.
+const AssistantTurn = lazy(() =>
+  import('./AssistantTurn').then((module) => ({ default: module.AssistantTurn })),
+)
+const UserTurn = lazy(() =>
+  import('./UserTurn').then((module) => ({ default: module.UserTurn })),
+)
+const ThreadMarker = lazy(() =>
+  import('./ThreadMarker').then((module) => ({ default: module.ThreadMarker })),
+)
+
+function UserTurnFallback() {
+  return (
+    <div
+      aria-hidden="true"
+      className="ml-auto h-12 w-2/3 max-w-sm rounded-lg border border-border bg-sticky/50"
+    />
+  )
+}
+
+function AssistantTurnFallback() {
+  return (
+    <div
+      aria-hidden="true"
+      className="min-h-24 w-full rounded-lg border border-border bg-paper/60"
+    />
+  )
+}
 
 export type MessageListProps = {
   messages: NiniUIMessage[]
@@ -102,6 +129,150 @@ function buildRows(messages: NiniUIMessage[]): Row[] {
   return rows
 }
 
+function sameMessageObjects(
+  previous: readonly NiniUIMessage[],
+  next: readonly NiniUIMessage[],
+): boolean {
+  if (previous === next) return true
+  if (previous.length !== next.length) return false
+  for (let index = 0; index < previous.length; index += 1) {
+    if (previous[index] !== next[index]) return false
+  }
+  return true
+}
+
+// --- Memoised rows -----------------------------------------------------------
+// `useChat` replaces the messages array on every streamed chunk (throttled at
+// 50 ms). Completed rows receive stable message objects + stable callbacks, so
+// their memo comparator bails out and only the streaming turn re-renders.
+
+type UserRowProps = {
+  message: NiniUIMessage
+  animate: boolean
+  reduced: boolean
+  onEdit?: (message: NiniUIMessage) => void
+}
+
+const UserRow = memo(function UserRow({
+  message,
+  animate,
+  reduced,
+  onEdit,
+}: UserRowProps) {
+  return (
+    <MotionMessageScrollerItem
+      messageId={message.id}
+      scrollAnchor
+      className="[content-visibility:visible]!"
+      variants={presets.slap}
+      initial={animate && !reduced ? 'hidden' : false}
+      animate="visible"
+    >
+      <Suspense fallback={<UserTurnFallback />}>
+        <UserTurn message={message} animate={false} onEdit={onEdit} />
+      </Suspense>
+    </MotionMessageScrollerItem>
+  )
+})
+
+type MarkerRowProps = {
+  id: string
+  marker: NiniDataParts['marker']
+}
+
+const MarkerRow = memo(
+  function MarkerRow({ id, marker }: MarkerRowProps) {
+    return (
+      <MessageScrollerItem messageId={id} className="[content-visibility:visible]!">
+        <Suspense fallback={null}>
+          <ThreadMarker marker={marker} />
+        </Suspense>
+      </MessageScrollerItem>
+    )
+  },
+  (previous, next) =>
+    previous.id === next.id &&
+    previous.marker.kind === next.marker.kind &&
+    previous.marker.text === next.marker.text,
+)
+
+type AssistantGroupRowProps = {
+  messages: NiniUIMessage[]
+  personaFor: (id: string) => PersonaConfig
+  streaming: boolean
+  isLastMessage: boolean
+  feedbackDisabled: boolean
+  error: unknown
+  onRegenerate?: (messageId: string) => void
+  onFeedback?: (messageId: string, feedback: Feedback) => void
+  onRewind?: (messageId: string) => void
+  onMemoryForgotten?: (messageId: string, memoryId: string) => void
+}
+
+const AssistantGroupRow = memo(
+  function AssistantGroupRow({
+    messages,
+    personaFor,
+    streaming,
+    isLastMessage,
+    feedbackDisabled,
+    error,
+    onRegenerate,
+    onFeedback,
+    onRewind,
+    onMemoryForgotten,
+  }: AssistantGroupRowProps) {
+    const latest = messages[messages.length - 1]
+    return (
+      <MessageScrollerItem
+        messageId={latest?.id ?? messages[0]?.id}
+        className="[content-visibility:visible]!"
+      >
+        <Suspense fallback={<AssistantTurnFallback />}>
+          <MessageGroup>
+            {messages.map((message, index) => {
+            const isLastInGroup = index === messages.length - 1
+            const canRewind = onRewind !== undefined && (!isLastMessage || !isLastInGroup)
+            return (
+              <AssistantTurn
+                key={message.id}
+                message={message}
+                persona={personaFor(message.metadata?.personaId ?? DEFAULT_PERSONA_ID)}
+                streaming={streaming && isLastInGroup}
+                showAvatar={isLastInGroup}
+                onRegenerate={onRegenerate}
+                onFeedback={onFeedback}
+                feedbackDisabled={feedbackDisabled && isLastInGroup}
+                onRewind={canRewind ? onRewind : undefined}
+                onMemoryForgotten={onMemoryForgotten}
+                error={
+                  isLastInGroup &&
+                  isLastMessage &&
+                  message.metadata?.interrupted === true
+                    ? error
+                    : undefined
+                }
+              />
+            )
+            })}
+          </MessageGroup>
+        </Suspense>
+      </MessageScrollerItem>
+    )
+  },
+  (previous, next) =>
+    previous.personaFor === next.personaFor &&
+    previous.streaming === next.streaming &&
+    previous.isLastMessage === next.isLastMessage &&
+    previous.feedbackDisabled === next.feedbackDisabled &&
+    previous.error === next.error &&
+    previous.onRegenerate === next.onRegenerate &&
+    previous.onFeedback === next.onFeedback &&
+    previous.onRewind === next.onRewind &&
+    previous.onMemoryForgotten === next.onMemoryForgotten &&
+    sameMessageObjects(previous.messages, next.messages),
+)
+
 export function MessageList({
   messages,
   busy = false,
@@ -120,10 +291,6 @@ export function MessageList({
   const { reduced } = useMotionPrefs()
   const { get: getPersona } = usePersonas()
   const rows = useMemo(() => buildRows(messages), [messages])
-  const messageOrder = useMemo(
-    () => new Map(messages.map((message, index) => [message.id, index])),
-    [messages],
-  )
 
   // Ids present at mount are history: they do not slap in and do not vibrate.
   const [initialIds] = useState<Set<string>>(
@@ -154,6 +321,7 @@ export function MessageList({
         <MessageScrollerViewport aria-label={copy.chat.transcriptLabel}>
           <MessageScrollerContent
             aria-busy={busy}
+            data-transcript-busy={busy ? 'true' : undefined}
             className="mx-auto w-full max-w-(--chat-width) gap-6 px-4 py-4 sm:px-6"
           >
             {messages.length === 0 && empty ? (
@@ -164,74 +332,38 @@ export function MessageList({
 
             {rows.map((row) => {
               if (row.kind === 'user') {
-                const animate = !initialIds.has(row.message.id)
                 return (
-                  <MotionMessageScrollerItem
+                  <UserRow
                     key={row.message.id}
-                    messageId={row.message.id}
-                    scrollAnchor
-                    className="[content-visibility:visible]!"
-                    variants={presets.slap}
-                    initial={animate && !reduced ? 'hidden' : false}
-                    animate="visible"
-                  >
-                    <UserTurn
-                      message={row.message}
-                      animate={false}
-                      onEdit={onEditMessage}
-                    />
-                  </MotionMessageScrollerItem>
+                    message={row.message}
+                    animate={!initialIds.has(row.message.id)}
+                    reduced={reduced}
+                    onEdit={onEditMessage}
+                  />
                 )
               }
 
               if (row.kind === 'marker') {
-                return (
-                  <MessageScrollerItem
-                    key={row.id}
-                    messageId={row.id}
-                    className="[content-visibility:visible]!"
-                  >
-                    <ThreadMarker marker={row.marker} />
-                  </MessageScrollerItem>
-                )
+                return <MarkerRow key={row.id} id={row.id} marker={row.marker} />
               }
 
               const latestInRow = row.messages[row.messages.length - 1]
+              const isLastMessage =
+                latestInRow !== undefined && latestInRow.id === lastMessageId
               return (
-                <MessageScrollerItem
-                  key={row.messages[0].id}
-                  messageId={latestInRow.id}
-                  className="[content-visibility:visible]!"
-                >
-                  <MessageGroup>
-                    {row.messages.map((message, index) => {
-                      const order = messageOrder.get(message.id) ?? messages.length - 1
-                      const canRewind = onRewind !== undefined && order < messages.length - 1
-                      return (
-                        <AssistantTurn
-                          key={message.id}
-                          message={message}
-                          persona={getPersona(
-                            message.metadata?.personaId ?? DEFAULT_PERSONA_ID,
-                          )}
-                          streaming={busy && message.id === lastMessageId}
-                          showAvatar={index === row.messages.length - 1}
-                          onRegenerate={onRegenerate}
-                          onFeedback={onFeedback}
-                          feedbackDisabled={busy}
-                          onRewind={canRewind ? onRewind : undefined}
-                          onMemoryForgotten={onMemoryForgotten}
-                          error={
-                            message.id === lastMessageId &&
-                            message.metadata?.interrupted === true
-                              ? error
-                              : undefined
-                          }
-                        />
-                      )
-                    })}
-                  </MessageGroup>
-                </MessageScrollerItem>
+                <AssistantGroupRow
+                  key={row.messages[0]?.id ?? latestInRow?.id}
+                  messages={row.messages}
+                  personaFor={getPersona}
+                  streaming={busy && isLastMessage}
+                  isLastMessage={isLastMessage}
+                  feedbackDisabled={busy && isLastMessage}
+                  error={isLastMessage ? error : undefined}
+                  onRegenerate={onRegenerate}
+                  onFeedback={onFeedback}
+                  onRewind={onRewind}
+                  onMemoryForgotten={onMemoryForgotten}
+                />
               )
             })}
 
