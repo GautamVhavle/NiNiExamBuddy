@@ -84,7 +84,7 @@ export const PersonaConfigSchema = z.object({
 })
 
 export const SoulSchema = z.object({
-  name: z.string().min(1).max(LIMITS.soul.name),
+  name: z.string().trim().min(1).max(LIMITS.soul.name),
   addressAs: z.enum(ADDRESS_AS),
   stage: z.enum(STUDY_STAGES),
   examGoal: z.string().max(LIMITS.soul.examGoal).optional(),

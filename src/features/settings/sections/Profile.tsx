@@ -6,6 +6,7 @@ import { Link } from 'react-router'
 import { LockIcon, SparklesIcon, XIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { LIMITS } from '@shared/limits'
+import { SoulSchema } from '@shared/schemas'
 import type { HinglishMix, Soul, StudyStage, TeachingStyle } from '@shared/types'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { PageSection } from '@/components/layout/PageSection'
@@ -210,6 +211,15 @@ export default function ProfileSection() {
       const next: Soul = { ...base, ...patch, updatedAt: Date.now() }
       draftRef.current = next
       setDraftState(next)
+      if (next.name.trim().length === 0) {
+        setNameError(section.nameEmpty)
+        return
+      }
+      setNameError(null)
+      if (!SoulSchema.safeParse(next).success) {
+        toast.error(section.saveFailed)
+        return
+      }
       void (async () => {
         const ok = await saveSoul(next)
         if (ok) {
@@ -219,7 +229,7 @@ export default function ProfileSection() {
         }
       })()
     },
-    [flash, section.saveFailed],
+    [flash, section.nameEmpty, section.saveFailed],
   )
 
   const handleNameChange = (value: string) => {
@@ -249,6 +259,10 @@ export default function ProfileSection() {
   const handleIntroDone = useCallback(
     async (nextSoul: Soul, personaId: string) => {
       const toSave: Soul = { ...nextSoul, updatedAt: Date.now() }
+      if (!SoulSchema.safeParse(toSave).success) {
+        toast.error(section.saveFailed)
+        return
+      }
       const ok = await saveSoul(toSave)
       if (!ok) {
         toast.error(section.saveFailed)
