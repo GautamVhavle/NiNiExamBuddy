@@ -693,12 +693,12 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 - [x] Commit `fix(ui): consistency, accessibility, motion and mobile polish`.
 
 ### Task 10.3: Prompt tuning, abuse protection & security
-- [ ] Run `scripts/smoke-chat.ts` for all 6 characters × 3 cases; fix prompt issues; bump `PROMPT_VERSION`.
-- [ ] Vercel BotID on `/api/chat` and `/api/quiz` (check current docs for Vite + Node function support; if unsupported, document and skip). Document a Vercel Firewall rate-limit rule for `/api/*` (e.g. 30 req/min/IP) in README for the user to apply. No Redis/Upstash without asking.
-- [ ] `vercel.json` headers: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(self), microphone=()`, a CSP allowing KaTeX/mermaid inline styles and `data:`/`blob:` images.
-- [ ] Optional LangSmith tracing via env (ai-engineering §11), off by default.
-- [ ] Run the `security-review` agent; fix high-confidence findings.
-- [ ] Commit `feat(security): tune prompts, add bot protection, headers and tracing hooks`.
+- [x] Run `scripts/smoke-chat.ts` for all 6 characters × 3 cases; fix prompt issues; bump `PROMPT_VERSION`.
+- [x] Vercel BotID on `/api/chat` and `/api/quiz` (check current docs for Vite + Node function support; if unsupported, document and skip). Document a Vercel Firewall rate-limit rule for `/api/*` (e.g. 30 req/min/IP) in README for the user to apply. No Redis/Upstash without asking.
+- [x] `vercel.json` headers: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(self), microphone=()`, a CSP allowing KaTeX/mermaid inline styles and `data:`/`blob:` images.
+- [x] Optional LangSmith tracing via env (ai-engineering §11), off by default.
+- [x] Run the `security-review` agent; fix high-confidence findings.
+- [x] Commit `feat(security): tune prompts, add bot protection, headers and tracing hooks`.
 
 ### Task 10.4: Launch
 - [ ] Ask the user to confirm `OPENCODE_API_KEY` exists in Vercel (production + preview) — `vercel env ls` shows names only.
