@@ -1,13 +1,114 @@
-import { RoutePlaceholder } from '@/features/shell/RoutePlaceholder'
-import { copy } from '@/copy'
+// src/features/soul/WelcomeRoute.tsx — `/welcome` first-run "Pehle intro".
+// Done: save soul, seed onboarding memories, set the default persona, create the
+// "Pehli mulaqat 👋" thread with a welcome user message (`intent: 'welcome'`)
+// and open it so ChatView streams the personalised welcome reply.
+// Skip: mark onboarding skipped and land on the normal empty chat.
+import { useCallback, useState } from 'react'
+import { Navigate, useNavigate } from 'react-router'
+import { nanoid } from 'nanoid'
+import { LIMITS } from '@shared/limits'
+import type { MemoryKind, NiniUIMessage, Soul } from '@shared/types'
+import { copy, g } from '@/copy'
+import { addMemory, listMemories } from '@/lib/repos/memories'
+import { saveMessages } from '@/lib/repos/messages'
+import { saveSoul } from '@/lib/repos/soul'
+import { createThread } from '@/lib/repos/threads'
+import { useSettings } from '@/stores/settings'
+import { OnboardingFlow } from './OnboardingFlow'
 
-/** Placeholder `/welcome` route — the onboarding flow lands in Task 7.3. */
-export default function WelcomeRoute() {
-  return (
-    <RoutePlaceholder
-      title={copy.nav.welcome}
-      sectionTitle={copy.placeholders.welcomeTitle}
-      description={copy.onboarding.intro}
-    />
+type SeedMemory = { text: string; kind: MemoryKind }
+
+async function seedOnboardingMemories(soul: Soul): Promise<void> {
+  const existing = await listMemories()
+  const seen = new Set(
+    existing.map((memory) => `${memory.kind}:${memory.text.toLowerCase()}`),
   )
+  let room = Math.max(0, LIMITS.memory.maxItems - existing.length)
+  if (room === 0) return
+
+  const seeds: SeedMemory[] = []
+  for (const interest of soul.interests.slice(0, LIMITS.soul.listItems)) {
+    seeds.push({
+      kind: 'interest',
+      text: copy.onboarding.memories.interest.replace('{value}', interest),
+    })
+  }
+  for (const subject of soul.scarySubjects.slice(0, LIMITS.soul.listItems)) {
+    seeds.push({
+      kind: 'struggle',
+      text: copy.onboarding.memories.struggle.replace('{value}', subject),
+    })
+  }
+  if (soul.examGoal) {
+    seeds.push({
+      kind: 'goal',
+      text: copy.onboarding.memories.goal.replace('{value}', soul.examGoal),
+    })
+  }
+
+  for (const seed of seeds) {
+    if (room <= 0) break
+    const text = seed.text.trim().slice(0, LIMITS.memory.text)
+    if (!text) continue
+    const key = `${seed.kind}:${text.toLowerCase()}`
+    if (seen.has(key)) continue
+    await addMemory({ text, kind: seed.kind, source: 'onboarding' })
+    seen.add(key)
+    room -= 1
+  }
+}
+
+function buildWelcomeText(soul: Soul): string {
+  const verb = g(
+    soul.addressAs,
+    copy.onboarding.welcomeVerb.masc,
+    copy.onboarding.welcomeVerb.fem,
+    copy.onboarding.welcomeVerb.neutral,
+  )
+  return copy.onboarding.welcomeMessage.replace('{verb}', verb)
+}
+
+export default function WelcomeRoute() {
+  const navigate = useNavigate()
+  const onboarding = useSettings((state) => state.onboarding)
+  const [finishing, setFinishing] = useState(false)
+
+  const handleDone = useCallback(
+    async (soul: Soul, personaId: string) => {
+      setFinishing(true)
+      await saveSoul(soul)
+      await seedOnboardingMemories(soul)
+
+      const settings = useSettings.getState()
+      settings.set({ defaultPersonaId: personaId, onboarding: 'done' })
+
+      const thread = await createThread({
+        title: copy.onboarding.welcomeThreadTitle,
+        titleStatus: 'manual',
+        personaId,
+        tier: settings.defaultTier,
+      })
+      const welcomeMessage: NiniUIMessage = {
+        id: nanoid(),
+        role: 'user',
+        parts: [{ type: 'text', text: buildWelcomeText(soul) }],
+        metadata: { createdAt: Date.now(), intent: 'welcome' },
+      }
+      await saveMessages(thread.id, [welcomeMessage])
+      navigate(`/c/${thread.id}`, { replace: true })
+    },
+    [navigate],
+  )
+
+  const handleSkip = useCallback(() => {
+    useSettings.getState().set({ onboarding: 'skipped' })
+    navigate('/', { replace: true })
+  }, [navigate])
+
+  // Already done: Settings › Tu "Intro dobara de" reuses OnboardingFlow directly.
+  if (onboarding === 'done' && !finishing) {
+    return <Navigate to="/" replace />
+  }
+
+  return <OnboardingFlow onDone={handleDone} onSkip={handleSkip} />
 }

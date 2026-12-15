@@ -2,14 +2,16 @@
 // threads (docs/design-system.md §7 Chat): mascot desk art, rotating headline,
 // four starter sticky-note buttons personalised from soul stage / scary subject,
 // and a "Kal ka chapter continue kar" card for the last thread.
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { motion } from 'motion/react'
-import { ArrowRightIcon } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { ArrowRightIcon, XIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { Soul } from '@shared/types'
+import { Mascot } from '@/components/brand/Mascot'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import {
   Empty,
@@ -24,6 +26,96 @@ import type { Thread } from '@/lib/db'
 import { presets, useMotionPrefs } from '@/lib/motion'
 import { useSoul } from '@/lib/repos/soul'
 import { useThreads } from '@/lib/repos/threads'
+import { useSettings } from '@/stores/settings'
+
+const INTRO_CARD_DISMISSED_KEY = 'nini:onboarding-intro-card-dismissed'
+
+function readIntroCardDismissed(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return window.localStorage.getItem(INTRO_CARD_DISMISSED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function persistIntroCardDismissed(): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(INTRO_CARD_DISMISSED_KEY, '1')
+  } catch {
+    // Dismissal is best-effort when storage is blocked.
+  }
+}
+
+export type OnboardingIntroCardProps = {
+  /** Kitchen-sink override; defaults to a link to `/welcome`. */
+  onStart?: () => void
+  onDismiss?: () => void
+  className?: string
+}
+
+/** Dismissible "Intro de de, better samjhaunga" card for a skipped intro. */
+export function OnboardingIntroCard({ onStart, onDismiss, className }: OnboardingIntroCardProps) {
+  const body = (
+    <span className="flex min-w-0 flex-1 items-start gap-2.5">
+      <Mascot size="default" className="mt-0.5" />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="min-w-0 font-display text-base leading-snug wrap-break-word text-foreground">
+          {copy.onboarding.introCard.title}
+        </span>
+        <span className="min-w-0 text-sm leading-snug wrap-break-word text-foreground/80">
+          {copy.onboarding.introCard.description}
+        </span>
+        <span className="inline-flex items-center gap-1 pt-0.5 font-hand text-sm font-bold text-primary">
+          {copy.onboarding.introCard.cta}
+          <ArrowRightIcon aria-hidden="true" className="size-4" />
+        </span>
+      </span>
+    </span>
+  )
+
+  return (
+    <Card
+      data-slot="onboarding-intro-card"
+      className={cn(
+        'w-full min-w-0 gap-0 overflow-hidden rounded-[6px] border-2 border-foreground/80 bg-sticky py-0 text-foreground ring-0 shadow-ink',
+        className,
+      )}
+    >
+      <div className="flex min-w-0 items-start gap-1 p-2 pr-1">
+        {onStart ? (
+          <button
+            type="button"
+            onClick={onStart}
+            className="flex min-h-11 min-w-0 flex-1 items-start rounded-md p-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {body}
+          </button>
+        ) : (
+          <Link
+            to="/welcome"
+            className="flex min-h-11 min-w-0 flex-1 items-start rounded-md p-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {body}
+          </Link>
+        )}
+        {onDismiss ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="size-11 shrink-0 text-foreground hover:bg-foreground/10"
+            aria-label={copy.onboarding.introCard.dismiss}
+            onClick={onDismiss}
+          >
+            <XIcon aria-hidden="true" />
+          </Button>
+        ) : null}
+      </div>
+    </Card>
+  )
+}
 
 export type ChatEmptyStateProps = {
   /** Receives the starter text; send it as the first message of the thread. */
@@ -128,6 +220,24 @@ export function ChatEmptyState({
   const { reduced } = useMotionPrefs()
   const liveSoul = useSoul()
   const liveThreads = useThreads()
+  const onboarding = useSettings((state) => state.onboarding)
+  const [introDismissed, setIntroDismissed] = useState(readIntroCardDismissed)
+  const showIntroCard = onboarding === 'skipped' && !introDismissed
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  // The skipped-intro empty state is taller than a 360 px viewport; the
+  // scroller opens at the bottom anchor, so bring the top (mascot + headline)
+  // into view first.
+  useEffect(() => {
+    if (!showIntroCard) return
+    const frame = window.requestAnimationFrame(() => {
+      const viewport = rootRef.current?.closest<HTMLElement>(
+        '[data-slot="message-scroller-viewport"]',
+      )
+      if (viewport) viewport.scrollTop = 0
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [showIntroCard])
 
   const activeSoul = soul !== undefined ? soul : liveSoul
   const continueThread = useMemo(() => {
@@ -140,20 +250,27 @@ export function ChatEmptyState({
 
   return (
     <Empty
+      ref={rootRef}
       data-slot="chat-empty"
-      className={cn('min-w-0 border-0 bg-transparent px-2 py-4', className)}
+      className={cn(
+        'min-w-0 justify-center-safe border-0 bg-transparent px-2 py-4',
+        showIntroCard && 'gap-3',
+        className,
+      )}
     >
       <EmptyHeader className="max-w-xl min-w-0 gap-2">
-        <EmptyMedia className="mb-1">
-          <img
-            src="/assets/empty/desk.svg"
-            alt=""
-            aria-hidden="true"
-            className="h-28 w-auto max-w-full object-contain sm:h-36"
-            loading="lazy"
-            decoding="async"
-          />
-        </EmptyMedia>
+        {showIntroCard ? null : (
+          <EmptyMedia className="mb-1">
+            <img
+              src="/assets/empty/desk.svg"
+              alt=""
+              aria-hidden="true"
+              className="h-28 w-auto max-w-full object-contain sm:h-36"
+              loading="lazy"
+              decoding="async"
+            />
+          </EmptyMedia>
+        )}
         <EmptyTitle className="min-w-0 font-display text-2xl leading-snug wrap-break-word text-foreground sm:text-3xl">
           {headline}
         </EmptyTitle>
@@ -163,6 +280,25 @@ export function ChatEmptyState({
       </EmptyHeader>
 
       <EmptyContent className="max-w-xl min-w-0 gap-3">
+        <AnimatePresence initial={false}>
+          {showIntroCard ? (
+            <motion.div
+              key="onboarding-intro-card"
+              variants={presets.pop}
+              initial={reduced ? false : 'hidden'}
+              animate="visible"
+              exit={reduced ? undefined : 'exit'}
+              className="w-full min-w-0"
+            >
+              <OnboardingIntroCard
+                onDismiss={() => {
+                  persistIntroCardDismissed()
+                  setIntroDismissed(true)
+                }}
+              />
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
         <motion.div
           className="grid w-full min-w-0 gap-3 sm:grid-cols-2"
           variants={LIST_VARIANTS}

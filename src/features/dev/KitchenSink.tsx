@@ -11,7 +11,7 @@ import {
   SparklesIcon,
   TypeIcon,
 } from 'lucide-react'
-import { MotionConfig } from 'motion/react'
+import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { toast } from 'sonner'
 import type { NiniUIMessage, Soul, ThemeId } from '@shared/types'
 import { applyAppearance, applyTheme, resolveTheme, THEMES } from '@/app/theme'
@@ -55,7 +55,7 @@ import { AttachmentChips, DropOverlay } from '@/features/chat/AttachmentChips'
 import type { AttachmentDraft, DocumentAttachmentDraft } from '@/features/chat/AttachmentChips'
 import { Composer } from '@/features/chat/Composer'
 import { ContextMeter } from '@/features/chat/ContextMeter'
-import { ChatEmptyState } from '@/features/chat/EmptyState'
+import { ChatEmptyState, OnboardingIntroCard } from '@/features/chat/EmptyState'
 import { ErrorTurn } from '@/features/chat/ErrorTurn'
 import { Markdown } from '@/features/chat/Markdown'
 import { MessageList } from '@/features/chat/MessageList'
@@ -63,6 +63,7 @@ import { SourcesLine } from '@/features/chat/SourcesLine'
 import type { SourceDocumentPart } from '@/features/chat/SourcesLine'
 import { SuggestionChips } from '@/features/chat/SuggestionChips'
 import { ThreadMarker } from '@/features/chat/ThreadMarker'
+import { OnboardingFlow } from '@/features/soul/OnboardingFlow'
 import { DocCard, DocCardSkeleton } from '@/features/study/DocCard'
 import { StashPicker } from '@/features/study/StashPicker'
 import { CommandSearch } from '@/features/shell/CommandSearch'
@@ -71,7 +72,7 @@ import { NotebookGroup } from '@/features/shell/NotebookGroup'
 import { StorageBanner } from '@/features/shell/StorageBanner'
 import { ThreadItem } from '@/features/shell/ThreadItem'
 import type { Notebook, StudyDoc, Thread } from '@/lib/db'
-import { useMotionPrefs } from '@/lib/motion'
+import { presets, useMotionPrefs } from '@/lib/motion'
 import { openCommandSearch } from '@/stores/command-search'
 import { useSettings, type SettingsData } from '@/stores/settings'
 
@@ -951,6 +952,82 @@ function EmptyStateSamples() {
   )
 }
 
+function OnboardingSamples() {
+  const [flowKey, setFlowKey] = useState(0)
+  const [showCard, setShowCard] = useState(true)
+
+  return (
+    <div className="flex min-w-0 flex-col gap-5">
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.onboardingCardLabel}
+        </span>
+        <div className="flex min-w-0 flex-col items-start gap-2">
+          <AnimatePresence initial={false}>
+            {showCard ? (
+              <motion.div
+                key="ks-onboarding-card"
+                variants={presets.pop}
+                initial={false}
+                animate="visible"
+                className="w-full min-w-0 max-w-md"
+              >
+                <OnboardingIntroCard
+                  onStart={() => toast(copy.onboarding.introCard.cta)}
+                  onDismiss={() => {
+                    setShowCard(false)
+                    toast(copy.onboarding.introCard.dismiss)
+                  }}
+                />
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+          {!showCard ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => setShowCard(true)}
+            >
+              {copy.kitchen.onboardingReset}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.onboardingFlowLabel}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="min-h-11"
+            onClick={() => setFlowKey((key) => key + 1)}
+          >
+            {copy.kitchen.onboardingReset}
+          </Button>
+        </div>
+        <div className="flex h-[70dvh] max-h-[720px] min-h-[520px] min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-background">
+          <OnboardingFlow
+            key={flowKey}
+            onDone={() => {
+              toast(copy.kitchen.onboardingSampleDone)
+              setFlowKey((key) => key + 1)
+            }}
+            onSkip={() => {
+              toast(copy.kitchen.onboardingSampleSkip)
+              setFlowKey((key) => key + 1)
+            }}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function ErrorTurnSamples() {
   const [retries, setRetries] = useState(0)
   const bump = () => setRetries((count) => count + 1)
@@ -1411,6 +1488,14 @@ export function KitchenSink() {
                 description={copy.kitchen.emptyStateDescription}
               >
                 <EmptyStateSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Soul"
+                title={copy.kitchen.onboardingTitle}
+                description={copy.kitchen.onboardingDescription}
+              >
+                <OnboardingSamples />
               </PageSection>
 
               <PageSection

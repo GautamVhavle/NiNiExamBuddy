@@ -159,6 +159,22 @@ function messageText(message: NiniUIMessage): string {
   return texts.join('\n')
 }
 
+/** A persisted welcome user message waiting for its first streamed reply. */
+function pendingWelcomeMessage(messages: NiniUIMessage[]): NiniUIMessage | null {
+  const last = messages.at(-1)
+  if (!last || last.role !== 'user') return null
+  if (last.metadata?.intent !== 'welcome') return null
+  return last
+}
+
+function lastUserIntent(messages: NiniUIMessage[]): ChatIntent {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (message?.role === 'user') return message.metadata?.intent ?? 'chat'
+  }
+  return 'chat'
+}
+
 function hasDraggedFiles(data: DataTransfer | null): boolean {
   if (!data) return false
   return Array.from(data.types ?? []).includes('Files')
@@ -407,6 +423,8 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
   const [suggestions, setSuggestions] = useState<string[]>(() =>
     suggestionsInMessage(lastConversationMessage(initialMessages)),
   )
+  const [welcomeMessage] = useState(() => pendingWelcomeMessage(initialMessages))
+  const welcomeStartedRef = useRef(false)
   const composerRef = useRef<ComposerHandle>(null)
   const dragDepthRef = useRef(0)
   const messagesRef = useRef<NiniUIMessage[]>(initialMessages)
@@ -575,6 +593,50 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
       stopCheckpointTimer()
     }
   }, [flushCheckpoint, stopCheckpointTimer])
+
+  // First-run welcome thread: the user message was persisted by WelcomeRoute
+  // with `intent: 'welcome'`; stream the personalised reply automatically.
+  // Deferred one tick so React StrictMode's dev double-mount (which calls
+  // `chat.stop()` between the simulated unmount/remount) doesn't abort it.
+  useEffect(() => {
+    if (!welcomeMessage || welcomeStartedRef.current) return
+    const timer = window.setTimeout(() => {
+      if (welcomeStartedRef.current) return
+      if (sendInFlightRef.current || isBusyStatus(statusRef.current)) return
+      welcomeStartedRef.current = true
+      const placeholderId = nanoid()
+      const createdAt = Date.now()
+      const placeholder = createInterruptedPlaceholder(placeholderId, createdAt)
+      inFlightRef.current = {
+        placeholderId,
+        placeholderSeq: initialMessages.length + 1,
+        createdAt,
+        userMessageId: welcomeMessage.id,
+      }
+      startCheckpointTimer()
+      statusRef.current = 'submitted'
+      void sendMessage(
+        { ...welcomeMessage, messageId: welcomeMessage.id },
+        { body: { intent: 'welcome' } },
+      ).catch(() => {
+        inFlightRef.current = null
+        stopCheckpointTimer()
+        statusRef.current = 'ready'
+      })
+      void enqueuePersist(() =>
+        persistTurnStart({ threadId, messages: initialMessages, assistant: placeholder }),
+      )
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [
+    enqueuePersist,
+    initialMessages,
+    sendMessage,
+    startCheckpointTimer,
+    stopCheckpointTimer,
+    threadId,
+    welcomeMessage,
+  ])
 
   useEffect(() => {
     const onVisibilityChange = (): void => {
@@ -765,7 +827,8 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
       messagesRef.current = trimmed
       setSuggestions([])
       clearError()
-      void regenerate({ messageId }).catch(() => {
+      const intent = lastUserIntent(trimmed)
+      void regenerate({ messageId, body: { intent } }).catch(() => {
         inFlightRef.current = null
         stopCheckpointTimer()
         statusRef.current = 'ready'
@@ -913,7 +976,7 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
         }
         empty={
           <ChatEmptyState
-            className="flex-1 justify-center"
+            className="flex-1 justify-center-safe"
             stateKey={threadId}
             currentThreadId={threadId}
             onStarter={handleStarter}
