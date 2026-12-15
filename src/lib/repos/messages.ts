@@ -46,6 +46,65 @@ export async function saveMessages(
   })
 }
 
+/**
+ * Inserts or updates one message without rewriting the rest of the thread.
+ * Keeps the row's existing seq, or appends it after the current last message.
+ */
+export async function upsertMessage(
+  threadId: string,
+  message: NiniUIMessage,
+): Promise<boolean> {
+  return persist(async () => {
+    await db.transaction('rw', db.messages, async () => {
+      const existing = await db.messages.get(message.id)
+      let seq: number
+      if (existing !== undefined && existing.threadId === threadId) {
+        seq = existing.seq
+      } else {
+        const rows = await db.messages.where('threadId').equals(threadId).toArray()
+        let maxSeq = 0
+        for (const row of rows) {
+          if (row.seq > maxSeq) maxSeq = row.seq
+        }
+        seq = maxSeq + 1
+      }
+      const savedFeedback = existing?.metadata?.feedback
+      const metadata: NiniMetadata | undefined = message.metadata
+        ? { ...message.metadata }
+        : undefined
+      if (metadata !== undefined) {
+        if (metadata.createdAt === undefined) metadata.createdAt = Date.now()
+        if (savedFeedback && metadata.feedback === undefined) metadata.feedback = savedFeedback
+      }
+      const row: StoredMessage = metadata
+        ? { ...message, metadata, threadId, seq }
+        : { ...message, threadId, seq }
+      await db.messages.put(row)
+    })
+  })
+}
+
+/**
+ * Best-effort synchronous IndexedDB write for `pagehide` / `visibilitychange`
+ * flushes. Uses the already-open Dexie connection so the transaction starts
+ * before the page unloads (async Dexie scheduling is too late on unload).
+ */
+export function putMessageSync(
+  threadId: string,
+  message: NiniUIMessage,
+  seq: number,
+): boolean {
+  try {
+    const backend = db.backendDB()
+    const transaction = backend.transaction('messages', 'readwrite')
+    transaction.objectStore('messages').put({ ...message, threadId, seq })
+    transaction.commit()
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Updates metadata.feedback on one stored message; pass undefined to clear it. */
 export async function setFeedback(
   messageId: string,

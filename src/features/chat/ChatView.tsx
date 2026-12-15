@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { InputGroupButton } from '@/components/ui/input-group'
 import { copy } from '@/copy'
+import { putMessageSync } from '@/lib/repos/messages'
 import { updateThread, useThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
 import { Composer } from './Composer'
@@ -31,9 +32,12 @@ import { ChatEmptyState } from './EmptyState'
 import { ErrorTurn } from './ErrorTurn'
 import { MessageList } from './MessageList'
 import {
+  buildInterruptedCheckpoint,
+  createInterruptedPlaceholder,
   finalizeTurnMessages,
+  persistCheckpoint,
   persistTurnFinish,
-  persistUserSend,
+  persistTurnStart,
 } from './persist'
 import { createChatTransport } from './transport'
 
@@ -48,7 +52,18 @@ export type ChatViewProps = {
 }
 
 const THROTTLE_MS = 50
+const CHECKPOINT_INTERVAL_MS = 900
 const TIER_LIST = Object.values(TIERS)
+
+type InFlightTurn = {
+  /** Stable DB id for the assistant row until onFinish replaces the turn. */
+  placeholderId: string
+  /** Seq assigned to the placeholder row by persistTurnStart (for sync flushes). */
+  placeholderSeq: number
+  createdAt: number
+  /** The user message this reply answers, so stale history is never checkpointed. */
+  userMessageId: string
+}
 
 function isTierId(value: unknown): value is TierId {
   return typeof value === 'string' && value in TIERS
@@ -56,6 +71,27 @@ function isTierId(value: unknown): value is TierId {
 
 function isBusyStatus(status: ChatStatus): boolean {
   return status === 'submitted' || status === 'streaming'
+}
+
+function findInFlightAssistant(
+  messages: NiniUIMessage[],
+  userMessageId: string,
+): NiniUIMessage | undefined {
+  const userIndex = messages.findIndex((message) => message.id === userMessageId)
+  if (userIndex === -1) return undefined
+  for (let index = messages.length - 1; index > userIndex; index -= 1) {
+    const candidate = messages[index]
+    if (candidate?.role === 'assistant') return candidate
+  }
+  return undefined
+}
+
+function lastUserMessageId(messages: NiniUIMessage[]): string {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (message?.role === 'user') return message.id
+  }
+  return ''
 }
 
 function messageText(message: NiniUIMessage): string {
@@ -289,12 +325,56 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
   const setMessagesRef = useRef<((next: NiniUIMessage[]) => void) | null>(null)
   const sendInFlightRef = useRef(false)
   const mountedRef = useRef(true)
+  const inFlightRef = useRef<InFlightTurn | null>(null)
+  const checkpointTimerRef = useRef<number | null>(null)
 
   const enqueuePersist = useCallback((task: () => Promise<void>): Promise<void> => {
     const next = persistQueueRef.current.then(task, task)
     persistQueueRef.current = next.catch(() => undefined)
     return next
   }, [])
+
+  const buildCheckpoint = useCallback((): { turn: InFlightTurn; checkpoint: NiniUIMessage } | null => {
+    const turn = inFlightRef.current
+    if (!turn) return null
+    const assistant = findInFlightAssistant(messagesRef.current, turn.userMessageId)
+    const checkpoint = buildInterruptedCheckpoint({
+      placeholderId: turn.placeholderId,
+      createdAt: turn.createdAt,
+      assistant,
+    })
+    return { turn, checkpoint }
+  }, [])
+
+  const flushCheckpoint = useCallback((): void => {
+    const pending = buildCheckpoint()
+    if (!pending) return
+    void enqueuePersist(() => persistCheckpoint(threadId, pending.checkpoint))
+  }, [buildCheckpoint, enqueuePersist, threadId])
+
+  /**
+   * Flush for `pagehide` / hidden visibility: starts the IndexedDB transaction
+   * synchronously on the open connection (async queues don't finish on unload)
+   * and also queues the same snapshot so a live page keeps it ordered with
+   * any older checkpoint that was already in flight.
+   */
+  const flushCheckpointNow = useCallback((): void => {
+    const pending = buildCheckpoint()
+    if (!pending) return
+    putMessageSync(threadId, pending.checkpoint, pending.turn.placeholderSeq)
+    void enqueuePersist(() => persistCheckpoint(threadId, pending.checkpoint))
+  }, [buildCheckpoint, enqueuePersist, threadId])
+
+  const stopCheckpointTimer = useCallback((): void => {
+    if (checkpointTimerRef.current === null) return
+    window.clearInterval(checkpointTimerRef.current)
+    checkpointTimerRef.current = null
+  }, [])
+
+  const startCheckpointTimer = useCallback((): void => {
+    if (checkpointTimerRef.current !== null) return
+    checkpointTimerRef.current = window.setInterval(flushCheckpoint, CHECKPOINT_INTERVAL_MS)
+  }, [flushCheckpoint])
 
   const { messages, sendMessage, regenerate, status, error, stop, clearError, setMessages } =
     useChat<NiniUIMessage>({
@@ -307,6 +387,10 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
         // data-threadMemory, data-memoryOps and data-notice parts here.
       },
       onFinish: ({ message, messages: finishedMessages, isAbort, isError }) => {
+        // Stop periodic checkpoints before the final snapshot is queued, so no
+        // late tick can re-insert an interrupted placeholder after completion.
+        inFlightRef.current = null
+        stopCheckpointTimer()
         const finalMessages = finalizeTurnMessages({
           messages: finishedMessages,
           message,
@@ -337,11 +421,32 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
   }, [setMessages])
 
   useEffect(() => {
+    messagesRef.current = messages
+  }, [messages])
+
+  useEffect(() => {
     mountedRef.current = true
     return () => {
       mountedRef.current = false
+      flushCheckpoint()
+      stopCheckpointTimer()
     }
-  }, [])
+  }, [flushCheckpoint, stopCheckpointTimer])
+
+  useEffect(() => {
+    const onVisibilityChange = (): void => {
+      if (document.visibilityState === 'hidden') flushCheckpointNow()
+    }
+    const onPageHide = (): void => {
+      flushCheckpointNow()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('pagehide', onPageHide)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      window.removeEventListener('pagehide', onPageHide)
+    }
+  }, [flushCheckpointNow])
 
   const streaming = isBusyStatus(status)
   const busy = streaming || preparingThread
@@ -399,18 +504,30 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
 
         const nextMessages = [...messagesRef.current, userMessage]
         messagesRef.current = nextMessages
+        const placeholderId = nanoid()
+        const createdAt = Date.now()
+        const placeholder = createInterruptedPlaceholder(placeholderId, createdAt)
+        inFlightRef.current = {
+          placeholderId,
+          placeholderSeq: nextMessages.length + 1,
+          createdAt,
+          userMessageId: userMessage.id,
+        }
+        startCheckpointTimer()
         setEditPrefill(null)
         void sendMessage(userMessage, { body: { intent } })
         // useChat flips its internal status synchronously inside sendMessage;
         // mirror it here so a re-entrant call before React re-renders is blocked.
         statusRef.current = 'submitted'
-        void enqueuePersist(() => persistUserSend(threadId, nextMessages))
+        void enqueuePersist(() =>
+          persistTurnStart({ threadId, messages: nextMessages, assistant: placeholder }),
+        )
       } finally {
         if (needsThread && mountedRef.current) setPreparingThread(false)
         sendInFlightRef.current = false
       }
     },
-    [enqueuePersist, onEnsureThread, sendMessage, threadId],
+    [enqueuePersist, onEnsureThread, sendMessage, startCheckpointTimer, threadId],
   )
 
   const handleStarter = useCallback(
@@ -423,10 +540,33 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
   const handleRegenerate = useCallback(
     (messageId: string) => {
       if (sendInFlightRef.current || isBusyStatus(statusRef.current)) return
+      const current = messagesRef.current
+      const targetIndex = current.findIndex((message) => message.id === messageId)
+      if (targetIndex === -1) return
+      const target = current[targetIndex]
+      const trimmed =
+        target.role === 'assistant'
+          ? current.slice(0, targetIndex)
+          : current.slice(0, targetIndex + 1)
+      const placeholderId = nanoid()
+      const createdAt = Date.now()
+      const placeholder = createInterruptedPlaceholder(placeholderId, createdAt)
+      inFlightRef.current = {
+        placeholderId,
+        placeholderSeq: trimmed.length + 1,
+        createdAt,
+        userMessageId: lastUserMessageId(trimmed),
+      }
+      startCheckpointTimer()
+      messagesRef.current = trimmed
       clearError()
       void regenerate({ messageId })
+      statusRef.current = 'submitted'
+      void enqueuePersist(() =>
+        persistTurnStart({ threadId, messages: trimmed, assistant: placeholder }),
+      )
     },
-    [clearError, regenerate],
+    [clearError, enqueuePersist, regenerate, startCheckpointTimer, threadId],
   )
 
   const handleRetryError = useCallback(() => {
