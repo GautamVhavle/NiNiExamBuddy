@@ -13,8 +13,11 @@ import { toast } from 'sonner'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import { DEFAULT_TIER, TIERS } from '@shared/tiers'
 import type {
+  AppliedMemoryOps,
   AttachmentRef,
   ChatIntent,
+  ChatRequestBody,
+  MemoryOps,
   NiniDataParts,
   NiniMetadata,
   NiniUIMessage,
@@ -33,11 +36,12 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { InputGroupButton } from '@/components/ui/input-group'
 import { copy } from '@/copy'
+import { applyMemoryOps, hasMemoryChanges } from '@/features/memory/apply-ops'
 import { isDocumentFile } from '@/features/study/extract'
 import { isImageFile } from '@/features/study/image'
 import { upsertConcept } from '@/lib/repos/concepts'
 import { linkLooseDocToThread } from '@/lib/repos/docs'
-import { putMessageSync, saveMessages } from '@/lib/repos/messages'
+import { putMessageSync, saveMessages, upsertMessage } from '@/lib/repos/messages'
 import { getThread, updateThread, useThread } from '@/lib/repos/threads'
 import type { Thread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
@@ -85,6 +89,76 @@ function isMarkerOnlyMessage(message: NiniUIMessage): boolean {
     message.parts.length > 0 &&
     message.parts.every((part) => part.type === 'data-marker')
   )
+}
+
+function hasAnyMemoryOp(ops: MemoryOps): boolean {
+  return ops.add.length > 0 || ops.update.length > 0 || ops.remove.length > 0
+}
+
+/** Attaches the soul memory ids sent with this turn to the finished reply. */
+function withMemoryIds(
+  message: NiniUIMessage,
+  memoryIds: string[],
+): NiniUIMessage {
+  const metadata: NiniMetadata = {
+    ...(message.metadata ?? { createdAt: Date.now() }),
+    memoryIds,
+  }
+  return { ...message, metadata }
+}
+
+/** Adds `metadata.memoryIds` to one assistant turn in a transcript copy. */
+function withMemoryIdsOnTurn(
+  messages: NiniUIMessage[],
+  messageId: string,
+  memoryIds: string[],
+): NiniUIMessage[] {
+  const target = messages.find((message) => message.id === messageId)
+  if (!target) return messages
+  const next = withMemoryIds(target, memoryIds)
+  return messages.map((message) => (message.id === messageId ? next : message))
+}
+
+/** Adds (or replaces) the client-only `data-memoryChip` part on one assistant turn. */
+function withMemoryChipPart(
+  messages: NiniUIMessage[],
+  messageId: string,
+  result: AppliedMemoryOps,
+): NiniUIMessage[] {
+  const target = messages.find((message) => message.id === messageId)
+  if (!target) return messages
+  const parts = target.parts.filter((part) => part.type !== 'data-memoryChip')
+  const updated: NiniUIMessage = {
+    ...target,
+    parts: [...parts, { type: 'data-memoryChip' as const, data: result }],
+  }
+  return messages.map((message) => (message.id === messageId ? updated : message))
+}
+
+/** Drops one forgotten added memory from a reply's persisted chip data. */
+function dropForgottenMemory(
+  message: NiniUIMessage,
+  memoryId: string,
+): NiniUIMessage | null {
+  let changed = false
+  const parts: NiniUIMessage['parts'] = []
+  for (const part of message.parts) {
+    if (part.type !== 'data-memoryChip') {
+      parts.push(part)
+      continue
+    }
+    if (!part.data.added.some((item) => item.id === memoryId)) {
+      parts.push(part)
+      continue
+    }
+    changed = true
+    const added = part.data.added.filter((item) => item.id !== memoryId)
+    const remaining =
+      added.length + part.data.updated.length + part.data.removed.length
+    if (remaining === 0) continue
+    parts.push({ ...part, data: { ...part.data, added } })
+  }
+  return changed ? { ...message, parts } : null
 }
 
 /** Latest real turn (markers are client-only rows and don't count). */
@@ -411,7 +485,6 @@ function MobilePickerMenu({
 }
 
 export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatViewProps) {
-  const transport = useMemo(() => createChatTransport(), [])
   const liveThread = useThread(threadId)
   const defaultPersonaId = useSettings((state) => state.defaultPersonaId)
   const defaultTier = useSettings((state) => state.defaultTier)
@@ -435,6 +508,20 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
   const inFlightRef = useRef<InFlightTurn | null>(null)
   const checkpointTimerRef = useRef<number | null>(null)
   const pendingMarkerRef = useRef<NiniDataParts['marker'] | null>(null)
+  // Memories sent with the in-flight turn (captured from the built request).
+  const sentMemoryIdsRef = useRef<string[] | null>(null)
+  // In-flight `applyMemoryOps` from `data-memoryOps`, attached to the reply at finish.
+  const pendingMemoryApplyRef = useRef<Promise<AppliedMemoryOps | null> | null>(null)
+
+  // Captures the memories that actually went out in each request body.
+  const handleRequestBuilt = useCallback((body: ChatRequestBody) => {
+    sentMemoryIdsRef.current = body.soul.memories.map((memory) => memory.id)
+  }, [])
+
+  const transport = useMemo(
+    () => createChatTransport({ onRequestBuilt: handleRequestBuilt }),
+    [handleRequestBuilt],
+  )
 
   const enqueuePersist = useCallback((task: () => Promise<void>): Promise<void> => {
     const next = persistQueueRef.current.then(task, task)
@@ -527,8 +614,19 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
             )
             break
           }
+          case 'data-memoryOps': {
+            const ops = dataPart.data
+            if (!hasAnyMemoryOp(ops)) break
+            // Apply straight away (best-effort); `onFinish` waits for this and
+            // attaches the chip to the reply. A storage failure resolves to null
+            // so the reply and persistence are never blocked (Review Focus 4).
+            pendingMemoryApplyRef.current = applyMemoryOps(ops, threadId).catch(
+              () => null,
+            )
+            break
+          }
           default:
-            // data-memoryOps is handled in Task 7.4; data-notice lives in message parts.
+            // data-notice lives in message parts.
             break
         }
       },
@@ -539,38 +637,71 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
         stopCheckpointTimer()
         const pendingMarker = pendingMarkerRef.current
         pendingMarkerRef.current = null
+        const memoryIds = sentMemoryIdsRef.current
+        sentMemoryIdsRef.current = null
+        const memoryApply = pendingMemoryApplyRef.current
+        pendingMemoryApplyRef.current = null
         const finalized = finalizeTurnMessages({
           messages: finishedMessages,
           message,
           isAbort,
           isError,
         })
-        const finalMessages = pendingMarker
+        const withMarker = pendingMarker
           ? [...finalized, createMarkerMessage(pendingMarker.kind, pendingMarker.text)]
           : finalized
+        const finalMessages =
+          memoryIds !== null
+            ? withMemoryIdsOnTurn(withMarker, message.id, memoryIds)
+            : withMarker
         // Mirror interrupted markup into live state only when there is an
         // assistant turn to mark. A pre-start failure (HTTP error, network
         // abort) has no assistant in `finishedMessages`: keep live state on
         // the user message so `trailingError` renders ErrorTurn with the
         // mapped `error` copy, while persistence still stores the interrupted
         // placeholder row from `finalizeTurnMessages`. A compaction marker row
-        // is also mirrored live so the thread shows it without a reload.
+        // and the memories sent with the turn are also mirrored live so the
+        // thread (WorkTrace MemoryLine) shows them without a reload.
         const hasAssistant =
           message.parts.length > 0 ||
           finishedMessages.some((item) => item.id === message.id)
-        const mirrorLive = isAbort || (isError && hasAssistant) || pendingMarker !== null
+        const mirrorLive =
+          isAbort ||
+          (isError && hasAssistant) ||
+          pendingMarker !== null ||
+          memoryIds !== null
         const liveMessages = mirrorLive ? finalMessages : finishedMessages
         messagesRef.current = liveMessages
         if (mirrorLive) setMessagesRef.current?.(finalMessages)
-        void enqueuePersist(() =>
-          persistTurnFinish({
+        // `data-memoryOps` arrives just before `finish`: wait for the IndexedDB
+        // apply inside the persist queue (never blocking the reply) and attach
+        // the result as a client-only `data-memoryChip` part so the chip and
+        // *Bhool ja* survive a reload.
+        void enqueuePersist(async () => {
+          let applied: AppliedMemoryOps | null = null
+          if (memoryApply) {
+            try {
+              applied = await memoryApply
+            } catch {
+              applied = null
+            }
+          }
+          const withChip =
+            applied && hasMemoryChanges(applied)
+              ? withMemoryChipPart(finalMessages, message.id, applied)
+              : finalMessages
+          if (withChip !== finalMessages && inFlightRef.current === null) {
+            messagesRef.current = withChip
+            setMessagesRef.current?.(withChip)
+          }
+          await persistTurnFinish({
             threadId,
-            messages: finalMessages,
+            messages: withChip,
             message,
             isAbort,
             isError,
-          }),
-        )
+          })
+        })
       },
     })
 
@@ -613,6 +744,8 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
         createdAt,
         userMessageId: welcomeMessage.id,
       }
+      sentMemoryIdsRef.current = null
+      pendingMemoryApplyRef.current = null
       startCheckpointTimer()
       statusRef.current = 'submitted'
       void sendMessage(
@@ -744,6 +877,8 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
           createdAt,
           userMessageId: userMessage.id,
         }
+        sentMemoryIdsRef.current = null
+        pendingMemoryApplyRef.current = null
         startCheckpointTimer()
         setEditPrefill(null)
         void sendMessage(userMessage, { body: { intent } })
@@ -823,6 +958,8 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
         createdAt,
         userMessageId: lastUserMessageId(trimmed),
       }
+      sentMemoryIdsRef.current = null
+      pendingMemoryApplyRef.current = null
       startCheckpointTimer()
       messagesRef.current = trimmed
       setSuggestions([])
@@ -856,6 +993,30 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
     if (!text) return
     setEditPrefill((current) => ({ text, nonce: (current?.nonce ?? 0) + 1 }))
   }, [])
+
+  /**
+   * *Bhool ja* on a saved-memory chip: the memory row was already deleted by
+   * MemoryChip; drop it from the reply's persisted chip data so the chip stays
+   * correct after a reload.
+   */
+  const handleMemoryForgotten = useCallback(
+    (messageId: string, memoryId: string) => {
+      const current = messagesRef.current
+      const target = current.find((message) => message.id === messageId)
+      if (!target) return
+      const updated = dropForgottenMemory(target, memoryId)
+      if (!updated) return
+      const next = current.map((message) =>
+        message.id === messageId ? updated : message,
+      )
+      messagesRef.current = next
+      setMessagesRef.current?.(next)
+      void enqueuePersist(async () => {
+        await upsertMessage(threadId, updated)
+      })
+    },
+    [enqueuePersist, threadId],
+  )
 
   // Seam for Task 9.2: replace with the real Quiz launcher for this thread.
   const handleQuiz = useCallback(() => {
@@ -961,6 +1122,7 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
         onRegenerate={handleRegenerate}
         onEditMessage={handleEditMessage}
         onRewind={handleRewind}
+        onMemoryForgotten={handleMemoryForgotten}
         suggestionsSlot={
           canShowSuggestions ? (
             <SuggestionChips

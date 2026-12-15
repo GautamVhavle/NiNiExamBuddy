@@ -19,9 +19,11 @@ import {
 } from '@/components/ui/message'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { copy } from '@/copy'
+import { hasMemoryChanges } from '@/features/memory/apply-ops'
 import { useSettings } from '@/stores/settings'
 import { ErrorTurn } from './ErrorTurn'
 import { Markdown } from './Markdown'
+import { MemoryChip } from './MemoryChip'
 import { NoticeBadge } from './NoticeBadge'
 import { collectSources } from './SourcesLine'
 import type { SourceDocumentPart } from './SourcesLine'
@@ -41,10 +43,16 @@ export type AssistantTurnProps = {
   onRewind?: (messageId: string) => void
   onOpenSource?: (part: SourceDocumentPart) => void
   onOpenMemory?: (memoryId: string) => void
+  /** A saved memory chip was forgotten (*Bhool ja*) — persist the updated chip state. */
+  onMemoryForgotten?: (messageId: string, memoryId: string) => void
   className?: string
 }
 
 type NoticePart = Extract<NiniUIMessage['parts'][number], { type: 'data-notice' }>
+type MemoryChipPart = Extract<
+  NiniUIMessage['parts'][number],
+  { type: 'data-memoryChip' }
+>
 
 const TIME_FORMAT = new Intl.DateTimeFormat('en-IN', {
   hour: 'numeric',
@@ -135,6 +143,7 @@ function AssistantTurnImpl({
   onRewind,
   onOpenSource,
   onOpenMemory,
+  onMemoryForgotten,
   className,
 }: AssistantTurnProps) {
   const showReasoning = useSettings((state) => state.showReasoning)
@@ -155,6 +164,11 @@ function AssistantTurnImpl({
   const notices = message.parts.filter(
     (part): part is NoticePart => part.type === 'data-notice',
   )
+  const memoryChipPart = message.parts.find(
+    (part): part is MemoryChipPart => part.type === 'data-memoryChip',
+  )
+  const hasMemoryChip =
+    memoryChipPart !== undefined && hasMemoryChanges(memoryChipPart.data)
   const sources = useMemo(() => collectSources(message.parts), [message.parts])
   const hasReasoning = message.parts.some(
     (part) => part.type === 'reasoning' && part.text.trim().length > 0,
@@ -167,6 +181,7 @@ function AssistantTurnImpl({
     replyText.length > 0 ||
     interrupted ||
     notices.length > 0 ||
+    hasMemoryChip ||
     (showReasoning && hasReasoning) ||
     hasSources ||
     hasMemory ||
@@ -251,6 +266,17 @@ function AssistantTurnImpl({
             message={error === undefined ? copy.chat.interrupted : undefined}
             onRetry={
               onRegenerate && !streaming ? () => onRegenerate(message.id) : undefined
+            }
+          />
+        ) : null}
+
+        {memoryChipPart ? (
+          <MemoryChip
+            result={memoryChipPart.data}
+            onForgotten={
+              onMemoryForgotten
+                ? (memoryId) => onMemoryForgotten(message.id, memoryId)
+                : undefined
             }
           />
         ) : null}

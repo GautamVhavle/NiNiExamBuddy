@@ -78,6 +78,21 @@ export type MemoryOps = {
   remove: string[]
 }
 
+/**
+ * Result of applying a `MemoryOps` batch on the client (Task 7.4). The first
+ * three fields are the public contract; `previous` carries the snapshots
+ * needed by `undoMemoryOps` (previous values of updated items and any items
+ * evicted by the 60-item cap). Persisted on the assistant turn as the
+ * client-only `data-memoryChip` part so *Bhool ja* survives a reload.
+ */
+export type AppliedMemoryOps = {
+  threadId?: string
+  added: MemoryItem[]
+  updated: MemoryItem[]
+  removed: MemoryItem[]
+  previous?: { updated: MemoryItem[]; evicted: MemoryItem[] }
+}
+
 export type ThreadMemory = {
   summary: string
   concepts: string[]
@@ -109,6 +124,7 @@ export type NiniDataParts = {
   title: { title: string } // transient
   threadMemory: ThreadMemory // transient
   memoryOps: MemoryOps // transient
+  memoryChip: AppliedMemoryOps // client-only: persisted chip + undo snapshot for one turn
   notice: { kind: 'tier-fallback' | 'context-trimmed'; text: string }
   marker: { kind: 'compaction' | 'character-switch' | 'level-switch' | 'quiz-done' | 'rewind'; text: string } // client-only thread markers
 }

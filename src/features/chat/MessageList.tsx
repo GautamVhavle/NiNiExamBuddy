@@ -33,6 +33,8 @@ export type MessageListProps = {
   onEditMessage?: (message: NiniUIMessage) => void
   /** Rewind to an assistant turn (only offered when later messages exist). */
   onRewind?: (messageId: string) => void
+  /** *Bhool ja* on a saved memory chip — persist the updated chip state. */
+  onMemoryForgotten?: (messageId: string, memoryId: string) => void
   /** Suggestions rendered below the latest reply (SuggestionChips). */
   suggestionsSlot?: ReactNode
   /** Space reserved above the aligned edge (e.g. a sticky header height). */
@@ -103,6 +105,7 @@ export function MessageList({
   onRegenerate,
   onEditMessage,
   onRewind,
+  onMemoryForgotten,
   suggestionsSlot,
   scrollMargin = 0,
   empty,
@@ -206,6 +209,7 @@ export function MessageList({
                           showAvatar={index === row.messages.length - 1}
                           onRegenerate={onRegenerate}
                           onRewind={canRewind ? onRewind : undefined}
+                          onMemoryForgotten={onMemoryForgotten}
                           error={
                             message.id === lastMessageId &&
                             message.metadata?.interrupted === true

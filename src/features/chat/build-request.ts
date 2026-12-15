@@ -1,6 +1,6 @@
 // src/features/chat/build-request.ts — client-side request assembly for POST /api/chat.
-// Implements docs/ai-engineering §4 steps 1–5, 7–9. Soul selection (step 6) is
-// wired through features/memory/select.ts (full selection lands in Task 7.4).
+// Implements docs/ai-engineering §4 steps 1–9: window + compaction, soul
+// selection (features/memory/select.ts, §6.4) and the §6.3 memory-ops cadence.
 import { LIMITS } from '@shared/limits'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import { TIERS } from '@shared/tiers'
@@ -259,6 +259,58 @@ function selectCompactionMessages(
   return compact
 }
 
+function isMarkerOnlyMessage(message: NiniUIMessage): boolean {
+  return (
+    message.parts.length > 0 &&
+    message.parts.every((part) => part.type === 'data-marker')
+  )
+}
+
+function countUserMessages(messages: readonly NiniUIMessage[]): number {
+  let count = 0
+  for (const message of messages) {
+    if (message.role === 'user') count += 1
+  }
+  return count
+}
+
+/** True when the assistant reply just before the newest user message has a feedback stamp. */
+function previousReplyHasFeedback(messages: readonly NiniUIMessage[]): boolean {
+  let lastUserIndex = -1
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    if (messages[index]?.role === 'user') {
+      lastUserIndex = index
+      break
+    }
+  }
+  for (let index = lastUserIndex - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (!message || message.role !== 'assistant' || isMarkerOnlyMessage(message)) continue
+    return message.metadata?.feedback !== undefined
+  }
+  return false
+}
+
+/**
+ * docs/ai-engineering §6.3 cadence: the first turn of a new thread, every 4th
+ * user turn, and the turn right after any feedback stamp. Never when memory is
+ * disabled. `thread.userTurns` may or may not already include the turn being
+ * built (`persistTurnStart` races the request), so the turn number is
+ * `max(thread.userTurns, user messages in this request)`.
+ */
+export function shouldWantMemoryOps(input: {
+  memoryEnabled: boolean
+  userTurns: number
+  messages: readonly NiniUIMessage[]
+}): boolean {
+  if (!input.memoryEnabled) return false
+  const upcomingTurn = Math.max(input.userTurns, countUserMessages(input.messages))
+  if (upcomingTurn <= 0) return false
+  if (upcomingTurn === 1) return true
+  if (upcomingTurn % 4 === 0) return true
+  return previousReplyHasFeedback(input.messages)
+}
+
 function latestUserText(messages: NiniUIMessage[]): string {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index]
@@ -454,7 +506,7 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
   // Step 5: compaction set from overflow outside the window (anchored to thread.memory).
   const compact = selectCompactionMessages(capped, windowMessages, thread?.memory, tier)
 
-  // Step 6: soul selection (stub today; full selection in Task 7.4).
+  // Step 6: soul profile + memories within the soul budget (docs/ai-engineering §6.4).
   const soul = await selectSoulPayload({
     query: latestUserText(windowMessages),
     budget: TIERS[tier].budgets.soulTokens,
@@ -505,10 +557,14 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
     soul,
     intent: input.intent,
     context,
-    // Step 8: a pending-titled thread asks for a title (first exchange).
+    // Step 8: a pending-titled thread asks for a title (first exchange);
+    // memory-ops cadence from docs/ai-engineering §6.3 + settings.memoryEnabled.
     wantTitle: thread?.titleStatus === 'pending',
-    // Memory-ops seam (Task 7.4): cadence from docs/ai-engineering §6.3 + settings.memoryEnabled.
-    wantMemoryOps: false,
+    wantMemoryOps: shouldWantMemoryOps({
+      memoryEnabled: settings.memoryEnabled !== false,
+      userTurns: thread?.userTurns ?? 0,
+      messages: input.messages,
+    }),
   }
   if (notesInScope) body.notesInScope = true
   if (thread?.memory !== undefined) body.threadMemory = thread.memory

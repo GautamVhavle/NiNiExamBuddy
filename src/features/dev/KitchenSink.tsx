@@ -13,7 +13,13 @@ import {
 } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { toast } from 'sonner'
-import type { NiniUIMessage, Soul, ThemeId } from '@shared/types'
+import type {
+  AppliedMemoryOps,
+  MemoryItem,
+  NiniUIMessage,
+  Soul,
+  ThemeId,
+} from '@shared/types'
 import { applyAppearance, applyTheme, resolveTheme, THEMES } from '@/app/theme'
 import { Highlight } from '@/components/brand/Highlight'
 import { Logo } from '@/components/brand/Logo'
@@ -58,7 +64,9 @@ import { ContextMeter } from '@/features/chat/ContextMeter'
 import { ChatEmptyState, OnboardingIntroCard } from '@/features/chat/EmptyState'
 import { ErrorTurn } from '@/features/chat/ErrorTurn'
 import { Markdown } from '@/features/chat/Markdown'
+import { MemoryChip } from '@/features/chat/MemoryChip'
 import { MessageList } from '@/features/chat/MessageList'
+import { WorkTrace } from '@/features/chat/WorkTrace'
 import { SourcesLine } from '@/features/chat/SourcesLine'
 import type { SourceDocumentPart } from '@/features/chat/SourcesLine'
 import { SuggestionChips } from '@/features/chat/SuggestionChips'
@@ -1069,6 +1077,113 @@ const KS_REWIND_MESSAGE: NiniUIMessage = {
   metadata: { createdAt: KS_TIME, personaId: 'nini' },
 }
 
+const KS_MEMORY_SAVED: MemoryItem = {
+  id: 'ks-chip-saved-1',
+  text: 'Exam se pehle short answers chahiye',
+  kind: 'preference',
+  source: 'chat',
+  pinned: false,
+  createdAt: KS_TIME,
+  updatedAt: KS_TIME,
+}
+
+const KS_MEMORY_SAVED_2: MemoryItem = {
+  id: 'ks-chip-saved-2',
+  text: 'Cricket analogies pasand hain',
+  kind: 'interest',
+  source: 'chat',
+  pinned: false,
+  createdAt: KS_TIME,
+  updatedAt: KS_TIME,
+}
+
+const KS_MEMORY_UPDATED: MemoryItem = {
+  id: 'ks-chip-updated',
+  text: 'NEET 2027 ka target',
+  kind: 'goal',
+  source: 'chat',
+  pinned: false,
+  createdAt: KS_TIME,
+  updatedAt: KS_TIME,
+}
+
+const KS_MEMORY_REMOVED: MemoryItem = {
+  id: 'ks-chip-removed',
+  text: 'Group study pasand nahi',
+  kind: 'preference',
+  source: 'chat',
+  pinned: false,
+  createdAt: KS_TIME,
+  updatedAt: KS_TIME,
+}
+
+const KS_MEMORY_CHIP_RESULT: AppliedMemoryOps = {
+  threadId: 'ks-thread',
+  added: [KS_MEMORY_SAVED, KS_MEMORY_SAVED_2],
+  updated: [KS_MEMORY_UPDATED],
+  removed: [KS_MEMORY_REMOVED],
+}
+
+const KS_MEMORY_CHIP_UNDONE_RESULT: AppliedMemoryOps = {
+  threadId: 'ks-thread',
+  added: [KS_MEMORY_SAVED, KS_MEMORY_SAVED_2],
+  updated: [],
+  removed: [],
+}
+
+const KS_TRACE_MEMORIES: readonly Pick<MemoryItem, 'id' | 'text' | 'kind'>[] = [
+  {
+    id: 'ks-mem-1',
+    text: 'Exam se pehle short answers chahiye',
+    kind: 'preference',
+  },
+  {
+    id: 'ks-mem-2',
+    text: 'Mitosis vs meiosis mein confusion',
+    kind: 'struggle',
+  },
+]
+
+const KS_MEMORY_TRACE_MESSAGE: NiniUIMessage = {
+  id: 'ks-memory-trace',
+  role: 'assistant',
+  parts: [{ type: 'text', text: copy.kitchen.memoryLineMessage }],
+  metadata: {
+    createdAt: KS_TIME,
+    personaId: 'nini',
+    memoryIds: ['ks-mem-1', 'ks-mem-2'],
+  },
+}
+
+function MemorySamples() {
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-background p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.memoryChipLabel}
+        </span>
+        <MemoryChip result={KS_MEMORY_CHIP_RESULT} preview />
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <span className="font-hand text-xs text-muted-foreground">
+            {copy.kitchen.memoryChipUndoneLabel}
+          </span>
+          <MemoryChip
+            result={KS_MEMORY_CHIP_UNDONE_RESULT}
+            preview
+            previewUndone={[KS_MEMORY_SAVED.id]}
+          />
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-paper p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.memoryLineLabel}
+        </span>
+        <WorkTrace message={KS_MEMORY_TRACE_MESSAGE} memories={KS_TRACE_MEMORIES} />
+      </div>
+    </div>
+  )
+}
+
 function FollowupSamples() {
   return (
     <div className="flex min-w-0 flex-col gap-5">
@@ -1835,6 +1950,14 @@ export function KitchenSink() {
                 description="SourcesLine over source-document parts, [S1] Inline Citation hover cards (tap on phones) with doc name + page + snippet, DocCard states and the StashPicker preview."
               >
                 <SourcesAndStashSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Memory"
+                title={copy.kitchen.memoryTitle}
+                description={copy.kitchen.memoryDescription}
+              >
+                <MemorySamples />
               </PageSection>
 
               <PageSection

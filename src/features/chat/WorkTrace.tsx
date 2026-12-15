@@ -10,7 +10,7 @@ import {
   LoaderCircleIcon,
 } from 'lucide-react'
 import { DEFAULT_PERSONA_ID } from '@shared/personas'
-import type { NiniUIMessage } from '@shared/types'
+import type { MemoryItem, NiniUIMessage } from '@shared/types'
 import {
   Trace,
   TraceCollapsible,
@@ -39,6 +39,8 @@ export type WorkTraceProps = {
   onOpenSource?: (part: SourceDocumentPart) => void
   /** Seam (Task 7.4): handle a memory click. */
   onOpenMemory?: (memoryId: string) => void
+  /** Kitchen sink/demo override for the MemoryLine lookup (defaults to live memories). */
+  memories?: readonly Pick<MemoryItem, 'id' | 'text' | 'kind'>[]
   className?: string
 }
 
@@ -52,12 +54,15 @@ function MemoryLine({
   memoryIds,
   messageId,
   onOpenMemory,
+  memories: memoriesOverride,
 }: {
   memoryIds: string[]
   messageId: string
   onOpenMemory?: (memoryId: string) => void
+  memories?: readonly Pick<MemoryItem, 'id' | 'text' | 'kind'>[]
 }) {
-  const memories = useMemories()
+  const liveMemories = useMemories()
+  const memories = memoriesOverride ?? liveMemories
   const byId = new Map(memories.map((memory) => [memory.id, memory]))
   const known = memoryIds
     .map((id) => ({ id, text: byId.get(id)?.text }))
@@ -120,6 +125,7 @@ export function WorkTrace({
   personaId,
   onOpenSource,
   onOpenMemory,
+  memories,
   className,
 }: WorkTraceProps) {
   const showReasoning = useSettings((state) => state.showReasoning)
@@ -191,6 +197,7 @@ export function WorkTrace({
       memoryIds={memoryIds}
       messageId={message.id}
       onOpenMemory={onOpenMemory}
+      memories={memories}
     />
   ) : null
 

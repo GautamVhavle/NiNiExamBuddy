@@ -328,6 +328,15 @@ export const copy = {
       'Ye sample reply hai. Footer ke ⋯ menu se "Yahan tak wapas chal" dabao — Undo toast dikhega.',
     rewindSampleToast:
       'Sample rewind — asli chat mein messages hat jaate aur Undo toast aata.',
+    memoryTitle: 'MemoryChip & WorkTrace MemoryLine',
+    memoryDescription:
+      'Har save reply ke neeche dikhta hai — 🧠 Yaad rakh liya + Bhool ja; update/remove summary aur undo ke baad ka state bhi.',
+    memoryChipLabel: 'Memory chips — added, updated, removed, undone',
+    memoryChipUndoneLabel: 'Ek Bhool ja ke baad — sirf bachi hui yaad dikhti hai',
+    memoryLineLabel: 'WorkTrace MemoryLine — is turn mein kaun si yaadein gayi',
+    memoryLineMessage:
+      'Is sample turn mein NiNi ne teri saved yaadein use ki hain — trace khol ke dekh sakta hai.',
+    memoryForgotToast: 'Sample: yaad bhool gaye (asli chat mein Dexie se delete hoti hai).',
   },
   stamps: {
     labels: {
@@ -351,7 +360,11 @@ export const copy = {
   },
   memory: {
     saved: '🧠 Yaad rakh liya: {text}',
+    updated: '🧠 Yaad update kiya: {text}',
+    removed: '🧠 Yaad se hata diya: {text}',
     undo: 'Bhool ja',
+    undoAria: 'Bhool ja: {text}',
+    chipAria: 'Yaad rakhi hui baatein',
     undone: 'Bhool gaya. Main bhi bhool jaata hoon, exam ke din tere jaise.',
     paused: 'Yaadein band hain. Main goldfish mode mein hoon. 🐟',
     empty: 'Abhi kuch yaad nahi. Thoda baat kar, dost ban jayenge.',
