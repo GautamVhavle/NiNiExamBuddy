@@ -592,10 +592,10 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 ### Task 7.5: Feedback stamps, idle nudges & mastery signals
 **Files:** Create `src/features/chat/{FeedbackStamps,IdleNudge}.tsx`, `src/features/chat/nudges.ts`
 **Produces:** `<FeedbackStamps messageId value onChange />` · `pickNudge(input: { suggestions?: string[]; personaId: string; soul: Soul | null; seen: Set<string> }): string | null` (suggestions first, else ≥ 8 canned sarcastic prompts per character in `src/copy/`, personalised with scary subjects).
-- [ ] `FeedbackStamps` = three `<Stamp>`s in the `MessageFooter` (labels + toasts from the deck's Feedback stamps section). Stamps on every completed reply (`pop` stagger): `got-it` → save, concept +1, *Quiz le mera* chip highlight; `simpler` → user message "Thoda simple karo 🥲" with `intent: 're-explain'`, concept −1; `lost` → "Bouncer gaya 💀 — ekdum shuru se samjhao" with `intent: 'eli5'`, concept −2. `aria-pressed`; persisted via `setFeedback`.
-- [ ] `IdleNudge` per design-system §3: after the latest reply, composer empty, not streaming, 25 s idle (8 s on an empty thread) → mascot peeks + sticky-note suggestion; tap sends, × dismisses; ≤ 2 per thread per session; off when tab hidden or `idleNudges=false`.
-- [ ] Verify the three stamps produce visibly different follow-ups and concept scores change in Dexie; nudge timing/dismissal on phone.
-- [ ] Commit `feat(chat): add feedback stamps, idle nudges and mastery signals`.
+- [x] `FeedbackStamps` = three `<Stamp>`s in the `MessageFooter` (labels + toasts from the deck's Feedback stamps section). Stamps on every completed reply (`pop` stagger): `got-it` → save, concept +1, *Quiz le mera* chip highlight; `simpler` → user message "Thoda simple karo 🥲" with `intent: 're-explain'`, concept −1; `lost` → "Bouncer gaya 💀 — ekdum shuru se samjhao" with `intent: 'eli5'`, concept −2. `aria-pressed`; persisted via `setFeedback`.
+- [x] `IdleNudge` per design-system §3: after the latest reply, composer empty, not streaming, 25 s idle (8 s on an empty thread) → mascot peeks + sticky-note suggestion; tap sends, × dismisses; ≤ 2 per thread per session; off when tab hidden or `idleNudges=false`.
+- [x] Verify the three stamps produce visibly different follow-ups and concept scores change in Dexie; nudge timing/dismissal on phone.
+- [x] Commit `feat(chat): add feedback stamps, idle nudges and mastery signals`.
 
 ---
 
