@@ -534,9 +534,9 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 **Files:** Create `src/features/study/{search.ts,LibraryRoute.tsx,DocCard.tsx,StashPicker.tsx}`, `src/features/chat/SourcesLine.tsx` · Modify `build-request.ts`, `WorkTrace.tsx`, `Markdown.tsx`, `server/ai/chat-stream.ts`
 **Read first:** vendored `ai-elements/{sources,inline-citation}.md`, ai-elements §4.4 and §4.6.
 **Produces:** `searchStudyMaterial(input: { threadId: string; notebookId: string | null; query: string; pinnedDocIds: string[]; tokenBudget: number }): Promise<ContextChunk[]>` (ai-engineering §7) · server writes one `source-document` part per context chunk before streaming text (§4.3) · `SourcesLine` (Sources pattern) inside `WorkTrace` · `linkifyCitations` + `MarkdownLink` Inline Citation hover cards · Library route per design-system §7 using `Item` rows and `Empty` (*Is pe chat kar*, *Iska quiz bana* hook for 9.2).
-- [ ] `buildChatRequest` fills `context` within `contextTokens`.
-- [ ] Verify: a notes-only question shows "Tere notes se 2 jagah padha" in the trace and `[S1]` opens a hover card (tap on phones) with doc name, page and snippet; an unrelated question → "Tere notes mein ye nahi hai" then a general answer; body stays < cap with 3 large PDFs.
-- [ ] Commit `feat(study): add retrieval with Sources, inline citations and the Mera Stash library`.
+- [x] `buildChatRequest` fills `context` within `contextTokens`.
+- [x] Verify: a notes-only question shows "Tere notes se 2 jagah padha" in the trace and `[S1]` opens a hover card (tap on phones) with doc name, page and snippet; an unrelated question → "Tere notes mein ye nahi hai" then a general answer; body stays < cap with 3 large PDFs.
+- [x] Commit `feat(study): add retrieval with Sources, inline citations and the Mera Stash library`.
 
 ---
 
