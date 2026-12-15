@@ -302,3 +302,51 @@
 [data-slot='quiz-exam']:has([data-slot='cheater-buddy'][data-expanded='true']) [data-slot='quiz-main'] {
   padding-bottom: 22rem;
 }
+
+/* Red notebook margin line for RuledSheet (plain paper hides it). */
+.ruled-sheet::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset-block: 0;
+  left: 2rem;
+  width: 0.125rem;
+  background: var(--margin);
+}
+
+@media (min-width: 640px) {
+  .ruled-sheet::before {
+    left: 2.5rem;
+  }
+}
+
+/* Ruled prose: every paragraph and list item paints its own ruled lines to
+   the exact line-height, so text never drifts off the rule around headings,
+   tables, code blocks or tool traces. Plain paper skips all lines. */
+:root:not([data-paper-style='plain']) .typeset-nini :where(p, li) {
+  line-height: var(--nini-line);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--nini-line) - 1px),
+    var(--rule) calc(var(--nini-line) - 1px),
+    var(--rule) var(--nini-line)
+  );
+}
+
+:root:not([data-paper-style='plain']) .typeset-nini[data-slot='markdown-loading'] {
+  line-height: var(--nini-line);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--nini-line) - 1px),
+    var(--rule) calc(var(--nini-line) - 1px),
+    var(--rule) var(--nini-line)
+  );
+}
+
+/* Plain copy also drops the ruled backdrop from the sidebar shelf. */
+:root[data-paper-style='plain'] [data-slot='sidebar-inner'],
+:root[data-paper-style='plain'] [data-slot='sidebar'][data-mobile='true'] {
+  background-image: none;
+}

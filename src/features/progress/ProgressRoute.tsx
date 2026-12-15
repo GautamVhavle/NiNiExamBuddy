@@ -7,7 +7,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { nanoid } from 'nanoid'
 import { toast } from 'sonner'
-import { BookOpenIcon, ListChecksIcon } from 'lucide-react'
+import {
+  BookOpenIcon,
+  BrainIcon,
+  FlameIcon,
+  ListChecksIcon,
+  MessageCircleIcon,
+  TrophyIcon,
+} from 'lucide-react'
 import { cn } from 'cn'
 import type { NiniUIMessage } from '@shared/types'
 import { EmptyState } from '@/components/layout/EmptyState'
@@ -466,6 +473,73 @@ function StreakBrokenNotice() {
   )
 }
 
+/** Plain-language explainer so points, streaks, ranks and mastery are never a mystery. */
+function ProgressGuide() {
+  const { guideItems, guideNote } = copy.progress
+  const items = [
+    {
+      id: 'points',
+      icon: MessageCircleIcon,
+      title: guideItems.points.title,
+      text: guideItems.points.text,
+    },
+    {
+      id: 'streak',
+      icon: FlameIcon,
+      title: guideItems.streak.title,
+      text: guideItems.streak.text,
+    },
+    { id: 'rank', icon: TrophyIcon, title: guideItems.rank.title, text: guideItems.rank.text },
+    {
+      id: 'mastery',
+      icon: BrainIcon,
+      title: guideItems.mastery.title,
+      text: guideItems.mastery.text,
+    },
+    {
+      id: 'history',
+      icon: ListChecksIcon,
+      title: guideItems.history.title,
+      text: guideItems.history.text,
+    },
+  ] as const
+
+  return (
+    <PageSection
+      title={copy.progress.guideTitle}
+      description={copy.progress.guideDescription}
+      className="gap-4"
+    >
+      <ul className="grid min-w-0 gap-3 sm:grid-cols-2">
+        {items.map(({ id, icon: Icon, title, text }) => (
+          <li
+            key={id}
+            className="flex min-w-0 items-start gap-3 rounded-xl border border-border bg-card px-3 py-3"
+          >
+            <span
+              aria-hidden="true"
+              className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-primary"
+            >
+              <Icon className="size-4" />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <h3 className="min-w-0 font-sans text-sm font-semibold text-foreground wrap-break-word">
+                {title}
+              </h3>
+              <p className="min-w-0 text-sm leading-relaxed text-muted-foreground wrap-break-word">
+                {text}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="min-w-0 rounded-lg border border-dashed border-border bg-muted/40 px-3 py-2 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+        {guideNote}
+      </p>
+    </PageSection>
+  )
+}
+
 function ProgressSkeleton() {
   return (
     <div
@@ -737,19 +811,22 @@ export default function ProgressRoute() {
         className="flex min-w-0 flex-col gap-6"
       >
         {!gamification ? (
-          <EmptyState
-            art="/assets/empty/progress.svg"
-            title={copy.progress.gamificationOffTitle}
-            description={copy.progress.gamificationOffBody}
-            actions={
-              <Link
-                to="/settings/goals"
-                className={buttonVariants({ className: 'min-h-11 px-4' })}
-              >
-                {copy.progress.gamificationOffCta}
-              </Link>
-            }
-          />
+          <>
+            <EmptyState
+              art="/assets/empty/progress.svg"
+              title={copy.progress.gamificationOffTitle}
+              description={copy.progress.gamificationOffBody}
+              actions={
+                <Link
+                  to="/settings/goals"
+                  className={buttonVariants({ className: 'min-h-11 px-4' })}
+                >
+                  {copy.progress.gamificationOffCta}
+                </Link>
+              }
+            />
+            <ProgressGuide />
+          </>
         ) : !loaded ? (
           <ProgressSkeleton />
         ) : !hasAnyActivity ? (
@@ -778,6 +855,8 @@ export default function ProgressRoute() {
               </div>
               <RankCard totalPoints={progress.totalPoints} />
             </PageSection>
+
+            <ProgressGuide />
 
             <PageSection
               eyebrow={copy.progress.masteryEyebrow}

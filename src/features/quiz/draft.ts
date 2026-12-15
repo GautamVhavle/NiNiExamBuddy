@@ -12,9 +12,19 @@ import type {
   QuizRequestBody,
   TierId,
 } from '@shared/types'
+import { getDocChunks } from '@/lib/repos/docs'
 import type { DocChunk, StudyDoc } from '@/lib/repos/docs'
 import { getThread } from '@/lib/repos/threads'
-import { buildTranscript, chunksToContextChunks, clampQuizCount, collectFocusConcepts, lastUserText, loadDocContext, loadThreadMessages, QUIZ_CONTEXT_TOKEN_CAP } from './quiz-context'
+import {
+  buildTranscript,
+  clampQuizCount,
+  collectFocusConcepts,
+  lastUserText,
+  loadDocContext,
+  loadThreadMessages,
+  mergeDocContexts,
+  QUIZ_CONTEXT_TOKEN_CAP,
+} from './quiz-context'
 import { selectSoulPayload } from '@/features/memory/select'
 import { searchStudyMaterial } from '@/features/study/search'
 import { useSettings } from '@/stores/settings'
@@ -65,7 +75,10 @@ export type BuildQuizDraftOptions = {
   messages?: readonly NiniUIMessage[]
   doc?: StudyDoc | null
   context?: readonly ContextChunk[]
-  uploaded?: QuizUploadContext | null
+  /** Files extracted in the browser inside the exam dialog (ephemeral, never stored). */
+  uploads?: readonly QuizUploadContext[]
+  /** Docs hand-picked from Mera Stash via the nested folder browser. */
+  stashDocs?: readonly StudyDoc[]
 }
 
 function draftKey(id: string): string {
@@ -207,8 +220,16 @@ export async function buildQuizLaunchDraft(options: BuildQuizDraftOptions): Prom
   })
   const tokenBudget = Math.min(TIERS[tier].budgets.contextTokens, QUIZ_CONTEXT_TOKEN_CAP)
   let context: ContextChunk[] = []
-  if (options.uploaded) {
-    context = chunksToContextChunks(options.uploaded.name, options.uploaded.chunks, tokenBudget)
+  const fileSources: { name: string; chunks: DocChunk[] }[] = []
+  for (const upload of options.uploads ?? []) {
+    fileSources.push({ name: upload.name, chunks: upload.chunks })
+  }
+  for (const stashDoc of options.stashDocs ?? []) {
+    const chunks = await getDocChunks(stashDoc.id)
+    fileSources.push({ name: stashDoc.name, chunks })
+  }
+  if (fileSources.length > 0) {
+    context = mergeDocContexts(fileSources, tokenBudget)
   } else if (options.context) {
     context = [...options.context]
   } else if (options.doc) {

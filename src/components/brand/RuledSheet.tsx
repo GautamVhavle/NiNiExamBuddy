@@ -1,20 +1,32 @@
 import type * as React from 'react'
 import { cn } from 'cn'
 import { MessageContent } from '@/components/ui/message'
+import { useSettings } from '@/stores/settings'
 
 /**
- * Rough-copy skin for `MessageContent`: ruled lines + a red margin line.
- * Uses only theme tokens (`--rule`, `--margin`, `paper`).
+ * Rough-copy skin for `MessageContent`: paper sheet with a red margin line.
+ * Ruled lines are painted per prose block (see `index.css`) so AI markdown
+ * lines always sit on a rule, independent of headers, code blocks or tables.
+ * Plain paper keeps the sheet clean with no lines, margin line or extra inset.
  */
 export const ruledSheetClassName = cn(
-  'relative rounded-lg border border-rule/70 bg-paper py-4 pr-4 pl-12 text-foreground shadow-none sm:pl-14',
-  '[background-image:repeating-linear-gradient(to_bottom,transparent_0,transparent_calc(1.65em_-_1px),var(--rule)_calc(1.65em_-_1px),var(--rule)_1.65em)]',
-  'before:pointer-events-none before:absolute before:inset-y-0 before:left-8 before:w-0.5 before:bg-margin sm:before:left-10',
+  'ruled-sheet relative rounded-lg border border-rule/70 bg-paper py-4 pr-4 pl-12 text-foreground shadow-none sm:pl-14',
+  '[&_[data-slot=message-footer]]:px-0 [&_[data-slot=message-header]]:px-0',
+)
+
+export const plainSheetClassName = cn(
+  'relative rounded-lg border border-border bg-paper px-4 py-4 text-foreground shadow-none sm:px-5',
   '[&_[data-slot=message-footer]]:px-0 [&_[data-slot=message-header]]:px-0',
 )
 
 export type RuledSheetProps = React.ComponentProps<typeof MessageContent>
 
 export function RuledSheet({ className, ...props }: RuledSheetProps) {
-  return <MessageContent className={cn(ruledSheetClassName, className)} {...props} />
+  const paperStyle = useSettings((state) => state.paperStyle)
+  return (
+    <MessageContent
+      className={cn(paperStyle === 'plain' ? plainSheetClassName : ruledSheetClassName, className)}
+      {...props}
+    />
+  )
 }

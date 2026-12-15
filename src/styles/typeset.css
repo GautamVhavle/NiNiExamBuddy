@@ -508,4 +508,6 @@
   --typeset-size: var(--message-size);
   --typeset-leading: 1.65;
   --typeset-flow: 0.9em;
+  font-size: var(--nini-prose-size);
+  line-height: 1.65;
 }

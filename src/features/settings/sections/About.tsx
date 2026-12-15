@@ -67,8 +67,9 @@ export default function AboutSection() {
         eyebrow={section.eyebrow}
         title={section.title}
         description={section.description}
+        className="gap-5"
       >
-        <ItemGroup>
+        <ItemGroup className="gap-2.5">
           <SettingRow
             icon={<InfoIcon />}
             title={section.versionLabel}
@@ -97,7 +98,7 @@ export default function AboutSection() {
         </ItemGroup>
       </PageSection>
 
-      <PageSection title={section.creditsTitle}>
+      <PageSection title={section.creditsTitle} className="gap-5">
         <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="min-w-0 font-display text-lg wrap-break-word">
@@ -127,8 +128,8 @@ export default function AboutSection() {
         </Card>
       </PageSection>
 
-      <PageSection title={section.shortcutsTitle}>
-        <ItemGroup>
+      <PageSection title={section.shortcutsTitle} className="gap-5">
+        <ItemGroup className="gap-2.5">
           <SettingRow
             title={section.shortcutSearch}
             actions={
@@ -150,7 +151,7 @@ export default function AboutSection() {
         </ItemGroup>
       </PageSection>
 
-      <PageSection title={section.linksTitle}>
+      <PageSection title={section.linksTitle} className="gap-5">
         <div className="flex min-w-0 flex-wrap gap-2">
           <Button
             type="button"

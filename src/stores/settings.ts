@@ -9,6 +9,7 @@ export type Density = 'cozy' | 'compact'
 export type ChatWidth = 'focused' | 'wide'
 export type MotionPref = 'system' | 'full' | 'reduced'
 export type CopyTone = 'masti' | 'seedha'
+export type PaperStyle = 'ruled' | 'plain'
 export type DailyGoal = 20 | 50 | 100
 export type OnboardingState = 'pending' | 'done' | 'skipped'
 
@@ -28,6 +29,7 @@ export type Settings = {
   gamification: boolean
   dailyGoal: DailyGoal
   copyTone: CopyTone
+  paperStyle: PaperStyle
   defaultPersonaId: string
   defaultTier: TierId
   onboarding: OnboardingState
@@ -50,9 +52,10 @@ export const DEFAULT_SETTINGS: SettingsData = {
   suggestions: true,
   idleNudges: true,
   memoryEnabled: true,
-  gamification: true,
+  gamification: false,
   dailyGoal: 20,
   copyTone: 'masti',
+  paperStyle: 'ruled',
   defaultPersonaId: DEFAULT_PERSONA_ID,
   defaultTier: DEFAULT_TIER,
   onboarding: 'pending',
@@ -74,6 +77,7 @@ const toData = (state: Settings): SettingsData => ({
   gamification: state.gamification,
   dailyGoal: state.dailyGoal,
   copyTone: state.copyTone,
+  paperStyle: state.paperStyle,
   defaultPersonaId: state.defaultPersonaId,
   defaultTier: state.defaultTier,
   onboarding: state.onboarding,
@@ -93,6 +97,7 @@ const DENSITIES: readonly Density[] = ['cozy', 'compact']
 const CHAT_WIDTHS: readonly ChatWidth[] = ['focused', 'wide']
 const MOTIONS: readonly MotionPref[] = ['system', 'full', 'reduced']
 const COPY_TONES: readonly CopyTone[] = ['masti', 'seedha']
+const PAPER_STYLES: readonly PaperStyle[] = ['ruled', 'plain']
 const DAILY_GOALS: readonly DailyGoal[] = [20, 50, 100]
 const ONBOARDING_STATES: readonly OnboardingState[] = ['pending', 'done', 'skipped']
 
@@ -126,6 +131,7 @@ const sanitizeSettings = (persisted: unknown): SettingsData => {
     gamification: boolOr(raw.gamification, DEFAULT_SETTINGS.gamification),
     dailyGoal: oneOf(raw.dailyGoal, DAILY_GOALS, DEFAULT_SETTINGS.dailyGoal),
     copyTone: oneOf(raw.copyTone, COPY_TONES, DEFAULT_SETTINGS.copyTone),
+    paperStyle: oneOf(raw.paperStyle, PAPER_STYLES, DEFAULT_SETTINGS.paperStyle),
     defaultPersonaId: persona.length > 0 ? persona : DEFAULT_SETTINGS.defaultPersonaId,
     defaultTier: tier,
     onboarding: oneOf(raw.onboarding, ONBOARDING_STATES, DEFAULT_SETTINGS.onboarding),
@@ -141,9 +147,14 @@ export const useSettings = create<Settings>()(
     }),
     {
       name: 'nini:settings',
-      version: 1,
+      version: 2,
       partialize: toData,
-      migrate: (persisted) => sanitizeSettings(persisted),
+      migrate: (persisted, version) => {
+        const next = sanitizeSettings(persisted)
+        // v2: gamification is opt-in, so existing users start with it off.
+        if (version < 2) next.gamification = false
+        return next
+      },
       merge: (persisted, current) => ({ ...current, ...sanitizeSettings(persisted) }),
     },
   ),

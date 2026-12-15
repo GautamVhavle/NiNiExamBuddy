@@ -2,8 +2,16 @@
 // Rough Copy pages, font size, density, chat width, highlighter, motion and
 // haptics. Every control writes `useSettings` immediately; `initThemeRuntime`
 // (theme/font/density/width) and `useMotionPrefs` (motion/haptics) react live.
-import { MoonIcon, PaletteIcon, SmartphoneIcon, SparklesIcon, TypeIcon } from 'lucide-react'
-import type { ChatWidth, Density, FontScale, MotionPref } from '@/stores/settings'
+import {
+  BookOpenIcon,
+  MoonIcon,
+  MoveHorizontalIcon,
+  PaletteIcon,
+  SmartphoneIcon,
+  SparklesIcon,
+  TypeIcon,
+} from 'lucide-react'
+import type { ChatWidth, Density, FontScale, MotionPref, PaperStyle } from '@/stores/settings'
 import { PageSection } from '@/components/layout/PageSection'
 import { SettingRow } from '@/components/layout/SettingRow'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
@@ -19,6 +27,7 @@ const FONT_SCALES: readonly FontScale[] = ['sm', 'md', 'lg']
 const DENSITIES: readonly Density[] = ['cozy', 'compact']
 const CHAT_WIDTHS: readonly ChatWidth[] = ['focused', 'wide']
 const MOTION_PREFS: readonly MotionPref[] = ['system', 'full', 'reduced']
+const PAPER_STYLES: readonly PaperStyle[] = ['ruled', 'plain']
 
 function isFontScale(value: string): value is FontScale {
   return (FONT_SCALES as readonly string[]).includes(value)
@@ -36,11 +45,16 @@ function isMotionPref(value: string): value is MotionPref {
   return (MOTION_PREFS as readonly string[]).includes(value)
 }
 
+function isPaperStyle(value: string): value is PaperStyle {
+  return (PAPER_STYLES as readonly string[]).includes(value)
+}
+
 export default function AppearanceSection() {
   const theme = useSettings((state) => state.theme)
   const fontScale = useSettings((state) => state.fontScale)
   const density = useSettings((state) => state.density)
   const chatWidth = useSettings((state) => state.chatWidth)
+  const paperStyle = useSettings((state) => state.paperStyle)
   const highlighter = useSettings((state) => state.highlighter)
   const motion = useSettings((state) => state.motion)
   const haptics = useSettings((state) => state.haptics)
@@ -59,6 +73,7 @@ export default function AppearanceSection() {
       eyebrow={section.eyebrow}
       title={section.title}
       description={section.description}
+      className="gap-5"
     >
       <FieldGroup className="gap-6">
         <Field>
@@ -75,6 +90,30 @@ export default function AppearanceSection() {
               if (next === theme) return
               update({ theme: next })
             }}
+          />
+        </Field>
+
+        <Field>
+          <FieldLabel className="gap-2">
+            <BookOpenIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+            {section.paperStyleLabel}
+          </FieldLabel>
+          <FieldDescription>
+            {pickLine(helpers.paperStyle, 'settings-paper-style')}
+          </FieldDescription>
+          <ChoiceGroup
+            value={paperStyle}
+            onChange={(value) => {
+              if (!isPaperStyle(value) || value === paperStyle) return
+              update({ paperStyle: value })
+            }}
+            options={PAPER_STYLES.map((value) => ({
+              value,
+              label: section.paperStyles[value],
+              description: section.paperStyleDescriptions[value],
+            }))}
+            ariaLabel={section.paperStyleAria}
+            layout="cards"
           />
         </Field>
 
@@ -129,7 +168,10 @@ export default function AppearanceSection() {
         </Field>
 
         <Field>
-          <FieldLabel>{section.chatWidthLabel}</FieldLabel>
+          <FieldLabel className="gap-2">
+            <MoveHorizontalIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+            {section.chatWidthLabel}
+          </FieldLabel>
           <FieldDescription>
             {pickLine(helpers.chatWidth, 'settings-chat-width')}
           </FieldDescription>
@@ -148,7 +190,7 @@ export default function AppearanceSection() {
         </Field>
       </FieldGroup>
 
-      <ItemGroup>
+      <ItemGroup className="gap-2.5">
         <SettingRow
           icon={<SparklesIcon />}
           title={section.highlighterTitle}
@@ -192,7 +234,7 @@ export default function AppearanceSection() {
         </Field>
       </FieldGroup>
 
-      <ItemGroup>
+      <ItemGroup className="gap-2.5">
         <SettingRow
           icon={<SmartphoneIcon />}
           title={section.hapticsTitle}

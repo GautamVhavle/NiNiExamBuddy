@@ -10,6 +10,7 @@ import { Link } from 'react-router'
 import {
   CopyIcon,
   DownloadIcon,
+  MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
   RefreshCcwIcon,
@@ -156,6 +157,86 @@ export function CharacterExportMenu({ persona, className }: CharacterExportMenuP
   )
 }
 
+function CharacterMoreMenu({
+  persona,
+  onDuplicate,
+  onDelete,
+  className,
+}: {
+  persona: PersonaConfig
+  onDuplicate?: (persona: PersonaConfig) => void
+  onDelete?: (persona: PersonaConfig) => void
+  className?: string
+}) {
+  const copyJson = useCallback(() => {
+    void (async () => {
+      try {
+        if (typeof navigator === 'undefined' || !navigator.clipboard) {
+          throw new Error('clipboard unavailable')
+        }
+        await navigator.clipboard.writeText(exportCharacter(persona))
+        toast.success(copy.characters.exportCopied)
+      } catch {
+        toast.error(copy.characters.exportFailed)
+      }
+    })()
+  }, [persona])
+
+  const download = useCallback(() => {
+    try {
+      downloadCharacterCard(persona)
+      toast.success(copy.characters.exportDownloaded)
+    } catch {
+      toast.error(copy.characters.exportFailed)
+    }
+  }, [persona])
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-lg"
+            className={cn('size-11 shrink-0', className)}
+            aria-label={copy.characters.moreActionsAria.replace('{name}', persona.name)}
+          />
+        }
+      >
+        <MoreHorizontalIcon aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-52">
+        <DropdownMenuGroup>
+          <DropdownMenuItem
+            className="min-h-11 gap-2"
+            onClick={() => onDuplicate?.(persona)}
+          >
+            <CopyIcon aria-hidden="true" />
+            <span className="min-w-0">{copy.characters.duplicate}</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11 gap-2" onClick={copyJson}>
+            <CopyIcon aria-hidden="true" />
+            <span className="min-w-0">{copy.characters.exportCopy}</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11 gap-2" onClick={download}>
+            <DownloadIcon aria-hidden="true" />
+            <span className="min-w-0">{copy.characters.exportDownload}</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            variant="destructive"
+            className="min-h-11 gap-2"
+            onClick={() => onDelete?.(persona)}
+          >
+            <Trash2Icon aria-hidden="true" />
+            <span className="min-w-0">{copy.characters.delete}</span>
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 export type CharacterCardProps = {
   persona: PersonaConfig
   isDefault?: boolean
@@ -180,7 +261,7 @@ export function CharacterCard({
     <Card
       data-slot="character-card"
       data-persona-id={persona.id}
-      className={cn('min-w-0 gap-0 overflow-hidden py-0', className)}
+      className={cn('flex h-full min-w-0 flex-col gap-0 overflow-hidden py-0', className)}
     >
       <div
         aria-hidden="true"
@@ -207,18 +288,16 @@ export function CharacterCard({
           </div>
         </div>
       </CardHeader>
-      <CardContent className="min-w-0 px-4 pt-3">
-        {persona.tagline.length > 0 ? (
-          <CardDescription className="min-w-0 text-sm text-muted-foreground wrap-break-word">
-            {persona.tagline}
-          </CardDescription>
-        ) : null}
+      <CardContent className="min-w-0 flex-1 px-4 pt-3">
+        <CardDescription className="min-h-10 min-w-0 text-sm leading-relaxed text-muted-foreground wrap-break-word">
+          {persona.tagline}
+        </CardDescription>
       </CardContent>
-      <CardFooter className="mt-3 flex min-w-0 flex-wrap items-center gap-2 border-t border-border bg-muted/50 px-4 py-3">
+      <CardFooter className="mt-auto flex min-w-0 flex-wrap items-center gap-2 border-t border-border bg-muted/50 px-4 py-3">
         {custom ? (
           <>
             <Button
-              variant="outline"
+              variant="default"
               size="sm"
               className="min-h-11 px-3"
               nativeButton={false}
@@ -228,7 +307,11 @@ export function CharacterCard({
               <PencilIcon data-icon="inline-start" aria-hidden="true" />
               {copy.characters.edit}
             </Button>
-            {isDefault ? null : (
+            {isDefault ? (
+              <Badge variant="default" className="min-h-9 shrink-0 px-2.5">
+                {copy.characters.defaultTag}
+              </Badge>
+            ) : (
               <Button
                 type="button"
                 variant="outline"
@@ -240,43 +323,29 @@ export function CharacterCard({
                 {copy.characters.setDefault}
               </Button>
             )}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-11 px-3"
-              aria-label={copy.characters.duplicateAria.replace('{name}', persona.name)}
-              onClick={() => onDuplicate?.(persona)}
-            >
-              <CopyIcon data-icon="inline-start" aria-hidden="true" />
-              {copy.characters.duplicate}
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              className="min-h-11 px-3"
-              aria-label={copy.characters.deleteAria.replace('{name}', persona.name)}
-              onClick={() => onDelete?.(persona)}
-            >
-              <Trash2Icon data-icon="inline-start" aria-hidden="true" />
-              {copy.characters.delete}
-            </Button>
+            <CharacterMoreMenu
+              persona={persona}
+              onDuplicate={onDuplicate}
+              onDelete={onDelete}
+              className="ml-auto"
+            />
           </>
         ) : (
-          <Button
-            variant="outline"
-            size="sm"
-            className="min-h-11 px-3"
-            nativeButton={false}
-            aria-label={copy.characters.remixAria.replace('{name}', persona.name)}
-            render={<Link to={`/characters/new?remix=${encodeURIComponent(persona.id)}`} />}
-          >
-            <RefreshCcwIcon data-icon="inline-start" aria-hidden="true" />
-            {copy.characters.remix}
-          </Button>
+          <>
+            <Button
+              variant="default"
+              size="sm"
+              className="min-h-11 px-3"
+              nativeButton={false}
+              aria-label={copy.characters.remixAria.replace('{name}', persona.name)}
+              render={<Link to={`/characters/new?remix=${encodeURIComponent(persona.id)}`} />}
+            >
+              <RefreshCcwIcon data-icon="inline-start" aria-hidden="true" />
+              {copy.characters.remix}
+            </Button>
+            <CharacterExportMenu persona={persona} className="ml-auto" />
+          </>
         )}
-        <CharacterExportMenu persona={persona} className="ml-auto" />
       </CardFooter>
     </Card>
   )
@@ -567,9 +636,9 @@ export default function CharactersRoute() {
           <Link
             to="/characters/new"
             aria-label={copy.characters.ctaAria}
-            className="group/new-character min-w-0 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring"
+            className="group/new-character flex h-full w-full min-w-0 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring"
           >
-            <Card className="flex h-full min-h-44 min-w-0 flex-col justify-center gap-3 border-2 border-dashed border-border bg-card/40 py-6 text-center transition-colors group-hover/new-character:border-primary group-hover/new-character:bg-muted/40">
+            <Card className="flex h-full w-full min-h-48 min-w-0 flex-1 flex-col items-center justify-center gap-3 border-2 border-dashed border-border bg-card/40 py-6 text-center transition-colors group-hover/new-character:border-primary group-hover/new-character:bg-muted/40">
               <span
                 aria-hidden="true"
                 className="flex size-12 shrink-0 items-center justify-center self-center rounded-full border-2 border-foreground/80 bg-hl-1 text-hl-ink shadow-ink"

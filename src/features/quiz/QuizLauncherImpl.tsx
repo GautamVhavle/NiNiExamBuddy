@@ -18,6 +18,7 @@ import {
   ChevronDownIcon,
   FileTextIcon,
   FileUpIcon,
+  FolderOpenIcon,
   ListChecksIcon,
   LoaderCircleIcon,
   MinusIcon,
@@ -57,8 +58,11 @@ import { DocExtractError, docMaxMb, documentKindOf, extractDocument } from '@/fe
 import { chunkDocument } from '@/features/study/chunk'
 import { usePersonas } from '@/features/personas/usePersonas'
 import { errorMessage } from '@/lib/api'
-import type { StudyDoc } from '@/lib/db'
+import type { Notebook, StudyDoc } from '@/lib/db'
+import { listDocs } from '@/lib/repos/docs'
+import { listNotebooks } from '@/lib/repos/notebooks'
 import { getThread } from '@/lib/repos/threads'
+import { FolderBrowser } from '@/features/study/FolderBrowser'
 import { useSettings } from '@/stores/settings'
 import type { QuizDraftSource, QuizSetupConfig, QuizUploadContext } from './draft'
 import {
@@ -286,7 +290,15 @@ function fileUploadErrorMessage(error: unknown): string {
   return copy.quiz.uploadError
 }
 
-type UploadState = 'idle' | 'parsing' | 'ready' | 'error'
+type UploadEntry = {
+  id: string
+  name: string
+  status: 'parsing' | 'ready' | 'error'
+  error?: string
+  context?: QuizUploadContext
+  pages?: number
+  chars?: number
+}
 
 export function QuizLauncher({
   threadId,
@@ -320,10 +332,13 @@ export function QuizLauncher({
   const [chitsEnabled, setChitsEnabled] = useState(true)
   const [focusWeak, setFocusWeak] = useState(variant === 'chat')
   const [advancedOpen, setAdvancedOpen] = useState(false)
-  const [upload, setUpload] = useState<QuizUploadContext | null>(null)
-  const [uploadName, setUploadName] = useState('')
-  const [uploadState, setUploadState] = useState<UploadState>('idle')
-  const [uploadError, setUploadError] = useState<string | null>(null)
+  const [uploadEntries, setUploadEntries] = useState<UploadEntry[]>([])
+  const [selectedStashIds, setSelectedStashIds] = useState<Set<string>>(new Set())
+  const [stashPanelOpen, setStashPanelOpen] = useState(false)
+  const [stashLoading, setStashLoading] = useState(false)
+  const [stashError, setStashError] = useState<string | null>(null)
+  const [stashDocs, setStashDocs] = useState<StudyDoc[]>([])
+  const [stashNotebooks, setStashNotebooks] = useState<Notebook[]>([])
   const [formError, setFormError] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
   const [chatMessageCount, setChatMessageCount] = useState<number | null>(null)
@@ -344,10 +359,13 @@ export function QuizLauncher({
   const resetTransient = useCallback(() => {
     uploadAbortRef.current?.abort()
     uploadAbortRef.current = null
-    setUpload(null)
-    setUploadName('')
-    setUploadState('idle')
-    setUploadError(null)
+    setUploadEntries([])
+    setSelectedStashIds(new Set())
+    setStashPanelOpen(false)
+    setStashLoading(false)
+    setStashError(null)
+    setStashDocs([])
+    setStashNotebooks([])
     setFormError(null)
     setStarting(false)
   }, [])
@@ -400,88 +418,130 @@ export function QuizLauncher({
     }
   }, [flowOpen, threadId, messagesProp, variant, focusWeak])
 
-  const handleFile = useCallback(async (file: File | null) => {
-    uploadAbortRef.current?.abort()
-    uploadAbortRef.current = null
+  const handleFiles = useCallback(async (files: File[]) => {
+    if (files.length === 0) return
     setFormError(null)
-    if (!file) {
-      setUpload(null)
-      setUploadName('')
-      setUploadState('idle')
-      setUploadError(null)
-      return
-    }
-    const kind = documentKindOf(file)
-    if (!kind) {
-      setUploadState('error')
-      setUploadError(copy.quiz.uploadUnsupported)
-      setUpload(null)
-      setUploadName(file.name)
-      return
-    }
-    if (file.size > LIMITS.docMaxBytes) {
-      setUploadState('error')
-      setUploadError(copy.quiz.uploadTooBig.replace('{mb}', docMaxMb()))
-      setUpload(null)
-      setUploadName(file.name)
-      return
-    }
+    uploadAbortRef.current?.abort()
     const controller = new AbortController()
     uploadAbortRef.current = controller
-    setUploadState('parsing')
-    setUploadError(null)
-    setUpload(null)
-    setUploadName(file.name)
-    try {
-      const extracted = await extractDocument(file, { signal: controller.signal })
-      if (controller.signal.aborted) return
-      if (extracted.needsOcr || extracted.text.trim().length === 0) {
-        setUploadState('error')
-        setUploadError(copy.quiz.uploadScanned)
-        return
-      }
-      const ephemeral: StudyDoc = {
-        id: `quiz-upload-${nanoid()}`,
-        notebookId: null,
-        threadId: null,
-        name: file.name,
-        kind: extracted.kind,
-        bytes: file.size,
-        ...(typeof extracted.pages === 'number' ? { pages: extracted.pages } : {}),
-        text: extracted.text,
-        needsOcr: false,
-        createdAt: Date.now(),
-      }
-      const chunks = chunkDocument(ephemeral, extracted.pageTexts)
-      if (chunks.length === 0) {
-        setUploadState('error')
-        setUploadError(copy.quiz.uploadEmpty)
-        return
-      }
-      setUpload({
-        name: file.name,
-        chunks: chunks.slice(0, CONTEXT_MAX_CHUNKS),
-        ...(typeof extracted.pages === 'number' ? { pages: extracted.pages } : {}),
-        chars: extracted.text.length,
-      })
-      setUploadState('ready')
-      setUploadError(null)
-    } catch (caught) {
-      if (controller.signal.aborted) return
-      setUploadState('error')
-      setUploadError(fileUploadErrorMessage(caught))
-      setUpload(null)
-    } finally {
-      if (uploadAbortRef.current === controller) uploadAbortRef.current = null
+    const append = (entry: UploadEntry) => {
+      setUploadEntries((current) => [...current, entry])
     }
+    const patchEntry = (id: string, patch: Partial<UploadEntry>) => {
+      setUploadEntries((current) =>
+        current.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)),
+      )
+    }
+
+    for (const file of files) {
+      if (controller.signal.aborted) return
+      const entryId = nanoid()
+      const name = file.name.trim() || copy.attachments.fileFallback
+      const kind = documentKindOf(file)
+      if (!kind) {
+        append({ id: entryId, name, status: 'error', error: copy.quiz.uploadUnsupported })
+        continue
+      }
+      if (file.size > LIMITS.docMaxBytes) {
+        append({
+          id: entryId,
+          name,
+          status: 'error',
+          error: copy.quiz.uploadTooBig.replace('{mb}', docMaxMb()),
+        })
+        continue
+      }
+      append({ id: entryId, name, status: 'parsing' })
+      try {
+        const extracted = await extractDocument(file, { signal: controller.signal })
+        if (controller.signal.aborted) return
+        if (extracted.needsOcr || extracted.text.trim().length === 0) {
+          patchEntry(entryId, { status: 'error', error: copy.quiz.uploadScanned })
+          continue
+        }
+        const ephemeral: StudyDoc = {
+          id: `quiz-upload-${nanoid()}`,
+          notebookId: null,
+          threadId: null,
+          name,
+          kind: extracted.kind,
+          bytes: file.size,
+          ...(typeof extracted.pages === 'number' ? { pages: extracted.pages } : {}),
+          text: extracted.text,
+          needsOcr: false,
+          createdAt: Date.now(),
+        }
+        const chunks = chunkDocument(ephemeral, extracted.pageTexts)
+        if (chunks.length === 0) {
+          patchEntry(entryId, { status: 'error', error: copy.quiz.uploadEmpty })
+          continue
+        }
+        const context: QuizUploadContext = {
+          name,
+          chunks: chunks.slice(0, CONTEXT_MAX_CHUNKS),
+          ...(typeof extracted.pages === 'number' ? { pages: extracted.pages } : {}),
+          chars: extracted.text.length,
+        }
+        patchEntry(entryId, {
+          status: 'ready',
+          context,
+          ...(typeof extracted.pages === 'number' ? { pages: extracted.pages } : {}),
+          chars: extracted.text.length,
+        })
+      } catch (caught) {
+        if (controller.signal.aborted) return
+        patchEntry(entryId, { status: 'error', error: fileUploadErrorMessage(caught) })
+      }
+    }
+    if (uploadAbortRef.current === controller) uploadAbortRef.current = null
   }, [])
+
+  const removeUploadEntry = useCallback((id: string) => {
+    setUploadEntries((current) => current.filter((entry) => entry.id !== id))
+    setFormError(null)
+  }, [])
+
+  const openStashBrowser = useCallback(() => {
+    setStashPanelOpen(true)
+    setStashLoading(true)
+    setStashError(null)
+    void Promise.all([listDocs(), listNotebooks()])
+      .then(([docs, notebooks]) => {
+        setStashDocs(docs)
+        setStashNotebooks(notebooks)
+      })
+      .catch(() => setStashError(copy.quiz.stashLoadFailed))
+      .finally(() => setStashLoading(false))
+  }, [])
+
+  const toggleStashDoc = useCallback((doc: StudyDoc) => {
+    setSelectedStashIds((current) => {
+      const next = new Set(current)
+      if (next.has(doc.id)) next.delete(doc.id)
+      else next.add(doc.id)
+      return next
+    })
+    setFormError(null)
+  }, [])
+
+  const uploadingParsing = uploadEntries.some((entry) => entry.status === 'parsing')
+  const readyUploads = uploadEntries.flatMap((entry) =>
+    entry.status === 'ready' && entry.context ? [entry.context] : [],
+  )
+  const selectedStashDocs = stashDocs.filter((doc) => selectedStashIds.has(doc.id))
 
   const handleSubmit = useCallback(() => {
     if (starting) return
-    if (uploadState === 'parsing') return
+    if (uploadingParsing) return
     const topicValue = topic.trim()
     const promptValue = prompt.trim()
-    if (source === 'general' && !upload && !topicValue && !promptValue) {
+    if (
+      source === 'general' &&
+      readyUploads.length === 0 &&
+      selectedStashDocs.length === 0 &&
+      !topicValue &&
+      !promptValue
+    ) {
       setFormError(copy.quiz.needSource)
       return
     }
@@ -523,7 +583,8 @@ export function QuizLauncher({
           ...(messagesProp ? { messages: messagesProp } : {}),
           doc,
           ...(contextProp ? { context: contextProp } : {}),
-          uploaded: upload,
+          uploads: readyUploads,
+          stashDocs: selectedStashDocs,
         })
         if (!writeQuizDraft(draftId, draft)) {
           removeQuizDraft(draftId)
@@ -547,9 +608,10 @@ export function QuizLauncher({
     })()
   }, [
     starting,
-    uploadState,
+    uploadingParsing,
+    readyUploads,
+    selectedStashDocs,
     source,
-    upload,
     topic,
     prompt,
     difficulty,
@@ -690,97 +752,59 @@ export function QuizLauncher({
                 </p>
 
                 {allowUpload ? (
-                  <section className="flex min-w-0 flex-col gap-2">
-                    <p className="text-sm font-medium text-foreground">{copy.quiz.uploadTitle}</p>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept={DOC_ACCEPT}
-                      className="sr-only"
-                      tabIndex={-1}
-                      aria-hidden="true"
-                      onChange={(event) => {
-                        const file = event.target.files?.[0] ?? null
-                        event.target.value = ''
-                        void handleFile(file)
-                      }}
-                    />
-                    <div
-                      data-slot="quiz-upload"
-                      data-state={uploadState}
-                      className={cn(
-                        'flex min-w-0 flex-col gap-2 rounded-lg border-2 border-dashed border-rule/80 bg-background/60 px-3 py-3',
-                        uploadState === 'error' && 'border-destructive/70 bg-destructive/5',
-                      )}
-                    >
-                      {uploadState === 'parsing' ? (
-                        <div className="flex min-w-0 items-center gap-2">
-                          <LoaderCircleIcon
-                            aria-hidden="true"
-                            className="size-5 shrink-0 animate-spin text-primary motion-reduce:animate-none"
-                          />
-                          <div className="flex min-w-0 flex-1 flex-col">
-                            <span className="min-w-0 truncate text-sm font-medium text-foreground">
-                              {uploadName}
-                            </span>
-                            <span className="font-hand text-xs text-muted-foreground">
-                              {copy.quiz.uploadParsing}
-                            </span>
-                          </div>
+                  <>
+                    <section className="flex min-w-0 flex-col gap-2">
+                      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <p className="text-sm font-medium text-foreground">
+                            {copy.quiz.uploadTitle}
+                          </p>
+                          <p className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+                            {copy.quiz.uploadMultipleHint}
+                          </p>
                         </div>
-                      ) : uploadState === 'ready' && upload ? (
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span
-                            aria-hidden="true"
-                            className="flex size-9 shrink-0 items-center justify-center rounded-md border border-rule/70 bg-sticky text-foreground"
-                          >
-                            <FileTextIcon className="size-4" />
-                          </span>
-                          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                            <span className="min-w-0 truncate text-sm font-medium text-foreground">
-                              {copy.quiz.uploadParsed.replace('{name}', upload.name)}
-                            </span>
-                            <span className="font-hand text-xs text-muted-foreground">
-                              {typeof upload.pages === 'number'
-                                ? copy.quiz.uploadParsedMeta
-                                    .replace('{pages}', String(upload.pages))
-                                    .replace('{chars}', String(upload.chars))
-                                : copy.quiz.uploadParsedChars.replace(
-                                    '{chars}',
-                                    String(upload.chars),
-                                  )}
-                            </span>
-                          </div>
+                        {uploadEntries.length > 0 ? (
                           <Button
                             type="button"
-                            variant="ghost"
+                            variant="outline"
                             size="sm"
-                            className="min-h-11 shrink-0 px-2"
-                            onClick={() => {
-                              setUpload(null)
-                              setUploadName('')
-                              setUploadState('idle')
-                              setUploadError(null)
-                            }}
+                            className="min-h-11 shrink-0 px-3"
+                            disabled={uploadingParsing}
+                            onClick={() => fileInputRef.current?.click()}
                           >
-                            {copy.quiz.uploadRemove}
+                            <PlusIcon data-icon="inline-start" aria-hidden="true" />
+                            {copy.quiz.uploadAddMore}
                           </Button>
-                        </div>
-                      ) : (
-                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        ) : null}
+                      </div>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept={DOC_ACCEPT}
+                        multiple
+                        className="sr-only"
+                        tabIndex={-1}
+                        aria-hidden="true"
+                        onChange={(event) => {
+                          const files = Array.from(event.target.files ?? [])
+                          event.target.value = ''
+                          void handleFiles(files)
+                        }}
+                      />
+                      {uploadEntries.length === 0 ? (
+                        <div
+                          data-slot="quiz-upload"
+                          data-state="idle"
+                          className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border-2 border-dashed border-rule/80 bg-background/60 px-3 py-3"
+                        >
                           <span
                             aria-hidden="true"
                             className="flex size-9 shrink-0 items-center justify-center rounded-md border border-rule/70 bg-muted/40 text-muted-foreground"
                           >
                             <FileUpIcon className="size-4" />
                           </span>
-                          <div className="min-w-0 flex-1 flex-col gap-0.5">
-                            {uploadName && uploadState === 'error' ? (
-                              <span className="min-w-0 truncate text-sm font-medium text-foreground">
-                                {uploadName}
-                              </span>
-                            ) : null}
-                            <span className="font-hand text-xs text-muted-foreground">
+                          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
                               {copy.quiz.uploadHint.replace('{mb}', docMaxMb())}
                             </span>
                           </div>
@@ -791,22 +815,192 @@ export function QuizLauncher({
                             className="min-h-11 shrink-0 px-3"
                             onClick={() => fileInputRef.current?.click()}
                           >
-                            {uploadName && uploadState === 'error'
-                              ? copy.quiz.uploadReplace
-                              : copy.quiz.uploadCta}
+                            {copy.quiz.uploadCta}
                           </Button>
                         </div>
+                      ) : (
+                        <ul data-slot="quiz-upload" className="flex min-w-0 flex-col gap-2">
+                          {uploadEntries.map((entry) => (
+                            <li
+                              key={entry.id}
+                              data-state={entry.status}
+                              className={cn(
+                                'flex min-w-0 items-center gap-2 rounded-lg border border-border bg-background/60 px-2.5 py-2',
+                                entry.status === 'error' && 'border-destructive/60 bg-destructive/5',
+                              )}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className={cn(
+                                  'flex size-9 shrink-0 items-center justify-center rounded-md border border-rule/70',
+                                  entry.status === 'error'
+                                    ? 'bg-destructive/10 text-destructive'
+                                    : entry.status === 'ready'
+                                      ? 'bg-sticky text-foreground'
+                                      : 'bg-muted/40 text-muted-foreground',
+                                )}
+                              >
+                                {entry.status === 'parsing' ? (
+                                  <LoaderCircleIcon className="size-4 animate-spin motion-reduce:animate-none" />
+                                ) : (
+                                  <FileTextIcon className="size-4" />
+                                )}
+                              </span>
+                              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                <span
+                                  className="min-w-0 truncate text-sm font-medium text-foreground"
+                                  title={entry.name}
+                                >
+                                  {entry.name}
+                                </span>
+                                {entry.status === 'parsing' ? (
+                                  <span className="font-hand text-xs text-muted-foreground">
+                                    {copy.quiz.uploadParsing}
+                                  </span>
+                                ) : entry.status === 'error' ? (
+                                  <span className="min-w-0 text-xs font-medium text-destructive wrap-break-word">
+                                    {entry.error ?? copy.quiz.uploadEntryError}
+                                  </span>
+                                ) : typeof entry.pages === 'number' ? (
+                                  <span className="font-hand text-xs text-muted-foreground">
+                                    {copy.quiz.uploadParsedMeta
+                                      .replace('{pages}', String(entry.pages))
+                                      .replace('{chars}', String(entry.chars ?? 0))}
+                                  </span>
+                                ) : (
+                                  <span className="font-hand text-xs text-muted-foreground">
+                                    {copy.quiz.uploadParsedChars.replace(
+                                      '{chars}',
+                                      String(entry.chars ?? 0),
+                                    )}
+                                  </span>
+                                )}
+                              </div>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-lg"
+                                className="size-11 shrink-0"
+                                aria-label={copy.quiz.uploadRemoveAria.replace('{name}', entry.name)}
+                                disabled={starting}
+                                onClick={() => removeUploadEntry(entry.id)}
+                              >
+                                <XIcon aria-hidden="true" />
+                              </Button>
+                            </li>
+                          ))}
+                        </ul>
                       )}
-                      {uploadError ? (
-                        <p role="alert" className="text-xs font-medium text-destructive wrap-break-word">
-                          {uploadError}
-                        </p>
+                      <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
+                        {copy.quiz.uploadPrivacy}
+                      </p>
+                    </section>
+
+                    <section className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-background/50 p-3">
+                      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <p className="text-sm font-medium text-foreground">
+                            {copy.quiz.stashSectionTitle}
+                          </p>
+                          <p className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+                            {copy.quiz.stashPickHint}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="min-h-11 shrink-0 px-3"
+                          onClick={() => {
+                            if (stashPanelOpen) setStashPanelOpen(false)
+                            else openStashBrowser()
+                          }}
+                        >
+                          <FolderOpenIcon data-icon="inline-start" aria-hidden="true" />
+                          {stashPanelOpen
+                            ? copy.quiz.stashDone
+                            : selectedStashDocs.length > 0
+                              ? copy.quiz.stashChangeButton
+                              : copy.quiz.stashPickButton}
+                        </Button>
+                      </div>
+
+                      {selectedStashDocs.length > 0 ? (
+                        <div className="flex min-w-0 flex-col gap-1">
+                          <span className="font-hand text-xs font-bold text-muted-foreground">
+                            {copy.quiz.stashSelectedCount.replace(
+                              '{n}',
+                              String(selectedStashDocs.length),
+                            )}
+                          </span>
+                          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                            {selectedStashDocs.map((doc) => (
+                              <button
+                                key={doc.id}
+                                type="button"
+                                onClick={() => toggleStashDoc(doc)}
+                                aria-label={copy.quiz.stashRemoveAria.replace('{name}', doc.name)}
+                                className="inline-flex min-h-11 max-w-full min-w-0 items-center gap-1.5 rounded-full border border-primary/40 bg-accent px-3 text-xs font-medium text-accent-foreground outline-none transition-colors hover:bg-accent/80 focus-visible:ring-3 focus-visible:ring-ring"
+                              >
+                                <span className="min-w-0 max-w-52 truncate">{doc.name}</span>
+                                <XIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                              </button>
+                            ))}
+                          </div>
+                        </div>
                       ) : null}
-                    </div>
-                    <p className="font-hand text-xs text-muted-foreground">
-                      {copy.quiz.uploadPrivacy}
-                    </p>
-                  </section>
+
+                      {stashPanelOpen ? (
+                        <div className="flex h-64 min-h-0 min-w-0 flex-col rounded-lg border border-border bg-card p-2 sm:h-72">
+                          {stashLoading ? (
+                            <div
+                              role="status"
+                              className="flex min-h-0 flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"
+                            >
+                              <LoaderCircleIcon
+                                aria-hidden="true"
+                                className="size-4 animate-spin motion-reduce:animate-none"
+                              />
+                              {copy.stash.loading}
+                            </div>
+                          ) : stashError ? (
+                            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-center">
+                              <p
+                                role="alert"
+                                className="min-w-0 text-sm text-destructive wrap-break-word"
+                              >
+                                {stashError}
+                              </p>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="min-h-11 px-3"
+                                onClick={openStashBrowser}
+                              >
+                                {copy.library.retry}
+                              </Button>
+                            </div>
+                          ) : stashDocs.length === 0 && stashNotebooks.length === 0 ? (
+                            <p className="flex min-h-0 flex-1 items-center justify-center px-4 text-center text-sm text-muted-foreground wrap-break-word">
+                              {copy.quiz.stashNoDocs}
+                            </p>
+                          ) : (
+                            <FolderBrowser
+                              className="min-h-0 flex-1"
+                              notebooks={stashNotebooks}
+                              docs={stashDocs}
+                              selectedDocIds={selectedStashIds}
+                              onToggleDoc={toggleStashDoc}
+                              listLabel={copy.stash.filesAria}
+                              emptyTitle={copy.stash.emptyTitle}
+                              emptyHint={copy.quiz.stashNoDocs}
+                            />
+                          )}
+                        </div>
+                      ) : null}
+                    </section>
+                  </>
                 ) : null}
 
                 <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -1032,7 +1226,7 @@ export function QuizLauncher({
               <Button
                 type="submit"
                 className="min-h-11 flex-1"
-                disabled={starting || uploadState === 'parsing'}
+                disabled={starting || uploadingParsing}
               >
                 {starting ? (
                   <LoaderCircleIcon

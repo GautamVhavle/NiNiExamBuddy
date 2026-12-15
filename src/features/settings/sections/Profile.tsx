@@ -415,6 +415,7 @@ export default function ProfileSection() {
       eyebrow={section.eyebrow}
       title={section.title}
       description={section.description}
+      className="gap-5"
     >
       <FieldGroup className="gap-6">
         <FieldSet>
@@ -580,7 +581,7 @@ export default function ProfileSection() {
         </FieldSet>
       </FieldGroup>
 
-      <ItemGroup>
+      <ItemGroup className="gap-2.5">
         <SettingRow
           icon={<SparklesIcon />}
           title={section.introTitle}

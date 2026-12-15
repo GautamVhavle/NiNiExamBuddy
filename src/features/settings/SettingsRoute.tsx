@@ -16,7 +16,6 @@ import {
   PaletteIcon,
   TargetIcon,
   UserIcon,
-  UsersIcon,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from 'cn'
@@ -28,7 +27,6 @@ import { SidebarTrigger } from '@/components/ui/sidebar-core'
 import { copy } from '@/copy'
 import AboutSection from './sections/About'
 import AppearanceSection from './sections/Appearance'
-import CharactersSection from './sections/Characters'
 import ChatBehaviourSection from './sections/ChatBehaviour'
 import DataSection from './sections/Data'
 import GoalsSection from './sections/Goals'
@@ -41,7 +39,6 @@ import { useIsDesktop } from './use-is-desktop'
 type SettingsSectionId =
   | 'profile'
   | 'memory'
-  | 'characters'
   | 'levels'
   | 'appearance'
   | 'chat'
@@ -58,7 +55,6 @@ type SectionDef = {
 const SECTIONS: readonly SectionDef[] = [
   { id: 'profile', icon: UserIcon, component: ProfileSection },
   { id: 'memory', icon: BrainIcon, component: MemorySection },
-  { id: 'characters', icon: UsersIcon, component: CharactersSection },
   { id: 'levels', icon: GaugeIcon, component: LevelsSection },
   { id: 'appearance', icon: PaletteIcon, component: AppearanceSection },
   { id: 'chat', icon: MessageSquareIcon, component: ChatBehaviourSection },
@@ -84,18 +80,18 @@ function SettingsNav({ currentId }: { currentId: SettingsSectionId }) {
                 to={`/settings/${id}`}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring',
+                  'flex min-h-12 min-w-0 items-start gap-2.5 rounded-lg px-3 py-2 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring',
                   active
                     ? 'bg-accent font-semibold text-accent-foreground'
                     : 'text-foreground hover:bg-muted',
                 )}
               >
-                <Icon className="size-4 shrink-0" aria-hidden="true" />
+                <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="min-w-0 truncate">{meta.label}</span>
                   <span
                     className={cn(
-                      'min-w-0 truncate text-xs font-normal',
+                      'min-w-0 line-clamp-2 text-xs leading-snug font-normal',
                       active ? 'text-accent-foreground/80' : 'text-muted-foreground',
                     )}
                   >

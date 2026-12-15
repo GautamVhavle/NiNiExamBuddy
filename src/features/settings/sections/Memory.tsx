@@ -24,8 +24,9 @@ export default function MemorySection() {
         eyebrow={section.eyebrow}
         title={section.title}
         description={section.description}
+        className="gap-5"
       >
-        <ItemGroup>
+        <ItemGroup className="gap-2.5">
           <SettingRow
             icon={<BrainIcon />}
             title={section.enabledTitle}

@@ -109,7 +109,8 @@ export function DocCard({
       >
         <button
           type="button"
-          aria-pressed={selected}
+          role="checkbox"
+          aria-checked={selected}
           onClick={() => onToggleSelect?.(doc)}
           className="flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
         >
@@ -128,11 +129,11 @@ export function DocCard({
           <span
             aria-hidden="true"
             className={cn(
-              'flex size-6 shrink-0 items-center justify-center rounded-full border border-border',
+              'flex size-5 shrink-0 items-center justify-center rounded-[5px] border-2 border-foreground/50 transition-colors',
               selected && 'border-primary bg-primary text-primary-foreground',
             )}
           >
-            {selected ? <CheckIcon className="size-4" /> : null}
+            {selected ? <CheckIcon className="size-3.5" strokeWidth={3} /> : null}
           </span>
         </button>
       </Item>

@@ -96,7 +96,8 @@ export async function collectFocusConcepts(
   return out
 }
 
-type ChunkLike = Pick<DocChunk, 'ref' | 'text' | 'locator'>
+export type ChunkLike = Pick<DocChunk, 'ref' | 'text' | 'locator'>
+export type QuizContextSource = { name: string; chunks: readonly ChunkLike[] }
 
 export function chunksToContextChunks(
   docName: string,
@@ -115,6 +116,59 @@ export function chunksToContextChunks(
     const cost = estimateTokens(`${header}\n${text}`)
     if (out.length > 0 && used + cost > tokenBudget) break
     const contextChunk: ContextChunk = { ref, docName: safeName, text }
+    if (chunk.locator) contextChunk.locator = chunk.locator
+    out.push(contextChunk)
+    used += cost
+  }
+  return out
+}
+
+
+/**
+ * Merges context chunks from several files (uploads and/or Stash docs) with a
+ * fair round-robin so one huge file cannot starve the rest. Refs are assigned
+ * sequentially `S1…S<n>` and the total stays inside `tokenBudget` and
+ * `CONTEXT_MAX_CHUNKS`.
+ */
+export function mergeDocContexts(
+  sources: readonly QuizContextSource[],
+  tokenBudget: number,
+): ContextChunk[] {
+  const queues = sources
+    .map((source) => ({
+      name: source.name.slice(0, 255),
+      chunks: [...source.chunks],
+    }))
+    .filter((source) => source.chunks.length > 0)
+  if (queues.length === 0) return []
+
+  const out: ContextChunk[] = []
+  let used = 0
+  let cursor = 0
+  let guard = 0
+  while (out.length < CONTEXT_MAX_CHUNKS && guard < 20_000) {
+    guard += 1
+    const source = queues[cursor % queues.length]
+    cursor += 1
+    if (!source || source.chunks.length === 0) {
+      if (queues.every((queue) => queue.chunks.length === 0)) break
+      continue
+    }
+
+    let chunk = source.chunks.shift()
+    let text = ''
+    while (chunk) {
+      text = chunk.text.trim().slice(0, LIMITS.chunkChars * 4)
+      if (text.length > 0) break
+      chunk = source.chunks.shift()
+    }
+    if (!chunk || text.length === 0) continue
+
+    const ref = `S${out.length + 1}`
+    const header = chunk.locator ? `[${ref}] ${source.name} ${chunk.locator}` : `[${ref}] ${source.name}`
+    const cost = estimateTokens(`${header}\n${text}`)
+    if (out.length > 0 && used + cost > tokenBudget) continue
+    const contextChunk: ContextChunk = { ref, docName: source.name, text }
     if (chunk.locator) contextChunk.locator = chunk.locator
     out.push(contextChunk)
     used += cost

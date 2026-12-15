@@ -241,12 +241,83 @@ export function CharacterPreview({ draft, className }: CharacterPreviewProps) {
   const showResult =
     reply !== null || status === 'streaming' || status === 'stopped' || status === 'error'
 
+  const accentBand =
+    previewPersona.accent === 1
+      ? 'bg-hl-2'
+      : previewPersona.accent === 2
+        ? 'bg-hl-3'
+        : 'bg-hl-1'
+
   return (
     <section
       data-slot="character-preview"
       aria-label={copy.characters.preview.title}
       className={cn('flex min-w-0 flex-col gap-3', className)}
     >
+      <div className="flex min-w-0 flex-col gap-2">
+        <div className="flex min-w-0 items-baseline justify-between gap-2">
+          <h3 className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.characters.preview.liveTitle}
+          </h3>
+          <span className="hidden min-w-0 truncate text-[0.68rem] text-muted-foreground sm:inline">
+            {copy.characters.preview.liveHelper}
+          </span>
+        </div>
+        <div
+          data-slot="character-live-preview"
+          className="min-w-0 overflow-hidden rounded-xl border-2 border-foreground/80 bg-paper shadow-ink"
+        >
+          <div aria-hidden="true" className={cn('h-1.5 w-full', accentBand)} />
+          <div className="flex min-w-0 items-start gap-3 p-3">
+            <PersonaAvatar
+              persona={previewPersona}
+              size="lg"
+              interactive
+              className="size-12 shrink-0"
+            />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="min-w-0 font-display text-lg leading-tight text-foreground wrap-break-word">
+                  {previewPersona.name}
+                </span>
+                <Badge variant="hand" className="shrink-0">
+                  {copy.characters.customTag}
+                </Badge>
+              </div>
+              <p
+                className={cn(
+                  'min-h-5 min-w-0 text-sm leading-snug wrap-break-word',
+                  previewPersona.tagline.length > 0
+                    ? 'text-muted-foreground'
+                    : 'font-hand text-muted-foreground/80',
+                )}
+              >
+                {previewPersona.tagline || copy.characters.editor.taglinePlaceholder}
+              </p>
+              <span
+                role="img"
+                aria-label={copy.composer.persona.roastAria.replace(
+                  '{level}',
+                  String(previewPersona.sarcasm),
+                )}
+                className="inline-flex w-fit shrink-0 items-center gap-1"
+              >
+                {[1, 2, 3, 4, 5].map((step) => (
+                  <span
+                    key={step}
+                    aria-hidden="true"
+                    className={cn(
+                      'size-1.5 rounded-full',
+                      step <= previewPersona.sarcasm ? 'bg-margin' : 'bg-border',
+                    )}
+                  />
+                ))}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <Card className="min-w-0">
         <CardHeader className="min-w-0">
           <CardTitle className="font-display text-lg leading-tight">

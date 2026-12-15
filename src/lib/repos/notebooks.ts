@@ -1,4 +1,4 @@
-// src/lib/repos/notebooks.ts, notebook CRUD + live list.
+// src/lib/repos/notebooks.ts, notebook (Stash folder) CRUD + live list.
 import { nanoid } from 'nanoid'
 import { copy } from '@/copy'
 import { db, persist, useLive, withStorage } from '@/lib/db'
@@ -9,17 +9,43 @@ export type { Notebook }
 export type CreateNotebookInit = Partial<Notebook> & { id?: string }
 
 const NAME_MAX = 30
+const STARTER_FLAG_KEY = 'nini:starter-folders-v1'
+let starterPromise: Promise<void> | null = null
 
 const sortNotebooks = (a: Notebook, b: Notebook): number =>
   Number(b.pinned) - Number(a.pinned) ||
   a.createdAt - b.createdAt ||
   a.name.localeCompare(b.name)
 
+function isDescendant(
+  notebooks: readonly Notebook[],
+  ancestorId: string,
+  candidateId: string,
+): boolean {
+  const byId = new Map(notebooks.map((notebook) => [notebook.id, notebook]))
+  let cursor: Notebook | undefined = byId.get(candidateId)
+  const seen = new Set<string>()
+  while (cursor && !seen.has(cursor.id)) {
+    if (cursor.id === ancestorId) return true
+    seen.add(cursor.id)
+    const parentId = cursor.parentId ?? null
+    cursor = parentId ? byId.get(parentId) : undefined
+  }
+  return false
+}
+
 export async function createNotebook(init: CreateNotebookInit = {}): Promise<Notebook> {
   const now = Date.now()
   const name = init.name?.trim().slice(0, NAME_MAX) || copy.sidebar.defaultNotebookName
+  const id = init.id ?? nanoid()
+  let parentId: string | null = null
+  if (init.parentId && init.parentId !== id) {
+    const parent = await getNotebook(init.parentId)
+    if (parent) parentId = parent.id
+  }
   const notebook: Notebook = {
-    id: init.id ?? nanoid(),
+    id,
+    parentId,
     name,
     emoji: init.emoji ?? '📗',
     colorIndex: init.colorIndex ?? 0,
@@ -50,13 +76,26 @@ export async function updateNotebook(
         next.name = patch.name.trim().slice(0, NAME_MAX) || existing.name
       }
       if ('icon' in patch && patch.icon === undefined) delete next.icon
+      if ('parentId' in patch) {
+        const parentId = patch.parentId ?? null
+        if (!parentId) {
+          next.parentId = null
+        } else if (parentId !== id) {
+          const all = await db.notebooks.toArray()
+          // Reject self-parenting and moving a folder inside its own subtree.
+          if (!isDescendant(all, id, parentId)) next.parentId = parentId
+        }
+      }
       await db.notebooks.put(next)
       return next
     })
   }, null)
 }
 
-/** Deletes the notebook; its chats (and library docs) become loose. */
+/**
+ * Deletes the folder; its chats and docs become loose and its direct child
+ * folders move one level up so nothing gets orphaned or lost.
+ */
 export async function deleteNotebook(id: string): Promise<boolean> {
   return withStorage(async () => {
     return db.transaction(
@@ -65,6 +104,16 @@ export async function deleteNotebook(id: string): Promise<boolean> {
       async (): Promise<boolean> => {
         const existing = await db.notebooks.get(id)
         if (!existing) return false
+        const children = await db.notebooks.where('parentId').equals(id).toArray()
+        if (children.length > 0) {
+          await db.notebooks.bulkPut(
+            children.map((child) => ({
+              ...child,
+              parentId: existing.parentId ?? null,
+              updatedAt: Date.now(),
+            })),
+          )
+        }
         const docs = await db.docs.where('notebookId').equals(id).toArray()
         const docIds = docs.map((doc) => doc.id)
         await db.threads.where('notebookId').equals(id).modify({ notebookId: null })
@@ -108,3 +157,53 @@ export function useNotebooks(): Notebook[] {
 }
 
 const EMPTY_NOTEBOOKS: Notebook[] = []
+
+function markStartersSeeded(): void {
+  try {
+    window.localStorage.setItem(STARTER_FLAG_KEY, '1')
+  } catch {
+    // Storage blocked: starter folders still seed in-memory if possible.
+  }
+}
+
+/**
+ * First-run helper: seeds two starter Stash folders (one nested inside the
+ * other) only when the learner has no folders yet, so the folder hierarchy is
+ * visible from day one. Runs at most once per browser.
+ */
+export async function ensureStarterFolders(): Promise<void> {
+  if (starterPromise) return starterPromise
+  starterPromise = (async () => {
+    try {
+      if (window.localStorage.getItem(STARTER_FLAG_KEY)) return
+    } catch {
+      // Ignore blocked localStorage and check the DB below.
+    }
+    try {
+      const existing = await listNotebooks()
+      if (existing.length > 0) {
+        markStartersSeeded()
+        return
+      }
+      const parent = await createNotebook({
+        name: copy.notebooks.starterParentName,
+        emoji: '📚',
+        icon: 'graduation',
+        colorIndex: 0,
+      })
+      await createNotebook({
+        name: copy.notebooks.starterChildName,
+        emoji: '📝',
+        icon: 'book-open',
+        colorIndex: 1,
+        parentId: parent.id,
+      })
+      markStartersSeeded()
+    } catch {
+      // Seeding is best-effort and must never break the app shell.
+    }
+  })().finally(() => {
+    starterPromise = null
+  })
+  return starterPromise
+}

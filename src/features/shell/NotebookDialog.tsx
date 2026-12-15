@@ -173,11 +173,20 @@ export type NotebookDialogProps = {
   open: boolean
   /** Present in edit mode; `null`/undefined creates a new notebook. */
   notebook?: Notebook | null
+  /** Create a nested folder inside this parent folder. */
+  parentId?: string | null
+  parentName?: string | null
   onOpenChange: (open: boolean) => void
 }
 
 /** Create/edit folder: name ≤ 30, react-icons icon or emoji, 7 theme colours. */
-export function NotebookDialog({ open, notebook, onOpenChange }: NotebookDialogProps) {
+export function NotebookDialog({
+  open,
+  notebook,
+  parentId = null,
+  parentName = null,
+  onOpenChange,
+}: NotebookDialogProps) {
   const isEdit = Boolean(notebook)
   const [name, setName] = useState('')
   const [emoji, setEmoji] = useState<string>(DEFAULT_EMOJI)
@@ -267,6 +276,7 @@ export function NotebookDialog({ open, notebook, onOpenChange }: NotebookDialogP
           emoji,
           colorIndex,
           ...(icon ? { icon } : {}),
+          ...(parentId ? { parentId } : {}),
         })
         toast(copy.notebooks.created)
       }
@@ -289,7 +299,13 @@ export function NotebookDialog({ open, notebook, onOpenChange }: NotebookDialogP
       open={open}
       onOpenChange={onOpenChange}
       title={isEdit ? copy.notebooks.editTitle : copy.notebooks.createTitle}
-      description={isEdit ? copy.notebooks.editDescription : copy.notebooks.createDescription}
+      description={
+        isEdit
+          ? copy.notebooks.editDescription
+          : parentId && parentName
+            ? copy.notebooks.createInside.replace('{name}', parentName)
+            : copy.notebooks.createDescription
+      }
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button

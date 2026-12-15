@@ -48,6 +48,12 @@ export function AppProviders({ children }: AppProvidersProps) {
   useEffect(() => initThemeRuntime(), [])
 
   useEffect(() => {
+    void import('@/lib/repos/notebooks')
+      .then((module) => module.ensureStarterFolders())
+      .catch(() => undefined)
+  }, [])
+
+  useEffect(() => {
     const root = document.documentElement
     root.dataset.motion = reduced ? 'reduced' : 'full'
     return () => {

@@ -43,6 +43,7 @@ import type { PersonaConfig, TeachingStyle } from '@shared/types'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { PageSection } from '@/components/layout/PageSection'
 import { PageShell } from '@/components/layout/PageShell'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -483,7 +484,9 @@ function CharacterEditorInner({
         })
         await savePersona(persona)
         skipGuardRef.current = true
-        toast.success(copy.characters.editor.saved)
+        toast.success(
+          mode === 'remix' ? copy.characters.editor.savedRemix : copy.characters.editor.saved,
+        )
         navigate('/characters')
       } catch {
         toast.error(copy.characters.saveFailed)
@@ -519,7 +522,20 @@ function CharacterEditorInner({
         ? copy.characters.editor.remixEyebrow
         : copy.characters.eyebrow
   const sectionTitle =
-    mode === 'edit' && base && base.name.trim().length > 0 ? base.name : pageTitle
+    mode === 'new'
+      ? copy.characters.editor.newFormTitle
+      : mode === 'remix'
+        ? copy.characters.editor.remixFormTitle
+        : base && base.name.trim().length > 0
+          ? base.name
+          : pageTitle
+  const saveLabel = saving
+    ? copy.characters.editor.saving
+    : mode === 'new'
+      ? copy.characters.editor.saveNew
+      : mode === 'remix'
+        ? copy.characters.editor.saveRemix
+        : copy.characters.editor.save
   const description =
     mode === 'edit'
       ? copy.characters.editor.editDescription
@@ -535,7 +551,7 @@ function CharacterEditorInner({
 
   const basicsForm = (
     <FieldGroup className="min-w-0 gap-5">
-      <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-4">
         <Field
           data-invalid={nameInvalid ? true : undefined}
           className="min-w-0"
@@ -591,7 +607,7 @@ function CharacterEditorInner({
           <div
             role="group"
             aria-label={copy.characters.editor.emojiQuickLabel}
-            className="flex flex-wrap gap-2 pt-1"
+            className="grid w-full max-w-sm grid-cols-6 gap-2 pt-1"
           >
             {PERSONA_EMOJI_CHOICES.map((emoji) => {
               const selected = draft.emoji === emoji
@@ -1303,7 +1319,7 @@ function CharacterEditorInner({
             ) : (
               <SaveIcon data-icon="inline-start" className="hidden sm:block" aria-hidden="true" />
             )}
-            {saving ? copy.characters.editor.saving : copy.characters.editor.save}
+            {saveLabel}
           </Button>
         }
         contentClassName="max-w-5xl"
@@ -1314,13 +1330,54 @@ function CharacterEditorInner({
           description={description}
           className="min-w-0"
         >
-          {builtInRoute ? (
-            <p
-              role="note"
-              className="min-w-0 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground wrap-break-word"
+          {mode === 'remix' && base ? (
+            <div
+              data-slot="remix-source-banner"
+              className="flex min-w-0 flex-wrap items-start gap-3 rounded-xl border border-border bg-card p-3"
             >
-              {copy.characters.editor.builtInNote}
-            </p>
+              <PersonaAvatar
+                persona={base}
+                size="default"
+                className="size-11 shrink-0"
+              />
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  <span className="min-w-0 font-sans text-sm font-semibold text-foreground wrap-break-word">
+                    {copy.characters.editor.remixBannerTitle.replace(
+                      '{name}',
+                      sourceName ?? base.name,
+                    )}
+                  </span>
+                  <Badge variant="hand" className="shrink-0">
+                    {copy.characters.remix}
+                  </Badge>
+                  <Badge variant="secondary" className="shrink-0">
+                    {copy.characters.editor.remixOriginalSafe}
+                  </Badge>
+                </div>
+                <p className="min-w-0 text-xs leading-relaxed text-muted-foreground wrap-break-word">
+                  {builtInRoute
+                    ? copy.characters.editor.remixBannerBuiltIn
+                    : copy.characters.editor.remixBannerCustom}
+                </p>
+                <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
+                  {copy.characters.editor.remixNameHint}
+                </p>
+              </div>
+            </div>
+          ) : mode === 'new' ? (
+            <div
+              data-slot="new-character-banner"
+              className="flex min-w-0 items-start gap-2 rounded-xl border border-dashed border-border bg-card/50 px-3 py-2.5"
+            >
+              <SparklesIcon
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0 text-primary"
+              />
+              <p className="min-w-0 text-xs leading-relaxed text-muted-foreground wrap-break-word">
+                {copy.characters.editor.newBanner}
+              </p>
+            </div>
           ) : null}
 
           {isDesktop ? (

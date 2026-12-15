@@ -20,9 +20,10 @@ export type SettingRowProps = {
   contentClassName?: string
   titleClassName?: string
   descriptionClassName?: string
+  actionsClassName?: string
 }
 
-/** Settings row built on shadcn `Item`; stacks on phones, control right on desktop. */
+/** Settings row built on shadcn `Item`: card row, text left, control right. */
 export function SettingRow({
   icon,
   title,
@@ -33,14 +34,15 @@ export function SettingRow({
   contentClassName,
   titleClassName,
   descriptionClassName,
+  actionsClassName,
 }: SettingRowProps) {
   return (
     <Item
       data-slot="setting-row"
-      variant="default"
+      variant="outline"
       render={htmlFor ? <label htmlFor={htmlFor} /> : undefined}
       className={cn(
-        'min-h-11 w-full min-w-0 flex-col items-stretch gap-3 rounded-lg border-b border-border/60 px-0 py-3 last:border-b-0 sm:flex-row sm:items-center sm:gap-4',
+        'min-h-12 w-full min-w-0 flex-wrap items-start gap-3 rounded-xl border-border bg-card px-3 py-3 text-left sm:flex-nowrap sm:items-center sm:gap-4 sm:px-4',
         htmlFor && 'cursor-pointer',
         className,
       )}
@@ -48,23 +50,38 @@ export function SettingRow({
       {icon ? (
         <ItemMedia
           variant="icon"
-          className="hidden text-muted-foreground sm:flex sm:self-center"
+          className="hidden size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:flex"
         >
           {icon}
         </ItemMedia>
       ) : null}
-      <ItemContent className={cn('min-w-0 gap-0.5', contentClassName)}>
-        <ItemTitle className={cn('line-clamp-none font-medium wrap-break-word', titleClassName)}>
+      <ItemContent className={cn('min-w-0 grow basis-48 gap-1', contentClassName)}>
+        <ItemTitle
+          className={cn(
+            'line-clamp-none w-full min-w-0 font-medium leading-snug wrap-break-word',
+            titleClassName,
+          )}
+        >
           {title}
         </ItemTitle>
         {description ? (
-          <ItemDescription className={cn('line-clamp-none wrap-break-word', descriptionClassName)}>
+          <ItemDescription
+            className={cn(
+              'line-clamp-none min-w-0 text-sm leading-relaxed wrap-break-word',
+              descriptionClassName,
+            )}
+          >
             {description}
           </ItemDescription>
         ) : null}
       </ItemContent>
       {actions ? (
-        <ItemActions className="w-full shrink-0 justify-start gap-2 sm:w-auto sm:justify-end">
+        <ItemActions
+          className={cn(
+            'ml-auto flex shrink-0 items-center justify-end gap-2 sm:self-center',
+            actionsClassName,
+          )}
+        >
           {actions}
         </ItemActions>
       ) : null}

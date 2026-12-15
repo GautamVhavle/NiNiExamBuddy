@@ -34,6 +34,16 @@
   --density-row-padding: 0.75rem;
   --density-gap: 1rem;
   --density-section-gap: 1.5rem;
+
+  /* Ruled prose line box, shared by Markdown rules and RuledSheet. */
+  --nini-prose-size: var(--message-size);
+  --nini-line: calc(var(--nini-prose-size) * 1.65);
+}
+
+@media (max-width: 47.999rem) {
+  :root {
+    --nini-prose-size: calc(var(--message-size) * 1.125);
+  }
 }
 
 /* Appearance attributes set on <html> by applyAppearance() + the inline script */

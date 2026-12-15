@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
 import { AnimatePresence, LayoutGroup } from 'motion/react'
 import { PlusIcon } from 'lucide-react'
 import { useLocation } from 'react-router'
@@ -16,6 +17,8 @@ import {
 import { copy } from '@/copy'
 import type { Notebook, Thread } from '@/lib/db'
 import { useNotebooksState } from '@/lib/repos/notebooks'
+import { buildNotebookTree } from '@/lib/notebook-tree'
+import type { NotebookNode } from '@/lib/notebook-tree'
 import { listDeletedThreads, purgeDeleted, useThreads } from '@/lib/repos/threads'
 import { DeleteNotebookDialog, NotebookDialog } from './NotebookDialog'
 import { NotebookGroup } from './NotebookGroup'
@@ -162,6 +165,11 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
     () => buildSections(threads, notebooks, notebooksLoaded, todayStart),
     [threads, notebooks, notebooksLoaded, todayStart],
   )
+  const notebookTree = useMemo(() => buildNotebookTree(notebooks), [notebooks])
+  const groupByNotebook = useMemo(
+    () => new Map(sections.notebookGroups.map((group) => [group.notebook.id, group])),
+    [sections.notebookGroups],
+  )
 
   const openCreate = useCallback(() => setNotebookDialog({ notebook: null }), [])
   const openEdit = useCallback(
@@ -169,6 +177,24 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
     [],
   )
   const openDelete = useCallback((notebook: Notebook) => setDeleteTarget(notebook), [])
+
+  function renderNotebookBranch(node: NotebookNode): ReactNode {
+    const group = groupByNotebook.get(node.notebook.id)
+    return (
+      <NotebookGroup
+        key={node.notebook.id}
+        notebook={node.notebook}
+        threads={group?.threads ?? []}
+        notebooks={notebooks}
+        activeThreadId={activeThreadId}
+        onNavigate={onNavigate}
+        onEdit={openEdit}
+        onDelete={openDelete}
+      >
+        {node.children.length > 0 ? node.children.map(renderNotebookBranch) : null}
+      </NotebookGroup>
+    )
+  }
 
   const looseCount = LOOSE_BUCKETS.reduce(
     (total, bucket) => total + sections.loose[bucket].length,
@@ -223,24 +249,13 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
               </Button>
             </div>
             <SidebarGroupContent>
-              {sections.notebookGroups.length === 0 ? (
+              {notebookTree.length === 0 ? (
                 <p className="mx-1 my-1 min-w-0 rounded-xl border border-dashed border-sidebar-border/80 px-3 py-2.5 font-hand text-xs leading-relaxed text-sidebar-foreground/80 wrap-break-word">
                   {copy.sidebar.notebooksPlaceholder}
                 </p>
               ) : (
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  {sections.notebookGroups.map(({ notebook, threads: notebookThreads }) => (
-                    <NotebookGroup
-                      key={notebook.id}
-                      notebook={notebook}
-                      threads={notebookThreads}
-                      notebooks={notebooks}
-                      activeThreadId={activeThreadId}
-                      onNavigate={onNavigate}
-                      onEdit={openEdit}
-                      onDelete={openDelete}
-                    />
-                  ))}
+                  {notebookTree.map(renderNotebookBranch)}
                 </div>
               )}
             </SidebarGroupContent>
@@ -296,7 +311,7 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
         className="hidden min-w-0 flex-col items-center gap-1 px-1 py-2 group-data-[collapsible=icon]:flex"
       >
         <SidebarMenu>
-          {notebooks.slice(0, 6).map((notebook) => (
+          {notebookTree.slice(0, 6).map(({ notebook }) => (
             <SidebarMenuItem key={notebook.id}>
               <SidebarMenuButton
                 type="button"

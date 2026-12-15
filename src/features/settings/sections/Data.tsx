@@ -277,6 +277,7 @@ export default function DataSection() {
         eyebrow={section.eyebrow}
         title={section.title}
         description={section.description}
+        className="gap-5"
       >
         <div
           data-slot="storage-meter"
@@ -359,7 +360,7 @@ export default function DataSection() {
           ) : null}
         </div>
 
-        <ItemGroup>
+        <ItemGroup className="gap-2.5">
           <SettingRow
             icon={<DownloadIcon />}
             title={section.exportTitle}

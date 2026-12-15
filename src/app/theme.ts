@@ -1,6 +1,6 @@
 import type { ThemeId } from '@shared/types'
 import { useSettings } from '@/stores/settings'
-import type { ChatWidth, Density, FontScale } from '@/stores/settings'
+import type { ChatWidth, Density, FontScale, PaperStyle } from '@/stores/settings'
 
 export type ThemeMode = 'light' | 'dark'
 
@@ -60,6 +60,7 @@ export type Appearance = {
   fontScale: FontScale
   density: Density
   chatWidth: ChatWidth
+  paperStyle: PaperStyle
 }
 
 /** Apply theme + font scale + density (+ chat column width) in one call. */
@@ -71,6 +72,7 @@ export function applyAppearance(appearance: Appearance = useSettings.getState())
   root.dataset.fontScale = appearance.fontScale
   root.dataset.density = appearance.density
   root.dataset.chatWidth = appearance.chatWidth
+  root.dataset.paperStyle = appearance.paperStyle
 
   return resolved
 }
@@ -90,7 +92,8 @@ export function initThemeRuntime(): () => void {
       state.theme !== prev.theme ||
       state.fontScale !== prev.fontScale ||
       state.density !== prev.density ||
-      state.chatWidth !== prev.chatWidth
+      state.chatWidth !== prev.chatWidth ||
+      state.paperStyle !== prev.paperStyle
     ) {
       applyAppearance(state)
     }

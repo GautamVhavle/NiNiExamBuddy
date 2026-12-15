@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { cn } from 'cn'
 import { AnimatePresence } from 'motion/react'
 import { ChevronRightIcon, MoreHorizontalIcon, PencilIcon, Trash2Icon } from 'lucide-react'
@@ -31,6 +31,8 @@ export type NotebookGroupProps = {
   onNavigate: () => void
   onEdit: (notebook: Notebook) => void
   onDelete: (notebook: Notebook) => void
+  /** Nested subfolder branches rendered inside this folder's collapsible body. */
+  children?: ReactNode
 }
 
 /** Collapsible folder section: colored icon tile + name + chat count, then its chats. */
@@ -42,6 +44,7 @@ export const NotebookGroup = memo(function NotebookGroup({
   onNavigate,
   onEdit,
   onDelete,
+  children,
 }: NotebookGroupProps) {
   const { reduced } = useMotionPrefs()
   const count = threads.length
@@ -125,11 +128,11 @@ export const NotebookGroup = memo(function NotebookGroup({
           className="mt-0.5 ml-[1.15rem] min-w-0 border-l-2 pl-1.5"
           style={{ borderColor: notebookTint(notebook.colorIndex, 44) }}
         >
-          {count === 0 ? (
+          {count === 0 && !children ? (
             <p className="min-w-0 px-2 py-1.5 font-hand text-xs text-sidebar-foreground/80 wrap-break-word">
               {copy.notebooks.empty}
             </p>
-          ) : (
+          ) : count > 0 ? (
             <SidebarMenu>
               <AnimatePresence initial={false}>
                 {threads.map((thread) => (
@@ -143,7 +146,8 @@ export const NotebookGroup = memo(function NotebookGroup({
                 ))}
               </AnimatePresence>
             </SidebarMenu>
-          )}
+          ) : null}
+          {children ? <div className="min-w-0 pt-0.5">{children}</div> : null}
         </div>
       </CollapsibleContent>
     </Collapsible>

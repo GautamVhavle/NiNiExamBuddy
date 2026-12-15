@@ -17,6 +17,8 @@ import { copy } from '@/copy'
 
 export type Notebook = {
   id: string
+  /** Parent folder for nested Stash folders; null/undefined = top level. */
+  parentId?: string | null
   name: string
   /** Legacy emoji (also the fallback when no react-icons `icon` is set). */
   emoji: string
@@ -128,6 +130,9 @@ export class NiniDatabase extends Dexie {
       memories: 'id, kind, pinned, lastUsedAt',
       concepts: 'id, status, updatedAt',
       progress: 'id, day, type',
+    })
+    this.version(2).stores({
+      notebooks: 'id, parentId, pinned, updatedAt',
     })
   }
 }
@@ -450,6 +455,7 @@ const isThreadMemory = (value: unknown): value is ThreadMemory =>
 const isNotebook = (value: unknown): value is Notebook =>
   isRecord(value) &&
   isString(value.id) &&
+  (value.parentId === undefined || isNullableString(value.parentId)) &&
   isString(value.name) &&
   isString(value.emoji) &&
   (value.icon === undefined || (isString(value.icon) && value.icon.length <= 32)) &&

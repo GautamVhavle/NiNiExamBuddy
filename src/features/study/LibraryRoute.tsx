@@ -3,10 +3,22 @@
 // notebook as shadcn `Item` rows (DocCard). Tap a doc name for the preview
 // Sheet with *Is pe chat kar*, *Iska quiz bana* (Task 9.2 seam) and delete
 // (confirm, cascades chunks). Loading skeleton, empty and storage-error states.
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ChangeEvent, DragEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ChangeEvent, DragEvent, ReactNode } from 'react'
 import { useNavigate } from 'react-router'
-import { LoaderCircleIcon, UploadIcon, XIcon } from 'lucide-react'
+import {
+  ArrowLeftIcon,
+  ChevronRightIcon,
+  FolderIcon,
+  FolderOpenIcon,
+  FolderPlusIcon,
+  LoaderCircleIcon,
+  MoreHorizontalIcon,
+  PencilIcon,
+  Trash2Icon,
+  UploadIcon,
+  XIcon,
+} from 'lucide-react'
 import { nanoid } from 'nanoid'
 import { cn } from 'cn'
 import { toast } from 'sonner'
@@ -32,6 +44,13 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from '@/components/ui/drawer'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { ItemGroup } from '@/components/ui/item'
 import {
   Sheet,
@@ -63,6 +82,14 @@ import {
 } from '@/lib/repos/docs'
 import { loadMessages, upsertMessage } from '@/lib/repos/messages'
 import { useNotebooks } from '@/lib/repos/notebooks'
+import {
+  buildNotebookTree,
+  descendantNotebookIds,
+  notebookChildren,
+  notebookPath,
+} from '@/lib/notebook-tree'
+import type { NotebookNode } from '@/lib/notebook-tree'
+import { DeleteNotebookDialog, NotebookDialog } from '@/features/shell/NotebookDialog'
 import { createThread, getThread, updateThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
 import { chunkDocument } from './chunk'
@@ -322,28 +349,137 @@ function DeleteConfirm({
   )
 }
 
-type DocGroup = { key: string; notebook: Notebook | null; docs: StudyDoc[] }
-
-function groupDocs(docs: readonly StudyDoc[], notebooks: readonly Notebook[]): DocGroup[] {
-  const byNotebook = new Map<string, StudyDoc[]>()
-  const loose: StudyDoc[] = []
-  const known = new Set(notebooks.map((notebook) => notebook.id))
+function folderDocCount(
+  docs: readonly StudyDoc[],
+  notebooks: readonly Notebook[],
+  folderId: string,
+): number {
+  const ids = descendantNotebookIds(notebooks, folderId)
+  let count = 0
   for (const doc of docs) {
-    if (doc.notebookId && known.has(doc.notebookId)) {
-      const list = byNotebook.get(doc.notebookId)
-      if (list) list.push(doc)
-      else byNotebook.set(doc.notebookId, [doc])
-    } else {
-      loose.push(doc)
-    }
+    if (doc.notebookId && ids.has(doc.notebookId)) count += 1
   }
-  const groups: DocGroup[] = []
-  for (const notebook of notebooks) {
-    const list = byNotebook.get(notebook.id)
-    if (list && list.length > 0) groups.push({ key: notebook.id, notebook, docs: list })
-  }
-  if (loose.length > 0) groups.push({ key: 'loose', notebook: null, docs: loose })
-  return groups
+  return count
+}
+
+type FolderMenuProps = {
+  folder: Notebook
+  onCreateChild: (folder: Notebook) => void
+  onEdit: (folder: Notebook) => void
+  onDelete: (folder: Notebook) => void
+}
+
+function FolderMenu({ folder, onCreateChild, onEdit, onDelete }: FolderMenuProps) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-lg"
+            className="size-11 shrink-0 text-muted-foreground"
+            aria-label={copy.library.folderOptionsAria.replace('{name}', folder.name)}
+          />
+        }
+      >
+        <MoreHorizontalIcon aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-52">
+        <DropdownMenuGroup>
+          <DropdownMenuItem className="min-h-11 gap-2" onClick={() => onCreateChild(folder)}>
+            <FolderPlusIcon aria-hidden="true" />
+            {copy.library.newSubfolder}
+          </DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11 gap-2" onClick={() => onEdit(folder)}>
+            <PencilIcon aria-hidden="true" />
+            {copy.library.renameFolder}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            variant="destructive"
+            className="min-h-11 gap-2"
+            onClick={() => onDelete(folder)}
+          >
+            <Trash2Icon aria-hidden="true" />
+            {copy.library.deleteFolder}
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+type FolderTreeProps = {
+  nodes: readonly NotebookNode[]
+  notebooks: readonly Notebook[]
+  docs: readonly StudyDoc[]
+  activeFolderId: string | null
+  onOpen: (folderId: string | null) => void
+  onCreateChild: (folder: Notebook) => void
+  onEdit: (folder: Notebook) => void
+  onDelete: (folder: Notebook) => void
+}
+
+function FolderTree({
+  nodes,
+  notebooks,
+  docs,
+  activeFolderId,
+  onOpen,
+  onCreateChild,
+  onEdit,
+  onDelete,
+}: FolderTreeProps) {
+  const renderNodes = (items: readonly NotebookNode[]): ReactNode => (
+    <ul className="flex min-w-0 flex-col gap-0.5">
+      {items.map((node) => {
+        const folder = node.notebook
+        const active = folder.id === activeFolderId
+        const count = folderDocCount(docs, notebooks, folder.id)
+        const indent = 0.5 + Math.min(node.depth, 6) * 0.7
+        return (
+          <li key={folder.id} className="min-w-0">
+            <div className="flex min-w-0 items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => onOpen(folder.id)}
+                aria-current={active ? 'page' : undefined}
+                title={folder.name}
+                style={{ paddingLeft: `${indent}rem` }}
+                className={cn(
+                  'flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg pr-1 text-left text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring',
+                  active
+                    ? 'bg-accent font-semibold text-accent-foreground'
+                    : 'text-foreground hover:bg-muted',
+                )}
+              >
+                <NotebookIcon
+                  icon={folder.icon}
+                  emoji={folder.emoji}
+                  colorIndex={folder.colorIndex}
+                  size="sm"
+                />
+                <span className="min-w-0 flex-1 line-clamp-2 text-left leading-snug wrap-break-word">
+                  {folder.name}
+                </span>
+                <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[0.68rem] font-semibold text-muted-foreground tabular-nums">
+                  {count}
+                </span>
+              </button>
+              <FolderMenu
+                folder={folder}
+                onCreateChild={onCreateChild}
+                onEdit={onEdit}
+                onDelete={onDelete}
+              />
+            </div>
+            {node.children.length > 0 ? renderNodes(node.children) : null}
+          </li>
+        )
+      })}
+    </ul>
+  )
+  return renderNodes(nodes)
 }
 
 export default function LibraryRoute() {
@@ -363,6 +499,12 @@ export default function LibraryRoute() {
   const [deleting, setDeleting] = useState(false)
   const [reloadNonce, setReloadNonce] = useState(0)
   const [quizDocId, setQuizDocId] = useState<string | null>(null)
+  const [currentFolderId, setCurrentFolderId] = useState<string | null>(null)
+  const [folderDialog, setFolderDialog] = useState<{
+    notebook: Notebook | null
+    parentId: string | null
+  } | null>(null)
+  const [folderToDelete, setFolderToDelete] = useState<Notebook | null>(null)
   const quizLauncherRef = useRef<QuizLauncherHandle>(null)
 
   useEffect(() => {
@@ -378,6 +520,21 @@ export default function LibraryRoute() {
   useEffect(() => {
     if (quizDocId !== null) quizLauncherRef.current?.openConfig()
   }, [quizDocId])
+
+  const path = useMemo(
+    () => notebookPath(notebooks, currentFolderId),
+    [notebooks, currentFolderId],
+  )
+  const validFolderId = path.length > 0 ? (path[path.length - 1]?.id ?? null) : null
+  const currentFolder = validFolderId
+    ? (notebooks.find((notebook) => notebook.id === validFolderId) ?? null)
+    : null
+  const folderTree = useMemo(() => buildNotebookTree(notebooks), [notebooks])
+
+  // A deleted current folder falls back to Stash root.
+  useEffect(() => {
+    if (currentFolderId !== null && path.length === 0) setCurrentFolderId(null)
+  }, [currentFolderId, path.length])
 
   const ensureDocThread = useCallback(async (docId: string): Promise<string | null> => {
     const doc = await getDoc(docId)
@@ -460,7 +617,7 @@ export default function LibraryRoute() {
           const docId = nanoid()
           const doc: StudyDoc = {
             id: docId,
-            notebookId: null,
+            notebookId: validFolderId,
             threadId: null,
             name,
             kind: extracted.kind,
@@ -483,7 +640,7 @@ export default function LibraryRoute() {
         await yieldToMain()
       }
     },
-    [uploading],
+    [uploading, validFolderId],
   )
 
   const handleFileInput = (event: ChangeEvent<HTMLInputElement>) => {
@@ -587,19 +744,41 @@ export default function LibraryRoute() {
     }
   }, [deleteTarget, deleting])
 
-  const notebookById = new Map(notebooks.map((notebook) => [notebook.id, notebook]))
-  const groups = groupDocs(docs, notebooks)
-  const notebookGroups = groups.filter(
-    (group): group is DocGroup & { notebook: Notebook } => group.notebook !== null,
+  const openCreateFolder = useCallback(
+    (parentId: string | null) => setFolderDialog({ notebook: null, parentId }),
+    [],
   )
-  const looseGroup = groups.find((group) => group.notebook === null) ?? null
+  const openEditFolder = useCallback(
+    (folder: Notebook) => setFolderDialog({ notebook: folder, parentId: null }),
+    [],
+  )
+
+  const knownFolderIds = useMemo(
+    () => new Set(notebooks.map((notebook) => notebook.id)),
+    [notebooks],
+  )
+  const childFolders = useMemo(
+    () => notebookChildren(notebooks, validFolderId),
+    [notebooks, validFolderId],
+  )
+  const currentDocs = useMemo(
+    () =>
+      validFolderId === null
+        ? docs.filter((doc) => !doc.notebookId || !knownFolderIds.has(doc.notebookId))
+        : docs.filter((doc) => doc.notebookId === validFolderId),
+    [docs, knownFolderIds, validFolderId],
+  )
+
+  const openFolder = useCallback((folderId: string | null) => {
+    setCurrentFolderId(folderId)
+  }, [])
+
   const renderDocGroup = (list: readonly StudyDoc[]) => (
     <ItemGroup className="min-w-0 gap-2.5">
       {list.map((doc) => (
         <DocCard
           key={doc.id}
           doc={doc}
-          notebook={doc.notebookId ? (notebookById.get(doc.notebookId) ?? null) : null}
           linkedToChat={doc.threadId !== null}
           onOpen={(item) => setPreviewId(item.id)}
           onChat={(item) => void handleChat(item)}
@@ -609,8 +788,10 @@ export default function LibraryRoute() {
       ))}
     </ItemGroup>
   )
+
   const storageBlocked = health === 'unavailable' && docs.length === 0
-  const showEmpty = loaded && !storageBlocked && docs.length === 0
+  const showEmpty =
+    loaded && !storageBlocked && docs.length === 0 && notebooks.length === 0
 
   const uploadButton = (
     <Button
@@ -665,10 +846,75 @@ export default function LibraryRoute() {
     </div>
   )
 
+  const breadcrumb = (
+    <div className="flex min-w-0 flex-wrap items-center gap-1">
+      {validFolderId !== null ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-lg"
+          className="size-11 shrink-0"
+          aria-label={copy.library.rootFolder}
+          onClick={() => openFolder(path.length > 1 ? (path[path.length - 2]?.id ?? null) : null)}
+        >
+          <ArrowLeftIcon aria-hidden="true" />
+        </Button>
+      ) : null}
+      <nav
+        aria-label={copy.library.folderBreadcrumbAria}
+        className="flex min-w-0 flex-wrap items-center gap-0.5"
+      >
+        <button
+          type="button"
+          onClick={() => openFolder(null)}
+          aria-current={validFolderId === null ? 'page' : undefined}
+          className={cn(
+            'min-h-11 min-w-0 rounded-md px-2 font-hand text-sm font-bold outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring',
+            validFolderId === null
+              ? 'text-foreground'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+          )}
+        >
+          {copy.library.rootFolder}
+        </button>
+        {path.map((folder) => {
+          const isCurrent = folder.id === validFolderId
+          return (
+            <span key={folder.id} className="inline-flex min-w-0 items-center gap-0.5">
+              <ChevronRightIcon
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-muted-foreground"
+              />
+              <button
+                type="button"
+                onClick={() => openFolder(folder.id)}
+                aria-current={isCurrent ? 'page' : undefined}
+                className={cn(
+                  'min-h-11 min-w-0 max-w-48 rounded-md px-2 font-hand text-sm font-bold outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring',
+                  isCurrent
+                    ? 'text-foreground'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                )}
+              >
+                <span className="block truncate">{folder.name}</span>
+              </button>
+            </span>
+          )
+        })}
+      </nav>
+    </div>
+  )
+
+  const folderDialogParent =
+    folderDialog?.parentId !== null && folderDialog?.parentId !== undefined
+      ? (notebooks.find((notebook) => notebook.id === folderDialog.parentId) ?? null)
+      : null
+
   return (
     <PageShell
       title={copy.nav.library}
       back={<SidebarTrigger aria-label={copy.sidebar.toggle} className="size-11 shrink-0" />}
+      contentClassName="max-w-5xl"
     >
       <input
         ref={fileInputRef}
@@ -689,6 +935,11 @@ export default function LibraryRoute() {
       >
         {!isMobile ? dropZone : null}
         {isMobile ? uploadButton : null}
+        {currentFolder ? (
+          <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
+            {copy.library.uploadInto.replace('{name}', currentFolder.name)}
+          </p>
+        ) : null}
         {uploadNotes}
       </PageSection>
 
@@ -738,45 +989,175 @@ export default function LibraryRoute() {
           }
         />
       ) : (
-        <div className="flex min-w-0 flex-col gap-6">
-          {notebookGroups.length > 0 ? (
-            <section data-slot="library-folders" className="flex min-w-0 flex-col gap-3">
-              <p className="font-hand text-sm font-bold text-muted-foreground">
-                {copy.library.groupEyebrow}
-              </p>
-              <div className="flex min-w-0 flex-col gap-5">
-                {notebookGroups.map((group) => (
-                  <section
-                    key={group.key}
-                    data-slot="library-group"
-                    className="flex min-w-0 flex-col gap-2.5"
-                  >
-                    <h2 className="flex min-w-0 items-center gap-2 font-sans text-lg font-semibold tracking-tight text-foreground">
-                      <NotebookIcon
-                        icon={group.notebook.icon}
-                        emoji={group.notebook.emoji}
-                        colorIndex={group.notebook.colorIndex}
-                        size="md"
-                      />
-                      <span className="min-w-0 truncate">{group.notebook.name}</span>
-                    </h2>
-                    {renderDocGroup(group.docs)}
-                  </section>
-                ))}
-              </div>
-            </section>
-          ) : null}
-          {looseGroup ? (
-            <section
-              data-slot="library-loose"
-              className="flex min-w-0 flex-col gap-2.5"
-            >
-              <h2 className="min-w-0 font-sans text-lg font-semibold tracking-tight text-foreground wrap-break-word">
-                {copy.library.looseGroup}
+        <div
+          data-slot="library-explorer"
+          className="grid min-w-0 items-start gap-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-6"
+        >
+          <aside
+            data-slot="library-folder-tree"
+            className="hidden min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-2 lg:flex"
+          >
+            <div className="flex min-w-0 items-center justify-between gap-1 px-1">
+              <h2 className="min-w-0 flex-1 font-hand text-sm font-bold text-muted-foreground">
+                {copy.library.foldersTitle}
               </h2>
-              {renderDocGroup(looseGroup.docs)}
-            </section>
-          ) : null}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-lg"
+                className="size-11 shrink-0"
+                aria-label={copy.library.newFolderAria}
+                onClick={() => openCreateFolder(validFolderId)}
+              >
+                <FolderPlusIcon aria-hidden="true" />
+              </Button>
+            </div>
+            <button
+              type="button"
+              onClick={() => openFolder(null)}
+              aria-current={validFolderId === null ? 'page' : undefined}
+              className={cn(
+                'flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 text-left text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring',
+                validFolderId === null
+                  ? 'bg-accent font-semibold text-accent-foreground'
+                  : 'text-foreground hover:bg-muted',
+              )}
+            >
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-[0.6rem] bg-muted text-muted-foreground">
+                <FolderIcon aria-hidden="true" className="size-4" />
+              </span>
+              <span className="min-w-0 flex-1 truncate">{copy.library.rootFolder}</span>
+              <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[0.68rem] font-semibold text-muted-foreground tabular-nums">
+                {docs.length}
+              </span>
+            </button>
+            <nav aria-label={copy.library.folderTreeAria} className="min-w-0">
+              <FolderTree
+                nodes={folderTree}
+                notebooks={notebooks}
+                docs={docs}
+                activeFolderId={validFolderId}
+                onOpen={openFolder}
+                onCreateChild={(folder) => openCreateFolder(folder.id)}
+                onEdit={openEditFolder}
+                onDelete={setFolderToDelete}
+              />
+            </nav>
+          </aside>
+
+          <div className="flex min-w-0 flex-col gap-4">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-2 py-1.5">
+              {breadcrumb}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11 shrink-0 px-3"
+                onClick={() => openCreateFolder(validFolderId)}
+              >
+                <FolderPlusIcon data-icon="inline-start" aria-hidden="true" />
+                {validFolderId === null
+                  ? copy.library.newFolder
+                  : copy.library.newSubfolder}
+              </Button>
+            </div>
+
+            {childFolders.length > 0 ? (
+              <section className="flex min-w-0 flex-col gap-2">
+                <h3 className="min-w-0 font-hand text-sm font-bold text-muted-foreground">
+                  {copy.library.foldersTitle}
+                </h3>
+                <ul className="grid min-w-0 gap-2.5 sm:grid-cols-2">
+                  {childFolders.map((folder) => {
+                    const count = folderDocCount(docs, notebooks, folder.id)
+                    const subfolders = notebookChildren(notebooks, folder.id).length
+                    return (
+                      <li
+                        key={folder.id}
+                        data-slot="stash-folder-tile"
+                        className="flex min-w-0 items-center gap-0.5 rounded-xl border border-border bg-card p-1.5 transition-colors hover:border-primary/40"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => openFolder(folder.id)}
+                          aria-label={copy.library.openFolderAria.replace('{name}', folder.name)}
+                          className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
+                        >
+                          <NotebookIcon
+                            icon={folder.icon}
+                            emoji={folder.emoji}
+                            colorIndex={folder.colorIndex}
+                            size="md"
+                          />
+                          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="min-w-0 line-clamp-2 text-sm font-semibold leading-snug text-foreground wrap-break-word">
+                              {folder.name}
+                            </span>
+                            <span className="min-w-0 truncate font-hand text-xs text-muted-foreground">
+                              {copy.library.folderFiles.replace('{n}', String(count))}
+                              {subfolders > 0
+                                ? ` · ${copy.library.subfolders.replace('{n}', String(subfolders))}`
+                                : ''}
+                            </span>
+                          </span>
+                          <ChevronRightIcon
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-muted-foreground"
+                          />
+                        </button>
+                        <FolderMenu
+                          folder={folder}
+                          onCreateChild={(item) => openCreateFolder(item.id)}
+                          onEdit={openEditFolder}
+                          onDelete={setFolderToDelete}
+                        />
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            ) : null}
+
+            {currentDocs.length > 0 ? (
+              <section className="flex min-w-0 flex-col gap-2">
+                {validFolderId === null && childFolders.length > 0 ? (
+                  <h3 className="min-w-0 font-hand text-sm font-bold text-muted-foreground">
+                    {copy.library.looseInRoot}
+                  </h3>
+                ) : null}
+                {renderDocGroup(currentDocs)}
+              </section>
+            ) : null}
+
+            {childFolders.length === 0 && currentDocs.length === 0 ? (
+              <div
+                data-slot="library-folder-empty"
+                className="flex min-w-0 flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-card/40 px-4 py-8 text-center"
+              >
+                <span
+                  aria-hidden="true"
+                  className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground"
+                >
+                  <FolderOpenIcon className="size-5" />
+                </span>
+                <p className="min-w-0 font-display text-lg text-foreground wrap-break-word">
+                  {copy.library.folderEmptyTitle}
+                </p>
+                <p className="min-w-0 max-w-sm text-sm text-muted-foreground wrap-break-word">
+                  {copy.library.folderEmptyDescription}
+                </p>
+                <Button
+                  type="button"
+                  className="min-h-11 px-4"
+                  disabled={uploading}
+                  onClick={openPicker}
+                >
+                  <UploadIcon data-icon="inline-start" aria-hidden="true" />
+                  {copy.library.upload}
+                </Button>
+              </div>
+            ) : null}
+          </div>
         </div>
       )}
 
@@ -797,6 +1178,24 @@ export default function LibraryRoute() {
         }}
         onConfirm={() => void confirmDelete()}
         deleting={deleting}
+      />
+
+      <NotebookDialog
+        open={folderDialog !== null}
+        notebook={folderDialog?.notebook ?? null}
+        parentId={folderDialog?.parentId ?? null}
+        parentName={folderDialogParent?.name ?? null}
+        onOpenChange={(open) => {
+          if (!open) setFolderDialog(null)
+        }}
+      />
+
+      <DeleteNotebookDialog
+        open={folderToDelete !== null}
+        notebook={folderToDelete}
+        onOpenChange={(open) => {
+          if (!open) setFolderToDelete(null)
+        }}
       />
 
       <QuizLauncher
