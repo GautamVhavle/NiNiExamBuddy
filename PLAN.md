@@ -245,6 +245,7 @@ export type ChatRequestBody = {
   id: string; messages: NiniUIMessage[]; tier: TierId; persona: PersonaConfig; soul: SoulPayload
   intent: ChatIntent; threadMemory?: ThreadMemory; compact?: NiniUIMessage[]; context: ContextChunk[]
   wantTitle: boolean; wantMemoryOps: boolean
+  notesInScope?: boolean               // additive (Task 6.3): notes exist in scope but keyword search matched nothing → server adds the no-match hint
 }
 export type QuizDifficulty = 'aasan' | 'theek-thaak' | 'dimaag-hila-de'
 export type QuizRequestBody = {
@@ -791,3 +792,12 @@ Placeholders are created in Task 2.2 at these paths (under `public/assets/`); re
 - Phase 5 · `src/features/chat/ChatView.tsx` — `statusRef.current = status` during render triggers `react(refs)` lint warning; move to an effect. `.catch` on `regenerate` leaves `messagesRef` on trimmed if it rejects. `hasAssistant` duplicates `includeAssistant` in `persist.ts` — share a helper. `flushCheckpointNow` sync put can race an un-created queued checkpoint (low probability).
 - Phase 5 · `src/features/chat/persist.ts` — successful finish with zero parts still drops the assistant message (user-only row after reload); consider keeping the interrupted placeholder.
 - Phase 5 · `src/lib/repos/messages.ts` — `backendDB()` typed `IDBDatabase` but can return null before `open()`; guard explicitly; sync flush failure is silent on the storage bus.
+- Phase 6 · `src/features/chat/Composer.tsx:441` — `await saveDoc(...)` result ignored; in private/full storage chip still shows ready with a docId never stored; mark chip error without docId.
+- Phase 6 · `src/features/chat/SourcesLine.tsx` — source click Sheet shows only 160-char snippet; include `docId` in providerMetadata and load chunk/doc text from Dexie for a real preview Sheet.
+- Phase 6 · `src/features/chat/Markdown.tsx` — `linkifyCitations` skips code but not `$…$`/`$$…$$` math; `[S1]` inside math would break KaTeX.
+- Phase 6 · `server/ai/context.ts` — gate the no-notes hint on a real no-match state (not "chunks empty after trimming" if client ever sets notesInScope true with trimmed chunks).
+- Phase 6 · `src/features/chat/Composer.tsx` — Stash-picked docs always drafted `ready`, losing `needsOcr`/truncated states + scanned CTA; map `doc.needsOcr` → `needsOcr`. `convertScanned` removes the scanned chip even when 0 pages were accepted (image slots full).
+- Phase 6 · `src/features/study/search.ts` — clamp stored chunk text to `MERGED_CHUNK_TEXT_MAX` (imported chunks could exceed 4800-char schema cap); reserve ~15–20 tokens for server wrapper tags; tokenless typed turn with no latest attachments seeds from all in-scope docs including notebook-wide (prefer attached/pinned first); `needsOcr` sparse chunks still indexed (consider excluding); keyword path same clamp.
+- Phase 6 · `src/features/chat/build-request.ts` — doc-only detection matches only exact `docOnlyPrompt`; treat `latestDocIds.length > 0 && latestText.length === 0` as doc-only too. Image-only turns skip retrieval entirely (consider previous query with hint off).
+- Phase 6 · `src/lib/repos/docs.ts` — `linkLooseDocToThread` check-then-write not in one rw transaction; re-linking soft-deleted (mid-undo) thread loses doc link.
+- Phase 6 · `src/copy/index.ts` — `citationAria` "Source {ref}" and `deleteDescription` "chunks" are English/jargon; use Hinglish learner-plain strings.

@@ -45,6 +45,7 @@ L5 block (first text content of the last user message):
 …chunk text…
 [S2] …
 </study_material>                      ← omitted when context is empty
+<study_notes_note>…</study_notes_note> ← optional (Task 6.3): only when `notesInScope` is true and no chunk matched; tells the model to start with "Tere notes mein ye nahi hai" before a general answer
 </turn_context>
 ```
 
