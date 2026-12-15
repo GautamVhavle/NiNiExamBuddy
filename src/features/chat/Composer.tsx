@@ -933,7 +933,7 @@ export function Composer({
           </div>
 
           {!active && !pending && !canSend ? (
-            afterPaint ? (
+            afterPaint && !touchPrimary ? (
               <Suspense
                 fallback={<span className="inline-flex shrink-0 rounded-full">{sendButton}</span>}
               >

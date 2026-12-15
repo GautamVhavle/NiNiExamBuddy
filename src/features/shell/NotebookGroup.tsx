@@ -76,7 +76,9 @@ export const NotebookGroup = memo(function NotebookGroup({
             colorIndex={notebook.colorIndex}
             size="sm"
           />
-          <span className="min-w-0 flex-1 truncate">{notebook.name}</span>
+          <span className="min-w-0 flex-1 wrap-break-word max-md:leading-tight md:truncate">
+            {notebook.name}
+          </span>
         </CollapsibleTrigger>
 
         <span

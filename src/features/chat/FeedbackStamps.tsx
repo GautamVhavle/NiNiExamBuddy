@@ -52,7 +52,7 @@ export function FeedbackStamps({
       data-message-id={messageId}
       role="group"
       aria-label={copy.stamps.ariaLabel}
-      className={cn('flex min-w-0 flex-wrap items-center gap-2', className)}
+      className={cn('flex min-w-0 flex-wrap items-center gap-2 max-sm:gap-1', className)}
     >
       {STAMPS.map(({ feedback, tone }, index) => (
         <motion.div
@@ -67,6 +67,7 @@ export function FeedbackStamps({
             pressed={value === feedback}
             disabled={disabled}
             data-feedback={feedback}
+            className="max-sm:min-h-10 max-sm:px-2 max-sm:py-1 max-sm:text-[0.8rem] max-sm:leading-tight"
             onClick={() => onChange(feedback)}
           >
             {copy.stamps.labels[tone]}

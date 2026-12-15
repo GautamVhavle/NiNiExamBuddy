@@ -6,10 +6,10 @@
 import { HumanMessage, SystemMessage } from '@langchain/core/messages'
 import type { BaseMessage } from '@langchain/core/messages'
 import type { ChatDeepSeek } from '@langchain/deepseek'
+import { z } from 'zod'
 import { LIMITS } from '../../shared/limits.ts'
 import { stripEmDashes } from '../../shared/text.ts'
 import {
-  DigestSchema,
   MemoryOpsSchema,
   ThreadMemorySchema,
   TitleSchema,
@@ -53,6 +53,21 @@ const MESSAGE_ID_MAX = 128 // matches ID_MAX in shared/schemas.ts
 // §10.4, compaction returns ThreadMemory without `upToMessageId`; the server anchors it
 // to the last compacted message id (docs/ai-engineering §5).
 const ThreadMemoryDraftSchema = ThreadMemorySchema.omit({ upToMessageId: true })
+
+// The model is told "exactly 3" suggestions, but a fourth suggestion (or a
+// sentence slightly over 70 chars) is a common harmless drift. Parse with a
+// tolerant draft shape and normalise down to the strict DigestSchema contract
+// instead of throwing the whole digest away on a zod tuple mismatch.
+const DigestDraftSchema = z.object({
+  suggestions: z.array(z.string().trim().min(1).max(140)).min(1).max(6),
+  concept: z
+    .object({
+      name: z.string().trim().min(1).max(140),
+      subject: z.string().max(140).nullable().optional(),
+    })
+    .nullable()
+    .optional(),
+})
 
 export type SideCallArgs = {
   threadId: string
@@ -115,8 +130,9 @@ type StructuredInvoke = (
 
 /**
  * Runs one utility call: `functionCalling` structured output, retrying once with `jsonMode`
- * (§9). The whole sequence shares one timeout from PURPOSE_PARAMS; any parse/provider
- * failure resolves to `undefined`. Logs only the purpose/method, never content.
+ * (§9). Each attempt gets its own slice of the purpose timeout (the fallback keeps a
+ * reserve so the retry is actually reachable when the first attempt hangs or errors).
+ * Any parse/provider failure resolves to `undefined`. Logs only the purpose/method, never content.
  */
 async function callStructured(
   purpose: ModelPurpose,
@@ -138,32 +154,44 @@ async function callStructured(
     purpose,
     hasImages: false,
   }).timeoutMs
-  const timeout = createTimeoutSignal(signal, timeoutMs)
+  const deadline = Date.now() + timeoutMs
+  // Keep ~40% of the purpose budget for the jsonMode fallback.
+  const firstAttemptCap = Math.max(1000, timeoutMs - Math.ceil(timeoutMs * 0.4))
 
   try {
-    for (const method of STRUCTURED_METHODS) {
-      if (timeout.signal.aborted) return undefined
+    for (let index = 0; index < STRUCTURED_METHODS.length; index += 1) {
+      if (signal.aborted) return undefined
+      const method = STRUCTURED_METHODS[index]
+      if (!method) continue
+      const remaining = deadline - Date.now()
+      if (remaining <= 0) return undefined
+      const attemptBudget = index === 0 ? Math.min(remaining, firstAttemptCap) : remaining
+      const attempt = createTimeoutSignal(signal, attemptBudget)
       try {
         const result = await invoke(
           model,
           method,
-          sessionCallOptions(threadId, timeout.signal, {
+          sessionCallOptions(threadId, attempt.signal, {
             purpose,
             tier: SIDE_CALL_TIER,
             personaId,
           }),
         )
         if (result !== undefined && result !== null) return result
-        console.error(`[side-calls] ${purpose} ${method} returned no result`)
+        if (!attempt.signal.aborted) {
+          console.error(`[side-calls] ${purpose} ${method} returned no result`)
+        }
       } catch {
-        if (!timeout.signal.aborted) {
+        if (!attempt.signal.aborted) {
           console.error(`[side-calls] ${purpose} ${method} failed`)
         }
+      } finally {
+        attempt.cleanup()
       }
     }
     return undefined
-  } finally {
-    timeout.cleanup()
+  } catch {
+    return undefined
   }
 }
 
@@ -242,12 +270,12 @@ async function runDigestTask(args: SideCallArgs): Promise<DigestResult | undefin
         threadMemory: args.threadMemory,
         format: method,
       })
-      const structured = model.withStructuredOutput(DigestSchema, { method, name: 'digest' })
+      const structured = model.withStructuredOutput(DigestDraftSchema, { method, name: 'digest' })
       return structured.invoke(toMessages(prompt), callOptions)
     },
   )
 
-  const parsed = DigestSchema.safeParse(raw)
+  const parsed = DigestDraftSchema.safeParse(raw)
   if (!parsed.success) return undefined
 
   const learnerKey = sanitiseUntrusted(args.learnerText, SUGGESTION_MAX).toLowerCase()
@@ -267,11 +295,12 @@ async function runDigestTask(args: SideCallArgs): Promise<DigestResult | undefin
   const conceptRaw = parsed.data.concept
   if (conceptRaw) {
     const name = stripEmDashes(sanitiseUntrusted(conceptRaw.name, CONCEPT_TEXT_MAX))
-    if (name.length === 0) return undefined
-    const subject = conceptRaw.subject
-      ? stripEmDashes(sanitiseUntrusted(conceptRaw.subject, CONCEPT_TEXT_MAX))
-      : ''
-    result.concept = subject.length > 0 ? { name, subject } : { name }
+    if (name.length > 0) {
+      const subject = conceptRaw.subject
+        ? stripEmDashes(sanitiseUntrusted(conceptRaw.subject, CONCEPT_TEXT_MAX))
+        : ''
+      result.concept = subject.length > 0 ? { name, subject } : { name }
+    }
   }
 
   return result

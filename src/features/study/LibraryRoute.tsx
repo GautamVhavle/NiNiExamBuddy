@@ -11,7 +11,7 @@ import { nanoid } from 'nanoid'
 import { cn } from 'cn'
 import { toast } from 'sonner'
 import { LIMITS } from '@shared/limits'
-import type { NiniUIMessage } from '@shared/types'
+import type { AttachmentRef, NiniUIMessage } from '@shared/types'
 import { NotebookIcon } from '@/components/brand/NotebookIcon'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { PageSection } from '@/components/layout/PageSection'
@@ -61,7 +61,7 @@ import {
   saveDoc,
   useDocs,
 } from '@/lib/repos/docs'
-import { upsertMessage } from '@/lib/repos/messages'
+import { loadMessages, upsertMessage } from '@/lib/repos/messages'
 import { useNotebooks } from '@/lib/repos/notebooks'
 import { createThread, getThread, updateThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
@@ -530,6 +530,30 @@ export default function LibraryRoute() {
           })
           threadId = thread.id
           await linkDocToThread(doc.id, threadId)
+        }
+        const stored = await loadMessages(threadId)
+        if (stored.length === 0) {
+          // Start a doc-grounded chat instead of dropping the learner on a
+          // generic empty screen: the opening turn carries the doc attachment
+          // so the very first reply seeds from this file and shows its sources.
+          const attachment: AttachmentRef = {
+            docId: doc.id,
+            name: doc.name,
+            kind: doc.kind,
+            ...(typeof doc.pages === 'number' ? { pages: doc.pages } : {}),
+          }
+          const opening: NiniUIMessage = {
+            id: nanoid(),
+            role: 'user',
+            parts: [{ type: 'text', text: copy.attachments.docOnlyPrompt }],
+            metadata: {
+              createdAt: Date.now(),
+              intent: 'chat',
+              attachments: [attachment],
+            },
+          }
+          await upsertMessage(threadId, opening)
+          await updateThread(threadId, { updatedAt: Date.now() })
         }
         navigate(`/c/${threadId}`)
       } catch {

@@ -406,16 +406,36 @@ const AUTO_SEND_INTENTS: readonly ChatIntent[] = [
   'example',
 ]
 
+function userTextOf(message: NiniUIMessage): string {
+  const texts: string[] = []
+  for (const part of message.parts) {
+    if (part.type === 'text') texts.push(part.text)
+  }
+  return texts.join('\n').trim()
+}
+
 /**
- * A persisted user message waiting for its first streamed reply (welcome or a
- * Library *Galtiyan samjha* re-explain message saved before navigating here).
+ * Library *Is pe chat kar* stores an opening doc-only user turn before
+ * navigating here, so the doc chat starts grounded instead of empty.
+ */
+function isDocOpeningMessage(message: NiniUIMessage): boolean {
+  if (message.role !== 'user') return false
+  if ((message.metadata?.attachments?.length ?? 0) === 0) return false
+  return userTextOf(message) === copy.attachments.docOnlyPrompt
+}
+
+/**
+ * A persisted user message waiting for its first streamed reply (welcome,
+ * Library *Galtiyan samjha* re-explain, or a Library doc-chat opening saved
+ * before navigating here).
  */
 function pendingAutoMessage(messages: NiniUIMessage[]): NiniUIMessage | null {
   const last = messages.at(-1)
   if (!last || last.role !== 'user') return null
   const intent = last.metadata?.intent
-  if (!intent || !AUTO_SEND_INTENTS.includes(intent)) return null
-  return last
+  if (intent && AUTO_SEND_INTENTS.includes(intent)) return last
+  if (isDocOpeningMessage(last)) return last
+  return null
 }
 
 function lastUserIntent(messages: NiniUIMessage[]): ChatIntent {
@@ -489,6 +509,7 @@ export function ChatView({
   const welcomeStartedRef = useRef(false)
   const quizLauncherRef = useRef<QuizLauncherHandle>(null)
   const composerRef = useRef<ComposerHandle>(null)
+  const composerBarRef = useRef<HTMLDivElement>(null)
   const dragDepthRef = useRef(0)
   const messagesRef = useRef<NiniUIMessage[]>(initialMessages)
   const persistQueueRef = useRef<Promise<void>>(Promise.resolve())
@@ -760,6 +781,25 @@ export function ChatView({
       stopCheckpointTimer()
     }
   }, [flushCheckpoint, stopCheckpointTimer])
+  // Keep bottom toasts above the composer so they never cover the send button
+  // or swallow taps meant for the composer controls.
+  useEffect(() => {
+    const node = composerBarRef.current
+    if (!node) return
+    const root = document.documentElement
+    const apply = () => {
+      root.style.setProperty('--toast-lift', `${Math.ceil(node.getBoundingClientRect().height)}px`)
+    }
+    apply()
+    if (typeof ResizeObserver === 'undefined') return () => root.style.removeProperty('--toast-lift')
+    const observer = new ResizeObserver(apply)
+    observer.observe(node)
+    return () => {
+      observer.disconnect()
+      root.style.removeProperty('--toast-lift')
+    }
+  }, [])
+
 
   // First-run welcome thread / Library *Galtiyan samjha*: the user message was
   // persisted with a non-chat intent and there is no reply yet, stream it
@@ -768,10 +808,13 @@ export function ChatView({
   // abort it.
   useEffect(() => {
     if (!autoMessage || welcomeStartedRef.current) return
+    const savedIntent = autoMessage.metadata?.intent
     const autoIntent: ChatIntent =
-      autoMessage.metadata?.intent && autoMessage.metadata.intent !== 'chat'
-        ? autoMessage.metadata.intent
-        : 'welcome'
+      savedIntent === undefined
+        ? 'welcome'
+        : savedIntent === 'chat' && !isDocOpeningMessage(autoMessage)
+          ? 'welcome'
+          : savedIntent
     const timer = window.setTimeout(() => {
       if (welcomeStartedRef.current) return
       if (sendInFlightRef.current || isBusyStatus(statusRef.current)) return
@@ -1380,6 +1423,7 @@ export function ChatView({
       <MessageList
         messages={messages}
         busy={streaming}
+        pendingPersonaId={personaId}
         error={error}
         onRegenerate={handleRegenerate}
         onFeedback={handleFeedback}
@@ -1414,6 +1458,7 @@ export function ChatView({
       />
 
       <div
+        ref={composerBarRef}
         data-slot="chat-composer"
         className="relative z-composer shrink-0 border-t border-border px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:px-6"
       >

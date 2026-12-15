@@ -8,7 +8,8 @@ import { motion } from 'motion/react'
 import { cn } from 'cn'
 import { DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { Feedback, NiniDataParts, NiniUIMessage, PersonaConfig } from '@shared/types'
-import { MessageGroup } from '@/components/ui/message'
+import { RuledSheet } from '@/components/brand/RuledSheet'
+import { Message, MessageAvatar, MessageGroup, MessageHeader } from '@/components/ui/message'
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -18,8 +19,10 @@ import {
   MessageScrollerViewport,
 } from '@/components/ui/message-scroller'
 import { copy } from '@/copy'
+import { PersonaAvatar } from '@/features/personas/PersonaAvatar'
 import { usePersonas } from '@/features/personas/usePersonas'
 import { haptic, presets, useMotionPrefs } from '@/lib/motion'
+import { useSettings } from '@/stores/settings'
 
 const MotionMessageScrollerItem = motion.create(MessageScrollerItem)
 
@@ -53,9 +56,76 @@ function AssistantTurnFallback() {
   )
 }
 
+const THINKING_LABELS: Record<string, readonly string[]> = copy.thinking.labels
+
+function thinkingLabelsFor(personaId: string): readonly string[] {
+  return THINKING_LABELS[personaId] ?? THINKING_LABELS[DEFAULT_PERSONA_ID] ?? [copy.chat.thinking]
+}
+
+function hasVisibleAssistantContent(message: NiniUIMessage): boolean {
+  if (message.role !== 'assistant') return false
+  if (message.metadata?.interrupted === true) return true
+  return message.parts.some((part) => {
+    if (part.type === 'text' || part.type === 'reasoning') return part.text.trim().length > 0
+    if (part.type === 'data-marker' || part.type === 'step-start') return false
+    return true
+  })
+}
+
+function PendingTurn({ persona }: { persona: PersonaConfig }) {
+  const labels = thinkingLabelsFor(persona.id)
+  const [index, setIndex] = useState(0)
+
+  useEffect(() => {
+    if (labels.length < 2) return
+    const timer = window.setInterval(() => {
+      setIndex((current) => (current + 1) % labels.length)
+    }, 2800)
+    return () => window.clearInterval(timer)
+  }, [labels])
+
+  const label = labels[index % labels.length] ?? copy.chat.thinking
+
+  return (
+    <Message
+      className="min-w-0 max-sm:flex-col"
+      data-role="assistant"
+      data-pending="true"
+    >
+      <MessageAvatar className="mt-4 self-start translate-y-0!">
+        <PersonaAvatar persona={persona} thinking />
+      </MessageAvatar>
+      <RuledSheet className="min-w-0 gap-2">
+        <MessageHeader className="flex min-w-0 items-center gap-2">
+          <span className="font-display text-sm leading-none text-foreground">
+            {persona.name}
+          </span>
+        </MessageHeader>
+        <div
+          role="status"
+          aria-live="polite"
+          data-slot="thinking-turn"
+          className="flex min-w-0 items-center gap-2 font-hand text-base text-muted-foreground"
+        >
+          <span className="sr-only">{copy.chat.thinking}</span>
+          <span
+            key={label}
+            aria-hidden="true"
+            className="min-w-0 animate-in fade-in duration-300 wrap-break-word [overflow-wrap:anywhere] motion-reduce:animate-none"
+          >
+            {label}
+          </span>
+        </div>
+      </RuledSheet>
+    </Message>
+  )
+}
+
 export type MessageListProps = {
   messages: NiniUIMessage[]
   busy?: boolean
+  /** Character shown on the "thinking" row while the first chunk is on its way. */
+  pendingPersonaId?: string
   /** Live stream error mapped into the interrupted last turn's inline ErrorTurn. */
   error?: unknown
   onRegenerate?: (messageId: string) => void
@@ -278,6 +348,7 @@ const AssistantGroupRow = memo(
 export function MessageList({
   messages,
   busy = false,
+  pendingPersonaId,
   error,
   onRegenerate,
   onFeedback,
@@ -291,6 +362,7 @@ export function MessageList({
   className,
 }: MessageListProps) {
   const { reduced } = useMotionPrefs()
+  const showReasoning = useSettings((state) => state.showReasoning)
   const { get: getPersona } = usePersonas()
   const rows = useMemo(() => buildRows(messages), [messages])
 
@@ -309,7 +381,16 @@ export function MessageList({
     haptic('tap')
   }, [messages, initialIds])
 
-  const lastMessageId = messages.at(-1)?.id
+  const lastMessage = messages.at(-1)
+  const lastMessageId = lastMessage?.id
+  // AssistantTurn already renders its own streaming thought line when
+  // reasoning details are on; the pending row only fills the gap before any
+  // assistant row exists (or when those details are hidden).
+  const showPending =
+    busy &&
+    (lastMessage === undefined ||
+      lastMessage.role === 'user' ||
+      (!showReasoning && !hasVisibleAssistantContent(lastMessage)))
 
   return (
     <MessageScrollerProvider
@@ -375,6 +456,19 @@ export function MessageList({
                 />
               )
             })}
+
+            {showPending ? (
+              <MessageScrollerItem
+                messageId="pending-turn"
+                className="[content-visibility:visible]!"
+              >
+                <MessageGroup>
+                  <PendingTurn
+                    persona={getPersona(pendingPersonaId ?? DEFAULT_PERSONA_ID)}
+                  />
+                </MessageGroup>
+              </MessageScrollerItem>
+            ) : null}
 
             {suggestionsSlot ? (
               <MessageScrollerItem

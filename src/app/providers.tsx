@@ -64,7 +64,10 @@ export function AppProviders({ children }: AppProvidersProps) {
             theme={toasterTheme}
             position={isMobile ? 'bottom-center' : 'bottom-right'}
             className="toaster group z-toast!"
-            mobileOffset={{ bottom: 'calc(env(safe-area-inset-bottom) + 0.75rem)' }}
+            offset={{ bottom: 'calc(env(safe-area-inset-bottom) + 1rem + var(--toast-lift, 0px))' }}
+            mobileOffset={{
+              bottom: 'calc(env(safe-area-inset-bottom) + 0.75rem + var(--toast-lift, 0px))',
+            }}
           />
         </Suspense>
       ) : null}

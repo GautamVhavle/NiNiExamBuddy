@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DownloadIcon, TriangleAlertIcon } from 'lucide-react'
 import { cn } from 'cn'
+import { localDateStamp } from '@/lib/utils'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { copy } from '@/copy'
@@ -68,8 +69,7 @@ export function StorageBanner({ health: forcedHealth, className }: StorageBanner
     setExporting(true)
     try {
       const blob = await exportAll()
-      const day = new Date().toISOString().slice(0, 10)
-      downloadBlob(blob, `niniexambuddy-backup-${day}.json`)
+      downloadBlob(blob, `niniexambuddy-backup-${localDateStamp()}.json`)
       toast.success(copy.data.exportDone)
     } catch {
       toast.error(copy.data.exportFailed)

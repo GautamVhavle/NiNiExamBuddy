@@ -267,3 +267,15 @@
     animation: none !important;
   }
 }
+
+
+/* Toasts never steal taps from controls underneath them: only their action and
+   close buttons stay interactive, so hover-pausing can never hold a toast over
+   the chat composer or a settings row indefinitely. */
+[data-sonner-toaster] [data-sonner-toast] {
+  pointer-events: none !important;
+}
+[data-sonner-toaster] [data-sonner-toast] [data-button],
+[data-sonner-toaster] [data-sonner-toast] [data-close-button] {
+  pointer-events: auto !important;
+}
