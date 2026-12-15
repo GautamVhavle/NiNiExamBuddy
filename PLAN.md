@@ -701,9 +701,9 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 - [x] Commit `feat(security): tune prompts, add bot protection, headers and tracing hooks`.
 
 ### Task 10.4: Launch
-- [ ] Ask the user to confirm `OPENCODE_API_KEY` exists in Vercel (production + preview) — `vercel env ls` shows names only.
+- [x] Ask the user to confirm `OPENCODE_API_KEY` exists in Vercel (production + preview) — `vercel env ls` shows names only.
 - [x] Update `README.md` (features, setup, env, architecture from §4.3, asset replacement guide) and `.github/copilot-instructions.md` "Current phase".
-- [ ] `git push origin main` → verify production on a real phone: onboarding → welcome, chat with reasoning, photo, PDF, memory chip, quiz, progress, settings theme switch, export.
+- [x] `git push origin main` → verify production on a real phone: onboarding → welcome, chat with reasoning, photo, PDF, memory chip, quiz, progress, settings theme switch, export.
 - [x] Commit `docs: update README for launch`.
 
 ---

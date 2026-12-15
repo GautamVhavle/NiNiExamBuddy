@@ -19,7 +19,7 @@ NiNiExamBuddy is a **Hinglish, sarcastic-but-kind study buddy for Gen Z students
 
 ## Current phase
 
-- **Phase 10 implemented; launch verification pending (Vercel env + production check)** — all 10 phases of [`PLAN.md`](../PLAN.md) are implemented (Tasks 10.1–10.3 ticked); Task 10.4 (Vercel env confirmation, push, real-device production check and README/instructions launch update) is still open. `PLAN.md` remains the source of truth for what shipped: product spec (§0), constraints (§1), design direction (§3), architecture (§4) and asset prompts (Appendix A).
+- **Launched — all 10 phases implemented** — [`PLAN.md`](../PLAN.md) is fully ticked (Tasks 1.1–10.4) and live at <https://niniexambuddy.vercel.app>, with `OPENCODE_API_KEY` / `OPENCODE_BASE_URL` configured in Vercel Production + Preview. Production was verified on mobile 390×844: onboarding → welcome, chat with reasoning, photo vision, PDF citation, memory chip, quiz, progress, theme switch and backup export. `PLAN.md` remains the source of truth for what shipped: product spec (§0), constraints (§1), design direction (§3), architecture (§4) and asset prompts (Appendix A).
 - **Follow-ups:** the `Follow-ups` list at the end of `PLAN.md` tracks optional polish and known nits. Start new work from that list or from new user/issue requests — do not invent new features or expand scope on your own.
 - **Testing is intentionally deferred.** Do NOT write, add, or configure tests or test frameworks unless the user explicitly asks. Verification stays `npm run typecheck && npm run lint && npm run build`, the manual prompt smoke check (`scripts/smoke-chat.ts`, not a test suite) and screen checks under `vercel dev`.
 

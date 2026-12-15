@@ -4,7 +4,7 @@
 
 A local-first, Hinglish study buddy for Gen Z students. NiNi (and five other characters) break every concept down step by step with desi analogies from *your* interests, jugaad mnemonics and one check question — while roasting the syllabus, never you. Replies stream on a ruled rough-copy sheet with live reasoning, photos and PDFs work out of the box, and your "soul" and memories follow you across every character.
 
-**Deployment target:** <https://niniexambuddy.vercel.app> — Phase 10 implemented; launch verification pending (Vercel env + production check).
+**Live:** <https://niniexambuddy.vercel.app> — Phase 10 launched; all 10 phases implemented and production-verified on mobile.
 
 - **Hinglish, Roman script** — sarcastic-but-kind, exam-brain friendly, never insulting the learner. Flip *Seedha mode* in Settings when jokes aren't welcome.
 - **Local-first** — no accounts, no server database. Chats, documents, your learner soul, memories and progress live in the browser's IndexedDB; export, import or wipe everything anytime.
@@ -400,7 +400,7 @@ Guidelines (from `PLAN.md` Appendix A):
 
 ## Docs, agents and skills
 
-- [`PLAN.md`](PLAN.md) — the 10-phase product and implementation plan (all phases implemented; Phase 10 launch verification pending — Vercel env + production check), Appendix A asset prompts, and the Follow-ups list for optional polish.
+- [`PLAN.md`](PLAN.md) — the 10-phase product and implementation plan (all phases implemented and launched), Appendix A asset prompts, and the Follow-ups list for optional polish.
 - [`docs/design-system.md`](docs/design-system.md) — "Rough Copy" tokens, motion system, signature interactions, layout primitives, accessibility rules, component inventory and screen specs. Mandatory for `src/**`.
 - [`docs/ai-elements.md`](docs/ai-elements.md) — **mandatory** AI Elements / shadcn composition contract for every chat surface; upstream docs are vendored in [`docs/vendor/shadcn/`](docs/vendor/shadcn/README.md).
 - [`docs/copy-deck.md`](docs/copy-deck.md) — the interface humour system (rotation, personalisation, Seedha mode) and every screen's Hinglish copy.
