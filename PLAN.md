@@ -525,10 +525,10 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 ### Task 6.2: Document extraction & chunking
 **Files:** Create `src/features/study/{extract.ts,chunk.ts}` · Modify `Composer.tsx`, `AttachmentChips.tsx`
 **Produces:** `extractDocument(file: File): Promise<{ kind: 'pdf' | 'docx' | 'text'; text: string; pages?: number; pageTexts?: string[]; needsOcr: boolean }>` (dynamic `import('unpdf')` / `import('mammoth')`; `needsOcr` when avg < 50 chars/page) · `renderPdfPagesAsImages(file: File, maxPages = 4): Promise<File[]>` · `chunkDocument(doc: StudyDoc, pageTexts?: string[]): DocChunk[]`.
-- [ ] On attach: extract with progress chip ("Padh raha hoon… p.3/12"), save `StudyDoc` + chunks scoped to thread and notebook, add `AttachmentRef` to the outgoing message. > `docMaxBytes` → `errTooBig`; truncate at `docMaxChars` with a chip note.
-- [ ] `needsOcr` → "Ye scanned lag raha hai" + *Pages ko photo bana ke bhej* (Review Focus 1).
-- [ ] Verify: 40-page text PDF, DOCX, .md, scanned PDF; main thread never blocks > 200 ms (yield between pages/chunks).
-- [ ] Commit `feat(study): extract PDF/DOCX/text in the browser and chunk for retrieval`.
+- [x] On attach: extract with progress chip ("Padh raha hoon… p.3/12"), save `StudyDoc` + chunks scoped to thread and notebook, add `AttachmentRef` to the outgoing message. > `docMaxBytes` → `errTooBig`; truncate at `docMaxChars` with a chip note.
+- [x] `needsOcr` → "Ye scanned lag raha hai" + *Pages ko photo bana ke bhej* (Review Focus 1).
+- [x] Verify: 40-page text PDF, DOCX, .md, scanned PDF; main thread never blocks > 200 ms (yield between pages/chunks).
+- [x] Commit `feat(study): extract PDF/DOCX/text in the browser and chunk for retrieval`.
 
 ### Task 6.3: Retrieval, Sources, Inline Citation & "Mera Stash" library
 **Files:** Create `src/features/study/{search.ts,LibraryRoute.tsx,DocCard.tsx,StashPicker.tsx}`, `src/features/chat/SourcesLine.tsx` · Modify `build-request.ts`, `WorkTrace.tsx`, `Markdown.tsx`, `server/ai/chat-stream.ts`
