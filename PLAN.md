@@ -517,10 +517,10 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 ### Task 6.1: Images (photo questions)
 **Files:** Create `src/features/study/image.ts`, `src/features/chat/AttachmentChips.tsx` · Modify `Composer.tsx`
 **Produces:** `compressImage(file: File): Promise<{ dataUrl: string; mediaType: 'image/jpeg'; bytes: number; name: string }>` (browser-image-compression; `LIMITS.imageMaxEdgePx`, ≤ `imageMaxBytes`; undecodable HEIC → friendly error).
-- [ ] Attach menu (+): *Photo khinch* (`accept="image/*" capture="environment"`), *Gallery se*, *Document* (6.2), *Stash se* (6.3). Paste and drag-drop onto the chat (drop overlay "Phenk de yahan 📄"). Max `imagesPerMessage`; chips with thumbnail, progress, remove (`AnimatePresence`).
-- [ ] Images sent as `{ type: 'file', mediaType, url: dataUrl, filename }`.
-- [ ] Verify: photo of handwritten math → reply describes, then solves; on `bada` → notice chip, still answered.
-- [ ] Commit `feat(study): add photo questions with client-side compression`.
+- [x] Attach menu (+): *Photo khinch* (`accept="image/*" capture="environment"`), *Gallery se*, *Document* (6.2), *Stash se* (6.3). Paste and drag-drop onto the chat (drop overlay "Phenk de yahan 📄"). Max `imagesPerMessage`; chips with thumbnail, progress, remove (`AnimatePresence`).
+- [x] Images sent as `{ type: 'file', mediaType, url: dataUrl, filename }`.
+- [x] Verify: photo of handwritten math → reply describes, then solves; on `bada` → notice chip, still answered.
+- [x] Commit `feat(study): add photo questions with client-side compression`.
 
 ### Task 6.2: Document extraction & chunking
 **Files:** Create `src/features/study/{extract.ts,chunk.ts}` · Modify `Composer.tsx`, `AttachmentChips.tsx`
