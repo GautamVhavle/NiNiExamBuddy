@@ -38,6 +38,15 @@ export class ApiError extends Error {
   }
 }
 
+/** Safe summary for unknown errors: only the name and error code, never `message`. */
+function errorSummary(err: unknown): string {
+  if (!(err instanceof Error)) return typeof err
+  const code = (err as { code?: unknown }).code
+  const name = err.name || 'Error'
+  if (typeof code === 'string' || typeof code === 'number') return `${name} code=${code}`
+  return name
+}
+
 /**
  * Turns any thrown value into an `ApiErrorBody` response.
  * Logs only the code and message server-side — never stacks, request bodies or env values.
@@ -45,7 +54,7 @@ export class ApiError extends Error {
  */
 export function toErrorResponse(err: unknown): Response {
   const apiError = err instanceof ApiError ? err : new ApiError('INTERNAL')
-  const detail = err instanceof ApiError ? err.message : err instanceof Error ? err.message : 'unknown error'
+  const detail = err instanceof ApiError ? err.message : errorSummary(err)
 
   console.error(`[api] ${apiError.code}: ${detail}`)
 

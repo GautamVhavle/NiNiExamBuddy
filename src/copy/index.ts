@@ -1613,6 +1613,7 @@ export const copy = {
     exportFailed: 'Export nahi ho paya. Phir se try kar.',
     importInvalidJson: 'File JSON nahi hai. Sahi export file chun.',
     importInvalidFormat: 'Ye NiNi ka export nahi lagta. Sahi backup file chun.',
+    importTooLarge: 'Backup file bahut badi hai (max 25 MB). Chhoti file chun.',
     importUnsupportedVersion: 'Backup ka version samajh nahi aaya. App update karke try kar.',
     importReadFailed: 'File read nahi ho payi. Phir se try kar.',
   },

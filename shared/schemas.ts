@@ -6,6 +6,8 @@ import type { NiniUIMessage } from './types.ts'
 
 // Caps that LIMITS does not name directly; values come from docs/ai-engineering.md.
 const ID_MAX = 128 // opaque nanoid / slug ids
+const ID_PATTERN = /^[A-Za-z0-9_-]+$/ // no whitespace/newlines: ids reach headers and logs
+const IdSchema = z.string().min(1).max(ID_MAX).regex(ID_PATTERN, 'Invalid id format.')
 const PART_TYPE_MAX = 64 // AI SDK part type tags (`text`, `data-threadMemory`, tool-…)
 const EMOJI_MAX = 32 // ZWJ emoji sequences
 const REF_MAX = 16 // citation refs: 'S1'…
@@ -71,7 +73,7 @@ const AccentSchema = z.union([z.literal(0), z.literal(1), z.literal(2)])
 const MemoryKindSchema = z.enum(MEMORY_KINDS)
 
 export const PersonaConfigSchema = z.object({
-  id: z.string().min(1).max(ID_MAX),
+  id: IdSchema,
   name: z.string().min(1).max(LIMITS.persona.name),
   emoji: z.string().min(1).max(EMOJI_MAX),
   avatar: z.string().max(AVATAR_MAX_CHARS).optional(),
@@ -251,7 +253,7 @@ const ChatMessageSchema = z
   .transform((message): NiniUIMessage => message as unknown as NiniUIMessage)
 
 export const ChatRequestSchema = z.object({
-  id: z.string().min(1).max(ID_MAX),
+  id: IdSchema,
   messages: z.array(ChatMessageSchema).min(1).max(MAX_MESSAGES),
   tier: z.enum(TIER_IDS),
   persona: PersonaConfigSchema,
@@ -266,7 +268,7 @@ export const ChatRequestSchema = z.object({
 })
 
 export const QuizRequestSchema = z.object({
-  threadId: z.string().min(1).max(ID_MAX),
+  threadId: IdSchema,
   tier: z.enum(TIER_IDS),
   persona: PersonaConfigSchema,
   soul: SoulPayloadSchema,

@@ -270,7 +270,7 @@ function MarkdownLink({
       href={href}
       title={title}
       target="_blank"
-      rel="noreferrer"
+      rel="noopener noreferrer"
       className={cn('break-words [overflow-wrap:anywhere]', className)}
     >
       {children}

@@ -117,11 +117,15 @@ To enable it later: `npm i botid`, add `initBotId` in the app entry (for both `/
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
 | `Permissions-Policy` | `camera=(self), microphone=()` |
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains; preload` |
+| `Cross-Origin-Opener-Policy` | `same-origin` |
+| `Cross-Origin-Resource-Policy` | `same-origin` |
 | `Content-Security-Policy` | see below |
 
 ```
 default-src 'self';
 script-src 'self' 'sha256-QuZXw1EegyZHsuLV5NLXNZCrIXkF6MKUopUqW1AP2C4=' 'sha256-Z2/iFzh9VMlVkEOar1f/oSHWwQk3ve1qk/C2WdsC4Xk=' 'wasm-unsafe-eval';
+script-src-attr 'none';
 style-src 'self' 'unsafe-inline';
 img-src 'self' data: blob:;
 font-src 'self' data:;
@@ -143,6 +147,8 @@ Why each piece is needed:
   ```
   and paste it into `vercel.json`.
 - `'wasm-unsafe-eval'`: PDF.js image decoders (JPEG 2000 / JBIG2, bundled by `unpdf`) compile WebAssembly. Without it PDF text extraction still works via slower JS fallbacks. It does **not** allow `eval()`.
+- `script-src-attr 'none'`: blocks inline event-handler attributes (`onclick=…`); React attaches handlers through the DOM, so the app needs none.
+- `Strict-Transport-Security` (only meaningful over HTTPS), `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Resource-Policy: same-origin` harden isolation; all app assets and requests are same-origin.
 - `style-src 'unsafe-inline'`: KaTeX, mermaid and React inline `style` attributes.
 - `img-src data: blob:`: attachment thumbnails, character avatars and image previews are data/blob URLs; `media-src blob:` covers audio/video object URLs.
 - `worker-src 'self' blob:`: `browser-image-compression` and `canvas-confetti` spawn blob workers; `unpdf`/PDF.js runs its fake worker in-thread (no network worker); Shiki uses its JavaScript regex engine (no wasm).
@@ -166,4 +172,4 @@ LANGSMITH_PROJECT=niniexambuddy   # optional, this is the default
 
 `server/tracing.ts` checks `LANGSMITH_TRACING === 'true'` and a non-empty `LANGSMITH_API_KEY` lazily before the first model call, then wires the env vars LangChain JS / LangSmith read (`LANGSMITH_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT`, plus the legacy `LANGCHAIN_TRACING_V2` / `LANGCHAIN_API_KEY` / `LANGCHAIN_PROJECT` aliases). Every model run is tagged with `purpose`, `tier`, `personaId` and `PROMPT_VERSION` via `sessionCallOptions` in `server/ai/model.ts`. `LANGSMITH_ENDPOINT` is passed through untouched if your workspace is in another region.
 
-Privacy: traces include prompts and replies unless you hide them. Set `LANGSMITH_HIDE_INPUTS=true` (and optionally `LANGSMITH_HIDE_OUTPUTS=true`) so message text and image data URLs never leave the function — runs, timings, token usage and tags are still recorded. The key and trace payloads are never logged by app code.
+Privacy: when tracing is enabled, `server/tracing.ts` defaults `LANGSMITH_HIDE_INPUTS=true` and `LANGSMITH_HIDE_OUTPUTS=true` (also wired to the legacy `LANGCHAIN_*` aliases), so message text and image data URLs never leave the function — runs, timings, token usage and tags are still recorded. Payload capture only turns on if you explicitly set `LANGSMITH_HIDE_INPUTS=false` / `LANGSMITH_HIDE_OUTPUTS=false` (not recommended: chats can include minors and sensitive content). The key and trace payloads are never logged by app code.

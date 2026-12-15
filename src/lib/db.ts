@@ -1,5 +1,6 @@
 // src/lib/db.ts — Dexie database (v1), storage resilience bus, live-query helper
 // and JSON backup / restore. Repositories in src/lib/repos/* own table-specific reads.
+import { SoulSchema } from '@shared/schemas'
 import type {
   MemoryItem,
   NiniUIMessage,
@@ -331,6 +332,7 @@ export async function initStorageHealth(): Promise<StorageHealth> {
 // ---------------------------------------------------------------------------
 
 export const DATA_SCHEMA_VERSION = 1
+const MAX_IMPORT_BYTES = 25 * 1024 * 1024 // reject oversized backups before reading/parsing
 
 export type ExportTableName =
   | 'notebooks'
@@ -568,7 +570,8 @@ const isSoul = (value: unknown): value is Soul =>
   isOneOf(value.learnStyle, TEACHING_STYLES) &&
   isOneOf(value.hinglish, HINGLISH_MIXES) &&
   isLevel(value.roastLevel) &&
-  isNumber(value.updatedAt)
+  isNumber(value.updatedAt) &&
+  SoulSchema.safeParse(value).success
 
 const isStoredSoul = (value: unknown): value is StoredSoul =>
   isRecord(value) && value.key === SOUL_KEY && isSoul(value)
@@ -680,6 +683,9 @@ function parseImportTables(rawTables: Record<string, unknown>): NiniExportTables
 
 /** Validates a backup file and merges it by primary key (upsert, nothing deleted). */
 export async function importAll(file: File): Promise<ImportSummary> {
+  if (file.size > MAX_IMPORT_BYTES) {
+    throw new DataError('invalid-format', copy.data.importTooLarge)
+  }
   let text: string
   try {
     text = await file.text()
