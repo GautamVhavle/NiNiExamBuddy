@@ -27,6 +27,8 @@ export const LIMITS = {
   soul: { name: 30, examGoal: 60, listItems: 8 },
   memory: { text: 120, maxItems: 60 },
   quizCount: { min: 3, max: 10, default: 5 },
+  quizPromptChars: 200,
+  quizTopicChars: 60,
   transcriptChars: 12_000,
 } as const
 

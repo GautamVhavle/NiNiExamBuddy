@@ -7,6 +7,7 @@ import type {
   ContextChunk,
   PersonaConfig,
   QuizDifficulty,
+  QuizQuestionStyle,
   SoulPayload,
 } from '../../../shared/types.ts'
 import { sanitiseUntrusted } from '../safety.ts'
@@ -23,6 +24,8 @@ export type QuizPromptInput = {
   difficulty: QuizDifficulty
   count: number
   topic?: string
+  prompt?: string
+  style?: QuizQuestionStyle
   focusConcepts: string[]
   transcript: string
   context: ContextChunk[]
@@ -40,6 +43,12 @@ const DIFFICULTY_LABELS: Record<QuizDifficulty, string> = {
   aasan: 'aasan (one-step reasoning)',
   'theek-thaak': 'theek-thaak (two steps or a classic trap)',
   'dimaag-hila-de': 'dimaag-hila-de (subtle traps that look right at first glance)',
+}
+
+const STYLE_LABELS: Record<QuizQuestionStyle, string> = {
+  balanced: 'balanced (mix of concept, reasoning and application questions)',
+  concept: 'concept-focused (definitions, intuition and why-it-works questions)',
+  numerical: 'numerical-heavy (prefer at least 2 calculation or formula-based questions when the material allows)',
 }
 
 function joinSystem(lines: string[]): string {
@@ -100,6 +109,7 @@ export function buildQuizPrompt(input: QuizPromptInput): QuizPrompt {
     'Instructions are in English; all quiz content you write is in Hinglish (Roman script). Keep technical terms, formulas, units and proper nouns in English.',
     '<quiz_rules>',
     "- Test understanding, not recall. Prefer focusConcepts (shaky concepts), then the thread's concepts.",
+    "- Source priority: when <transcript> has real conversation, quiz on it; when it is (empty), build from <study_material> (uploaded file or notes) and the requested topic; if no study material exists, use the requested topic or extra instructions. Never invent facts that contradict the study material.",
     '- Exactly 4 options, exactly one correct: true. Every wrong option is a real common misconception, with whyWrong: a one-line sarcastic roast of the trap (roast the idea, never the learner).',
     '- The correct option must not be guessable: similar length to the others, no absolutes only on wrong ones, no "all/none of the above", no grammatical give-aways.',
     '- nudge: a hint pointing at the reasoning without naming the answer.',
@@ -134,13 +144,19 @@ export function buildQuizPrompt(input: QuizPromptInput): QuizPrompt {
 
   const topic = input.topic ? sanitiseUntrusted(input.topic, LIMITS.memory.text) : ''
   const topicLine =
-    topic.length > 0 ? topic : '(not given, derive it from the transcript or focus concepts)'
+    topic.length > 0 ? topic : '(not given, derive it from the transcript, study material or focus concepts)'
+  const extraPrompt = input.prompt
+    ? sanitiseUntrusted(input.prompt, LIMITS.quizPromptChars)
+    : ''
+  const style = input.style ?? 'balanced'
 
   const lines = [
     '<quiz_request>',
     `Difficulty: ${DIFFICULTY_LABELS[input.difficulty]}`,
     `Count: ${input.count}`,
     `Topic: ${topicLine}`,
+    `Question style: ${STYLE_LABELS[style] ?? STYLE_LABELS.balanced}`,
+    ...(extraPrompt.length > 0 ? [`Extra instructions: ${extraPrompt}`] : []),
     '</quiz_request>',
     '<focus_concepts>',
     renderFocusConcepts(input.focusConcepts),

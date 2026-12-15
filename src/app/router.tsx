@@ -179,6 +179,12 @@ const shellRoutes: RouteObject[] = [
 
 const routes: RouteObject[] = [
   {
+    path: 'quiz',
+    lazy: lazyPage(() => import('@/features/quiz/QuizPlayRoute')),
+    ErrorBoundary: RouteError,
+    hydrateFallbackElement: <RouteLoading />,
+  },
+  {
     element: <ShellLayout />,
     ErrorBoundary: RouteError,
     hydrateFallbackElement: <RouteLoading />,

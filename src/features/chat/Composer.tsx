@@ -28,7 +28,7 @@ import type {
 import type { ChatStatus, FileUIPart } from 'ai'
 import { nanoid } from 'nanoid'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowUpIcon, PlusIcon, SquareIcon } from 'lucide-react'
+import { ArrowUpIcon, PlusIcon, SquareIcon, WrenchIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { LIMITS } from '@shared/limits'
 import type { AttachmentRef } from '@shared/types'
@@ -59,6 +59,9 @@ const StashPicker = lazy(() =>
 // first chat paint so neither sits on the critical path.
 const AttachMenu = lazy(() =>
   import('./AttachMenu').then((module) => ({ default: module.AttachMenu })),
+)
+const ToolsMenu = lazy(() =>
+  import('./ToolsMenu').then((module) => ({ default: module.ToolsMenu })),
 )
 const HintTooltip = lazy(() =>
   import('@/components/ui/hint-tooltip').then((module) => ({
@@ -150,6 +153,8 @@ export type ComposerProps = {
   initialText?: string
   prefillKey?: string | number
   className?: string
+  /** Chat tools menu: opens the chat-specific quiz setup. */
+  onOpenQuiz?: () => void
   /** Lets the chat screen push pasted / dropped files into the same queue. */
   ref?: Ref<ComposerHandle>
 }
@@ -168,6 +173,7 @@ export function Composer({
   threadId,
   initialText,
   prefillKey,
+  onOpenQuiz,
   className,
   ref,
 }: ComposerProps) {
@@ -900,29 +906,58 @@ export function Composer({
           {afterPaint ? (
             <Suspense
               fallback={
+                <span className="inline-flex items-center gap-1.5">
+                  <InputGroupButton
+                    size="icon-sm"
+                    variant="outline"
+                    className="size-11 shrink-0 rounded-full"
+                    aria-label={copy.composer.attach.label}
+                    disabled={disabled}
+                  >
+                    <PlusIcon aria-hidden="true" />
+                  </InputGroupButton>
+                  <InputGroupButton
+                    size="icon-sm"
+                    variant="outline"
+                    className="size-11 shrink-0 rounded-full"
+                    aria-label={copy.composer.tools.label}
+                    disabled={disabled}
+                  >
+                    <WrenchIcon aria-hidden="true" />
+                  </InputGroupButton>
+                </span>
+              }
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <AttachMenu disabled={disabled} onPick={triggerAttach} />
+                {onOpenQuiz ? (
+                  <ToolsMenu disabled={disabled} onOpenQuiz={onOpenQuiz} />
+                ) : null}
+              </span>
+            </Suspense>
+          ) : (
+            <span className="inline-flex items-center gap-1.5">
+              <InputGroupButton
+                size="icon-sm"
+                variant="outline"
+                className="size-11 shrink-0 rounded-full"
+                aria-label={copy.composer.attach.label}
+                disabled={disabled}
+              >
+                <PlusIcon aria-hidden="true" />
+              </InputGroupButton>
+              {onOpenQuiz ? (
                 <InputGroupButton
                   size="icon-sm"
                   variant="outline"
                   className="size-11 shrink-0 rounded-full"
-                  aria-label={copy.composer.attach.label}
+                  aria-label={copy.composer.tools.label}
                   disabled={disabled}
                 >
-                  <PlusIcon aria-hidden="true" />
+                  <WrenchIcon aria-hidden="true" />
                 </InputGroupButton>
-              }
-            >
-              <AttachMenu disabled={disabled} onPick={triggerAttach} />
-            </Suspense>
-          ) : (
-            <InputGroupButton
-              size="icon-sm"
-              variant="outline"
-              className="size-11 shrink-0 rounded-full"
-              aria-label={copy.composer.attach.label}
-              disabled={disabled}
-            >
-              <PlusIcon aria-hidden="true" />
-            </InputGroupButton>
+              ) : null}
+            </span>
           )}
 
           {/* Phones (< 640px): one collapsed chip for character + level. */}

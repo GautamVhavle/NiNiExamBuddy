@@ -4,10 +4,10 @@
 // Custom Progress via QuestionnaireProgress render. A–D paper options, prompt
 // Markdown, hint, sticky Hint/Next action bar, shake on wrong and a confetti
 // burst from the correct option (design-system §3; reduced motion respected).
-import { useCallback, useEffect, useId, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { motion } from 'motion/react'
-import { CheckIcon, LightbulbIcon, XIcon } from 'lucide-react'
+import { CheckIcon, LightbulbIcon, TicketIcon, XIcon } from 'lucide-react'
 import { cn } from 'cn'
 import type { QuizOption, QuizQuestion } from '@shared/types'
 import { Mascot } from '@/components/brand/Mascot'
@@ -32,6 +32,8 @@ import { copy, pickLine } from '@/copy'
 import { Markdown } from '@/features/chat/Markdown'
 import { fireConfetti, themeConfettiColors } from '@/lib/confetti'
 import { haptic, presets, useMotionPrefs } from '@/lib/motion'
+import { ChitsDialog, optionLetter } from './ChitsDialog'
+import type { ChitKind, ChitUsage } from './ChitsDialog'
 import type { QuizQuestionRun } from './useQuizRun'
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const
@@ -71,6 +73,7 @@ type OptionChoiceProps = {
   question: QuizQuestion
   run: QuizQuestionRun
   reduced: boolean
+  eliminated: boolean
   onPick: (optionId: QuizOption['id']) => void
   registerRef: (element: HTMLDivElement | null) => void
 }
@@ -81,13 +84,14 @@ function OptionChoice({
   question,
   run,
   reduced,
+  eliminated,
   onPick,
   registerRef,
 }: OptionChoiceProps) {
   const isPicked = run.picked === option.id
   const isCorrectRevealed = run.revealed && option.id === question.correctId
   const isWrongPick = isPicked && run.attempts > 0 && !(run.revealed && run.correct)
-  const isDimmed = run.revealed && !isCorrectRevealed && !(isPicked && run.correct)
+  const isDimmed = (run.revealed && !isCorrectRevealed && !(isPicked && run.correct)) || eliminated
   const letter = OPTION_LETTERS[index] ?? option.id.toUpperCase()
   const optionState = isCorrectRevealed
     ? 'correct'
@@ -105,6 +109,7 @@ function OptionChoice({
       data-slot="quiz-option"
       data-option-id={option.id}
       data-option-state={optionState}
+      data-eliminated={eliminated ? 'true' : undefined}
       variants={presets.shake}
       initial="initial"
       animate={isWrongPick && !reduced ? 'animate' : 'initial'}
@@ -113,14 +118,17 @@ function OptionChoice({
       <QuestionnaireChoice
         value={option.id}
         checked={isPicked}
-        disabled={run.revealed}
-        onChange={() => onPick(option.id)}
+        disabled={run.revealed || eliminated}
+        onChange={() => {
+          if (!eliminated && !run.revealed) onPick(option.id)
+        }}
         className={cn(
           'min-h-14 w-full touch-manipulation items-center gap-2.5 rounded-md border-2 border-foreground/80 bg-background px-3 py-3 text-start text-base text-foreground shadow-ink transition-colors outline-none select-none',
           'hover:bg-muted/40',
           isWrongPick && 'border-margin bg-hl-2 text-hl-ink hover:bg-hl-2',
           isCorrectRevealed && 'border-success bg-hl-3 text-hl-ink hover:bg-hl-3',
-          isDimmed && 'opacity-60',
+          isDimmed && 'opacity-55',
+          eliminated && 'border-dashed line-through',
           '[&_[data-slot=questionnaire-choice-indicator]]:hidden',
           '[&_[data-slot=questionnaire-choice-shortcut]]:size-6 [&_[data-slot=questionnaire-choice-shortcut]]:rounded-md [&_[data-slot=questionnaire-choice-shortcut]]:border-foreground/50 [&_[data-slot=questionnaire-choice-shortcut]]:bg-background [&_[data-slot=questionnaire-choice-shortcut]]:text-foreground',
           'max-sm:[&_[data-slot=questionnaire-choice-shortcut]]:hidden',
@@ -169,6 +177,10 @@ export type QuizQuestionCardProps = {
   onNext: () => void
   /** Focus the first option on mount for keyboard-first desktop (QuizSheet). */
   autoFocus?: boolean
+  /** Show the paper chits tray (exam centre). */
+  chitsEnabled?: boolean
+  /** Sticky bottom action bar in the sheet; exam centre lets it flow above the buddy dock. */
+  stickyFooter?: boolean
   className?: string
 }
 
@@ -181,6 +193,8 @@ export function QuizQuestionCard({
   onHint,
   onNext,
   autoFocus = false,
+  chitsEnabled = false,
+  stickyFooter = true,
   className,
 }: QuizQuestionCardProps) {
   const { reduced } = useMotionPrefs()
@@ -188,6 +202,9 @@ export function QuizQuestionCard({
   const rootRef = useRef<HTMLDivElement>(null)
   const nextButtonRef = useRef<HTMLButtonElement>(null)
   const optionRefs = useRef<Partial<Record<QuizOption['id'], HTMLDivElement | null>>>({})
+  const [chitsOpen, setChitsOpen] = useState(false)
+  const [usedChits, setUsedChits] = useState<ChitUsage>({ idea: false, fifty: false, answer: false })
+  const [eliminated, setEliminated] = useState<QuizOption['id'][]>([])
   const isLast = index + 1 >= total
 
   const items = useMemo(
@@ -197,11 +214,11 @@ export function QuizQuestionCard({
         required: true,
         choices: question.options.map((option) => ({
           value: option.id,
-          disabled: run.revealed,
+          disabled: run.revealed || eliminated.includes(option.id),
         })),
       },
     ],
-    [question, run.revealed],
+    [question, run.revealed, eliminated],
   )
 
   useEffect(() => {
@@ -221,7 +238,7 @@ export function QuizQuestionCard({
 
   const handlePick = useCallback(
     (optionId: QuizOption['id']) => {
-      if (run.revealed) return
+      if (run.revealed || eliminated.includes(optionId)) return
       const isCorrect = optionId === question.correctId
       if (isCorrect) {
         haptic('success')
@@ -231,7 +248,7 @@ export function QuizQuestionCard({
       }
       onPick(optionId)
     },
-    [onPick, question.correctId, reduced, run.revealed],
+    [onPick, question.correctId, reduced, run.revealed, eliminated],
   )
 
   const handleHint = useCallback(() => {
@@ -239,6 +256,32 @@ export function QuizQuestionCard({
     haptic('tap')
     onHint()
   }, [onHint, run.attempts, run.hinted, run.revealed])
+  const handleUseChit = useCallback(
+    (kind: ChitKind) => {
+      if (run.revealed || usedChits[kind]) return
+      haptic('tap')
+      if (kind === 'fifty') {
+        const wrongIds = question.options
+          .filter((option) => option.id !== question.correctId)
+          .map((option) => option.id)
+        const picks = wrongIds.filter((id) => !eliminated.includes(id)).slice(0, 2)
+        setEliminated((current) => {
+          const next = new Set<QuizOption['id']>(current)
+          for (const id of picks) next.add(id)
+          return [...next]
+        })
+      }
+      setUsedChits((current) => ({ ...current, [kind]: true }))
+      if (!run.hinted) onHint()
+    },
+    [eliminated, onHint, question.correctId, question.options, run.hinted, run.revealed, usedChits],
+  )
+
+  const handleOpenChits = useCallback(() => {
+    if (run.revealed) return
+    haptic('tap')
+    setChitsOpen(true)
+  }, [run.revealed])
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
@@ -270,7 +313,7 @@ export function QuizQuestionCard({
     : wrongTwice
       ? lastWrongOption?.whyWrong
       : undefined
-  const showNudge = !run.revealed && (run.hinted || wrongRetry)
+  const showNudge = !run.revealed && (run.hinted || wrongRetry || usedChits.idea)
   const progressPercent = total > 0 ? Math.round(((index + 1) / total) * 100) : 0
   const progressLabel = copy.quiz.progressValue
     .replace('{current}', String(index + 1))
@@ -359,6 +402,7 @@ export function QuizQuestionCard({
                     question={question}
                     run={run}
                     reduced={reduced}
+                    eliminated={eliminated.includes(option.id)}
                     onPick={handlePick}
                     registerRef={(element) => {
                       optionRefs.current[option.id] = element
@@ -393,7 +437,7 @@ export function QuizQuestionCard({
                       </p>
                       {run.hinted ? (
                         <p className="font-hand text-xs text-muted-foreground">
-                          {copy.quiz.hintTaken}
+                          {chitsEnabled ? copy.quiz.chitTaken : copy.quiz.hintTaken}
                         </p>
                       ) : null}
                     </div>
@@ -418,7 +462,18 @@ export function QuizQuestionCard({
 
                 {run.hinted && !isRight && !wrongTwice ? (
                   <p className="font-hand text-xs text-muted-foreground">
-                    {copy.quiz.hintTaken}
+                    {chitsEnabled ? copy.quiz.chitTaken : copy.quiz.hintTaken}
+                  </p>
+                ) : null}
+
+                {usedChits.answer && !run.revealed ? (
+                  <p className="min-w-0 rounded-md border-2 border-dashed border-foreground/50 bg-hl-2/40 px-3 py-2 font-hand text-sm leading-snug text-foreground wrap-break-word">
+                    {copy.quiz.chitsAnswerRevealed
+                      .replace('{letter}', optionLetter(question, question.correctId))
+                      .replace(
+                        '{answer}',
+                        question.options.find((option) => option.id === question.correctId)?.text ?? '',
+                      )}
                   </p>
                 ) : null}
 
@@ -445,9 +500,24 @@ export function QuizQuestionCard({
             </CardContent>
           </QuestionnaireItem>
 
-          <CardFooter className="sticky bottom-0 z-header mt-auto flex shrink-0 flex-col gap-2 border-t-2 border-rule/80 bg-paper/95 px-4 py-3 sm:flex-row sm:items-center">
+          <CardFooter
+            className={cn(
+              'mt-auto flex shrink-0 flex-col gap-2 border-t-2 border-rule/80 bg-paper/95 px-4 py-3 sm:flex-row sm:items-center',
+              stickyFooter && 'sticky bottom-0 z-header',
+            )}
+          >
             <div className="flex min-w-0 flex-1 items-center">
-              {!run.revealed && run.attempts === 0 && !run.hinted ? (
+              {!run.revealed && chitsEnabled ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 gap-1.5"
+                  onClick={handleOpenChits}
+                >
+                  <TicketIcon aria-hidden="true" />
+                  {copy.quiz.chitsButton}
+                </Button>
+              ) : !run.revealed && run.attempts === 0 && !run.hinted ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -457,7 +527,7 @@ export function QuizQuestionCard({
                   <LightbulbIcon aria-hidden="true" />
                   {copy.quiz.hintButton}
                 </Button>
-              ) : !run.revealed && run.hinted ? (
+              ) : !run.revealed && run.hinted && !chitsEnabled ? (
                 <span className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
                   {copy.quiz.hintTaken}
                 </span>
@@ -475,6 +545,16 @@ export function QuizQuestionCard({
           </CardFooter>
         </Card>
       </Questionnaire>
+      {chitsEnabled ? (
+        <ChitsDialog
+          open={chitsOpen}
+          onOpenChange={setChitsOpen}
+          question={question}
+          used={usedChits}
+          eliminated={eliminated}
+          onUse={handleUseChit}
+        />
+      ) : null}
     </div>
   )
 }

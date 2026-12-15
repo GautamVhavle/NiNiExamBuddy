@@ -274,6 +274,8 @@ export const QuizRequestSchema = z.object({
   difficulty: z.enum(QUIZ_DIFFICULTIES),
   count: z.number().int().min(LIMITS.quizCount.min).max(LIMITS.quizCount.max),
   topic: z.string().max(LIMITS.memory.text).optional(),
+  prompt: z.string().max(LIMITS.quizPromptChars).optional(),
+  style: z.enum(['balanced', 'concept', 'numerical']).optional(),
   focusConcepts: z
     .array(z.string().min(1).max(SOUL_LIST_ITEM_MAX))
     .max(LIMITS.soul.listItems),

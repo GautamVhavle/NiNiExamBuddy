@@ -279,3 +279,26 @@
 [data-sonner-toaster] [data-sonner-toast] [data-close-button] {
   pointer-events: auto !important;
 }
+
+/* Exam centre tab canvas: a faint answer-sheet grid behind the paper cards. */
+.exam-hall-bg {
+  background-color: var(--background);
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in oklab, var(--border) 38%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--border) 32%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 2rem 2rem;
+}
+
+/* While Cheater Buddy is expanded on the exam page, leave enough scroll room
+   under the question card so Next and options are never trapped behind it. */
+[data-slot='quiz-exam']:has([data-slot='cheater-buddy'][data-expanded='true']) [data-slot='quiz-main'] {
+  padding-bottom: 22rem;
+}

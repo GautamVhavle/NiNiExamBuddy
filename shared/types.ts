@@ -150,6 +150,7 @@ export type ChatRequestBody = {
 }
 
 export type QuizDifficulty = 'aasan' | 'theek-thaak' | 'dimaag-hila-de'
+export type QuizQuestionStyle = 'balanced' | 'concept' | 'numerical'
 
 export type QuizRequestBody = {
   threadId: string
@@ -159,6 +160,8 @@ export type QuizRequestBody = {
   difficulty: QuizDifficulty
   count: number
   topic?: string
+  prompt?: string
+  style?: QuizQuestionStyle
   focusConcepts: string[]
   transcript: string
   context: ContextChunk[]

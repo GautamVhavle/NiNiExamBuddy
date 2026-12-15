@@ -1,10 +1,9 @@
-// src/features/quiz/QuizLauncherImpl.tsx, quiz launcher + config (header Popover on
-// desktop, bottom Drawer on phones, Dialog for Library) → requestQuiz → QuizSheet.
-// focusConcepts = shaky concepts from this thread first, then other shaky
-// concepts and thread concepts; transcript is the latest 12k chars of the chat;
-// Library passes a StudyDoc whose chunks become `context`. On completion the
-// launcher saves the QuizRecord, updates concept mastery (§8), adds struggle
-// memories when memoryEnabled, and inserts the quiz-done ThreadMarker.
+// src/features/quiz/QuizLauncherImpl.tsx, quiz setup dialog + new-tab exam launch.
+// Every trigger (chat header general quiz, chat tools quiz, Library doc quiz and
+// Progress concept quiz) opens the same centered dialog. On submit a blank exam
+// tab is opened synchronously (so popup blockers allow it), the request is built
+// locally from IndexedDB/chat/upload context and written to a temporary
+// localStorage draft, and the exam tab takes over at /quiz?draft=<id>.
 import {
   useCallback,
   useEffect,
@@ -15,20 +14,32 @@ import {
   useState,
 } from 'react'
 import type { Ref } from 'react'
-import { ListChecksIcon, MinusIcon, PlusIcon } from 'lucide-react'
+import {
+  ChevronDownIcon,
+  FileTextIcon,
+  FileUpIcon,
+  ListChecksIcon,
+  LoaderCircleIcon,
+  MinusIcon,
+  PlusIcon,
+  XIcon,
+} from 'lucide-react'
+import { nanoid } from 'nanoid'
 import { cn } from 'cn'
-import { CONTEXT_MAX_CHUNKS, LIMITS } from '@shared/limits'
-import { TIERS } from '@shared/tiers'
-import { estimateTokens } from '@shared/tokens'
+import { LIMITS, CONTEXT_MAX_CHUNKS } from '@shared/limits'
 import type {
   ContextChunk,
   NiniUIMessage,
-  Quiz,
   QuizDifficulty,
-  QuizRequestBody,
+  QuizQuestionStyle,
   TierId,
 } from '@shared/types'
 import { Button } from '@/components/ui/button'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
 import {
   Dialog,
   DialogContent,
@@ -36,79 +47,71 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerHeader,
-  DrawerTitle,
-} from '@/components/ui/drawer'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Popover,
-  PopoverContent,
-  PopoverDescription,
-  PopoverHeader,
-  PopoverTitle,
-  PopoverTrigger,
-} from '@/components/ui/popover'
-import { copy, pickLine } from '@/copy'
-import { createMarkerMessage } from '@/features/chat/persist'
+import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
+import { copy } from '@/copy'
 import { ChoiceGroup } from '@/features/settings/ChoiceGroup'
+import { DocExtractError, docMaxMb, documentKindOf, extractDocument } from '@/features/study/extract'
+import { chunkDocument } from '@/features/study/chunk'
 import { usePersonas } from '@/features/personas/usePersonas'
-import { useIsMobile } from '@/hooks/use-mobile'
-import { errorMessage, requestQuiz } from '@/lib/api'
-import type { StudyDoc, Thread } from '@/lib/db'
-import { listConcepts, upsertConcept } from '@/lib/repos/concepts'
-import { getDocChunks } from '@/lib/repos/docs'
-import { loadMessages, upsertMessage } from '@/lib/repos/messages'
-import { saveQuizRecord } from '@/lib/repos/quizzes'
-import { getThread, updateThread } from '@/lib/repos/threads'
-import { saveMemoryWithCap } from '@/features/memory/apply-ops'
-import { selectSoulPayload } from '@/features/memory/select'
-import { searchStudyMaterial } from '@/features/study/search'
+import { errorMessage } from '@/lib/api'
+import type { StudyDoc } from '@/lib/db'
+import { getThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
-import { resolveQuizConcept } from './concept-match'
-import { QuizSheet } from './QuizSheet'
-import { formatQuizScore, rankBandFor } from './QuizReportCard'
-import type { QuizRunSummary } from './useQuizRun'
+import type { QuizDraftSource, QuizSetupConfig, QuizUploadContext } from './draft'
+import {
+  buildQuizLaunchDraft,
+  removeQuizDraft,
+  writeQuizDraft,
+  writeQuizDraftError,
+} from './draft'
+import {
+  clampQuizCount,
+  collectFocusConcepts,
+  loadThreadMessages,
+} from './quiz-context'
 
 export type QuizLauncherHandle = {
-  /** Opens the launcher config (header button, SuggestionChips, Library seam). */
+  /** Opens the centered setup dialog (header trigger, chat tools, Library, Progress). */
   openConfig: () => void
-  /** Closes the whole flow (launcher config / quiz sheet). */
+  /** Closes the setup dialog. */
   close: () => void
 }
 
-export type QuizCompletedEvent = QuizRunSummary & {
+export type QuizCompletedEvent = {
   threadId: string
   markerText: string
+  quiz: unknown
+  score: number
+  total: number
+  percent: number
 }
 
 export type QuizLauncherProps = {
-  /** Thread for transcript, focus concepts and saved records (preview id for Library). */
+  /** Thread for transcript, focus concepts and saved records. */
   threadId: string
   tier?: TierId
   personaId?: string
-  /** Live messages (chat) for transcript + focus concepts; loads Dexie when omitted. */
+  /** Live chat messages when the launcher is mounted from ChatView. */
   messages?: readonly NiniUIMessage[]
-  /** Library: doc whose chunks become `context`. */
+  /** Library: doc whose chunks become quiz context. */
   doc?: StudyDoc | null
-  /** Prebuilt context (alternative to doc) sent as `context`. */
+  /** Prebuilt context (alternative to doc). */
   context?: readonly ContextChunk[]
   initialTopic?: string
-  /** Ensure a real thread exists before saving record/marker (Library creates/links one). */
+  /** Ensure a real thread exists before writing the draft (preview ids). */
   ensureThread?: () => Promise<string | null> | string | null
-  /** Posts the *Galtiyan samjha* message into the chat (ChatView handleSend). */
+  /** Kept for callers; re-explain now happens from the exam tab. */
   onReExplain?: (text: string) => void
-  /** ChatView inserts the live quiz-done marker; omitted → launcher persists it. */
+  /** Kept for callers; completion is persisted and broadcast by the exam tab. */
   onQuizCompleted?: (event: QuizCompletedEvent) => void | Promise<void>
-  /** Library clears its doc selection when the flow closes. */
   onOpenChange?: (open: boolean) => void
-  /** Render the header [Quiz] trigger + Popover (AppHeader quiz slot). */
   showTrigger?: boolean
   className?: string
+  /** `general` = topic/prompt/file at top; `chat` = tools menu, context from this chat. */
+  variant?: 'general' | 'chat'
   ref?: Ref<QuizLauncherHandle>
 }
 
@@ -118,119 +121,10 @@ const DIFFICULTY_ORDER: readonly QuizDifficulty[] = [
   'dimaag-hila-de',
 ]
 
-const QUIZ_CONTEXT_TOKEN_CAP = 12_000
+const STYLE_ORDER: readonly QuizQuestionStyle[] = ['balanced', 'concept', 'numerical']
 
-type QuizConfigValues = {
-  difficulty: QuizDifficulty
-  count: number
-  topic: string
-}
-
-function clampQuizCount(value: number): number {
-  const rounded = Number.isFinite(value) ? Math.round(value) : LIMITS.quizCount.default
-  return Math.min(LIMITS.quizCount.max, Math.max(LIMITS.quizCount.min, rounded))
-}
-
-function lastUserText(messages: readonly NiniUIMessage[]): string {
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index]
-    if (!message || message.role !== 'user') continue
-    const texts: string[] = []
-    for (const part of message.parts) {
-      if (part.type === 'text' && part.text.trim().length > 0) texts.push(part.text.trim())
-    }
-    if (texts.length > 0) return texts.join(' ').trim()
-  }
-  return ''
-}
-
-function buildTranscript(messages: readonly NiniUIMessage[]): string {
-  const lines: string[] = []
-  for (const message of messages) {
-    if (message.role !== 'user' && message.role !== 'assistant') continue
-    const texts: string[] = []
-    for (const part of message.parts) {
-      if (part.type === 'text' && part.text.trim().length > 0) texts.push(part.text.trim())
-    }
-    if (texts.length === 0) continue
-    lines.push(`${message.role === 'user' ? 'User' : 'Assistant'}: ${texts.join(' ')}`)
-  }
-  const cleaned = lines.join('\n').replace(/[<>]/g, '').replace(/[ \t]+/g, ' ').trim()
-  return cleaned.length > LIMITS.transcriptChars
-    ? cleaned.slice(-LIMITS.transcriptChars)
-    : cleaned
-}
-
-async function loadThreadMessages(
-  threadId: string,
-  live?: readonly NiniUIMessage[],
-): Promise<NiniUIMessage[]> {
-  if (live !== undefined) return [...live]
-  const stored = await loadMessages(threadId)
-  return stored.map((row) => {
-    const clean: NiniUIMessage = { id: row.id, role: row.role, parts: row.parts }
-    if (row.metadata !== undefined) clean.metadata = row.metadata
-    return clean
-  })
-}
-
-/** Shaky concepts from this thread first, then global shaky, then thread concepts. */
-async function collectFocusConcepts(
-  threadId: string,
-  thread: Thread | null,
-  messages: readonly NiniUIMessage[],
-): Promise<string[]> {
-  const out: string[] = []
-  const seen = new Set<string>()
-  const push = (raw: unknown): void => {
-    if (typeof raw !== 'string') return
-    const value = raw.trim().replace(/\s+/g, ' ').slice(0, LIMITS.soul.examGoal)
-    const key = value.toLowerCase()
-    if (!value || seen.has(key) || out.length >= LIMITS.soul.listItems) return
-    seen.add(key)
-    out.push(value)
-  }
-
-  const concepts = await listConcepts()
-  const shaky = concepts.filter((concept) => concept.status === 'shaky')
-  for (const concept of shaky) {
-    if (concept.lastThreadId === threadId) push(concept.name)
-  }
-  for (const concept of shaky) push(concept.name)
-  for (const name of thread?.memory?.concepts ?? []) push(name)
-  for (const name of thread?.memory?.struggles ?? []) push(name)
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index]
-    if (!message || message.role !== 'assistant') continue
-    for (const part of message.parts) {
-      if (part.type === 'data-concept') push(part.data.name)
-    }
-  }
-  return out
-}
-
-async function loadDocContext(doc: StudyDoc, tokenBudget: number): Promise<ContextChunk[]> {
-  const chunks = await getDocChunks(doc.id)
-  const docName = doc.name.slice(0, 255)
-  const out: ContextChunk[] = []
-  let used = 0
-  for (const chunk of chunks) {
-    if (out.length >= CONTEXT_MAX_CHUNKS) break
-    const text = chunk.text.trim().slice(0, LIMITS.chunkChars * 4)
-    if (text.length === 0) continue
-    const ref = `S${out.length + 1}`
-    const header = chunk.locator
-      ? `[${ref}] ${docName} ${chunk.locator}`
-      : `[${ref}] ${docName}`
-    const cost = estimateTokens(`${header}\n${text}`)
-    if (out.length > 0 && used + cost > tokenBudget) break
-    const contextChunk: ContextChunk = { ref, docName, text }
-    if (chunk.locator) contextChunk.locator = chunk.locator
-    out.push(contextChunk)
-    used += cost
-  }
-  return out
-}
+const DOC_ACCEPT =
+  '.pdf,.docx,.txt,.md,application/pdf,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
 export type QuizConfigFormProps = {
   difficulty: QuizDifficulty
@@ -247,7 +141,7 @@ export type QuizConfigFormProps = {
   className?: string
 }
 
-/** Launcher config form (exported for the kitchen sink sample). */
+/** Legacy compact config form (kept for the kitchen sink sample). */
 export function QuizConfigForm({
   difficulty,
   onDifficultyChange,
@@ -264,7 +158,6 @@ export function QuizConfigForm({
 }: QuizConfigFormProps) {
   const countLabelId = useId()
   const topicId = useId()
-
   const difficultyOptions = useMemo(
     () =>
       DIFFICULTY_ORDER.map((value) => ({
@@ -342,9 +235,9 @@ export function QuizConfigForm({
         <Input
           id={topicId}
           value={topic}
-          onChange={(event) => onTopicChange(event.target.value.slice(0, LIMITS.memory.text))}
+          onChange={(event) => onTopicChange(event.target.value.slice(0, LIMITS.quizTopicChars))}
           placeholder={copy.quiz.topicPlaceholder}
-          maxLength={LIMITS.memory.text}
+          maxLength={LIMITS.quizTopicChars}
           autoComplete="off"
           className="h-11 min-h-11 text-base"
         />
@@ -384,291 +277,340 @@ export function QuizConfigForm({
   )
 }
 
+function fileUploadErrorMessage(error: unknown): string {
+  if (error instanceof DocExtractError) {
+    if (error.code === 'too-large') return copy.quiz.uploadTooBig.replace('{mb}', docMaxMb())
+    if (error.code === 'unsupported') return copy.quiz.uploadUnsupported
+    if (error.code === 'unreadable') return copy.quiz.uploadUnreadable
+  }
+  return copy.quiz.uploadError
+}
+
+type UploadState = 'idle' | 'parsing' | 'ready' | 'error'
+
 export function QuizLauncher({
   threadId,
   tier: tierProp,
-  personaId: personaIdProp,
+  personaId,
   messages: messagesProp,
   doc = null,
   context: contextProp,
   initialTopic,
   ensureThread,
-  onReExplain,
-  onQuizCompleted,
   onOpenChange,
   showTrigger = true,
   className,
+  variant = 'general',
   ref,
 }: QuizLauncherProps) {
-  const isMobile = useIsMobile()
   const { get: getPersona } = usePersonas()
+  const formId = useId()
+  const topicId = useId()
+  const promptId = useId()
+  const countLabelId = useId()
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const uploadAbortRef = useRef<AbortController | null>(null)
 
+  const [flowOpen, setFlowOpen] = useState(false)
   const [difficulty, setDifficulty] = useState<QuizDifficulty>('theek-thaak')
   const [count, setCount] = useState<number>(LIMITS.quizCount.default)
   const [topic, setTopic] = useState(initialTopic ?? '')
-  const [flowOpen, setFlowOpen] = useState(false)
-  const [phase, setPhase] = useState<'config' | 'loading' | 'error' | 'ready'>('config')
-  const [quiz, setQuiz] = useState<Quiz | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [prompt, setPrompt] = useState('')
+  const [style, setStyle] = useState<QuizQuestionStyle>('balanced')
+  const [chitsEnabled, setChitsEnabled] = useState(true)
+  const [focusWeak, setFocusWeak] = useState(variant === 'chat')
+  const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [upload, setUpload] = useState<QuizUploadContext | null>(null)
+  const [uploadName, setUploadName] = useState('')
+  const [uploadState, setUploadState] = useState<UploadState>('idle')
+  const [uploadError, setUploadError] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [starting, setStarting] = useState(false)
+  const [chatMessageCount, setChatMessageCount] = useState<number | null>(null)
   const [focusPreview, setFocusPreview] = useState<string[]>([])
 
-  const phaseRef = useRef(phase)
-  const flowOpenRef = useRef(flowOpen)
-  const abortRef = useRef<AbortController | null>(null)
-  const focusUsedRef = useRef<string[]>([])
-  const lastConfigRef = useRef<QuizConfigValues>({
-    difficulty: 'theek-thaak',
-    count: LIMITS.quizCount.default,
-    topic: initialTopic ?? '',
-  })
-
-  const applyPhase = useCallback((next: 'config' | 'loading' | 'error' | 'ready') => {
-    phaseRef.current = next
-    setPhase(next)
-  }, [])
+  const source: QuizDraftSource =
+    doc !== null ? 'doc' : variant === 'chat' ? 'chat' : initialTopic ? 'concept' : 'general'
+  const allowUpload = variant === 'general' && doc === null && contextProp === undefined
 
   const applyFlowOpen = useCallback(
     (next: boolean) => {
-      if (flowOpenRef.current === next) return
-      flowOpenRef.current = next
       setFlowOpen(next)
       onOpenChange?.(next)
     },
     [onOpenChange],
   )
 
+  const resetTransient = useCallback(() => {
+    uploadAbortRef.current?.abort()
+    uploadAbortRef.current = null
+    setUpload(null)
+    setUploadName('')
+    setUploadState('idle')
+    setUploadError(null)
+    setFormError(null)
+    setStarting(false)
+  }, [])
+
   const closeFlow = useCallback(() => {
-    abortRef.current?.abort()
-    abortRef.current = null
+    resetTransient()
     applyFlowOpen(false)
-  }, [applyFlowOpen])
+  }, [applyFlowOpen, resetTransient])
 
   const openConfig = useCallback(() => {
-    abortRef.current?.abort()
-    abortRef.current = null
-    if (phaseRef.current !== 'config') {
-      applyPhase('config')
-      setQuiz(null)
-      setError(null)
-    }
+    resetTransient()
     applyFlowOpen(true)
-  }, [applyFlowOpen, applyPhase])
-
-  const cancelLoading = useCallback(() => {
-    abortRef.current?.abort()
-    abortRef.current = null
-    applyPhase('config')
-    applyFlowOpen(false)
-  }, [applyFlowOpen, applyPhase])
+  }, [applyFlowOpen, resetTransient])
 
   useImperativeHandle(ref, () => ({ openConfig, close: closeFlow }), [closeFlow, openConfig])
 
   useEffect(
     () => () => {
-      abortRef.current?.abort()
+      uploadAbortRef.current?.abort()
     },
     [],
   )
 
-  // Preview shaky concepts for the config helper line whenever config opens.
   useEffect(() => {
-    if (!flowOpen || phase !== 'config') return
+    if (!flowOpen) return
     let active = true
     void (async () => {
       try {
-        const messages = await loadThreadMessages(threadId, messagesProp)
+        const storedMessages = await loadThreadMessages(threadId, messagesProp)
+        const turns = storedMessages.filter(
+          (message) => message.role === 'user' || message.role === 'assistant',
+        ).length
         const thread = await getThread(threadId)
-        const concepts = await collectFocusConcepts(threadId, thread, messages)
-        if (active) setFocusPreview(concepts.slice(0, 5))
+        const concepts =
+          variant === 'chat' || focusWeak
+            ? await collectFocusConcepts(threadId, thread, storedMessages)
+            : []
+        if (!active) return
+        setChatMessageCount(turns)
+        setFocusPreview(concepts.slice(0, 5))
       } catch {
-        if (active) setFocusPreview([])
+        if (active) {
+          setChatMessageCount((current) => current ?? 0)
+          setFocusPreview([])
+        }
       }
     })()
     return () => {
       active = false
     }
-  }, [flowOpen, phase, threadId, messagesProp])
+  }, [flowOpen, threadId, messagesProp, variant, focusWeak])
 
-  const buildRequestBody = useCallback(
-    async (config: QuizConfigValues): Promise<QuizRequestBody> => {
-      const thread = await getThread(threadId)
-      const settings = useSettings.getState()
-      const tier = tierProp ?? thread?.tier ?? settings.defaultTier
-      const personaId = personaIdProp ?? thread?.personaId ?? settings.defaultPersonaId
-      const persona = getPersona(personaId)
-      const messages = await loadThreadMessages(threadId, messagesProp)
-      const topicValue = config.topic.trim().slice(0, LIMITS.memory.text)
-      const focusConcepts = await collectFocusConcepts(threadId, thread, messages)
-      const soulQuery = topicValue || lastUserText(messages) || focusConcepts.join(' ') || 'quiz'
-      const soul = await selectSoulPayload({
-        query: soulQuery,
-        budget: TIERS[tier].budgets.soulTokens,
-      })
-
-      const tokenBudget = Math.min(TIERS[tier].budgets.contextTokens, QUIZ_CONTEXT_TOKEN_CAP)
-      let context: ContextChunk[]
-      if (contextProp) {
-        context = [...contextProp]
-      } else if (doc) {
-        context = await loadDocContext(doc, tokenBudget)
-      } else {
-        const query = topicValue || focusConcepts.join(' ') || lastUserText(messages)
-        context = await searchStudyMaterial({
-          threadId,
-          notebookId: thread?.notebookId ?? null,
-          query,
-          pinnedDocIds: [],
-          tokenBudget,
-        })
-      }
-
-      const body: QuizRequestBody = {
-        threadId,
-        tier,
-        persona,
-        soul,
-        difficulty: config.difficulty,
-        count: clampQuizCount(config.count),
-        focusConcepts,
-        transcript: buildTranscript(messages),
-        context,
-      }
-      if (topicValue) body.topic = topicValue
-      return body
-    },
-    [contextProp, doc, getPersona, messagesProp, personaIdProp, threadId, tierProp],
-  )
-
-  const startQuiz = useCallback(
-    async (override?: QuizConfigValues) => {
-      const config: QuizConfigValues = override ?? {
-        difficulty,
-        count: clampQuizCount(count),
-        topic: topic.slice(0, LIMITS.memory.text),
-      }
-      lastConfigRef.current = config
-      abortRef.current?.abort()
-      const controller = new AbortController()
-      abortRef.current = controller
-      applyPhase('loading')
-      setQuiz(null)
-      setError(null)
-      applyFlowOpen(true)
-
-      try {
-        const request = await buildRequestBody(config)
-        if (controller.signal.aborted) return
-        const generated = await requestQuiz(request, controller.signal)
-        if (controller.signal.aborted) return
-        focusUsedRef.current = request.focusConcepts
-        abortRef.current = null
-        setQuiz(generated)
-        applyPhase('ready')
-      } catch (caught) {
-        if (controller.signal.aborted) return
-        abortRef.current = null
-        setError(errorMessage(caught))
-        applyPhase('error')
-      }
-    },
-    [applyFlowOpen, applyPhase, buildRequestBody, count, difficulty, topic],
-  )
-
-  const handleCompleted = useCallback(
-    async (summary: QuizRunSummary) => {
-      const ensured = ensureThread ? await ensureThread() : null
-      const finalThreadId = ensured ?? threadId
-      const band = rankBandFor(summary.percent)
-      const rankLine = pickLine(copy.quiz.rankBandLines[band], `${summary.quiz.id}:rank`)
-      const markerText = copy.chat.markers.quizDone
-        .replace('{score}', formatQuizScore(summary.score))
-        .replace('{total}', String(summary.total))
-        .replace('{rankLine}', rankLine)
-
-      await saveQuizRecord({
-        threadId: finalThreadId,
-        quiz: summary.quiz,
-        answers: summary.answers,
-        score: summary.score,
-      })
-
-      const focusConcepts = focusUsedRef.current
-      for (const result of summary.results) {
-        const concept = resolveQuizConcept(result.question.concept, focusConcepts)
-        const delta =
-          result.run.awarded >= 1 ? 2 : result.run.awarded > 0 ? 1 : -1
-        await upsertConcept(concept, undefined, delta, finalThreadId)
-      }
-
-      if (useSettings.getState().memoryEnabled && summary.missedConcepts.length > 0) {
-        for (const rawConcept of summary.missedConcepts) {
-          const concept = resolveQuizConcept(rawConcept, focusConcepts)
-          if (!concept) continue
-          const text = copy.quiz.struggleMemory
-            .replace('{concept}', concept)
-            .slice(0, LIMITS.memory.text)
-          await saveMemoryWithCap({ text, kind: 'struggle', source: 'quiz' })
-        }
-      }
-
-      if (onQuizCompleted) {
-        await onQuizCompleted({ ...summary, threadId: finalThreadId, markerText })
-      } else {
-        const marker = createMarkerMessage('quiz-done', markerText)
-        await upsertMessage(finalThreadId, marker)
-        await updateThread(finalThreadId, { updatedAt: Date.now() })
-      }
-    },
-    [ensureThread, onQuizCompleted, threadId],
-  )
-
-  const handleAnotherRound = useCallback(() => {
-    void startQuiz(lastConfigRef.current)
-  }, [startQuiz])
-
-  const handleReExplain = useCallback(
-    (message: string) => {
-      onReExplain?.(message)
-      closeFlow()
-    },
-    [closeFlow, onReExplain],
-  )
-
-  const handleConfigOpenChange = useCallback(
-    (next: boolean) => {
-      if (next) {
-        if (!flowOpenRef.current || phaseRef.current !== 'config') {
-          applyPhase('config')
-          setQuiz(null)
-          setError(null)
-        }
-        applyFlowOpen(true)
+  const handleFile = useCallback(async (file: File | null) => {
+    uploadAbortRef.current?.abort()
+    uploadAbortRef.current = null
+    setFormError(null)
+    if (!file) {
+      setUpload(null)
+      setUploadName('')
+      setUploadState('idle')
+      setUploadError(null)
+      return
+    }
+    const kind = documentKindOf(file)
+    if (!kind) {
+      setUploadState('error')
+      setUploadError(copy.quiz.uploadUnsupported)
+      setUpload(null)
+      setUploadName(file.name)
+      return
+    }
+    if (file.size > LIMITS.docMaxBytes) {
+      setUploadState('error')
+      setUploadError(copy.quiz.uploadTooBig.replace('{mb}', docMaxMb()))
+      setUpload(null)
+      setUploadName(file.name)
+      return
+    }
+    const controller = new AbortController()
+    uploadAbortRef.current = controller
+    setUploadState('parsing')
+    setUploadError(null)
+    setUpload(null)
+    setUploadName(file.name)
+    try {
+      const extracted = await extractDocument(file, { signal: controller.signal })
+      if (controller.signal.aborted) return
+      if (extracted.needsOcr || extracted.text.trim().length === 0) {
+        setUploadState('error')
+        setUploadError(copy.quiz.uploadScanned)
         return
       }
-      if (phaseRef.current === 'config') closeFlow()
+      const ephemeral: StudyDoc = {
+        id: `quiz-upload-${nanoid()}`,
+        notebookId: null,
+        threadId: null,
+        name: file.name,
+        kind: extracted.kind,
+        bytes: file.size,
+        ...(typeof extracted.pages === 'number' ? { pages: extracted.pages } : {}),
+        text: extracted.text,
+        needsOcr: false,
+        createdAt: Date.now(),
+      }
+      const chunks = chunkDocument(ephemeral, extracted.pageTexts)
+      if (chunks.length === 0) {
+        setUploadState('error')
+        setUploadError(copy.quiz.uploadEmpty)
+        return
+      }
+      setUpload({
+        name: file.name,
+        chunks: chunks.slice(0, CONTEXT_MAX_CHUNKS),
+        ...(typeof extracted.pages === 'number' ? { pages: extracted.pages } : {}),
+        chars: extracted.text.length,
+      })
+      setUploadState('ready')
+      setUploadError(null)
+    } catch (caught) {
+      if (controller.signal.aborted) return
+      setUploadState('error')
+      setUploadError(fileUploadErrorMessage(caught))
+      setUpload(null)
+    } finally {
+      if (uploadAbortRef.current === controller) uploadAbortRef.current = null
+    }
+  }, [])
+
+  const handleSubmit = useCallback(() => {
+    if (starting) return
+    if (uploadState === 'parsing') return
+    const topicValue = topic.trim()
+    const promptValue = prompt.trim()
+    if (source === 'general' && !upload && !topicValue && !promptValue) {
+      setFormError(copy.quiz.needSource)
+      return
+    }
+    setFormError(null)
+    setStarting(true)
+    const draftId = nanoid()
+    // Open the tab inside the click gesture so popup blockers allow it.
+    const tab = window.open(`/quiz?draft=${encodeURIComponent(draftId)}`, '_blank')
+    if (!tab) {
+      setFormError(copy.quiz.popupBlocked)
+      setStarting(false)
+      return
+    }
+
+    const config: QuizSetupConfig = {
+      difficulty,
+      count: clampQuizCount(count),
+      topic: topicValue,
+      prompt: promptValue,
+      style,
+      chitsEnabled,
+      focusWeak: variant === 'chat' ? focusWeak : source === 'chat' ? focusWeak : false,
+    }
+    void (async () => {
+      try {
+        const targetThreadId = ensureThread ? (await ensureThread()) ?? threadId : threadId
+        const thread = await getThread(targetThreadId)
+        const settings = useSettings.getState()
+        const resolvedPersonaId = personaId ?? thread?.personaId ?? settings.defaultPersonaId
+        const person = getPersona(resolvedPersonaId)
+        const tier = tierProp
+        const draft = await buildQuizLaunchDraft({
+          id: draftId,
+          source,
+          config,
+          threadId: targetThreadId,
+          ...(tier ? { tier } : {}),
+          persona: person,
+          ...(messagesProp ? { messages: messagesProp } : {}),
+          doc,
+          ...(contextProp ? { context: contextProp } : {}),
+          uploaded: upload,
+        })
+        if (!writeQuizDraft(draftId, draft)) {
+          removeQuizDraft(draftId)
+          tab.close()
+          throw new Error(copy.quiz.storageFailed)
+        }
+        resetTransient()
+        setFlowOpen(false)
+        onOpenChange?.(false)
+      } catch (caught) {
+        const message = caught instanceof Error ? caught.message : errorMessage(caught)
+        writeQuizDraftError(draftId, message)
+        try {
+          tab.close()
+        } catch {
+          // tab may already be closed
+        }
+        setFormError(message)
+        setStarting(false)
+      }
+    })()
+  }, [
+    starting,
+    uploadState,
+    source,
+    upload,
+    topic,
+    prompt,
+    difficulty,
+    count,
+    style,
+    chitsEnabled,
+    focusWeak,
+    variant,
+    personaId,
+    ensureThread,
+    threadId,
+    getPersona,
+    tierProp,
+    messagesProp,
+    doc,
+    contextProp,
+    resetTransient,
+    onOpenChange,
+  ])
+
+  const handleDialogOpenChange = useCallback(
+    (next: boolean) => {
+      if (next) {
+        openConfig()
+        return
+      }
+      if (starting) return
+      closeFlow()
     },
-    [applyFlowOpen, applyPhase, closeFlow],
+    [closeFlow, openConfig, starting],
   )
 
-  const configOpen = flowOpen && phase === 'config'
-  const sheetOpen = flowOpen && phase !== 'config'
-
-  const configForm = (
-    <QuizConfigForm
-      difficulty={difficulty}
-      onDifficultyChange={setDifficulty}
-      count={count}
-      onCountChange={(value) => setCount(clampQuizCount(value))}
-      topic={topic}
-      onTopicChange={setTopic}
-      focusConcepts={focusPreview}
-      contextLabel={doc?.name}
-      onSubmit={() => {
-        void startQuiz()
-      }}
-      onCancel={closeFlow}
-    />
+  const difficultyOptions = useMemo(
+    () =>
+      DIFFICULTY_ORDER.map((value) => ({
+        value,
+        label: copy.quiz.difficulties[value],
+      })),
+    [],
   )
+  const styleOptions = useMemo(
+    () =>
+      STYLE_ORDER.map((value) => ({
+        value,
+        label: copy.quiz.styles[value],
+      })),
+    [],
+  )
+
+  const contextMessage =
+    variant === 'chat'
+      ? chatMessageCount !== null && chatMessageCount > 0
+        ? copy.quiz.chatContextHint.replace('{count}', String(chatMessageCount))
+        : copy.quiz.chatContextEmptyHint
+      : doc
+        ? copy.quiz.docQuizHint.replace('{name}', doc.name)
+        : contextProp
+          ? copy.quiz.docQuizHint.replace('{name}', 'notes')
+          : source === 'concept' && initialTopic
+            ? copy.quiz.conceptContextHint.replace('{name}', initialTopic)
+            : copy.quiz.generalContextHint
 
   const triggerContent = (
     <>
@@ -678,116 +620,432 @@ export function QuizLauncher({
     </>
   )
 
-  const triggerButtonClassName =
-    'min-h-11 shrink-0 gap-1.5 px-2.5 sm:min-h-8'
-
-  const quizSheet = (
-    <QuizSheet
-      open={sheetOpen}
-      phase={phase === 'ready' ? 'ready' : phase === 'error' ? 'error' : 'loading'}
-      quiz={quiz}
-      errorMessage={error}
-      onClose={closeFlow}
-      onCancelLoading={cancelLoading}
-      onRetry={() => {
-        void startQuiz(lastConfigRef.current)
-      }}
-      onAnotherRound={handleAnotherRound}
-      onReExplain={handleReExplain}
-      onCompleted={handleCompleted}
-    />
-  )
-
   return (
     <div
       data-slot="quiz-launcher"
       className={cn('inline-flex min-w-0 shrink-0 items-center', className)}
     >
-      {showTrigger && !isMobile ? (
-        <Popover open={configOpen} onOpenChange={handleConfigOpenChange}>
-          <PopoverTrigger
-            render={
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className={triggerButtonClassName}
-                aria-label={copy.quiz.launcherTitle}
-              />
-            }
-          >
-            {triggerContent}
-          </PopoverTrigger>
-          <PopoverContent
-            align="end"
-            side="bottom"
-            sideOffset={8}
-            className="w-[22rem] max-w-[calc(100vw-1rem)] p-4"
-          >
-            <PopoverHeader className="min-w-0">
-              <PopoverTitle className="font-display text-base text-foreground">
-                {copy.quiz.launcherTitle}
-              </PopoverTitle>
-              <PopoverDescription className="font-hand text-xs">
-                {copy.quiz.launcherDescription}
-              </PopoverDescription>
-            </PopoverHeader>
-            {configForm}
-          </PopoverContent>
-        </Popover>
-      ) : null}
-
-      {showTrigger && isMobile ? (
+      {showTrigger ? (
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className={triggerButtonClassName}
+          className="min-h-11 shrink-0 gap-1.5 px-2.5 sm:min-h-8"
           aria-label={copy.quiz.launcherTitle}
-          onClick={() => handleConfigOpenChange(true)}
+          onClick={openConfig}
         >
           {triggerContent}
         </Button>
       ) : null}
 
-      {isMobile ? (
-        <Drawer
-          open={configOpen}
-          onOpenChange={handleConfigOpenChange}
-          showSwipeHandle
-          swipeDirection="down"
+      <Dialog open={flowOpen} onOpenChange={handleDialogOpenChange}>
+        <DialogContent
+          showCloseButton={false}
+          className="flex max-h-[calc(100dvh-1.25rem)] w-full max-w-[calc(100%-1.25rem)] flex-col gap-0 overflow-hidden rounded-xl p-0 sm:max-w-lg"
         >
-          <DrawerContent className="max-h-[85dvh]">
-            <DrawerHeader className="min-w-0 text-left">
-              <DrawerTitle className="font-display text-lg text-foreground">
-                {copy.quiz.launcherTitle}
-              </DrawerTitle>
-              <DrawerDescription className="font-hand text-xs">
-                {copy.quiz.launcherDescription}
-              </DrawerDescription>
-            </DrawerHeader>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
-              {configForm}
-            </div>
-          </DrawerContent>
-        </Drawer>
-      ) : !showTrigger ? (
-        <Dialog open={configOpen} onOpenChange={handleConfigOpenChange}>
-          <DialogContent showCloseButton={false} className="sm:max-w-md">
-            <DialogHeader className="min-w-0">
-              <DialogTitle className="font-display text-lg text-foreground">
+          <DialogHeader className="flex shrink-0 flex-row items-start gap-3 border-b-2 border-foreground/80 bg-paper px-4 py-3.5 text-left sm:px-5">
+            <span
+              aria-hidden="true"
+              className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 bg-hl-1 text-hl-ink shadow-ink"
+            >
+              <ListChecksIcon className="size-5" />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <DialogTitle className="font-display text-lg leading-tight text-foreground">
                 {copy.quiz.launcherTitle}
               </DialogTitle>
-              <DialogDescription className="font-hand text-xs">
-                {copy.quiz.launcherDescription}
+              <DialogDescription className="font-hand text-xs leading-snug text-muted-foreground">
+                {copy.quiz.setupDescription}
               </DialogDescription>
-            </DialogHeader>
-            {configForm}
-          </DialogContent>
-        </Dialog>
-      ) : null}
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-lg"
+              className="size-11 shrink-0"
+              aria-label={copy.common.close}
+              disabled={starting}
+              onClick={closeFlow}
+            >
+              <XIcon aria-hidden="true" />
+            </Button>
+          </DialogHeader>
 
-      {quizSheet}
+          <form
+            id={formId}
+            data-slot="quiz-setup-form"
+            className="flex min-h-0 flex-1 flex-col"
+            onSubmit={(event) => {
+              event.preventDefault()
+              handleSubmit()
+            }}
+          >
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+              <div className="flex min-w-0 flex-col gap-4">
+                <p
+                  data-slot="quiz-setup-context"
+                  className="min-w-0 rounded-lg border border-dashed border-rule/70 bg-muted/30 px-3 py-2 font-hand text-xs leading-snug text-muted-foreground wrap-break-word"
+                >
+                  {contextMessage}
+                </p>
+
+                {allowUpload ? (
+                  <section className="flex min-w-0 flex-col gap-2">
+                    <p className="text-sm font-medium text-foreground">{copy.quiz.uploadTitle}</p>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept={DOC_ACCEPT}
+                      className="sr-only"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0] ?? null
+                        event.target.value = ''
+                        void handleFile(file)
+                      }}
+                    />
+                    <div
+                      data-slot="quiz-upload"
+                      data-state={uploadState}
+                      className={cn(
+                        'flex min-w-0 flex-col gap-2 rounded-lg border-2 border-dashed border-rule/80 bg-background/60 px-3 py-3',
+                        uploadState === 'error' && 'border-destructive/70 bg-destructive/5',
+                      )}
+                    >
+                      {uploadState === 'parsing' ? (
+                        <div className="flex min-w-0 items-center gap-2">
+                          <LoaderCircleIcon
+                            aria-hidden="true"
+                            className="size-5 shrink-0 animate-spin text-primary motion-reduce:animate-none"
+                          />
+                          <div className="flex min-w-0 flex-1 flex-col">
+                            <span className="min-w-0 truncate text-sm font-medium text-foreground">
+                              {uploadName}
+                            </span>
+                            <span className="font-hand text-xs text-muted-foreground">
+                              {copy.quiz.uploadParsing}
+                            </span>
+                          </div>
+                        </div>
+                      ) : uploadState === 'ready' && upload ? (
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            aria-hidden="true"
+                            className="flex size-9 shrink-0 items-center justify-center rounded-md border border-rule/70 bg-sticky text-foreground"
+                          >
+                            <FileTextIcon className="size-4" />
+                          </span>
+                          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="min-w-0 truncate text-sm font-medium text-foreground">
+                              {copy.quiz.uploadParsed.replace('{name}', upload.name)}
+                            </span>
+                            <span className="font-hand text-xs text-muted-foreground">
+                              {typeof upload.pages === 'number'
+                                ? copy.quiz.uploadParsedMeta
+                                    .replace('{pages}', String(upload.pages))
+                                    .replace('{chars}', String(upload.chars))
+                                : copy.quiz.uploadParsedChars.replace(
+                                    '{chars}',
+                                    String(upload.chars),
+                                  )}
+                            </span>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="min-h-11 shrink-0 px-2"
+                            onClick={() => {
+                              setUpload(null)
+                              setUploadName('')
+                              setUploadState('idle')
+                              setUploadError(null)
+                            }}
+                          >
+                            {copy.quiz.uploadRemove}
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                          <span
+                            aria-hidden="true"
+                            className="flex size-9 shrink-0 items-center justify-center rounded-md border border-rule/70 bg-muted/40 text-muted-foreground"
+                          >
+                            <FileUpIcon className="size-4" />
+                          </span>
+                          <div className="min-w-0 flex-1 flex-col gap-0.5">
+                            {uploadName && uploadState === 'error' ? (
+                              <span className="min-w-0 truncate text-sm font-medium text-foreground">
+                                {uploadName}
+                              </span>
+                            ) : null}
+                            <span className="font-hand text-xs text-muted-foreground">
+                              {copy.quiz.uploadHint.replace('{mb}', docMaxMb())}
+                            </span>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="min-h-11 shrink-0 px-3"
+                            onClick={() => fileInputRef.current?.click()}
+                          >
+                            {uploadName && uploadState === 'error'
+                              ? copy.quiz.uploadReplace
+                              : copy.quiz.uploadCta}
+                          </Button>
+                        </div>
+                      )}
+                      {uploadError ? (
+                        <p role="alert" className="text-xs font-medium text-destructive wrap-break-word">
+                          {uploadError}
+                        </p>
+                      ) : null}
+                    </div>
+                    <p className="font-hand text-xs text-muted-foreground">
+                      {copy.quiz.uploadPrivacy}
+                    </p>
+                  </section>
+                ) : null}
+
+                <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <p className="text-sm font-medium text-foreground">{copy.quiz.difficultyLabel}</p>
+                    <ChoiceGroup
+                      value={difficulty}
+                      onChange={setDifficulty}
+                      options={difficultyOptions}
+                      ariaLabel={copy.quiz.difficultyLabel}
+                      layout="chips"
+                      className="w-full"
+                    />
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <p id={countLabelId} className="text-sm font-medium text-foreground">
+                      {copy.quiz.countLabel}
+                    </p>
+                    <div
+                      role="group"
+                      aria-labelledby={countLabelId}
+                      className="flex min-w-0 items-center gap-2 sm:w-44"
+                    >
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon-lg"
+                        className="size-11 shrink-0"
+                        aria-label={copy.quiz.countDecrease}
+                        disabled={count <= LIMITS.quizCount.min}
+                        onClick={() => setCount((value) => clampQuizCount(value - 1))}
+                      >
+                        <MinusIcon aria-hidden="true" />
+                      </Button>
+                      <output
+                        aria-live="polite"
+                        className="min-w-0 flex-1 rounded-lg border border-input bg-background px-2 py-2 text-center font-mono text-sm text-foreground tabular-nums"
+                      >
+                        {count}
+                      </output>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon-lg"
+                        className="size-11 shrink-0"
+                        aria-label={copy.quiz.countIncrease}
+                        disabled={count >= LIMITS.quizCount.max}
+                        onClick={() => setCount((value) => clampQuizCount(value + 1))}
+                      >
+                        <PlusIcon aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <Label htmlFor={topicId} className="text-sm font-medium text-foreground">
+                    {copy.quiz.topicLabel}
+                  </Label>
+                  <Input
+                    id={topicId}
+                    value={topic}
+                    onChange={(event) => {
+                      setTopic(event.target.value.slice(0, LIMITS.quizTopicChars))
+                      setFormError(null)
+                    }}
+                    placeholder={copy.quiz.topicPlaceholder}
+                    maxLength={LIMITS.quizTopicChars}
+                    autoComplete="off"
+                    className="h-11 min-h-11 text-base"
+                  />
+                  <p className="min-w-0 text-xs leading-snug text-muted-foreground">
+                    {copy.quiz.topicHint}
+                  </p>
+                </div>
+
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <div className="flex min-w-0 items-end justify-between gap-2">
+                    <Label htmlFor={promptId} className="text-sm font-medium text-foreground">
+                      {copy.quiz.promptLabel}
+                    </Label>
+                    <span
+                      aria-hidden="true"
+                      className="shrink-0 font-mono text-[0.7rem] text-muted-foreground tabular-nums"
+                    >
+                      {copy.quiz.promptCounter
+                        .replace('{count}', String(prompt.length))
+                        .replace('{max}', String(LIMITS.quizPromptChars))}
+                    </span>
+                  </div>
+                  <Textarea
+                    id={promptId}
+                    value={prompt}
+                    onChange={(event) => {
+                      setPrompt(event.target.value.slice(0, LIMITS.quizPromptChars))
+                      setFormError(null)
+                    }}
+                    placeholder={copy.quiz.promptPlaceholder}
+                    maxLength={LIMITS.quizPromptChars}
+                    rows={2}
+                    aria-label={copy.quiz.promptAria}
+                    className="min-h-16 text-base"
+                  />
+                  <p className="min-w-0 text-xs leading-snug text-muted-foreground">
+                    {copy.quiz.promptHint.replace('{max}', String(LIMITS.quizPromptChars))}
+                  </p>
+                </div>
+
+                <Collapsible
+                  open={advancedOpen}
+                  onOpenChange={(next) => setAdvancedOpen(Boolean(next))}
+                  className="min-w-0 rounded-lg border border-border bg-background/50"
+                >
+                  <CollapsibleTrigger
+                    render={
+                      <button
+                        type="button"
+                        className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
+                      />
+                    }
+                  >
+                    <span className="min-w-0 flex-1 flex-col">
+                      <span className="block text-sm font-medium text-foreground">
+                        {copy.quiz.advancedToggle}
+                      </span>
+                      <span className="block font-hand text-xs text-muted-foreground">
+                        {copy.quiz.advancedSummary}
+                      </span>
+                    </span>
+                    <ChevronDownIcon
+                      aria-hidden="true"
+                      className={cn(
+                        'size-4 shrink-0 text-muted-foreground transition-transform',
+                        advancedOpen && 'rotate-180',
+                      )}
+                    />
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <div className="flex min-w-0 flex-col gap-4 border-t border-border px-3 py-3">
+                      <div className="flex min-w-0 items-start justify-between gap-3">
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="text-sm font-medium text-foreground">
+                            {copy.quiz.chitsLabel}
+                          </span>
+                          <span className="font-hand text-xs leading-snug text-muted-foreground">
+                            {copy.quiz.chitsHint}
+                          </span>
+                        </div>
+                        <Switch
+                          checked={chitsEnabled}
+                          onCheckedChange={setChitsEnabled}
+                          aria-label={copy.quiz.chitsLabel}
+                          className="mt-1 shrink-0"
+                        />
+                      </div>
+
+                      {variant === 'chat' ? (
+                        <div className="flex min-w-0 items-start justify-between gap-3">
+                          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="text-sm font-medium text-foreground">
+                              {copy.quiz.focusWeakLabel}
+                            </span>
+                            <span className="font-hand text-xs leading-snug text-muted-foreground">
+                              {copy.quiz.focusWeakHint}
+                            </span>
+                          </div>
+                          <Switch
+                            checked={focusWeak}
+                            onCheckedChange={setFocusWeak}
+                            aria-label={copy.quiz.focusWeakLabel}
+                            className="mt-1 shrink-0"
+                          />
+                        </div>
+                      ) : null}
+
+                      <div className="flex min-w-0 flex-col gap-1.5">
+                        <span className="text-sm font-medium text-foreground">
+                          {copy.quiz.styleLabel}
+                        </span>
+                        <ChoiceGroup
+                          value={style}
+                          onChange={setStyle}
+                          options={styleOptions}
+                          ariaLabel={copy.quiz.styleLabel}
+                          layout="chips"
+                          className="w-full"
+                        />
+                        <span className="font-hand text-xs leading-snug text-muted-foreground">
+                          {copy.quiz.styleHint}
+                        </span>
+                      </div>
+
+                      {variant === 'chat' && focusWeak && focusPreview.length > 0 ? (
+                        <p className="min-w-0 rounded-md border border-dashed border-border bg-muted/40 px-2.5 py-2 font-hand text-xs text-muted-foreground wrap-break-word">
+                          {copy.quiz.focusHint.replace('{concepts}', focusPreview.join(', '))}
+                        </p>
+                      ) : null}
+                    </div>
+                  </CollapsibleContent>
+                </Collapsible>
+
+                {formError ? (
+                  <p
+                    role="alert"
+                    className="min-w-0 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive wrap-break-word"
+                  >
+                    {formError}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="flex shrink-0 flex-col gap-2 border-t border-border bg-popover px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:flex-row sm:px-5">
+              <Button
+                type="button"
+                variant="ghost"
+                className="min-h-11 sm:flex-1"
+                disabled={starting}
+                onClick={closeFlow}
+              >
+                {copy.quiz.cancel}
+              </Button>
+              <Button
+                type="submit"
+                className="min-h-11 flex-1"
+                disabled={starting || uploadState === 'parsing'}
+              >
+                {starting ? (
+                  <LoaderCircleIcon
+                    aria-hidden="true"
+                    className="animate-spin motion-reduce:animate-none"
+                  />
+                ) : null}
+                {starting ? copy.quiz.openingTab : copy.quiz.start}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

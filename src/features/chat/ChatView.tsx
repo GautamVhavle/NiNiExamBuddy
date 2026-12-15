@@ -32,7 +32,9 @@ import { showToast } from '@/lib/toast'
 import { applyMemoryOps, hasMemoryChanges } from '@/features/memory/apply-ops'
 import { usePersonas } from '@/features/personas/usePersonas'
 import { QuizLauncher } from '@/features/quiz/QuizLauncher'
-import type { QuizCompletedEvent, QuizLauncherHandle } from '@/features/quiz/QuizLauncher'
+import type { QuizLauncherHandle } from '@/features/quiz/QuizLauncher'
+import { QUIZ_BROADCAST_CHANNEL } from '@/features/quiz/complete-run'
+import type { QuizCompleteMessage } from '@/features/quiz/complete-run'
 import { announceProgress } from '@/features/progress/notify'
 import {
   LEARN_TURN_MIN_CHARS,
@@ -507,7 +509,7 @@ export function ChatView({
   )
   const [autoMessage] = useState(() => pendingAutoMessage(initialMessages))
   const welcomeStartedRef = useRef(false)
-  const quizLauncherRef = useRef<QuizLauncherHandle>(null)
+  const chatQuizLauncherRef = useRef<QuizLauncherHandle>(null)
   const composerRef = useRef<ComposerHandle>(null)
   const composerBarRef = useRef<HTMLDivElement>(null)
   const dragDepthRef = useRef(0)
@@ -781,6 +783,25 @@ export function ChatView({
       stopCheckpointTimer()
     }
   }, [flushCheckpoint, stopCheckpointTimer])
+  // The full-screen exam tab runs in its own tab. When it finishes, it writes
+  // the quiz-done marker to Dexie and broadcasts it here so this chat shows
+  // the marker live without a reload.
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return
+    const channel = new BroadcastChannel(QUIZ_BROADCAST_CHANNEL)
+    channel.onmessage = (event: MessageEvent<QuizCompleteMessage>) => {
+      const data = event.data
+      if (!data || data.type !== 'quiz-complete' || data.threadId !== threadId) return
+      if (!data.marker) return
+      const current = messagesRef.current
+      if (current.some((message) => message.id === data.marker.id)) return
+      const next = [...current, data.marker]
+      messagesRef.current = next
+      setMessagesRef.current?.(next)
+    }
+    return () => channel.close()
+  }, [threadId])
+
   // Keep bottom toasts above the composer so they never cover the send button
   // or swallow taps meant for the composer controls.
   useEffect(() => {
@@ -1231,17 +1252,11 @@ export function ChatView({
     [enqueuePersist, threadId],
   )
 
-  // Task 9.2: *Quiz le mera* (header button + suggestion chip) opens the launcher.
+  // *Quiz le mera* suggestion chip and the composer tools menu open the
+  // chat-context quiz dialog; the header Quiz button stays the general one.
   const handleQuiz = useCallback(() => {
-    quizLauncherRef.current?.openConfig()
+    chatQuizLauncherRef.current?.openConfig()
   }, [])
-
-  const handleQuizReExplain = useCallback(
-    (text: string) => {
-      void handleSend(text, [], [], 're-explain').catch(() => undefined)
-    },
-    [handleSend],
-  )
 
   const handleQuizEnsureThread = useCallback(async (): Promise<string> => {
     if (onEnsureThread !== undefined && liveThread === undefined) {
@@ -1252,20 +1267,6 @@ export function ChatView({
     }
     return threadId
   }, [liveThread, onEnsureThread, threadId])
-
-  const handleQuizCompleted = useCallback(
-    async (event: QuizCompletedEvent) => {
-      const marker = createMarkerMessage('quiz-done', event.markerText)
-      const nextMessages = [...messagesRef.current, marker]
-      messagesRef.current = nextMessages
-      setMessagesRef.current?.(nextMessages)
-      await enqueuePersist(async () => {
-        await saveMessages(event.threadId, nextMessages)
-        await updateThread(event.threadId, { updatedAt: Date.now() })
-      })
-    },
-    [enqueuePersist],
-  )
 
   /**
    * *Yahan tak wapas chal* (docs/ai-elements.md §4.9 Checkpoint restore): keep
@@ -1408,17 +1409,24 @@ export function ChatView({
         }
         quiz={
           <QuizLauncher
-            ref={quizLauncherRef}
+            variant="general"
             threadId={threadId}
             tier={tierId}
             personaId={personaId}
-            messages={messages}
             ensureThread={handleQuizEnsureThread}
-            onReExplain={handleQuizReExplain}
-            onQuizCompleted={handleQuizCompleted}
           />
         }
         actions={<ContextMeterSlot tier={tierId} usedTokens={usedTokens} />}
+      />
+      <QuizLauncher
+        ref={chatQuizLauncherRef}
+        showTrigger={false}
+        variant="chat"
+        threadId={threadId}
+        tier={tierId}
+        personaId={personaId}
+        messages={messages}
+        ensureThread={handleQuizEnsureThread}
       />
       <MessageList
         messages={messages}
@@ -1482,6 +1490,7 @@ export function ChatView({
           ref={composerRef}
           className="mx-auto w-full max-w-(--chat-width)"
           onSend={handleSend}
+          onOpenQuiz={handleQuiz}
           onDraftChange={setComposerHasDraft}
           notebookId={liveThread?.notebookId ?? null}
           status={status}
