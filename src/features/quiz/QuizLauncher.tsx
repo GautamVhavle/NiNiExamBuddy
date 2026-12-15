@@ -62,10 +62,10 @@ import { errorMessage, requestQuiz } from '@/lib/api'
 import type { StudyDoc, Thread } from '@/lib/db'
 import { listConcepts, upsertConcept } from '@/lib/repos/concepts'
 import { getDocChunks } from '@/lib/repos/docs'
-import { addMemory, listMemories } from '@/lib/repos/memories'
 import { loadMessages, upsertMessage } from '@/lib/repos/messages'
 import { saveQuizRecord } from '@/lib/repos/quizzes'
 import { getThread, updateThread } from '@/lib/repos/threads'
+import { saveMemoryWithCap } from '@/features/memory/apply-ops'
 import { selectSoulPayload } from '@/features/memory/select'
 import { searchStudyMaterial } from '@/features/study/search'
 import { useSettings } from '@/stores/settings'
@@ -601,18 +601,13 @@ export function QuizLauncher({
       }
 
       if (useSettings.getState().memoryEnabled && summary.missedConcepts.length > 0) {
-        const existing = await listMemories()
-        const seen = new Set(existing.map((item) => item.text.trim().toLowerCase()))
         for (const rawConcept of summary.missedConcepts) {
           const concept = resolveQuizConcept(rawConcept, focusConcepts)
           if (!concept) continue
           const text = copy.quiz.struggleMemory
             .replace('{concept}', concept)
             .slice(0, LIMITS.memory.text)
-          const key = text.trim().toLowerCase()
-          if (!key || seen.has(key)) continue
-          seen.add(key)
-          await addMemory({ text, kind: 'struggle', source: 'quiz' })
+          await saveMemoryWithCap({ text, kind: 'struggle', source: 'quiz' })
         }
       }
 

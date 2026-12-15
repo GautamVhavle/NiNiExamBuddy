@@ -11,6 +11,7 @@ import {
   saveMemory,
   updateMemory,
 } from '@/lib/repos/memories'
+import type { MemoryInput } from '@/lib/repos/memories'
 
 /** docs/ai-engineering §6.3: the side-call returns at most 3 add ops per turn. */
 const MAX_ADDS_PER_TURN = 3
@@ -54,6 +55,45 @@ function evictionCandidate(items: Map<string, MemoryItem>): MemoryItem | null {
     if (candidate === null || recencyOf(item) < recencyOf(candidate)) candidate = item
   }
   return candidate
+}
+
+export type SaveMemoryWithCapResult = {
+  /** Inserted memory, or null when deduped or skipped (every memory pinned at the cap). */
+  saved: MemoryItem | null
+  /** Unpinned memories evicted to make room, oldest `lastUsedAt` first. */
+  evicted: MemoryItem[]
+}
+
+/**
+ * §6.2: saves one memory under the 60-item cap — dedupes against existing
+ * texts (case-insensitive, normalized), evicts the oldest unpinned memory when
+ * full, and skips the add if every memory is pinned. Shares the eviction
+ * policy with `applyMemoryOps` so non-batch writers (quiz missed concepts)
+ * never overflow the cap.
+ */
+export async function saveMemoryWithCap(
+  input: MemoryInput,
+): Promise<SaveMemoryWithCapResult> {
+  const text = normalizeMemoryText(input.text)
+  if (text.length === 0) return { saved: null, evicted: [] }
+
+  const items = new Map((await listMemories()).map((item) => [item.id, item]))
+  const key = textKey(text)
+  for (const item of items.values()) {
+    if (textKey(item.text) === key) return { saved: null, evicted: [] }
+  }
+
+  const evicted: MemoryItem[] = []
+  while (items.size >= LIMITS.memory.maxItems) {
+    const victim = evictionCandidate(items)
+    if (!victim) return { saved: null, evicted }
+    if (!(await removeMemory(victim.id))) return { saved: null, evicted }
+    items.delete(victim.id)
+    evicted.push(victim)
+  }
+
+  const saved = await addMemory({ ...input, text })
+  return { saved, evicted }
 }
 
 /**
