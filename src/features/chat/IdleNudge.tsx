@@ -38,7 +38,7 @@ export function IdleNudgeBubble({
       <span role="status" className="sr-only">
         {copy.nudges.ui.status.replace('{text}', text)}
       </span>
-      <Mascot mood="peek" className="mb-0.5 shrink-0" />
+      <Mascot mood="peek" interactive className="mb-0.5 shrink-0" />
       <Bubble
         align="start"
         variant="sticky"

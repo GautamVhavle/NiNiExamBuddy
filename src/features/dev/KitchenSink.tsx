@@ -32,7 +32,7 @@ import type {
 import { applyAppearance, applyTheme, resolveTheme, THEMES } from '@/app/theme'
 import { Highlight } from '@/components/brand/Highlight'
 import { Logo } from '@/components/brand/Logo'
-import { MASCOT_MOODS, Mascot } from '@/components/brand/Mascot'
+import { Mascot } from '@/components/brand/Mascot'
 import { RuledSheet } from '@/components/brand/RuledSheet'
 import { Stamp, type StampTone } from '@/components/brand/Stamp'
 import { StickyNote } from '@/components/brand/StickyNote'
@@ -64,6 +64,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { copy, pickLine } from '@/copy'
+import { NiniCatShowcase } from '@/features/dev/NiniCatShowcase'
 import { PersonaPixelShowcase } from '@/features/dev/PersonaPixelShowcase'
 import { PixelBuddyShowcase } from '@/features/dev/PixelBuddyShowcase'
 import { AppHeader } from '@/features/shell/AppHeader'
@@ -2104,21 +2105,10 @@ export function KitchenSink() {
             <div className="flex min-w-0 flex-col gap-8 px-4 py-6 sm:px-6">
               <PageSection
                 eyebrow="Brand"
-                title="Logo, mascot & moods"
-                description="NiNi's mark and every mascot mood used by MessageAvatar and empty states."
+                title={copy.kitchen.niniCatTitle}
+                description={copy.kitchen.niniCatDescription}
               >
-                <div className="flex flex-wrap items-center gap-4">
-                  <Logo />
-                  <div className="flex flex-wrap items-center gap-4">
-                    {MASCOT_MOODS.map((mood) => (
-                      <div key={mood} className="flex flex-col items-center gap-1">
-                        <Mascot mood={mood} size="lg" />
-                        <span className="font-hand text-xs text-muted-foreground">{mood}</span>
-                      </div>
-                    ))}
-                    <Mascot mood="smug" size="xl" />
-                  </div>
-                </div>
+                <NiniCatShowcase />
               </PageSection>
 
               <PageSection

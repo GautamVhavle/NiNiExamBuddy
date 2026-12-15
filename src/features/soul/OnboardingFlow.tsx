@@ -846,7 +846,7 @@ export function OnboardingFlow({
         className="size-10 shrink-0 rounded-full border border-border bg-paper object-contain p-0.5"
       />
     ) : (
-      <Mascot size="default" />
+      <Mascot size="default" interactive />
     )
 
   return (

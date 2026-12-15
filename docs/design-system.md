@@ -63,7 +63,10 @@ Rules:
 | Quiz wrong | `shake` ±6 px 300 ms, option turns `hl-2`, roast line types in, `haptic('error')` |
 | Points earned | Header points chip counts up (spring on number), flame bumps when streak increments |
 | Level up | Full-width paper banner drops in with the new rank stamp, confetti, dismiss on tap |
-| Idle nudge | Mascot peeks from composer edge (`gentle`), speech sticky note pops |
+| Idle nudge | NiNi peeks from composer edge (`peek`), speech sticky note pops |
+| Logo / avatar tap | NiNi plays a new trick each click: hearts, fish, yarn swat, butterfly, blep, yawn, sneeze, laser pounce, paw wave or star eyes; clicking a trick prop pokes it (fish → crumbs, yarn → bounce, butterfly flies off) |
+| Quiz generating | NiNi in `creating` mood, pencil scribbling beside the rotating loading lines |
+| Theme switch | NiNi's palette flips light ↔ dark with the document theme (whiskers, outline, bubbles and shading all swap) |
 
 ## 4. Layout primitives (build once in Phase 2, use everywhere)
 
@@ -73,7 +76,7 @@ Rules:
 | `PageShell` | Every non-chat route: sticky header (back button on phones, title, actions) + scroll body + centred max-width content. Settings, Library, Characters, Progress all use it — never a bespoke page layout. |
 | `PageSection` | Heading (Kalam eyebrow + Figtree title) + description + body; consistent vertical rhythm (`space-y-6` between sections) |
 | `SettingRow` | Label + Hinglish helper text left, control right; stacks on phones; whole row is the hit target for toggles |
-| `RuledSheet`, `StickyNote`, `Stamp`, `Highlight`, `Mascot`, `Logo`, `PixelBuddy`, `PersonaCrew` | Brand objects (Phase 2). `PixelBuddy` is the interactive 60 fps pixel-character component (`src/lib/pixel-buddies/`): `body` (8 original study buddies + 5 built-in pixel personas), `mood` (`idle`/`curious`/`thinking`/`working`/`celebrating`/`sleeping`/`sad`), `track`, `roam`, `fluid`, `tappable`, and a `react(kind)` ref handle. `PersonaAvatar` renders built-in personas and custom `pixel:<buddyId>` avatars with the same engine and optional tap-to-poke; `PersonaCrew` is the chatbox crew shelf (characters roam, tap to select, tap again to poke, trailing tile opens the Characters studio). Demoed in `/dev/kitchen-sink`; respects reduced motion. |
+| `RuledSheet`, `StickyNote`, `Stamp`, `Highlight`, `Mascot`, `NiniCat`, `Logo`, `PixelBuddy`, `PersonaCrew` | Brand objects (Phase 2). **NiNi** is the hero pixel cat (`src/lib/nini-cat/`, 40×40 logical grid): a single 60 fps canvas engine with breathing, blinking, ear twitches, cursor-following gaze and head tilt, 10 moods (`idle`/`curious`/`thinking`/`creating`/`celebrating`/`smug`/`shocked`/`sleepy`/`sad`/`peek`) and 10 click tricks with clickable props (fish, yarn, butterfly, laser dot, paw, stars…). `NiniCat` is the canvas wrapper (`mood`, `track`, `trick(kind)` / `interact(x, y)` ref handle, `onTrick`); `Mascot` renders it in a paper chip (`sm`, `default`, `lg`, `xl`; `interactive` turns the chip into a trick-triggering button; `decorative` hides it from a11y); `Logo` is a button wrapping NiNi's live idle face + wordmark, and every click plays a different trick. Light/dark cat palettes follow the app theme automatically. `PixelBuddy` is the interactive 60 fps pixel-character component (`src/lib/pixel-buddies/`): `body` (8 original study buddies + 5 built-in pixel personas), `mood` (`idle`/`curious`/`thinking`/`working`/`celebrating`/`sleeping`/`sad`), `track`, `roam`, `fluid`, `tappable`, and a `react(kind)` ref handle. `PersonaAvatar` renders NiNi (hero cat, tappable when `interactive`), built-in personas and custom `pixel:<buddyId>` avatars with the same engine; `PersonaCrew` is the chatbox crew shelf (characters roam, tap to select, tap again to poke, trailing tile opens the Characters studio). Demoed in `/dev/kitchen-sink`; respects reduced motion (static frame + pose swap). How to draw more characters: [`docs/pixel-characters.md`](pixel-characters.md). |
 | `EmptyState` | Illustration + headline + one primary action. Every list/route has one. |
 | `ErrorState` | What happened + what to do + retry. Used by route error boundaries. |
 
@@ -143,7 +146,7 @@ Rules:
 
 ### Characters studio (`/characters`, `/characters/:id`)
 - Grid of character cards (avatar, name, tagline, roast meter, accent band). First card: **Apna character bana**.
-- Built-in personas (Sharma Ji Ka Beta, Kota Wale Bhaiya, Dadi Maa, Jugaadu Senior, Filmy Director) use original pixel sprites; NiNi stays on the mascot until her special pixel avatar is made. Chat-message avatars are tappable and poke the character.
+- Built-in personas (Sharma Ji Ka Beta, Kota Wale Bhaiya, Dadi Maa, Jugaadu Senior, Filmy Director) use original pixel sprites; NiNi uses her hero pixel cat. Chat-message avatars are tappable: NiNi plays a trick, pixel personas poke.
 - Editor: desktop two-pane (form left, live preview chat right); phone tabs *Banao* / *Test kar*. Sections: Basics · Soul · Teaching · Signature. Unsaved-changes guard. Custom avatar presets are the 8 original pixel study buddies (`pixel:<buddyId>`); uploaded images and legacy `/assets/personas/*` still work.
 
 ### Progress (`/progress`)

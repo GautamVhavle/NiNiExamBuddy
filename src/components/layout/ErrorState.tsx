@@ -59,7 +59,7 @@ export function ErrorState({ error, onRetry, actions, className }: ErrorStatePro
     >
       <EmptyHeader className="max-w-md min-w-0">
         <EmptyMedia className="mb-2">
-          <Mascot mood="shocked" size="xl" className="size-16" decorative />
+          <Mascot mood="shocked" size="xl" className="size-16" interactive />
         </EmptyMedia>
         <EmptyTitle className="min-w-0 font-display text-xl leading-snug wrap-break-word">
           {copy.errors.title}

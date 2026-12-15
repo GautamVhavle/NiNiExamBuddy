@@ -42,7 +42,7 @@ export type QuizLoadingViewProps = {
   className?: string
 }
 
-/** Mascot `thinking` + rotating quiz-generation lines (docs/copy-deck Loading lines). */
+/** NiNi `creating` + rotating quiz-generation lines (docs/copy-deck Loading lines). */
 export function QuizLoadingView({ onCancel, className }: QuizLoadingViewProps) {
   const copyTone = useSettings((state) => state.copyTone)
   const [tick, setTick] = useState(0)
@@ -63,7 +63,7 @@ export function QuizLoadingView({ onCancel, className }: QuizLoadingViewProps) {
         className,
       )}
     >
-      <Mascot mood="thinking" size="xl" decorative />
+      <Mascot mood="creating" size="xl" interactive />
       <p
         role="status"
         aria-live="polite"
@@ -334,7 +334,7 @@ export function QuizSheet({
         <>
           <QuizPanelHeader
             title={copy.quiz.loadingTitle}
-            mascotMood="thinking"
+            mascotMood="creating"
             onClose={requestClose}
           />
           <QuizLoadingView onCancel={onCancelLoading} />
@@ -347,7 +347,7 @@ export function QuizSheet({
             onClose={requestClose}
           />
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-6 py-10 text-center">
-            <Mascot mood="shocked" size="xl" decorative />
+            <Mascot mood="shocked" size="xl" interactive />
             <p
               role="alert"
               className="min-w-0 max-w-xs text-sm leading-relaxed text-muted-foreground wrap-break-word"

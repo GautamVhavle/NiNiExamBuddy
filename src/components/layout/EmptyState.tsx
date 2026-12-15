@@ -35,7 +35,7 @@ export function EmptyState({ title, description, actions, art, mood, className }
           </EmptyMedia>
         ) : mood ? (
           <EmptyMedia className="mb-2">
-            <Mascot mood={mood} size="xl" className="size-16" decorative />
+            <Mascot mood={mood} size="xl" className="size-16" interactive />
           </EmptyMedia>
         ) : null}
         <EmptyTitle className="min-w-0 font-display text-xl leading-snug wrap-break-word">

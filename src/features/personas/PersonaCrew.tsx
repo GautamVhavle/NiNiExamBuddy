@@ -2,10 +2,11 @@
 // character sits inside the composer, pixel characters wander in their lane
 // (engine `roam`), others bob gently. Tapping a tile picks that character;
 // tapping the already-selected pixel character pokes it.
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { PlusIcon } from 'lucide-react'
 import { motion } from 'motion/react'
+import { DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { PersonaConfig } from '@shared/types'
 import { cn } from 'cn'
 import { PixelBuddy } from '@/components/brand/PixelBuddy'
@@ -13,6 +14,7 @@ import type { PixelBuddyHandle } from '@/components/brand/PixelBuddy'
 import { copy } from '@/copy'
 import { haptic, useMotionPrefs } from '@/lib/motion'
 import { personaPixelCharacter } from '@/lib/pixel-buddies/avatar'
+import type { NiniCatHandle } from '@/components/brand/NiniCat'
 import { PersonaAvatar } from './PersonaAvatar'
 import { usePersonas } from './usePersonas'
 
@@ -27,10 +29,12 @@ function FloatAvatar({
   persona,
   seed,
   reduced,
+  niniRef,
 }: {
   persona: PersonaConfig
   seed: number
   reduced: boolean
+  niniRef?: RefObject<NiniCatHandle | null>
 }) {
   const direction = seed % 2 === 0 ? 1 : -1
   const drift = direction * (1.4 + (seed % 3) * 0.5)
@@ -50,7 +54,7 @@ function FloatAvatar({
       }
       transition={reduced ? undefined : { duration, repeat: Infinity, ease: 'easeInOut' }}
     >
-      <PersonaAvatar persona={persona} size="default" className="size-10" />
+      <PersonaAvatar persona={persona} size="default" niniRef={niniRef} className="size-10" />
     </motion.span>
   )
 }
@@ -64,6 +68,7 @@ export function PersonaCrew({ value, onChange, disabled = false, className }: Pe
   const { all } = usePersonas()
   const { reduced } = useMotionPrefs()
   const handles = useRef(new Map<string, PixelBuddyHandle | null>())
+  const niniRef = useRef<NiniCatHandle | null>(null)
   const itemRefs = useRef(new Map<string, HTMLButtonElement>())
   const rowRef = useRef<HTMLDivElement>(null)
 
@@ -87,6 +92,12 @@ export function PersonaCrew({ value, onChange, disabled = false, className }: Pe
   const handlePick = (persona: PersonaConfig) => {
     if (disabled) return
     haptic('tap')
+    if (persona.id === DEFAULT_PERSONA_ID) {
+      // NiNi plays a new trick each tap, whether she is being picked or poked.
+      niniRef.current?.trick()
+      if (persona.id !== value) onChange(persona.id)
+      return
+    }
     if (persona.id === value) {
       handles.current.get(persona.id)?.react('poke')
       return
@@ -150,7 +161,12 @@ export function PersonaCrew({ value, onChange, disabled = false, className }: Pe
                     className="pointer-events-none size-full"
                   />
                 ) : (
-                  <FloatAvatar persona={persona} seed={index} reduced={reduced} />
+                  <FloatAvatar
+                    persona={persona}
+                    seed={index}
+                    reduced={reduced}
+                    niniRef={persona.id === DEFAULT_PERSONA_ID ? niniRef : undefined}
+                  />
                 )}
               </span>
               <span className="max-w-[48px] truncate font-hand text-[11px] leading-tight font-bold">

@@ -1,6 +1,9 @@
+import { useRef } from 'react'
 import { cn } from 'cn'
 import { PencilIcon } from 'lucide-react'
 import { copy } from '@/copy'
+import { NiniCat, type NiniCatHandle } from '@/components/brand/NiniCat'
+import { haptic } from '@/lib/motion'
 
 export type LogoProps = {
   className?: string
@@ -8,29 +11,53 @@ export type LogoProps = {
   showWordmark?: boolean
 }
 
-/** NiNi wordmark + mascot mark (docs/design-system.md §6). */
-export function Logo({ className, showMark = true, showWordmark = true }: LogoProps) {
+function Wordmark() {
   return (
-    <span data-slot="logo" className={cn('inline-flex min-w-0 items-center gap-2', className)}>
-      {showMark ? (
-        <img
-          src="/assets/nini/default.svg"
-          alt=""
-          aria-hidden="true"
-          width={32}
-          height={32}
-          className="size-8 shrink-0 object-contain"
-        />
-      ) : null}
-      {showWordmark ? (
-        <span aria-hidden="true" className="flex min-w-0 items-center gap-1">
-          <span className="font-display text-xl leading-none tracking-tight text-foreground">
-            NiNi
-          </span>
-          <PencilIcon className="size-4 shrink-0 -rotate-12 text-primary" />
-        </span>
-      ) : null}
-      <span className="sr-only">{copy.common.logoLabel}</span>
+    <span aria-hidden="true" className="flex min-w-0 items-center gap-1">
+      <span className="font-display text-xl leading-none tracking-tight text-foreground">
+        NiNi
+      </span>
+      <PencilIcon className="size-4 shrink-0 -rotate-12 text-primary" />
     </span>
+  )
+}
+
+/**
+ * NiNi wordmark + interactive cat mark (docs/design-system.md §6). Clicking
+ * the logo plays the next of NiNi's tricks, so every tap feels alive.
+ */
+export function Logo({ className, showMark = true, showWordmark = true }: LogoProps) {
+  const catRef = useRef<NiniCatHandle>(null)
+
+  if (!showMark) {
+    return (
+      <span data-slot="logo" className={cn('inline-flex min-w-0 items-center gap-2', className)}>
+        {showWordmark ? <Wordmark /> : null}
+        <span className="sr-only">{copy.common.logoLabel}</span>
+      </span>
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      data-slot="logo"
+      aria-label={copy.niniCat.logoTrickAria}
+      onClick={(event) => {
+        catRef.current?.interact(event.clientX, event.clientY)
+        haptic('tap')
+      }}
+      className={cn(
+        'inline-flex min-w-0 cursor-pointer appearance-none items-center gap-2 border-0 bg-transparent p-0 text-left leading-none outline-none',
+        'focus-visible:rounded-lg focus-visible:inset-ring-2 focus-visible:inset-ring-ring',
+        'motion-safe:transition-transform motion-safe:active:scale-[0.97]',
+        className,
+      )}
+    >
+      <span className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-paper after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:border after:border-foreground/30">
+        <NiniCat ref={catRef} mood="idle" track className="pointer-events-none" />
+      </span>
+      {showWordmark ? <Wordmark /> : null}
+    </button>
   )
 }

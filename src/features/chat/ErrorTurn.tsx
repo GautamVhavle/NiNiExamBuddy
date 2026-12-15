@@ -251,7 +251,7 @@ export function ErrorTurn({
       data-error-turn="true"
     >
       <MessageAvatar className="mt-4 self-start translate-y-0!">
-        <Mascot mood="shocked" />
+        <Mascot mood="shocked" interactive />
       </MessageAvatar>
       <RuledSheet className="min-w-0 gap-2">
         <MessageHeader className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">

@@ -105,7 +105,7 @@ function ExamWaitingScreen({
       </header>
       <main className="flex min-h-0 flex-1 items-center justify-center p-4 sm:p-6">
         <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-xl border-2 border-foreground/80 bg-paper px-5 py-8 text-center text-foreground shadow-ink">
-          <Mascot mood="thinking" size="xl" decorative />
+          <Mascot mood="creating" size="xl" interactive />
           <p
             role="status"
             aria-live="polite"
@@ -165,7 +165,7 @@ function ExamErrorScreen({
       </header>
       <main className="flex min-h-0 flex-1 items-center justify-center p-4 sm:p-6">
         <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-xl border-2 border-foreground/80 bg-paper px-5 py-8 text-center shadow-ink">
-          <Mascot mood="shocked" size="xl" decorative />
+          <Mascot mood="shocked" size="xl" interactive />
           <p
             role="alert"
             className="min-w-0 font-hand text-sm leading-snug text-foreground wrap-break-word"

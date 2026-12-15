@@ -60,7 +60,7 @@ export type OnboardingIntroCardProps = {
 export function OnboardingIntroCard({ onStart, onDismiss, className }: OnboardingIntroCardProps) {
   const body = (
     <span className="flex min-w-0 flex-1 items-start gap-2.5">
-      <Mascot size="default" className="mt-0.5" />
+      <Mascot size="default" className="mt-0.5" decorative />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="min-w-0 font-display text-base leading-snug wrap-break-word text-foreground">
           {copy.onboarding.introCard.title}

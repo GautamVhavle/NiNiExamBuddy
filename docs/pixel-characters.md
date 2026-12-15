@@ -1,0 +1,187 @@
+# Pixel characters — how NiNi and friends are drawn, animated and shipped
+
+A practical reference for authoring more pixel characters in NiNiExamBuddy:
+what grid to draw on, how palettes stay legible in every theme, how the 60 fps
+canvas engine works, and how to turn a character into avatars, logos and
+browser-tab icons. Every sprite in this repo is **original art drawn for
+NiNiExamBuddy** — use other apps only for interaction ideas, never copy their
+pixel data.
+
+## 1. The two character families
+
+| Family | Grid | Files | Used for |
+| --- | --- | --- | --- |
+| **Hero character — NiNi the cat** | 40×40 logical, 26×26 face box at `(7, 7)` | `src/lib/nini-cat/` | App logo, chat avatars, empty states, quiz loading (`creating`), onboarding, nudge, error states, favicon/app icons |
+| **Study buddies & personas** | 32×32 | `src/lib/pixel-buddies/` | Chatbox `PersonaCrew` shelf, persona avatars, custom `pixel:<buddyId>` presets |
+
+Both render on `<canvas>` with `image-rendering: pixelated`, a single shared
+`requestAnimationFrame` ticker, the Web Animations spring models in
+`src/lib/motion.ts`, and a static-frame fallback when reduced motion is on.
+
+## 2. Drawing on the grid
+
+1. **Pick a logical grid and never leave it.** NiNi is 40×40 with a 2 px+ empty
+   margin so head tilts and prop sprites have room. Characters in menus/avatars
+   read best when the head fills ~60–70 % of the grid.
+2. **One character per cell, one flat colour per cell.** No gradients, no
+   anti-aliasing, no partial alpha in the base mask. Use characters as palette
+   keys (`. = transparent`), and keep a legend next to the rows:
+   - NiNi: `o` outline, `f` fur, `d` dark stripe, `c` cream muzzle, `p` inner
+     ear, `b` blush, `n` nose, `s` whisker.
+   - Expressions reuse keys: `e` eye ink, `h` white shine (heart/gold in special
+     eyes), `i` iris, `m` mouth, `t` tongue, `w` white.
+3. **Outline every silhouette shape** with a dark outline key so the character
+   stays readable on paper, dark and coloured theme backgrounds. A 1-cell
+   outline everywhere is what makes 16 px icons still look like the character.
+4. **Draw expressions as overlays, not new bases.** The base mask is painted
+   once, then eyes, brows, nose and mouth are stamped on top in local face
+   coordinates (`mask.ts`: `EYE_SHAPES`, `MOUTH_SHAPES`, `BROW_SHAPES`). That
+   keeps every mood on-model and small to author.
+5. **Design eyes as 5×6 boxes** (shock uses 6×6) so blinking, gaze shifts and
+   eye swaps line up. A 2×2/2×3 bright shine block plus a lower iris row gives
+   the face its life.
+6. **Use two or three fur tones** — base, one darker stripe/shade, one lighter
+   highlight — and keep the muzzle/cheeks cream so the mouth reads.
+7. **Test at four sizes before committing:** 16 px (favicon), 32–44 px
+   (avatars), 64 px (chat), 128–160 px (hero showcase). If it doesn't read at
+   32 px, simplify the face, not the palette.
+
+## 3. Colours that survive every theme
+
+The app ships six themes (`src/styles/themes.css`) — three light, three dark —
+toggled by the `.dark` class on `<html>`. Characters never use raw hex at the
+call site; they read a palette object keyed like `CatPalette`
+(`src/lib/nini-cat/types.ts`):
+
+- `palette.ts` holds one **light** and one **dark** palette, and
+  `subscribeCatTheme(listener)` observes `<html class/data-theme>` so every
+  live canvas repaints the moment the theme flips.
+- **Light palette:** dark plum outline (`#3A2233`), plum-brown whiskers/mouth,
+  white shine, amber iris.
+- **Dark palette:** deeper outline (`#22122A`), **cream whiskers** and cream
+  bubble strokes (`#FFEBD0`) so they pop on rave/chalkboard/diwali
+  backgrounds, slightly brighter fur and blush.
+- Keep the **same hue family** across both palettes (NiNi stays a ginger cat) so
+  she is recognisably the same character in every theme.
+- Check contrast of outline vs background and whiskers vs background on all six
+  theme backgrounds, not just black and white.
+- Sprites (fish, yarn, butterfly, pencil, hearts, bubbles) live in
+  `items.ts` under `ITEM_COLORS`; only `s` is injected from the palette at
+  paint time. Keep prop outlines dark and prop fills saturated so they stand
+  out over both fur and background.
+
+## 4. Motion and interaction
+
+All of it lives in `src/lib/nini-cat/engine.ts` (`createNiniCat`), wrapped by
+`NiniCat.tsx`:
+
+- **One ticker for every canvas on the page.** A module-level `Set` of active
+  controllers is pumped by a single `requestAnimationFrame`; each frame is
+  delta-time clamped (`≤ 48 ms`) and skipped when `IntersectionObserver`
+  reports the canvas offscreen.
+- **Springs, not linear tweens:** hop `(stiffness 205, damping 10.5)`, squash
+  `(330, 15)`, horizontal slide `(240, 12)`. Squash-and-stretch is anchored at
+  the bottom of the grid so the cat feels like it has weight.
+- **Idle is alive:** ~4 s breathing cycle (scale + 1-cell vertical drift), blink
+  every 2.4–6 s with an occasional double blink, random ear twitches, and a
+  slow look-around when the pointer is idle.
+- **Cursor tracking:** one shared `pointermove` listener (fine pointers only)
+  maps the pointer into each canvas rect, reaches `max(230 px, 1.2 × width)`
+  and clamps gaze to `±2 / ±1` cells with exponential smoothing; the head
+  shears by ±1 row at the top, shifted by an integer `xShift` so columns never
+  tear.
+- **Moods** (`CAT_MOODS`) are data: a base face (eyes, mouth, brows), a pose
+  (shear, shift, ear twitch), ambient behaviour (thinking/creating bubbles,
+  creating pencil scribble, sleepy `z`, sad tear, smug sparks, shocked
+  exclamation) and a transition jolt when entering. Current set: `idle`,
+  `curious`, `thinking`, `creating`, `celebrating`, `smug`, `shocked`,
+  `sleepy`, `sad`, `peek`.
+- **Tricks** (`CAT_TRICKS`): scripted timelines with beat flags and spawned
+  props — `hearts`, `fish` (fly → hover → chomp → crumbs), `yarn`
+  (drop → bounce → paw swat), `butterfly` (orbit → land on ear → fly off),
+  `blep`, `yawn`, `sneeze`, `laser` (Lissajous dot → pounce), `paw` (rise and
+  wave), `star` (orbiting sparks). `trick()` with no argument draws from a
+  shuffled deck that never repeats the same trick twice in a row.
+- **Tappable props:** `interact(clientX, clientY)` hit-tests active prop
+  bounding boxes (fish, yarn, butterfly, laser, paw) — poking a prop makes it
+  react (sparks, hop, velocity kick) and returns that trick; clicking anywhere
+  else starts the next trick.
+- **Reduced motion:** `useMotionPrefs().reduced` switches the controller to a
+  single static frame (no ticker); `trick()` swaps the static expression for
+  1.4 s instead of animating. Theme and mood changes still repaint.
+- **DPR & scaling:** the canvas backing store is sized to
+  `clientWidth × devicePixelRatio` and the 40×40 logical buffer is blitted with
+  `imageSmoothingEnabled = false`. No layout thrash per frame — sizes are read
+  on resize only.
+
+## 5. Adding another hero character
+
+Copy the shape of `src/lib/nini-cat/`:
+
+1. `types.ts` — moods, tricks, face/pose/palette types, controller interface.
+2. `palette.ts` — light/dark palettes + shared theme subscription (reuse
+   `subscribeCatTheme` if you put palettes in the same module).
+3. `mask.ts` — the base mask rows + expression overlays + `paintXxxFace(sink,
+   palette, face, pose)` writing into the 40×40 `PixelSink`. Pure and
+   DOM-free, which is what lets icon scripts and previews reuse it.
+4. `items.ts` — prop sprites, bubbles, paw/hand sprites.
+5. `engine.ts` — `createXxx(options)` returning `setMood / setTrack /
+   setReduced / trick / interact / destroy`; reuse the shared ticker, pointer
+   binder, springs and dpr helper from `engine.ts` (or lift them into a shared
+   module if a third character appears).
+6. `src/components/brand/XxxChar.tsx` — a `forwardRef` canvas wrapper with
+   `mood`, `track`, `onTrick` and an imperative `trick(kind?)`/`interact(x,y)`
+   handle, mounted once and synced through effects.
+7. Wrap it in a brand component (like `Mascot`) that handles the paper chip,
+   sizes, `interactive` button semantics, focus ring (`inset-ring-2
+   inset-ring-ring`, since the chip is `overflow-hidden`), and
+   `haptic('tap')`.
+8. Register the showcase in `src/features/dev/NiniCatShowcase.tsx` (or a
+   sibling) inside `/dev/kitchen-sink` so every mood and trick is one click
+   away, and add copy keys under `src/copy/index.ts` in Hinglish.
+
+## 6. Icons and browser-tab art
+
+`scripts/build-nini-icons.mjs` regenerates all static icons from a 36×36 crop
+of NiNi (dark palette, idle face) on a deep indigo tile (`#2A2350`, edge
+`#463D7C`):
+
+- `public/favicon.svg` — rounded tile + one `<rect>` per horizontal pixel run,
+  `shape-rendering="crispEdges"`, viewBox `0 0 36 36`.
+- `public/assets/apple-touch-icon.png` — 180×180, full-bleed tile (iOS applies
+  its own corner mask), cells exactly 5 px.
+- `public/assets/icon-512.png` — 512×512, rounded tile with transparent corners,
+  14 px cells with a 4 px offset so every cell stays an integer square.
+
+The script is pure Node (`node:zlib` + a tiny PNG/CRC32 encoder, no image
+dependencies): `node scripts/build-nini-icons.mjs`. If you design a new hero,
+change `ICON_ROWS`/`CAT_COLORS`/tile colours and rerun it, then check the icon
+at 16, 32, 48 and 64 px downscaled from the vector — not just full size.
+
+## 7. Showcase and verification checklist
+
+- `/dev/kitchen-sink` → **Brand** shows the big tappable NiNi, all mood buttons,
+  all trick buttons, the logo, and the avatar size row.
+- Real surfaces: sidebar logo + collapsed logo, chat header avatar, empty state,
+  assistant turn avatar while thinking, onboarding, quiz loading (`creating`),
+  quiz error (`shocked`), IdleNudge (`peek`), Characters studio cards/preview.
+- Test in **light and dark** themes (Rough Copy, Bubblegum, Mango Lassi, Raat 2
+  Baje, Chalk Duster, Diwali Dhamaka): palette flips, whiskers and bubbles stay
+  visible, no muddy outline.
+- Test on phones (~390×844) and desktop: hit targets ≥ 44 px, no horizontal
+  overflow, logo still fits the collapsed sidebar rail.
+- Keyboard: interactive logos/avatars are real `<button>`s with Hinglish
+  `aria-label`s and a visible focus ring. Inside dropdown triggers/menu items
+  and pickers keep the character **non-interactive** (no nested buttons).
+- Reduced motion: static frame, tricks swap expression, no ticker running.
+- Tabs hidden / canvas scrolled offscreen: ticker pauses or stops.
+- Finish with `npm run typecheck && npm run lint && npm run build` and a quick
+  look at the rendered frames (including a slow-motion check of one trick).
+
+## 8. Licensing & etiquette
+
+All masks, palettes, prop sprites and animations in `src/lib/nini-cat/` and
+`src/lib/pixel-buddies/` are original work for this project. Study other
+products for *patterns* (cursor following, prop interactions, pack opening),
+but never copy sprites, character names, or code from third-party sites or
+repositories. When in doubt, draw it on the grid yourself.

@@ -1,19 +1,14 @@
+import { useRef, type RefObject } from 'react'
 import { cn } from 'cn'
-import { motion } from 'motion/react'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { copy } from '@/copy'
-import { duration, ease, useMotionPrefs } from '@/lib/motion'
+import { NiniCat, type NiniCatHandle } from '@/components/brand/NiniCat'
+import { haptic } from '@/lib/motion'
+import { CAT_MOODS, type CatMood, type CatTrick } from '@/lib/nini-cat/types'
 
-export type MascotMood = 'default' | 'thinking' | 'smug' | 'shocked' | 'sleepy' | 'peek'
+/** Every mood NiNi can wear (docs/design-system.md §6). `default` aliases `idle`. */
+export const MASCOT_MOODS = CAT_MOODS
 
-export const MASCOT_MOODS: readonly MascotMood[] = [
-  'default',
-  'thinking',
-  'smug',
-  'shocked',
-  'sleepy',
-  'peek',
-]
+export type MascotMood = (typeof MASCOT_MOODS)[number] | 'default'
 
 export type MascotProps = {
   mood?: MascotMood
@@ -21,46 +16,93 @@ export type MascotProps = {
   className?: string
   alt?: string
   decorative?: boolean
+  /** Render as a button: taps play NiNi's tricks or poke a prop on screen. */
+  interactive?: boolean
+  /** Follow a fine pointer with eyes and head tilt (default on). */
+  track?: boolean
+  onTrick?: (trick: CatTrick) => void
+  /** Optional handle to the inner cat (e.g. so a parent button can play a trick). */
+  niniRef?: RefObject<NiniCatHandle | null>
 }
 
-const avatarSize = (size: MascotProps['size']): 'sm' | 'default' | 'lg' => {
-  if (size === 'sm') return 'sm'
-  if (size === 'lg' || size === 'xl') return 'lg'
-  return 'default'
+const SIZE_CLASS: Record<NonNullable<MascotProps['size']>, string> = {
+  sm: 'size-8',
+  default: 'size-11',
+  lg: 'size-12',
+  xl: 'size-16',
 }
 
-/** NiNi's avatar, suitable for `MessageAvatar` (docs/ai-elements.md §1.5). */
+const FRAME_CLASS =
+  'relative inline-flex shrink-0 items-center justify-center rounded-full bg-paper after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:border after:border-foreground/30'
+
+function toCatMood(mood: MascotMood): CatMood {
+  return mood === 'default' ? 'idle' : mood
+}
+
+/**
+ * NiNi's avatar: the interactive pixel cat face. Safe inside `MessageAvatar`,
+ * empty states, onboarding and quiz headers; set `interactive` where the
+ * wrapper is not already a button or menu item.
+ */
 export function Mascot({
   mood = 'default',
   size = 'default',
   className,
   alt,
   decorative = true,
+  interactive = false,
+  track = true,
+  onTrick,
+  niniRef,
 }: MascotProps) {
-  const { reduced } = useMotionPrefs()
-  const label = decorative ? '' : (alt ?? copy.common.mascotAlt)
+  const catRef = useRef<NiniCatHandle>(null)
+  const catMood = toCatMood(mood)
+  const bindCatRef = (handle: NiniCatHandle | null) => {
+    catRef.current = handle
+    if (niniRef) niniRef.current = handle
+  }
+
+  if (interactive) {
+    return (
+      <button
+        type="button"
+        data-slot="mascot"
+        data-mood={catMood}
+        aria-label={alt ?? copy.niniCat.trickAria}
+        onClick={(event) => {
+          catRef.current?.interact(event.clientX, event.clientY)
+          haptic('tap')
+        }}
+        className={cn(
+          FRAME_CLASS,
+          SIZE_CLASS[size],
+          'cursor-pointer appearance-none border-0 p-0 leading-none outline-none',
+          'motion-safe:transition-transform motion-safe:active:scale-95',
+          'focus-visible:inset-ring-2 focus-visible:inset-ring-ring',
+          className,
+        )}
+      >
+        <NiniCat
+          ref={bindCatRef}
+          mood={catMood}
+          track={track}
+          onTrick={onTrick}
+          className="pointer-events-none"
+        />
+      </button>
+    )
+  }
 
   return (
-    <motion.span
-      key={mood}
+    <span
       data-slot="mascot"
-      data-mood={mood}
-      initial={reduced ? false : { opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: duration.fast, ease: ease.out }}
-      className="inline-flex shrink-0"
+      data-mood={catMood}
+      role={decorative ? undefined : 'img'}
+      aria-hidden={decorative ? true : undefined}
+      aria-label={decorative ? undefined : (alt ?? copy.common.mascotAlt)}
+      className={cn(FRAME_CLASS, SIZE_CLASS[size], className)}
     >
-      <Avatar
-        size={avatarSize(size)}
-        className={cn('bg-paper after:border-foreground/30', size === 'xl' && 'size-12', className)}
-      >
-        <AvatarImage
-          src={`/assets/nini/${mood}.svg`}
-          alt={label}
-          className="object-contain p-0.5"
-        />
-        <AvatarFallback className="bg-paper font-hand text-foreground">🦉</AvatarFallback>
-      </Avatar>
-    </motion.span>
+      <NiniCat ref={bindCatRef} mood={catMood} track={track} onTrick={onTrick} />
+    </span>
   )
 }
