@@ -69,6 +69,7 @@ import { presets, useMotionPrefs } from '@/lib/motion'
 import { deleteDoc, saveDoc } from '@/lib/repos/docs'
 import type { StudyDoc } from '@/lib/repos/docs'
 import { useSoul } from '@/lib/repos/soul'
+import { getThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
 import {
   AttachmentChips,
@@ -424,11 +425,18 @@ export function Composer({
           // Chip was removed while extracting: do not save an orphan doc.
           if (!attachmentsRef.current.some((attachment) => attachment.id === draft.id)) return
 
+          // A draft thread id does not exist yet; keep the doc loose until the
+          // first send creates the thread (ChatView links it at send time).
+          const existingThread = threadId ? await getThread(threadId) : null
+          const linkedThreadId =
+            threadId && existingThread !== null && existingThread.deletedAt === undefined
+              ? threadId
+              : null
           const docId = nanoid()
           const doc: StudyDoc = {
             id: docId,
             notebookId,
-            threadId: threadId ?? null,
+            threadId: linkedThreadId,
             name,
             kind: extracted.kind,
             bytes: file.size,

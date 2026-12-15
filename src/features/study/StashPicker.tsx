@@ -1,8 +1,8 @@
 // src/features/study/StashPicker.tsx — pick documents from the learner's Stash
 // to attach to the current chat (docs/design-system.md §5.9: bottom Drawer on
-// phones, Dialog on desktop). Picked docs are linked to the thread when they
-// have no thread link yet (so retrieval includes them) and handed to the
-// Composer as attachment chips (`AttachmentRef`s on the next message).
+// phones, Dialog on desktop). Picked docs are handed to the Composer as
+// attachment chips (`AttachmentRef`s on the next message); loose docs are
+// linked to the thread at send time, once the thread actually exists.
 import { useEffect, useId, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { XIcon } from 'lucide-react'
@@ -36,14 +36,17 @@ import { ItemGroup } from '@/components/ui/item'
 import { copy } from '@/copy'
 import { useIsMobile } from '@/hooks/use-mobile'
 import type { StudyDoc } from '@/lib/db'
-import { linkLooseDocToThread, listDocs, useDocs } from '@/lib/repos/docs'
+import { listDocs, useDocs } from '@/lib/repos/docs'
 import { useNotebooks } from '@/lib/repos/notebooks'
 import { DocCard } from './DocCard'
 
 export type StashPickerProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Current chat thread id (a draft id is fine — the thread is created with the same id). */
+  /**
+   * Current chat thread id (kept for call-site compatibility; docs are linked
+   * at send time once the thread exists, never when merely picked).
+   */
   threadId: string | null
   /** Docs already attached to the composer chips (hidden from the list). */
   excludeDocIds?: readonly string[]
@@ -56,7 +59,6 @@ export type StashPickerProps = {
 export function StashPicker({
   open,
   onOpenChange,
-  threadId,
   excludeDocIds,
   onPicked,
   docs,
@@ -108,11 +110,6 @@ export function StashPicker({
     if (picking || selectedDocs.length === 0) return
     setPicking(true)
     try {
-      if (threadId) {
-        for (const doc of selectedDocs) {
-          await linkLooseDocToThread(doc.id, threadId)
-        }
-      }
       await onPicked(selectedDocs)
       toast(copy.stash.picked.replace('{n}', String(selectedDocs.length)))
       onOpenChange(false)

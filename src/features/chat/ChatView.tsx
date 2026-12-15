@@ -557,10 +557,17 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
         }
         if (!mountedRef.current) return
         if (isBusyStatus(statusRef.current)) return
-        // Stash-picked docs without a thread link join this thread so retrieval
-        // includes them (docs/ai-engineering §7 scope = thread + notebook).
-        for (const doc of docs) {
-          await linkLooseDocToThread(doc.docId, threadId)
+        // Stash-picked / draft-attached docs join this thread once it exists so
+        // retrieval includes them; docs already linked to a live thread stay
+        // there (their attached-message refs keep them in this thread's scope).
+        const docIdsToLink = new Set<string>(docs.map((doc) => doc.docId))
+        for (const message of messagesRef.current) {
+          for (const attachment of message.metadata?.attachments ?? []) {
+            docIdsToLink.add(attachment.docId)
+          }
+        }
+        for (const docId of docIdsToLink) {
+          await linkLooseDocToThread(docId, threadId)
         }
 
         const nextMessages = [...messagesRef.current, userMessage]

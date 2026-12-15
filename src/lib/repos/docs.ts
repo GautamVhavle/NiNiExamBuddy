@@ -1,6 +1,7 @@
 // src/lib/repos/docs.ts — study documents + their retrieval chunks (Mera Stash).
 import { db, persist, useLive, withStorage } from '@/lib/db'
 import type { DocChunk, StudyDoc } from '@/lib/db'
+import { getThread } from '@/lib/repos/threads'
 
 export type { DocChunk, StudyDoc }
 
@@ -82,12 +83,18 @@ export async function linkDocToThread(docId: string, threadId: string): Promise<
 }
 
 /**
- * Links a doc only when it has no thread link yet (`threadId === null`), so a
- * doc already attached to another chat is never stolen from it.
+ * Links a doc when it has no thread link yet (`threadId === null`) or when its
+ * current link points at a missing/soft-deleted thread, so a doc already
+ * attached to another live chat is never stolen from it.
  */
 export async function linkLooseDocToThread(docId: string, threadId: string): Promise<boolean> {
   const doc = await getDoc(docId)
-  if (!doc || doc.threadId !== null) return false
+  if (!doc) return false
+  if (doc.threadId === threadId) return false
+  if (doc.threadId !== null) {
+    const linked = await getThread(doc.threadId)
+    if (linked !== null && linked.deletedAt === undefined) return false
+  }
   return writeDocThread(docId, threadId)
 }
 

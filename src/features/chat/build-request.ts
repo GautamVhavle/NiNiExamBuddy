@@ -296,6 +296,25 @@ function collectPinnedDocIds(messages: NiniUIMessage[]): string[] {
   return ids
 }
 
+/**
+ * Every doc referenced by an attachment on any message of this thread. Attached
+ * docs stay in retrieval scope for the whole thread, even after the ×2 boost
+ * window and even when the doc is linked to another thread/notebook.
+ */
+function collectAttachedDocIds(messages: NiniUIMessage[]): string[] {
+  const ids: string[] = []
+  const seen = new Set<string>()
+  for (const message of messages) {
+    if (message.role !== 'user') continue
+    for (const docId of attachmentDocIds(message)) {
+      if (seen.has(docId)) continue
+      seen.add(docId)
+      ids.push(docId)
+    }
+  }
+  return ids
+}
+
 async function resolvePersona(id: string): Promise<PersonaConfig> {
   const builtIn = BUILT_IN_PERSONAS.find((persona) => persona.id === id)
   if (builtIn) return builtIn
@@ -379,6 +398,7 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
   // Step 7: study-material retrieval within the tier's study budget (docs/ai-engineering §7).
   const notebookId = thread?.notebookId ?? null
   const pinnedDocIds = collectPinnedDocIds(input.messages)
+  const scopeDocIds = collectAttachedDocIds(input.messages)
   const latestUser = latestUserMessage(input.messages)
   const latestText = latestUser ? userMessageText(latestUser) : ''
   const latestDocIds = latestUser ? attachmentDocIds(latestUser) : []
@@ -395,6 +415,7 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
       notebookId,
       query,
       pinnedDocIds,
+      scopeDocIds,
       seedDocIds: latestDocIds,
       tokenBudget: TIERS[tier].budgets.contextTokens,
     })
@@ -406,6 +427,7 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
         threadId: input.threadId,
         notebookId,
         pinnedDocIds,
+        scopeDocIds,
       })
     }
   }

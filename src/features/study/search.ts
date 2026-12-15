@@ -25,6 +25,12 @@ export type SearchStudyMaterialInput = {
   /** Docs attached in the last 3 turns (boosted ×2, also pulled into scope). */
   pinnedDocIds: string[]
   /**
+   * Docs referenced by any message attachment in this thread. Keeps every
+   * attached doc in scope for the whole thread (even if linked to another
+   * thread or notebook), while `pinnedDocIds` stays the ×2 boost window.
+   */
+  scopeDocIds?: string[]
+  /**
    * Docs attached on the latest user turn. When the query has no content tokens
    * (doc-only send, all-stopword question), retrieval seeds from these docs
    * instead of keyword search.
@@ -243,6 +249,7 @@ async function loadScopeDocs(
   threadId: string,
   notebookId: string | null,
   pinnedDocIds: readonly string[],
+  scopeDocIds: readonly string[] = [],
 ): Promise<StudyDoc[]> {
   const docs = new Map<string, StudyDoc>()
   const byThread = await db.docs.where('threadId').equals(threadId).toArray()
@@ -251,9 +258,10 @@ async function loadScopeDocs(
     const byNotebook = await db.docs.where('notebookId').equals(notebookId).toArray()
     for (const doc of byNotebook) docs.set(doc.id, doc)
   }
-  if (pinnedDocIds.length > 0) {
-    const pinned = await db.docs.bulkGet([...pinnedDocIds])
-    for (const doc of pinned) {
+  const extraIds = new Set<string>([...scopeDocIds, ...pinnedDocIds])
+  if (extraIds.size > 0) {
+    const extra = await db.docs.bulkGet([...extraIds])
+    for (const doc of extra) {
       if (doc) docs.set(doc.id, doc)
     }
   }
@@ -306,8 +314,9 @@ async function loadScopeIndex(
   threadId: string,
   notebookId: string | null,
   pinnedDocIds: readonly string[],
+  scopeDocIds: readonly string[],
 ): Promise<ScopeIndex | null> {
-  const docs = await loadScopeDocs(threadId, notebookId, pinnedDocIds)
+  const docs = await loadScopeDocs(threadId, notebookId, pinnedDocIds, scopeDocIds)
   if (docs.length === 0) return null
 
   const key = cacheKeyFor(threadId, notebookId)
@@ -575,13 +584,24 @@ export async function searchStudyMaterial(
   const tokens = tokenizeQuery(input.query)
 
   try {
+    const scopeDocIds = input.scopeDocIds ?? []
     if (tokens.length === 0) {
-      const docs = await loadScopeDocs(input.threadId, input.notebookId, input.pinnedDocIds)
+      const docs = await loadScopeDocs(
+        input.threadId,
+        input.notebookId,
+        input.pinnedDocIds,
+        scopeDocIds,
+      )
       if (docs.length === 0) return []
       return await seedFromDocs(docs, input.seedDocIds ?? [], budget)
     }
 
-    const scope = await loadScopeIndex(input.threadId, input.notebookId, input.pinnedDocIds)
+    const scope = await loadScopeIndex(
+      input.threadId,
+      input.notebookId,
+      input.pinnedDocIds,
+      scopeDocIds,
+    )
     if (!scope) return []
 
     const rawResults = scope.index.search(tokens.join(' '), { fuzzy: 0.2, prefix: true })
@@ -656,10 +676,18 @@ export async function searchStudyMaterial(
 
 /** True when any study doc is in scope for this thread (even if nothing matched). */
 export async function hasStudyDocsInScope(
-  input: Pick<SearchStudyMaterialInput, 'threadId' | 'notebookId' | 'pinnedDocIds'>,
+  input: Pick<
+    SearchStudyMaterialInput,
+    'threadId' | 'notebookId' | 'pinnedDocIds' | 'scopeDocIds'
+  >,
 ): Promise<boolean> {
   try {
-    const docs = await loadScopeDocs(input.threadId, input.notebookId, input.pinnedDocIds)
+    const docs = await loadScopeDocs(
+      input.threadId,
+      input.notebookId,
+      input.pinnedDocIds,
+      input.scopeDocIds ?? [],
+    )
     return docs.length > 0
   } catch {
     return false
