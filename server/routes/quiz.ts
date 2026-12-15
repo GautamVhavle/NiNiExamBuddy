@@ -24,6 +24,7 @@ import { buildQuizPrompt } from '../ai/prompts/quiz.ts'
 import type { QuizPromptFormat } from '../ai/prompts/quiz.ts'
 import { readJsonBody } from '../http/body.ts'
 import { ApiError } from '../http/errors.ts'
+import { guardModelRequest } from '../http/guard.ts'
 
 export const quiz = new Hono()
 
@@ -41,6 +42,9 @@ const OPTION_IDS = ['a', 'b', 'c', 'd'] as const
 // ---------------------------------------------------------------------------------------------
 
 quiz.post('/', async (c) => {
+  const blocked = guardModelRequest(c.req.raw)
+  if (blocked) return blocked
+
   const parsed = await readJsonBody(c.req.raw, LIMITS.requestMaxBytes)
   const result = QuizRequestSchema.safeParse(parsed)
   if (!result.success) throw new ApiError('BAD_REQUEST')

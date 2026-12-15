@@ -68,7 +68,7 @@ Pushes to `main` auto-deploy via the Vercel Git integration, or run `vercel --pr
 
 ## Abuse protection
 
-The API is one stateless function (`api/index.ts`) that wraps the boundary with `readJsonBody` (a 3.8 MB request-body cap, under Vercel's 4.5 MB limit) and zod validation before any model call. There is no server database, no auth and no in-memory rate-limit store, so edge abuse protection lives in Vercel's firewall. **Apply these yourself** (agents never touch your Vercel account).
+The API is one stateless function (`api/index.ts`) that wraps the boundary with `readJsonBody` (a 3.8 MB request-body cap, under Vercel's 4.5 MB limit) and zod validation before any model call. Both paid model routes (`POST /api/chat`, `POST /api/quiz`) also require `Content-Type: application/json` (415 otherwise) and reject cross-origin browser requests (`Origin` must match the request host and `Sec-Fetch-Site` must be `same-origin` or `none`; 403 otherwise), so a third-party page cannot spend provider quota with a simple `text/plain` POST. Non-browser callers that send no `Origin`/`Sec-Fetch-Site` (curl, scripts) are still allowed. There is no server database, no auth and no in-memory rate-limit store, so edge abuse protection lives in Vercel's firewall. **Apply these yourself** (agents never touch your Vercel account).
 
 ### Rate-limit `/api/*` in Vercel Firewall (recommended: 30 req/min per IP)
 

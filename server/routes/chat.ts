@@ -7,10 +7,14 @@ import { streamChat } from '../ai/chat-stream.ts'
 import { hasImageInLastTwoUserMessages } from '../ai/context.ts'
 import { readJsonBody } from '../http/body.ts'
 import { ApiError } from '../http/errors.ts'
+import { guardModelRequest } from '../http/guard.ts'
 
 export const chat = new Hono()
 
 chat.post('/', async (c) => {
+  const blocked = guardModelRequest(c.req.raw)
+  if (blocked) return blocked
+
   const parsed = await readJsonBody(c.req.raw, LIMITS.requestMaxBytes)
 
   const result = ChatRequestSchema.safeParse(parsed)
