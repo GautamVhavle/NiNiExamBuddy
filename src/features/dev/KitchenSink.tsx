@@ -13,12 +13,17 @@ import {
 } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { toast } from 'sonner'
+import { LIMITS } from '@shared/limits'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import type {
   AppliedMemoryOps,
   Feedback,
   MemoryItem,
   NiniUIMessage,
+  Quiz,
+  QuizDifficulty,
+  QuizOption,
+  QuizQuestion,
   Soul,
   ThemeId,
   TierId,
@@ -85,6 +90,12 @@ import {
 import { CharacterCard } from '@/features/personas/CharactersRoute'
 import { CharacterPreview } from '@/features/personas/CharacterPreview'
 import { personaToDraft } from '@/features/personas/character-card'
+import { QuizConfigForm } from '@/features/quiz/QuizLauncher'
+import { QuizLoadingView } from '@/features/quiz/QuizSheet'
+import { QuizQuestionCard } from '@/features/quiz/QuizQuestionCard'
+import { QuizReportCard } from '@/features/quiz/QuizReportCard'
+import { emptyQuestionRun } from '@/features/quiz/useQuizRun'
+import type { QuizQuestionResult, QuizQuestionRun } from '@/features/quiz/useQuizRun'
 import { TierPicker } from '@/features/tiers/TierPicker'
 import { ConfirmDialog } from '@/features/settings/ConfirmDialog'
 import { SavedIndicator, SavedNoticeProvider, useSavedNotice } from '@/features/settings/SavedNotice'
@@ -1483,6 +1494,282 @@ function SettingsSamples() {
  * skin, layout primitive and state, with theme / width / reduced-motion /
  * copy-tone switchers. Routed at `/dev/kitchen-sink` in DEV only (Task 2.3).
  */
+function ksQuizQuestion(input: {
+  id: string
+  concept: string
+  prompt: string
+  texts: readonly [string, string, string, string]
+  correctId: QuizOption['id']
+  nudge: string
+  explanation: string
+  whyWrong?: string
+}): QuizQuestion {
+  const ids: readonly QuizOption['id'][] = ['a', 'b', 'c', 'd']
+  const options: QuizOption[] = input.texts.map((text, index) => {
+    const id = ids[index] ?? 'a'
+    if (id === input.correctId) return { id, text }
+    return {
+      id,
+      text,
+      whyWrong: input.whyWrong ?? 'Ye common trap hai — dhyaan se soch.',
+    }
+  })
+  return {
+    id: input.id,
+    concept: input.concept,
+    prompt: input.prompt,
+    options,
+    correctId: input.correctId,
+    nudge: input.nudge,
+    explanation: input.explanation,
+  }
+}
+
+const KS_QUIZ_QUESTION = ksQuizQuestion({
+  id: 'ks-quiz-q1',
+  concept: 'Light reaction',
+  prompt: 'Light reaction mein **ATP** aur NADPH kahan banta hai?',
+  texts: [
+    'Thylakoid membrane mein',
+    'Stroma mein',
+    'Mitochondria ke matrix mein',
+    'Nucleus ke andar',
+  ],
+  correctId: 'a',
+  nudge: 'Soch: roshni absorb karne wala pigment kahan baitha hai?',
+  explanation:
+    'Thylakoid membrane mein photosystems light absorb karte hain aur **ATP + NADPH** banate hain. Calvin cycle stroma mein hota hai.',
+  whyWrong: 'Ye common trap hai — roshni wala kaam kahan hota hai, wahi soch.',
+})
+
+const KS_REPORT_QUESTIONS: readonly QuizQuestion[] = [
+  KS_QUIZ_QUESTION,
+  ksQuizQuestion({
+    id: 'ks-report-q2',
+    concept: 'Calvin cycle',
+    prompt: 'Calvin cycle chloroplast ke kis hisse mein chalta hai?',
+    texts: ['Thylakoid mein', 'Stroma mein', 'Cytoplasm mein', 'Cell wall mein'],
+    correctId: 'b',
+    nudge: 'Roshni ke baad wala dark reaction kahan hota hai?',
+    explanation: 'Calvin cycle stroma mein chalta hai aur glucose banata hai.',
+  }),
+  ksQuizQuestion({
+    id: 'ks-report-q3',
+    concept: 'Stomata',
+    prompt: 'Stomata ka main kaam kya hai?',
+    texts: [
+      'Patti ko hara rang dena',
+      'Sugar banana',
+      'Gas exchange karna',
+      'Paani banana',
+    ],
+    correctId: 'c',
+    nudge: 'Patti ke chhote chhed kya andar-bahar aane dete hain?',
+    explanation: 'Stomata se CO₂ andar aur O₂ bahar jaati hai — gas exchange.',
+  }),
+  ksQuizQuestion({
+    id: 'ks-report-q4',
+    concept: 'Chlorophyll',
+    prompt: 'Chlorophyll kis rang ki roshni sabse zyada absorb karta hai?',
+    texts: ['Hara', 'Peela', 'Safed', 'Neela-baingani'],
+    correctId: 'd',
+    nudge: 'Jo rang dikhta hai wahi reflect hota hai — absorbed nahi.',
+    explanation: 'Chlorophyll blue-violet aur red roshni absorb karta hai; hara reflect karta hai.',
+  }),
+  ksQuizQuestion({
+    id: 'ks-report-q5',
+    concept: 'Limiting factor',
+    prompt: 'Photosynthesis ka limiting factor kaun ban sakta hai?',
+    texts: ['Roshni', 'Oxygen', 'Nitrogen', 'Glucose'],
+    correctId: 'a',
+    nudge: 'Jab ek cheez kam pade toh poora process ruk jaata hai — kaunsi?',
+    explanation: 'Roshni, CO₂ ya paani — jo sabse kam pade, wahi limiting factor hai.',
+  }),
+]
+
+const KS_REPORT_QUIZ: Quiz = {
+  id: 'ks-report-quiz',
+  title: 'Photosynthesis ka asli scene',
+  topic: 'Photosynthesis',
+  difficulty: 'theek-thaak',
+  questions: [...KS_REPORT_QUESTIONS],
+}
+
+type KsQuizBandSample = {
+  key: string
+  firstTry: number
+  hinted: number
+  label: string
+}
+
+const KS_QUIZ_BAND_SAMPLES: readonly KsQuizBandSample[] = [
+  { key: 'backbencher', firstTry: 1, hinted: 0, label: '20% · Backbencher Certified' },
+  { key: 'average', firstTry: 2, hinted: 1, label: '50% · Average Enjoyer' },
+  { key: 'topper', firstTry: 4, hinted: 0, label: '80% · Topper Material' },
+  { key: 'sharma', firstTry: 5, hinted: 0, label: '100% · Sharma Ji Ka Beta Level' },
+]
+
+function ksRun(patch: Partial<QuizQuestionRun>): QuizQuestionRun {
+  return { ...emptyQuestionRun(), ...patch }
+}
+
+function buildKsReportResults(sample: KsQuizBandSample): QuizQuestionResult[] {
+  return KS_REPORT_QUIZ.questions.map((question, index) => {
+    if (index < sample.firstTry) {
+      return {
+        question,
+        missed: false,
+        run: ksRun({
+          revealed: true,
+          correct: true,
+          picked: question.correctId,
+          awarded: 1,
+        }),
+      }
+    }
+    if (index < sample.firstTry + sample.hinted) {
+      return {
+        question,
+        missed: false,
+        run: ksRun({
+          hinted: true,
+          revealed: true,
+          correct: true,
+          picked: question.correctId,
+          awarded: 0.5,
+        }),
+      }
+    }
+    const wrong = question.options.find((option) => option.id !== question.correctId)
+    const wrongId = wrong?.id ?? 'a'
+    return {
+      question,
+      missed: true,
+      run: ksRun({
+        attempts: 2,
+        revealed: true,
+        correct: false,
+        picked: wrongId,
+        wrongPicks: [wrongId, wrongId],
+        awarded: 0,
+      }),
+    }
+  })
+}
+
+function QuizLauncherSample() {
+  const [difficulty, setDifficulty] = useState<QuizDifficulty>('theek-thaak')
+  const [count, setCount] = useState<number>(LIMITS.quizCount.default)
+  const [topic, setTopic] = useState('')
+
+  return (
+    <div className="flex w-full max-w-sm min-w-0 flex-col gap-3 rounded-lg border border-border bg-popover p-4 shadow-soft">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="font-display text-base text-foreground">
+          {copy.quiz.launcherTitle}
+        </span>
+        <span className="font-hand text-xs text-muted-foreground">
+          {copy.quiz.launcherDescription}
+        </span>
+      </div>
+      <QuizConfigForm
+        difficulty={difficulty}
+        onDifficultyChange={setDifficulty}
+        count={count}
+        onCountChange={setCount}
+        topic={topic}
+        onTopicChange={setTopic}
+        focusConcepts={['Light reaction', 'Calvin cycle']}
+        onSubmit={() => toast(copy.kitchen.quizSampleToast)}
+      />
+    </div>
+  )
+}
+
+function QuizQuestionSamples() {
+  const question = KS_QUIZ_QUESTION
+  const states: readonly { key: string; label: string; run: QuizQuestionRun }[] = [
+    { key: 'default', label: copy.kitchen.quizCardDefaultLabel, run: emptyQuestionRun() },
+    { key: 'hint', label: copy.kitchen.quizCardHintLabel, run: ksRun({ hinted: true }) },
+    {
+      key: 'wrong',
+      label: copy.kitchen.quizCardWrongLabel,
+      run: ksRun({ attempts: 1, picked: 'b', wrongPicks: ['b'] }),
+    },
+    {
+      key: 'correct',
+      label: copy.kitchen.quizCardCorrectLabel,
+      run: ksRun({ revealed: true, correct: true, picked: 'a', awarded: 1 }),
+    },
+    {
+      key: 'wrong-twice',
+      label: copy.kitchen.quizCardWrongTwiceLabel,
+      run: ksRun({
+        attempts: 2,
+        revealed: true,
+        picked: 'c',
+        wrongPicks: ['b', 'c'],
+      }),
+    },
+  ]
+
+  return (
+    <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+      {states.map((state) => (
+        <div key={state.key} className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {state.label}
+          </span>
+          <div className="flex min-h-96 min-w-0 flex-col rounded-xl border border-border bg-background p-3">
+            <QuizQuestionCard
+              question={question}
+              index={1}
+              total={5}
+              run={state.run}
+              onPick={() => undefined}
+              onHint={() => undefined}
+              onNext={() => toast(copy.kitchen.quizSampleToast)}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function QuizReportSamples() {
+  const total = KS_REPORT_QUIZ.questions.length
+  return (
+    <div className="grid min-w-0 gap-6 xl:grid-cols-2">
+      {KS_QUIZ_BAND_SAMPLES.map((sample) => {
+        const results = buildKsReportResults(sample)
+        const score = results.reduce((sum, result) => sum + result.run.awarded, 0)
+        const percent = total > 0 ? Math.round((score / total) * 100) : 0
+        const missedConcepts = Array.from(
+          new Set(results.filter((result) => result.missed).map((result) => result.question.concept)),
+        )
+        return (
+          <div key={sample.key} className="flex min-w-0 flex-col gap-2">
+            <span className="font-hand text-xs font-bold text-muted-foreground">
+              {sample.label}
+            </span>
+            <QuizReportCard
+              quiz={{ ...KS_REPORT_QUIZ, id: `ks-report-${sample.key}` }}
+              score={score}
+              total={total}
+              percent={percent}
+              results={results}
+              missedConcepts={missedConcepts}
+              onReExplain={() => toast(copy.kitchen.quizSampleToast)}
+              onAnotherRound={() => toast(copy.kitchen.quizSampleToast)}
+            />
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 export function KitchenSink() {
   const theme = useSettings((state) => state.theme)
   const motionPref = useSettings((state) => state.motion)
@@ -1810,6 +2097,36 @@ export function KitchenSink() {
                 description={copy.kitchen.nudgeDescription}
               >
                 <IdleNudgeSample />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Quiz"
+                title={copy.kitchen.quizTitle}
+                description={copy.kitchen.quizDescription}
+              >
+                <div className="flex min-w-0 flex-col gap-6">
+                  <div className="flex min-w-0 flex-col gap-2">
+                    <span className="font-hand text-xs font-bold text-muted-foreground">
+                      {copy.kitchen.quizLauncherLabel}
+                    </span>
+                    <QuizLauncherSample />
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-2">
+                    <span className="font-hand text-xs font-bold text-muted-foreground">
+                      {copy.kitchen.quizLoadingLabel}
+                    </span>
+                    <div className="flex min-h-72 w-full max-w-sm min-w-0 flex-col rounded-lg border border-border bg-popover">
+                      <QuizLoadingView />
+                    </div>
+                  </div>
+                  <QuizQuestionSamples />
+                  <div className="flex min-w-0 flex-col gap-2">
+                    <span className="font-hand text-xs font-bold text-muted-foreground">
+                      {copy.kitchen.quizReportLabel}
+                    </span>
+                    <QuizReportSamples />
+                  </div>
+                </div>
               </PageSection>
 
               <PageSection

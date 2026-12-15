@@ -32,6 +32,8 @@ import {
   PersonaPicker,
 } from '@/features/personas/PersonaPicker'
 import { usePersonas } from '@/features/personas/usePersonas'
+import { QuizLauncher } from '@/features/quiz/QuizLauncher'
+import type { QuizCompletedEvent, QuizLauncherHandle } from '@/features/quiz/QuizLauncher'
 import { TierPicker } from '@/features/tiers/TierPicker'
 import { AppHeader } from '@/features/shell/AppHeader'
 import { isDocumentFile } from '@/features/study/extract'
@@ -287,11 +289,22 @@ function messageText(message: NiniUIMessage): string {
   return texts.join('\n')
 }
 
-/** A persisted welcome user message waiting for its first streamed reply. */
-function pendingWelcomeMessage(messages: NiniUIMessage[]): NiniUIMessage | null {
+const AUTO_SEND_INTENTS: readonly ChatIntent[] = [
+  'welcome',
+  're-explain',
+  'eli5',
+  'example',
+]
+
+/**
+ * A persisted user message waiting for its first streamed reply (welcome or a
+ * Library *Galtiyan samjha* re-explain message saved before navigating here).
+ */
+function pendingAutoMessage(messages: NiniUIMessage[]): NiniUIMessage | null {
   const last = messages.at(-1)
   if (!last || last.role !== 'user') return null
-  if (last.metadata?.intent !== 'welcome') return null
+  const intent = last.metadata?.intent
+  if (!intent || !AUTO_SEND_INTENTS.includes(intent)) return null
   return last
 }
 
@@ -357,8 +370,9 @@ export function ChatView({
   const [suggestions, setSuggestions] = useState<string[]>(() =>
     suggestionsInMessage(lastConversationMessage(initialMessages)),
   )
-  const [welcomeMessage] = useState(() => pendingWelcomeMessage(initialMessages))
+  const [autoMessage] = useState(() => pendingAutoMessage(initialMessages))
   const welcomeStartedRef = useRef(false)
+  const quizLauncherRef = useRef<QuizLauncherHandle>(null)
   const composerRef = useRef<ComposerHandle>(null)
   const dragDepthRef = useRef(0)
   const messagesRef = useRef<NiniUIMessage[]>(initialMessages)
@@ -590,12 +604,17 @@ export function ChatView({
     }
   }, [flushCheckpoint, stopCheckpointTimer])
 
-  // First-run welcome thread: the user message was persisted by WelcomeRoute
-  // with `intent: 'welcome'`; stream the personalised reply automatically.
-  // Deferred one tick so React StrictMode's dev double-mount (which calls
-  // `chat.stop()` between the simulated unmount/remount) doesn't abort it.
+  // First-run welcome thread / Library *Galtiyan samjha*: the user message was
+  // persisted with a non-chat intent and there is no reply yet — stream it
+  // automatically. Deferred one tick so React StrictMode's dev double-mount
+  // (which calls `chat.stop()` between the simulated unmount/remount) doesn't
+  // abort it.
   useEffect(() => {
-    if (!welcomeMessage || welcomeStartedRef.current) return
+    if (!autoMessage || welcomeStartedRef.current) return
+    const autoIntent: ChatIntent =
+      autoMessage.metadata?.intent && autoMessage.metadata.intent !== 'chat'
+        ? autoMessage.metadata.intent
+        : 'welcome'
     const timer = window.setTimeout(() => {
       if (welcomeStartedRef.current) return
       if (sendInFlightRef.current || isBusyStatus(statusRef.current)) return
@@ -607,15 +626,15 @@ export function ChatView({
         placeholderId,
         placeholderSeq: initialMessages.length + 1,
         createdAt,
-        userMessageId: welcomeMessage.id,
+        userMessageId: autoMessage.id,
       }
       sentMemoryIdsRef.current = null
       pendingMemoryApplyRef.current = null
       startCheckpointTimer()
       statusRef.current = 'submitted'
       void sendMessage(
-        { ...welcomeMessage, messageId: welcomeMessage.id },
-        { body: { intent: 'welcome' } },
+        { ...autoMessage, messageId: autoMessage.id },
+        { body: { intent: autoIntent } },
       ).catch(() => {
         inFlightRef.current = null
         stopCheckpointTimer()
@@ -627,13 +646,13 @@ export function ChatView({
     }, 0)
     return () => window.clearTimeout(timer)
   }, [
+    autoMessage,
     enqueuePersist,
     initialMessages,
     sendMessage,
     startCheckpointTimer,
     stopCheckpointTimer,
     threadId,
-    welcomeMessage,
   ])
 
   useEffect(() => {
@@ -1004,10 +1023,41 @@ export function ChatView({
     [enqueuePersist, threadId],
   )
 
-  // Seam for Task 9.2: replace with the real Quiz launcher for this thread.
+  // Task 9.2: *Quiz le mera* (header button + suggestion chip) opens the launcher.
   const handleQuiz = useCallback(() => {
-    toast(copy.quiz.soon)
+    quizLauncherRef.current?.openConfig()
   }, [])
+
+  const handleQuizReExplain = useCallback(
+    (text: string) => {
+      void handleSend(text, [], [], 're-explain').catch(() => undefined)
+    },
+    [handleSend],
+  )
+
+  const handleQuizEnsureThread = useCallback(async (): Promise<string> => {
+    if (onEnsureThread !== undefined && liveThread === undefined) {
+      await onEnsureThread({
+        personaId: latestPersonaRef.current,
+        tier: latestTierRef.current,
+      })
+    }
+    return threadId
+  }, [liveThread, onEnsureThread, threadId])
+
+  const handleQuizCompleted = useCallback(
+    async (event: QuizCompletedEvent) => {
+      const marker = createMarkerMessage('quiz-done', event.markerText)
+      const nextMessages = [...messagesRef.current, marker]
+      messagesRef.current = nextMessages
+      setMessagesRef.current?.(nextMessages)
+      await enqueuePersist(async () => {
+        await saveMessages(event.threadId, nextMessages)
+        await updateThread(event.threadId, { updatedAt: Date.now() })
+      })
+    },
+    [enqueuePersist],
+  )
 
   /**
    * *Yahan tak wapas chal* (docs/ai-elements.md §4.9 Checkpoint restore): keep
@@ -1113,6 +1163,18 @@ export function ChatView({
             compactOnMobile
             side="bottom"
             align="end"
+          />
+        }
+        quiz={
+          <QuizLauncher
+            ref={quizLauncherRef}
+            threadId={threadId}
+            tier={tierId}
+            personaId={personaId}
+            messages={messages}
+            ensureThread={handleQuizEnsureThread}
+            onReExplain={handleQuizReExplain}
+            onQuizCompleted={handleQuizCompleted}
           />
         }
         actions={<ContextMeter tier={tierId} usedTokens={usedTokens} />}

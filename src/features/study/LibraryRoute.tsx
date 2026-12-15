@@ -11,6 +11,7 @@ import { nanoid } from 'nanoid'
 import { cn } from 'cn'
 import { toast } from 'sonner'
 import { LIMITS } from '@shared/limits'
+import type { NiniUIMessage } from '@shared/types'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { PageSection } from '@/components/layout/PageSection'
 import { PageShell } from '@/components/layout/PageShell'
@@ -41,6 +42,8 @@ import {
 } from '@/components/ui/sheet'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { copy } from '@/copy'
+import { QuizLauncher } from '@/features/quiz/QuizLauncher'
+import type { QuizLauncherHandle } from '@/features/quiz/QuizLauncher'
 import { useIsMobile } from '@/hooks/use-mobile'
 import {
   getStorageHealth,
@@ -49,9 +52,17 @@ import {
   type StorageHealth,
 } from '@/lib/db'
 import type { Notebook, StudyDoc } from '@/lib/db'
-import { deleteDoc, linkDocToThread, listDocs, saveDoc, useDocs } from '@/lib/repos/docs'
+import {
+  deleteDoc,
+  getDoc,
+  linkDocToThread,
+  listDocs,
+  saveDoc,
+  useDocs,
+} from '@/lib/repos/docs'
+import { upsertMessage } from '@/lib/repos/messages'
 import { useNotebooks } from '@/lib/repos/notebooks'
-import { createThread, getThread } from '@/lib/repos/threads'
+import { createThread, getThread, updateThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
 import { chunkDocument } from './chunk'
 import { DocCard, DocCardSkeleton } from './DocCard'
@@ -67,12 +78,16 @@ const DOC_ACCEPT =
   '.pdf,.docx,.txt,.md,application/pdf,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 const PREVIEW_CHARS = 5_000
 
+type DocQuizListener = (doc: StudyDoc) => void
+let docQuizListener: DocQuizListener | null = null
+
 /**
- * Task 9.2 seam — *Iska quiz bana* calls this with the doc to launch a quiz
- * focused on that file. Until 9.2 lands it shows a placeholder toast.
+ * Task 9.2 seam — *Iska quiz bana* calls this with the doc to open the quiz
+ * launcher; the Launcher uses the doc's chunks as `context` (mounted inside
+ * LibraryRoute via the registered listener).
  */
-export function startDocQuiz(_doc: StudyDoc): void {
-  toast(copy.library.quizSoon)
+export function startDocQuiz(doc: StudyDoc): void {
+  docQuizListener?.(doc)
 }
 
 function useStorageHealth(): StorageHealth | null {
@@ -333,6 +348,61 @@ export default function LibraryRoute() {
   const [deleteTarget, setDeleteTarget] = useState<StudyDoc | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [reloadNonce, setReloadNonce] = useState(0)
+  const [quizDocId, setQuizDocId] = useState<string | null>(null)
+  const quizLauncherRef = useRef<QuizLauncherHandle>(null)
+
+  useEffect(() => {
+    const listener: DocQuizListener = (doc) => setQuizDocId(doc.id)
+    docQuizListener = listener
+    return () => {
+      if (docQuizListener === listener) docQuizListener = null
+    }
+  }, [])
+
+  const quizDoc = quizDocId ? (docs.find((doc) => doc.id === quizDocId) ?? null) : null
+
+  useEffect(() => {
+    if (quizDocId !== null) quizLauncherRef.current?.openConfig()
+  }, [quizDocId])
+
+  const ensureDocThread = useCallback(async (docId: string): Promise<string | null> => {
+    const doc = await getDoc(docId)
+    if (!doc) return null
+    if (doc.threadId) {
+      const existing = await getThread(doc.threadId)
+      if (existing && existing.deletedAt === undefined) return existing.id
+    }
+    const settings = useSettings.getState()
+    const thread = await createThread({
+      notebookId: doc.notebookId,
+      title: doc.name,
+      titleStatus: 'manual',
+      personaId: settings.defaultPersonaId,
+      tier: settings.defaultTier,
+    })
+    await linkDocToThread(doc.id, thread.id)
+    return thread.id
+  }, [])
+
+  const handleDocQuizReExplain = useCallback(
+    async (docId: string, text: string) => {
+      const threadId = await ensureDocThread(docId)
+      if (!threadId) {
+        toast.error(copy.errors.generic)
+        return
+      }
+      const message: NiniUIMessage = {
+        id: nanoid(),
+        role: 'user',
+        parts: [{ type: 'text', text }],
+        metadata: { createdAt: Date.now(), intent: 're-explain' },
+      }
+      await upsertMessage(threadId, message)
+      await updateThread(threadId, { updatedAt: Date.now() })
+      navigate(`/c/${threadId}`)
+    },
+    [ensureDocThread, navigate],
+  )
 
   useEffect(() => {
     let active = true
@@ -655,6 +725,24 @@ export default function LibraryRoute() {
         }}
         onConfirm={() => void confirmDelete()}
         deleting={deleting}
+      />
+
+      <QuizLauncher
+        ref={quizLauncherRef}
+        showTrigger={false}
+        threadId={quizDoc?.threadId ?? quizDoc?.id ?? 'library'}
+        doc={quizDoc}
+        ensureThread={quizDoc ? () => ensureDocThread(quizDoc.id) : undefined}
+        onReExplain={
+          quizDoc
+            ? (text) => {
+                void handleDocQuizReExplain(quizDoc.id, text)
+              }
+            : undefined
+        }
+        onOpenChange={(open) => {
+          if (!open) setQuizDocId(null)
+        }}
       />
     </PageShell>
   )

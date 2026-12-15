@@ -11,7 +11,7 @@ export type SuggestionChipsProps = {
   suggestions: readonly string[]
   /** Tapping a chip sends its label as the next user message. */
   onSelect: (suggestion: string) => void
-  /** Task 9.2 seam: renders the trailing Quiz le mera chip when provided. */
+  /** Trailing *Quiz le mera* chip — opens the QuizLauncher config (ChatView). */
   onQuiz?: () => void
   /** Got-it stamp highlights the Quiz le mera chip until the next send. */
   quizHighlight?: boolean

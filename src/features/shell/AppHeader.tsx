@@ -6,10 +6,12 @@ import { useMotionPrefs } from '@/lib/motion'
 
 export type AppHeaderProps = {
   title: React.ReactNode
-  /** Chat header actions slot (Dimaag meter, Quiz le mera, ⋯). */
+  /** Chat header actions slot (Dimaag meter, ⋯). */
   actions?: React.ReactNode
   /** Character picker chip (docs/design-system.md §7 Chat header). */
   personaPicker?: React.ReactNode
+  /** Quiz launcher trigger ([Quiz] in the chat header). */
+  quiz?: React.ReactNode
   /** Pending auto-title: shimmer until `data-title` fills the title in. */
   titlePending?: boolean
   className?: string
@@ -24,6 +26,7 @@ export function AppHeader({
   title,
   actions,
   personaPicker,
+  quiz,
   titlePending = false,
   className,
 }: AppHeaderProps) {
@@ -57,9 +60,10 @@ export function AppHeader({
           {title}
         </h1>
       </div>
-      {personaPicker || actions ? (
+      {personaPicker || quiz || actions ? (
         <div className="flex shrink-0 items-center gap-1.5">
           {personaPicker}
+          {quiz ? <div className="flex shrink-0 items-center">{quiz}</div> : null}
           {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
         </div>
       ) : null}
