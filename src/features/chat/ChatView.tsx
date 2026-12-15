@@ -4,14 +4,15 @@
 // the Prompt Input composer in Composer (Task 5.3), the empty state in
 // EmptyState and error/interrupted recovery in ErrorTurn.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { ClipboardEvent as ReactClipboardEvent, DragEvent as ReactDragEvent } from 'react'
+import type {
+  ClipboardEvent as ReactClipboardEvent,
+  DragEvent as ReactDragEvent,
+  ReactNode,
+} from 'react'
 import { useChat } from '@ai-sdk/react'
 import type { ChatStatus, FileUIPart } from 'ai'
-import { ChevronDownIcon } from 'lucide-react'
 import { nanoid } from 'nanoid'
 import { toast } from 'sonner'
-import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
-import { DEFAULT_TIER, TIERS } from '@shared/tiers'
 import type {
   AppliedMemoryOps,
   AttachmentRef,
@@ -24,20 +25,15 @@ import type {
   NiniUIMessage,
   TierId,
 } from '@shared/types'
-import { Badge } from '@/components/ui/badge'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { InputGroupButton } from '@/components/ui/input-group'
 import { copy, pickLine } from '@/copy'
 import { applyMemoryOps, hasMemoryChanges } from '@/features/memory/apply-ops'
+import {
+  MobileCharacterTierPicker,
+  PersonaPicker,
+} from '@/features/personas/PersonaPicker'
+import { usePersonas } from '@/features/personas/usePersonas'
+import { TierPicker } from '@/features/tiers/TierPicker'
+import { AppHeader } from '@/features/shell/AppHeader'
 import { isDocumentFile } from '@/features/study/extract'
 import { isImageFile } from '@/features/study/image'
 import { upsertConcept } from '@/lib/repos/concepts'
@@ -55,6 +51,7 @@ import { useSettings } from '@/stores/settings'
 import { DropOverlay } from './AttachmentChips'
 import { Composer } from './Composer'
 import type { ComposerHandle } from './Composer'
+import { ContextMeter } from './ContextMeter'
 import { ChatEmptyState } from './EmptyState'
 import { ErrorTurn } from './ErrorTurn'
 import { IdleNudge } from './IdleNudge'
@@ -75,17 +72,22 @@ import { createChatTransport } from './transport'
 export type ChatViewProps = {
   threadId: string
   initialMessages: NiniUIMessage[]
+  /** Header title owned by ChatRoute (auto-title shimmer aware). */
+  title: ReactNode
+  titlePending?: boolean
+  /** Latest provider input tokens for the Dimaag meter in the header. */
+  usedTokens?: number
   /**
    * Called before the first send on a draft (`/`) chat: ChatRoute creates the
-   * thread with this id, then replaces the URL with `/c/<id>` without remounting.
+   * thread with this id and the draft's persona/tier, then replaces the URL
+   * with `/c/<id>` without remounting.
    */
-  onEnsureThread?: () => Promise<void>
+  onEnsureThread?: (init?: { personaId?: string; tier?: TierId }) => Promise<void>
 }
 
 const THROTTLE_MS = 50
 const CHECKPOINT_INTERVAL_MS = 900
 const REWIND_UNDO_MS = 5_000
-const TIER_LIST = Object.values(TIERS)
 
 type SuggestionsPart = Extract<
   NiniUIMessage['parts'][number],
@@ -252,10 +254,6 @@ type InFlightTurn = {
   userMessageId: string
 }
 
-function isTierId(value: unknown): value is TierId {
-  return typeof value === 'string' && value in TIERS
-}
-
 function isBusyStatus(status: ChatStatus): boolean {
   return status === 'submitted' || status === 'streaming'
 }
@@ -330,223 +328,26 @@ function clipboardFiles(data: DataTransfer | null): File[] {
   return files
 }
 
-function resolveBuiltInPersona(id: string) {
-  return (
-    BUILT_IN_PERSONAS.find((persona) => persona.id === id) ??
-    BUILT_IN_PERSONAS.find((persona) => persona.id === DEFAULT_PERSONA_ID) ??
-    BUILT_IN_PERSONAS[0]
-  )
-}
-
-// Lightweight Model Selector placeholders until Task 8.1 lands the real
-// PersonaPicker / TierPicker (same DropdownMenuRadioGroup structure, so the
-// swap is a slot change inside Composer).
-
-function PersonaMenu({ value, onChange }: { value: string; onChange: (id: string) => void }) {
-  const current = resolveBuiltInPersona(value)
-  if (!current) return null
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <InputGroupButton
-            size="sm"
-            variant="outline"
-            className="h-11 max-w-40 gap-1.5 rounded-full px-3"
-            aria-label={copy.composer.persona.triggerAria.replace('{name}', current.name)}
-          />
-        }
-      >
-        <span aria-hidden="true">{current.emoji}</span>
-        <span className="min-w-0 truncate">{current.name}</span>
-        <ChevronDownIcon
-          aria-hidden="true"
-          className="size-3.5 shrink-0 text-muted-foreground"
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" side="top" className="w-56">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{copy.composer.persona.label}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            value={current.id}
-            onValueChange={(next) => {
-              if (typeof next === 'string') onChange(next)
-            }}
-          >
-            {BUILT_IN_PERSONAS.map((persona) => (
-              <DropdownMenuRadioItem
-                key={persona.id}
-                value={persona.id}
-                closeOnClick
-                className="min-h-11 gap-2"
-              >
-                <span aria-hidden="true">{persona.emoji}</span>
-                <span className="min-w-0 truncate">{persona.name}</span>
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-function TierMenu({ value, onChange }: { value: TierId; onChange: (tier: TierId) => void }) {
-  const current = TIERS[value] ?? TIERS[DEFAULT_TIER]
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <InputGroupButton
-            size="sm"
-            variant="outline"
-            className="h-11 max-w-52 gap-1.5 rounded-full px-3"
-            aria-label={copy.composer.tier.triggerAria.replace('{label}', current.label)}
-          />
-        }
-      >
-        <Badge variant="secondary" className="px-1.5 text-xs font-bold">
-          {current.size}
-        </Badge>
-        <span className="min-w-0 truncate">{current.label}</span>
-        <ChevronDownIcon
-          aria-hidden="true"
-          className="size-3.5 shrink-0 text-muted-foreground"
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" side="top" className="w-64">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{copy.composer.tier.label}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            value={current.id}
-            onValueChange={(next) => {
-              if (isTierId(next)) onChange(next)
-            }}
-          >
-            {TIER_LIST.map((tier) => (
-              <DropdownMenuRadioItem
-                key={tier.id}
-                value={tier.id}
-                closeOnClick
-                className="min-h-11 items-start py-2"
-              >
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <Badge variant="secondary" className="px-1.5 text-xs font-bold">
-                      {tier.size}
-                    </Badge>
-                    <span className="min-w-0 truncate">{tier.label}</span>
-                  </span>
-                  <span className="min-w-0 text-xs font-normal whitespace-normal text-muted-foreground">
-                    {tier.blurb}
-                  </span>
-                </span>
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-function MobilePickerMenu({
-  personaId,
-  tierId,
-  onPersonaChange,
-  onTierChange,
-}: {
-  personaId: string
-  tierId: TierId
-  onPersonaChange: (id: string) => void
-  onTierChange: (tier: TierId) => void
-}) {
-  const currentPersona = resolveBuiltInPersona(personaId)
-  const currentTier = TIERS[tierId] ?? TIERS[DEFAULT_TIER]
-  if (!currentPersona) return null
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <InputGroupButton
-            size="sm"
-            variant="outline"
-            className="h-11 max-w-44 gap-1 rounded-full px-3"
-            aria-label={copy.composer.mobilePickerAria
-              .replace('{persona}', currentPersona.name)
-              .replace('{tier}', currentTier.label)}
-          />
-        }
-      >
-        <span aria-hidden="true">{currentPersona.emoji}</span>
-        <span className="min-w-0 truncate">{currentPersona.name}</span>
-        <span aria-hidden="true" className="text-muted-foreground">
-          ·
-        </span>
-        <span className="font-mono text-xs font-bold">{currentTier.size}</span>
-        <ChevronDownIcon
-          aria-hidden="true"
-          className="size-3.5 shrink-0 text-muted-foreground"
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" side="top" className="w-64">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{copy.composer.persona.label}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            value={currentPersona.id}
-            onValueChange={(next) => {
-              if (typeof next === 'string') onPersonaChange(next)
-            }}
-          >
-            {BUILT_IN_PERSONAS.map((persona) => (
-              <DropdownMenuRadioItem
-                key={persona.id}
-                value={persona.id}
-                closeOnClick
-                className="min-h-11 gap-2"
-              >
-                <span aria-hidden="true">{persona.emoji}</span>
-                <span className="min-w-0 truncate">{persona.name}</span>
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{copy.composer.tier.label}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            value={currentTier.id}
-            onValueChange={(next) => {
-              if (isTierId(next)) onTierChange(next)
-            }}
-          >
-            {TIER_LIST.map((tier) => (
-              <DropdownMenuRadioItem
-                key={tier.id}
-                value={tier.id}
-                closeOnClick
-                className="min-h-11 gap-2"
-              >
-                <Badge variant="secondary" className="px-1.5 text-xs font-bold">
-                  {tier.size}
-                </Badge>
-                <span className="min-w-0 truncate">{tier.label}</span>
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatViewProps) {
+export function ChatView({
+  threadId,
+  initialMessages,
+  title,
+  titlePending = false,
+  usedTokens = 0,
+  onEnsureThread,
+}: ChatViewProps) {
   const liveThread = useThread(threadId)
   const defaultPersonaId = useSettings((state) => state.defaultPersonaId)
   const defaultTier = useSettings((state) => state.defaultTier)
   const suggestionsEnabled = useSettings((state) => state.suggestions)
   const idleNudgesEnabled = useSettings((state) => state.idleNudges)
   const soul = useSoul()
+  const { get: getPersona } = usePersonas()
+
+  // Draft (`/`) picks live here until the first send creates the thread; a
+  // real thread reads its persona/tier from the Thread row.
+  const [draftPersonaId, setDraftPersonaId] = useState(defaultPersonaId)
+  const [draftTier, setDraftTier] = useState<TierId>(defaultTier)
 
   const [editPrefill, setEditPrefill] = useState<{ text: string; nonce: number } | null>(null)
   const [preparingThread, setPreparingThread] = useState(false)
@@ -572,6 +373,10 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
   const sentMemoryIdsRef = useRef<string[] | null>(null)
   // In-flight `applyMemoryOps` from `data-memoryOps`, attached to the reply at finish.
   const pendingMemoryApplyRef = useRef<Promise<AppliedMemoryOps | null> | null>(null)
+  // Serialises persona/tier thread writes so the next send reads them from Dexie.
+  const pendingThreadWriteRef = useRef<Promise<void>>(Promise.resolve())
+  const latestPersonaRef = useRef(defaultPersonaId)
+  const latestTierRef = useRef<TierId>(defaultTier)
 
   // Captures the memories that actually went out in each request body.
   const handleRequestBuilt = useCallback((body: ChatRequestBody) => {
@@ -849,29 +654,86 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
   const streaming = isBusyStatus(status)
   const busy = streaming || preparingThread
 
-  const personaId = liveThread?.personaId ?? defaultPersonaId
-  const tierId = liveThread?.tier ?? defaultTier
+  const personaId = liveThread?.personaId ?? draftPersonaId
+  const tierId = liveThread?.tier ?? draftTier
+
+  // Keep the latest pick in a ref so a send immediately after a switch reads
+  // it without waiting for a re-render (live Dexie updates arrive async).
+  useEffect(() => {
+    latestPersonaRef.current = personaId
+  }, [personaId])
+
+  useEffect(() => {
+    latestTierRef.current = tierId
+  }, [tierId])
+
+  const queueThreadWrite = useCallback((write: Promise<unknown>): void => {
+    const next = pendingThreadWriteRef.current
+      .then(
+        () => write,
+        () => write,
+      )
+      .then(
+        () => undefined,
+        () => undefined,
+      )
+    pendingThreadWriteRef.current = next
+  }, [])
+
+  const appendSwitchMarker = useCallback(
+    (kind: 'character-switch' | 'level-switch', text: string) => {
+      const current = messagesRef.current
+      // Empty threads show the empty state; only switch markers mid-conversation.
+      if (!current.some((message) => !isMarkerOnlyMessage(message))) return
+      const marker = createMarkerMessage(kind, text)
+      const nextMessages = [...current, marker]
+      messagesRef.current = nextMessages
+      setMessagesRef.current?.(nextMessages)
+      void enqueuePersist(async () => {
+        await saveMessages(threadId, nextMessages)
+      })
+    },
+    [enqueuePersist, threadId],
+  )
 
   const handlePersonaChange = useCallback(
     (nextId: string) => {
-      if (liveThread) {
-        void updateThread(threadId, { personaId: nextId })
-      } else {
-        useSettings.getState().set({ defaultPersonaId: nextId })
+      if (nextId === latestPersonaRef.current) return
+      const nextPersona = getPersona(nextId)
+      latestPersonaRef.current = nextPersona.id
+      // Draft (`/`): keep the pick for thread creation on the first send.
+      if (onEnsureThread !== undefined && liveThread === undefined) {
+        setDraftPersonaId(nextPersona.id)
+        return
       }
+      queueThreadWrite(updateThread(threadId, { personaId: nextPersona.id }))
+      appendSwitchMarker(
+        'character-switch',
+        copy.chat.markers.characterSwitch.replace('{character}', nextPersona.name),
+      )
     },
-    [liveThread, threadId],
+    [
+      appendSwitchMarker,
+      getPersona,
+      liveThread,
+      onEnsureThread,
+      queueThreadWrite,
+      threadId,
+    ],
   )
 
   const handleTierChange = useCallback(
     (nextTier: TierId) => {
-      if (liveThread) {
-        void updateThread(threadId, { tier: nextTier })
-      } else {
-        useSettings.getState().set({ defaultTier: nextTier })
+      if (nextTier === latestTierRef.current) return
+      latestTierRef.current = nextTier
+      if (onEnsureThread !== undefined && liveThread === undefined) {
+        setDraftTier(nextTier)
+        return
       }
+      queueThreadWrite(updateThread(threadId, { tier: nextTier }))
+      appendSwitchMarker('level-switch', copy.chat.markers.levelSwitch)
     },
-    [liveThread, threadId],
+    [appendSwitchMarker, liveThread, onEnsureThread, queueThreadWrite, threadId],
   )
 
   const handleSend = useCallback(
@@ -914,8 +776,14 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
       if (needsThread) setPreparingThread(true)
       try {
         if (onEnsureThread) {
-          await onEnsureThread()
+          await onEnsureThread({
+            personaId: latestPersonaRef.current,
+            tier: latestTierRef.current,
+          })
         }
+        // A persona/tier pick right before sending must land in Dexie before
+        // buildChatRequest reads the Thread row.
+        await pendingThreadWriteRef.current
         if (!mountedRef.current) return
         if (isBusyStatus(statusRef.current)) return
         // Stash-picked / draft-attached docs join this thread once it exists so
@@ -1234,6 +1102,21 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
       onDrop={handleDrop}
       onPaste={handlePaste}
     >
+      <AppHeader
+        title={title}
+        titlePending={titlePending}
+        personaPicker={
+          <PersonaPicker
+            value={personaId}
+            onChange={handlePersonaChange}
+            disabled={busy}
+            compactOnMobile
+            side="bottom"
+            align="end"
+          />
+        }
+        actions={<ContextMeter tier={tierId} usedTokens={usedTokens} />}
+      />
       <MessageList
         messages={messages}
         busy={streaming}
@@ -1299,14 +1182,27 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
           status={status}
           submitting={preparingThread}
           onStop={handleStop}
-          personaSlot={<PersonaMenu value={personaId} onChange={handlePersonaChange} />}
-          tierSlot={<TierMenu value={tierId} onChange={handleTierChange} />}
+          personaSlot={
+            <PersonaPicker
+              value={personaId}
+              onChange={handlePersonaChange}
+              disabled={busy}
+            />
+          }
+          tierSlot={
+            <TierPicker
+              value={tierId}
+              onChange={handleTierChange}
+              disabled={busy}
+            />
+          }
           mobilePickerSlot={
-            <MobilePickerMenu
+            <MobileCharacterTierPicker
               personaId={personaId}
               tierId={tierId}
               onPersonaChange={handlePersonaChange}
               onTierChange={handleTierChange}
+              disabled={busy}
             />
           }
           threadId={threadId}

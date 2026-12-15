@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { nanoid } from 'nanoid'
-import type { NiniUIMessage } from '@shared/types'
+import type { NiniUIMessage, TierId } from '@shared/types'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -90,23 +90,26 @@ export default function ChatRoute() {
   const [liveThreadId, setLiveThreadId] = useState<string | null>(null)
   const [loaded, setLoaded] = useState<LoadedConversation | null>(null)
 
-  const ensureThread = useCallback(async () => {
-    if (routeThreadId !== undefined) return
-    const id = activeId
-    const settings = useSettings.getState()
-    const existing = await getThread(id)
-    if (!existing) {
-      await createThread({
-        id,
-        title: copy.empty.loading.titlePending,
-        titleStatus: 'pending',
-        personaId: settings.defaultPersonaId,
-        tier: settings.defaultTier,
-      })
-    }
-    setLiveThreadId(id)
-    navigate(`/c/${id}`, { replace: true })
-  }, [activeId, navigate, routeThreadId])
+  const ensureThread = useCallback(
+    async (init?: { personaId?: string; tier?: TierId }) => {
+      if (routeThreadId !== undefined) return
+      const id = activeId
+      const settings = useSettings.getState()
+      const existing = await getThread(id)
+      if (!existing) {
+        await createThread({
+          id,
+          title: copy.empty.loading.titlePending,
+          titleStatus: 'pending',
+          personaId: init?.personaId ?? settings.defaultPersonaId,
+          tier: init?.tier ?? settings.defaultTier,
+        })
+      }
+      setLiveThreadId(id)
+      navigate(`/c/${id}`, { replace: true })
+    },
+    [activeId, navigate, routeThreadId],
+  )
 
   useEffect(() => {
     if (routeThreadId === undefined) {
@@ -156,17 +159,34 @@ export default function ChatRoute() {
   const meterTier = liveThread?.tier ?? defaultTier
 
   let body: ReactNode
+  // ChatView renders its own AppHeader (with the character picker) when it is
+  // mounted; the route header covers the skeleton / not-found states only.
+  let showRouteHeader = true
   if (routeThreadId === undefined) {
     body = (
       <ChatView
         key={activeId}
         threadId={activeId}
         initialMessages={EMPTY_MESSAGES}
+        title={headerTitle}
+        titlePending={titlePending}
+        usedTokens={usedTokens}
         onEnsureThread={ensureThread}
       />
     )
+    showRouteHeader = false
   } else if (isLive) {
-    body = <ChatView key={activeId} threadId={activeId} initialMessages={EMPTY_MESSAGES} />
+    body = (
+      <ChatView
+        key={activeId}
+        threadId={activeId}
+        initialMessages={EMPTY_MESSAGES}
+        title={headerTitle}
+        titlePending={titlePending}
+        usedTokens={usedTokens}
+      />
+    )
+    showRouteHeader = false
   } else if (loadedConversation === null) {
     body = <ChatSkeleton />
   } else if (deleted || !loadedConversation.exists) {
@@ -191,17 +211,25 @@ export default function ChatRoute() {
         key={activeId}
         threadId={activeId}
         initialMessages={loadedConversation.messages}
+        title={headerTitle}
+        titlePending={titlePending}
+        usedTokens={usedTokens}
       />
     )
+    showRouteHeader = false
   }
 
   return (
     <>
-      <AppHeader
-        title={headerTitle}
-        titlePending={titlePending}
-        actions={deleted ? undefined : <ContextMeter tier={meterTier} usedTokens={usedTokens} />}
-      />
+      {showRouteHeader ? (
+        <AppHeader
+          title={headerTitle}
+          titlePending={titlePending}
+          actions={
+            deleted ? undefined : <ContextMeter tier={meterTier} usedTokens={usedTokens} />
+          }
+        />
+      ) : null}
       {body}
     </>
   )

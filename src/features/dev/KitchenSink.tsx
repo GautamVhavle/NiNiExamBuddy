@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { toast } from 'sonner'
+import { DEFAULT_PERSONA_ID } from '@shared/personas'
 import type {
   AppliedMemoryOps,
   Feedback,
@@ -20,6 +21,7 @@ import type {
   NiniUIMessage,
   Soul,
   ThemeId,
+  TierId,
 } from '@shared/types'
 import { applyAppearance, applyTheme, resolveTheme, THEMES } from '@/app/theme'
 import { Highlight } from '@/components/brand/Highlight'
@@ -75,6 +77,11 @@ import { SourcesLine } from '@/features/chat/SourcesLine'
 import type { SourceDocumentPart } from '@/features/chat/SourcesLine'
 import { SuggestionChips } from '@/features/chat/SuggestionChips'
 import { ThreadMarker } from '@/features/chat/ThreadMarker'
+import {
+  MobileCharacterTierPicker,
+  PersonaPicker,
+} from '@/features/personas/PersonaPicker'
+import { TierPicker } from '@/features/tiers/TierPicker'
 import { OnboardingFlow } from '@/features/soul/OnboardingFlow'
 import { DocCard, DocCardSkeleton } from '@/features/study/DocCard'
 import { StashPicker } from '@/features/study/StashPicker'
@@ -715,9 +722,48 @@ function SourcesAndStashSamples() {
   )
 }
 
+function PickerSamples() {
+  const [personaId, setPersonaId] = useState(DEFAULT_PERSONA_ID)
+  const [tier, setTier] = useState<TierId>('medium')
+
+  return (
+    <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.pickerPersonaLabel}
+        </span>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <PersonaPicker
+            value={personaId}
+            onChange={setPersonaId}
+            side="bottom"
+            align="start"
+          />
+          <span className="min-w-0 font-mono text-xs text-muted-foreground">
+            {copy.kitchen.pickerPersonaSelected.replace('{id}', personaId)}
+          </span>
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.pickerTierLabel}
+        </span>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <TierPicker value={tier} onChange={setTier} side="bottom" align="start" />
+          <span className="min-w-0 font-mono text-xs text-muted-foreground">
+            {copy.kitchen.pickerTierSelected.replace('{id}', tier)}
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function ComposerSamples() {
   const [status, setStatus] = useState<ChatStatus>('streaming')
   const [log, setLog] = useState('')
+  const [personaId, setPersonaId] = useState(DEFAULT_PERSONA_ID)
+  const [tier, setTier] = useState<TierId>('medium')
 
   const handleSend = (text: string, files: FileUIPart[]) => {
     setLog(
@@ -734,20 +780,15 @@ function ComposerSamples() {
   }
 
   const slots = {
-    personaSlot: (
-      <Badge variant="outline" className="h-11 gap-1.5 rounded-full px-3 text-sm">
-        <span aria-hidden="true">🦉</span> NiNi
-      </Badge>
-    ),
-    tierSlot: (
-      <Badge variant="outline" className="h-11 gap-1.5 rounded-full px-3 text-sm">
-        <span aria-hidden="true">M</span> Medium Masala
-      </Badge>
-    ),
+    personaSlot: <PersonaPicker value={personaId} onChange={setPersonaId} />,
+    tierSlot: <TierPicker value={tier} onChange={setTier} />,
     mobilePickerSlot: (
-      <Badge variant="outline" className="h-11 gap-1.5 rounded-full px-3 text-sm">
-        <span aria-hidden="true">🦉</span> NiNi · M
-      </Badge>
+      <MobileCharacterTierPicker
+        personaId={personaId}
+        tierId={tier}
+        onPersonaChange={setPersonaId}
+        onTierChange={setTier}
+      />
     ),
   }
 
@@ -1661,6 +1702,14 @@ export function KitchenSink() {
                 description={copy.kitchen.nudgeDescription}
               >
                 <IdleNudgeSample />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Chat"
+                title={copy.kitchen.pickersTitle}
+                description={copy.kitchen.pickersDescription}
+              >
+                <PickerSamples />
               </PageSection>
 
               <PageSection

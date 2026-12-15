@@ -1,0 +1,152 @@
+// src/features/tiers/TierPicker.tsx — Model Selector menu 2
+// (docs/ai-elements.md §4.5): DropdownMenuRadioGroup of the five levels with
+// size Badge, Hinglish label + blurb, 👁️ for photo support and a text-only
+// hint for the higher levels. Level names/blurbs live in shared/tiers.ts.
+import { ChevronDownIcon } from 'lucide-react'
+import { cn } from 'cn'
+import type { TierId } from '@shared/types'
+import { DEFAULT_TIER, TIERS } from '@shared/tiers'
+import { Badge } from '@/components/ui/badge'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { InputGroupButton } from '@/components/ui/input-group'
+import { copy } from '@/copy'
+
+/** Tier order in the menu (docs/ai-elements.md §4.5: S → XXL). */
+const TIER_ORDER: readonly TierId[] = [
+  'chhota',
+  'medium',
+  'bada',
+  'xl',
+  'baahubali',
+]
+
+function isTierId(value: unknown): value is TierId {
+  return typeof value === 'string' && value in TIERS
+}
+
+export type TierRadioItemsProps = {
+  value: TierId
+  onValueChange: (tier: TierId) => void
+  className?: string
+}
+
+/** The five level radio rows; shared by TierPicker and the phone picker chip. */
+export function TierRadioItems({ value, onValueChange, className }: TierRadioItemsProps) {
+  const selected = isTierId(value) ? value : DEFAULT_TIER
+
+  return (
+    <DropdownMenuRadioGroup
+      value={selected}
+      onValueChange={(next) => {
+        if (isTierId(next)) onValueChange(next)
+      }}
+    >
+      {TIER_ORDER.map((id) => {
+        const tier = TIERS[id]
+        return (
+          <DropdownMenuRadioItem
+            key={tier.id}
+            value={tier.id}
+            closeOnClick
+            className={cn('min-h-11 items-start gap-2 py-2', className)}
+          >
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <Badge variant="secondary" className="shrink-0 px-1.5 text-xs font-bold">
+                  {tier.size}
+                </Badge>
+                <span className="min-w-0 truncate font-medium">{tier.label}</span>
+                {tier.vision ? (
+                  <span
+                    title={copy.composer.tier.vision}
+                    className="inline-flex shrink-0 items-center text-xs text-muted-foreground"
+                  >
+                    <span aria-hidden="true">👁️</span>
+                    <span className="sr-only">{copy.composer.tier.vision}</span>
+                  </span>
+                ) : (
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {copy.composer.tier.textOnly}
+                  </span>
+                )}
+              </span>
+              <span className="min-w-0 text-xs font-normal whitespace-normal text-muted-foreground">
+                {tier.blurb}
+              </span>
+            </span>
+          </DropdownMenuRadioItem>
+        )
+      })}
+    </DropdownMenuRadioGroup>
+  )
+}
+
+export type TierPickerProps = {
+  value: TierId
+  onChange: (tier: TierId) => void
+  disabled?: boolean
+  side?: 'top' | 'bottom'
+  align?: 'start' | 'end'
+  className?: string
+}
+
+/** Model Selector menu 2: trigger shows the size Badge + Hinglish level name. */
+export function TierPicker({
+  value,
+  onChange,
+  disabled = false,
+  side = 'top',
+  align = 'end',
+  className,
+}: TierPickerProps) {
+  const current = TIERS[value] ?? TIERS[DEFAULT_TIER]
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <InputGroupButton
+            size="sm"
+            variant="outline"
+            disabled={disabled}
+            className={cn(
+              'h-11 max-w-52 min-w-0 gap-1.5 rounded-full px-3',
+              className,
+            )}
+            aria-label={copy.composer.tier.triggerAria.replace('{label}', current.label)}
+          />
+        }
+      >
+        <Badge variant="secondary" className="shrink-0 px-1.5 text-xs font-bold">
+          {current.size}
+        </Badge>
+        <span aria-hidden="true" className="shrink-0 text-muted-foreground">
+          ·
+        </span>
+        <span className="min-w-0 truncate">{current.label}</span>
+        <ChevronDownIcon
+          aria-hidden="true"
+          className="size-3.5 shrink-0 text-muted-foreground"
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align={align}
+        side={side}
+        className="w-72 max-w-[calc(100vw-1rem)]"
+      >
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{copy.composer.tier.menuLabel}</DropdownMenuLabel>
+          <TierRadioItems value={current.id} onValueChange={onChange} />
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}

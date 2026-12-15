@@ -3,13 +3,12 @@
 // notices, interrupted badge and Message pattern footer actions.
 import { memo, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { CheckIcon, CopyIcon, RefreshCcwIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { Feedback, NiniUIMessage, PersonaConfig } from '@shared/types'
-import { Mascot } from '@/components/brand/Mascot'
 import { RuledSheet } from '@/components/brand/RuledSheet'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
   Message,
@@ -20,6 +19,8 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { copy } from '@/copy'
 import { hasMemoryChanges } from '@/features/memory/apply-ops'
+import { PersonaAvatar } from '@/features/personas/PersonaPicker'
+import { presets, useMotionPrefs } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
 import { ErrorTurn } from './ErrorTurn'
 import { FeedbackStamps } from './FeedbackStamps'
@@ -85,21 +86,26 @@ function CharacterAvatar({
   persona: PersonaConfig
   thinking: boolean
 }) {
-  if (persona.id === DEFAULT_PERSONA_ID) {
-    return <Mascot mood={thinking ? 'thinking' : 'default'} />
-  }
+  const { reduced } = useMotionPrefs()
 
+  // Switching character swaps the margin avatar with `fadeSwap`
+  // (docs/design-system.md §3); reduced motion skips the mount fade.
   return (
-    <Avatar className="bg-paper after:border-foreground/30">
-      <AvatarImage
-        src={persona.avatar ?? `/assets/personas/${persona.id}.svg`}
-        alt=""
-        className="object-contain p-0.5"
-      />
-      <AvatarFallback className="bg-paper font-hand text-foreground">
-        {persona.emoji}
-      </AvatarFallback>
-    </Avatar>
+    <AnimatePresence mode="wait">
+      <motion.span
+        key={persona.id}
+        data-slot="character-avatar"
+        data-persona-id={persona.id}
+        data-motion="fadeSwap"
+        variants={presets.fadeSwap}
+        initial={reduced ? false : 'initial'}
+        animate="animate"
+        exit="exit"
+        className="inline-flex shrink-0"
+      >
+        <PersonaAvatar persona={persona} thinking={thinking} />
+      </motion.span>
+    </AnimatePresence>
   )
 }
 

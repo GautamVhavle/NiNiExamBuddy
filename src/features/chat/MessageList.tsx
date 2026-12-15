@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { cn } from 'cn'
+import { DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { Feedback, NiniDataParts, NiniUIMessage } from '@shared/types'
 import { MessageGroup } from '@/components/ui/message'
 import {
@@ -17,6 +18,7 @@ import {
   MessageScrollerViewport,
 } from '@/components/ui/message-scroller'
 import { copy } from '@/copy'
+import { usePersonas } from '@/features/personas/usePersonas'
 import { haptic, presets, useMotionPrefs } from '@/lib/motion'
 import { AssistantTurn } from './AssistantTurn'
 import { ThreadMarker } from './ThreadMarker'
@@ -89,7 +91,7 @@ function buildRows(messages: NiniUIMessage[]): Row[] {
       continue
     }
     if (message.role !== 'assistant') continue
-    const personaId = message.metadata?.personaId ?? 'nini'
+    const personaId = message.metadata?.personaId ?? DEFAULT_PERSONA_ID
     const previous = rows.at(-1)
     if (previous?.kind === 'assistant' && previous.personaId === personaId) {
       previous.messages.push(message)
@@ -116,6 +118,7 @@ export function MessageList({
   className,
 }: MessageListProps) {
   const { reduced } = useMotionPrefs()
+  const { get: getPersona } = usePersonas()
   const rows = useMemo(() => buildRows(messages), [messages])
   const messageOrder = useMemo(
     () => new Map(messages.map((message, index) => [message.id, index])),
@@ -208,6 +211,9 @@ export function MessageList({
                         <AssistantTurn
                           key={message.id}
                           message={message}
+                          persona={getPersona(
+                            message.metadata?.personaId ?? DEFAULT_PERSONA_ID,
+                          )}
                           streaming={busy && message.id === lastMessageId}
                           showAvatar={index === row.messages.length - 1}
                           onRegenerate={onRegenerate}

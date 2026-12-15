@@ -8,6 +8,8 @@ export type AppHeaderProps = {
   title: React.ReactNode
   /** Chat header actions slot (Dimaag meter, Quiz le mera, ⋯). */
   actions?: React.ReactNode
+  /** Character picker chip (docs/design-system.md §7 Chat header). */
+  personaPicker?: React.ReactNode
   /** Pending auto-title: shimmer until `data-title` fills the title in. */
   titlePending?: boolean
   className?: string
@@ -18,7 +20,13 @@ export type AppHeaderProps = {
  * Top safe-area padding is owned by `AppFrame` (`pt-[env(safe-area-inset-top)]`)
  * so the header never double-pads on notched devices.
  */
-export function AppHeader({ title, actions, titlePending = false, className }: AppHeaderProps) {
+export function AppHeader({
+  title,
+  actions,
+  personaPicker,
+  titlePending = false,
+  className,
+}: AppHeaderProps) {
   const { reduced } = useMotionPrefs()
 
   return (
@@ -49,7 +57,12 @@ export function AppHeader({ title, actions, titlePending = false, className }: A
           {title}
         </h1>
       </div>
-      {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+      {personaPicker || actions ? (
+        <div className="flex shrink-0 items-center gap-1.5">
+          {personaPicker}
+          {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+        </div>
+      ) : null}
     </header>
   )
 }

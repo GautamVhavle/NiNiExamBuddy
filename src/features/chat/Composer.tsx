@@ -1,9 +1,9 @@
 // src/features/chat/Composer.tsx — Prompt Input + Model Selector slots
 // (docs/ai-elements.md §4.5): InputGroup with a PromptInputTextarea that
-// autosizes up to 40dvh, attach DropdownMenu (Photo khinch / Gallery se live,
-// Document live since 6.2, Stash stub until 6.3), persona + tier slots (phone
-// collapses them into one chip via `mobilePickerSlot`), rotating placeholder
-// and a send ↔ stop primary button. Pending photos compress client-side;
+// autosizes up to 40dvh, attach DropdownMenu (Photo khinch / Gallery se,
+// Document, Stash se), real PersonaPicker + TierPicker slots on desktop and
+// the combined character/level chip on phones via `mobilePickerSlot`, rotating
+// placeholder and a send ↔ stop primary button. Pending photos compress client-side;
 // documents extract in the browser (progress + scanned → photos CTA) and save
 // as StudyDoc + DocChunk rows scoped to the thread/notebook.
 import {
@@ -926,12 +926,18 @@ export function Composer({
           </DropdownMenu>
 
           {/* Phones (< 640px): one collapsed chip for character + level. */}
-          <div className="ml-auto flex min-w-0 items-center sm:hidden">
+          <div
+            data-slot="composer-mobile-picker"
+            className="ml-auto flex min-w-0 items-center sm:hidden"
+          >
             {mobilePickerSlot}
           </div>
 
-          {/* Desktop: separate Model Selector menus. ml-auto lives on the first slot. */}
-          <div className="ml-auto hidden min-w-0 items-center gap-1.5 sm:flex">
+          {/* Desktop: separate Model Selector menus (PersonaPicker + TierPicker). */}
+          <div
+            data-slot="composer-pickers"
+            className="ml-auto hidden min-w-0 items-center justify-end gap-1.5 sm:flex"
+          >
             {personaSlot}
             {tierSlot}
           </div>

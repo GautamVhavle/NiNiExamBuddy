@@ -107,11 +107,19 @@ export const copy = {
     overLimit: 'Message {max} akshar se lamba hai. Thoda chhota karke bhej.',
     persona: {
       label: 'Character',
+      menuLabel: 'Character chuno',
       triggerAria: 'Character badal: {name}',
+      newCharacter: 'Naya character bana',
+      newCharacterAria: 'Naya character bana — Characters studio khol',
+      customTag: 'Custom',
+      roastAria: 'Roast level {level} / 5',
     },
     tier: {
       label: 'Level',
+      menuLabel: 'Level chuno',
       triggerAria: 'Level badal: {label}',
+      vision: 'Photo support',
+      textOnly: 'Photo nahi (sirf text)',
     },
     mobilePickerAria: 'Character aur level: {persona}, {tier}',
   },
@@ -281,6 +289,13 @@ export const copy = {
     composerTitle: 'Composer — Prompt Input + Model Selector',
     composerDescription:
       'Autosize ≤ 40 vh, Enter/Shift+Enter per device, counter after 80%, send ↔ stop, attach menu, phone chip.',
+    pickersTitle: 'Character & level pickers — Model Selector menus',
+    pickersDescription:
+      'Menu 1: avatar, name, tagline, 0–5 roast meter aur "Naya character bana" link. Menu 2: size badge, Hinglish label + blurb, 👁️ photo support ya text-only hint. Phone pe ek collapsed chip with both radio groups.',
+    pickerPersonaLabel: 'Character picker — avatar + name, menu mein roast meter',
+    pickerTierLabel: 'Level picker — size badge + label, menu mein blurb + 👁️',
+    pickerPersonaSelected: 'Selected: {id}',
+    pickerTierSelected: 'Selected: {id}',
     composerDisabledReason: 'Abhi message band hai — pehle koi chat khol.',
     composerSent: 'Bheja: {text}',
     composerStopped: 'Stop dabaya — aadha jawab yahin ruk gaya.',
