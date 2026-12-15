@@ -1,5 +1,6 @@
 import type * as React from 'react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { ChatStatus } from 'ai'
 import { useChat } from '@ai-sdk/react'
 import { createChat } from '@shadcn/helpers/ai-sdk'
 import {
@@ -11,7 +12,8 @@ import {
   TypeIcon,
 } from 'lucide-react'
 import { MotionConfig } from 'motion/react'
-import type { NiniUIMessage, ThemeId } from '@shared/types'
+import { toast } from 'sonner'
+import type { NiniUIMessage, Soul, ThemeId } from '@shared/types'
 import { applyAppearance, applyTheme, resolveTheme, THEMES } from '@/app/theme'
 import { Highlight } from '@/components/brand/Highlight'
 import { Logo } from '@/components/brand/Logo'
@@ -48,6 +50,9 @@ import { Switch } from '@/components/ui/switch'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { copy, pickLine } from '@/copy'
 import { AppHeader } from '@/features/shell/AppHeader'
+import { Composer } from '@/features/chat/Composer'
+import { ChatEmptyState } from '@/features/chat/EmptyState'
+import { ErrorTurn } from '@/features/chat/ErrorTurn'
 import { MessageList } from '@/features/chat/MessageList'
 import { CommandSearch } from '@/features/shell/CommandSearch'
 import { NotebookDialog } from '@/features/shell/NotebookDialog'
@@ -63,6 +68,23 @@ const THEME_LIST = Object.values(THEMES)
 const WIDTHS = [360, 390, 768, 1440] as const
 type FrameWidth = (typeof WIDTHS)[number]
 const SAMPLE_NAME = 'Aarav'
+
+const DEMO_SOUL: Soul = {
+  name: SAMPLE_NAME,
+  addressAs: 'bhai',
+  stage: 'class-11-12-science',
+  examGoal: 'JEE',
+  strongSubjects: ['Maths'],
+  scarySubjects: ['Physics'],
+  interests: ['cricket', 'Bollywood'],
+  learnStyle: 'analogies',
+  hinglish: 'balanced',
+  roastLevel: 3,
+  updatedAt: 1,
+}
+
+// ~7 000 chars: past 80% of LIMITS.userTextChars (6 400), still sendable.
+const KS_LONG_DRAFT = 'Algebra ka ek tough concept simple words mein samjha de. '.repeat(120)
 
 const DEMO_NOTEBOOKS: readonly Notebook[] = [
   {
@@ -374,6 +396,7 @@ function ScriptedChatDemo() {
   const busy = status === 'submitted' || status === 'streaming'
   const nextMessage = ksChat.next(messages)
 
+
   const handleRegenerate = useCallback(
     (messageId: string) => {
       void regenerate({ messageId })
@@ -468,6 +491,150 @@ function ScriptedChatDemo() {
           className="h-full"
         />
       </div>
+    </div>
+  )
+}
+
+function ComposerSamples() {
+  const [status, setStatus] = useState<ChatStatus>('streaming')
+  const [log, setLog] = useState('')
+
+  const handleSend = (text: string) => {
+    setLog(copy.kitchen.composerSent.replace('{text}', text))
+    setStatus('streaming')
+  }
+
+  const handleStop = () => {
+    setStatus('ready')
+    setLog(copy.kitchen.composerStopped)
+  }
+
+  const slots = {
+    personaSlot: (
+      <Badge variant="outline" className="h-11 gap-1.5 rounded-full px-3 text-sm">
+        <span aria-hidden="true">🦉</span> NiNi
+      </Badge>
+    ),
+    tierSlot: (
+      <Badge variant="outline" className="h-11 gap-1.5 rounded-full px-3 text-sm">
+        <span aria-hidden="true">M</span> Medium Masala
+      </Badge>
+    ),
+    mobilePickerSlot: (
+      <Badge variant="outline" className="h-11 gap-1.5 rounded-full px-3 text-sm">
+        <span aria-hidden="true">🦉</span> NiNi · M
+      </Badge>
+    ),
+  }
+
+  return (
+    <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">Empty</span>
+        <Composer
+          onSend={handleSend}
+          status="ready"
+          onStop={handleStop}
+          threadId="ks-composer-empty"
+          {...slots}
+        />
+      </div>
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          Typing · counter after 80%
+        </span>
+        <Composer
+          onSend={handleSend}
+          status="ready"
+          onStop={handleStop}
+          threadId="ks-composer-long"
+          initialText={KS_LONG_DRAFT}
+          {...slots}
+        />
+      </div>
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          Streaming · send ↔ stop
+        </span>
+        <Composer
+          onSend={handleSend}
+          status={status}
+          onStop={handleStop}
+          threadId="ks-composer-stream"
+          {...slots}
+        />
+        {log ? (
+          <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word [overflow-wrap:anywhere]">
+            {log}
+          </p>
+        ) : null}
+      </div>
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">Disabled</span>
+        <Composer
+          onSend={handleSend}
+          status="ready"
+          onStop={handleStop}
+          disabledReason={copy.kitchen.composerDisabledReason}
+          threadId="ks-composer-disabled"
+          {...slots}
+        />
+      </div>
+    </div>
+  )
+}
+
+function EmptyStateSamples() {
+  return (
+    <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+      <div className="flex min-w-0 flex-col rounded-xl border border-border bg-background p-2">
+        <ChatEmptyState
+          stateKey="ks-empty-default"
+          onStarter={(text) => toast(text)}
+        />
+      </div>
+      <div className="flex min-w-0 flex-col rounded-xl border border-border bg-background p-2">
+        <ChatEmptyState
+          stateKey="ks-empty-personal"
+          soul={DEMO_SOUL}
+          lastThread={DEMO_THREADS[0] ?? null}
+          onStarter={(text) => toast(text)}
+        />
+      </div>
+    </div>
+  )
+}
+
+function ErrorTurnSamples() {
+  const [retries, setRetries] = useState(0)
+  const bump = () => setRetries((count) => count + 1)
+
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="min-w-0 rounded-xl border border-border bg-background p-3">
+          <ErrorTurn
+            error={{
+              message: JSON.stringify({
+                error: { code: 'RATE_LIMITED', message: copy.errors.rateLimit },
+              }),
+              statusCode: 429,
+            }}
+            onRetry={bump}
+          />
+        </div>
+        <div className="min-w-0 rounded-xl border border-border bg-background p-3">
+          <ErrorTurn error={new Error(copy.errors.upstream)} onRetry={bump} />
+        </div>
+        <div className="min-w-0 rounded-xl border border-border bg-background p-3">
+          <ErrorTurn message={copy.chat.interrupted} onRetry={bump} />
+        </div>
+      </div>
+      {retries > 0 ? (
+        <p className="font-mono text-xs text-muted-foreground">
+          {copy.kitchen.retryClicks.replace('{count}', String(retries))}
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -780,6 +947,30 @@ export function KitchenSink() {
                 description={copy.kitchen.chatDescription}
               >
                 <ScriptedChatDemo />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Chat"
+                title={copy.kitchen.composerTitle}
+                description={copy.kitchen.composerDescription}
+              >
+                <ComposerSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Chat"
+                title={copy.kitchen.emptyStateTitle}
+                description={copy.kitchen.emptyStateDescription}
+              >
+                <EmptyStateSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Chat"
+                title={copy.kitchen.errorTurnTitle}
+                description={copy.kitchen.errorTurnDescription}
+              >
+                <ErrorTurnSamples />
               </PageSection>
 
               <PageSection

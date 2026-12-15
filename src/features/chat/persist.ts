@@ -44,19 +44,21 @@ export type PersistTurnFinishInput = {
   isError: boolean
 }
 
+export type TurnOutcomeInput = Omit<PersistTurnFinishInput, 'threadId'>
+
 /**
- * Persists the whole conversation after a stream ends. Aborted / errored turns
- * keep their partial assistant text and get `metadata.interrupted = true`.
- * Recomputes `userTurns` from the saved rows so retries can't double-count.
+ * Pure turn outcome shared by persistence and live UI: keeps the assistant
+ * message (unless it never received any part) and marks it interrupted when
+ * the stream was stopped or errored (Review Focus 3).
  */
-export async function persistTurnFinish(input: PersistTurnFinishInput): Promise<void> {
+export function finalizeTurnMessages(input: TurnOutcomeInput): NiniUIMessage[] {
   const interrupted = input.isAbort || input.isError
   const hasAssistant = input.messages.some((message) => message.id === input.message.id)
   const base =
     !hasAssistant && input.message.parts.length > 0
       ? [...input.messages, input.message]
       : input.messages
-  const nextMessages = base.map((message) => {
+  return base.map((message) => {
     if (message.id !== input.message.id) return message
     if (interrupted) return markInterrupted(message)
     if (message.metadata?.createdAt === undefined) {
@@ -64,7 +66,15 @@ export async function persistTurnFinish(input: PersistTurnFinishInput): Promise<
     }
     return message
   })
+}
 
+/**
+ * Persists the whole conversation after a stream ends. Aborted / errored turns
+ * keep their partial assistant text and get `metadata.interrupted = true`.
+ * Recomputes `userTurns` from the saved rows so retries can't double-count.
+ */
+export async function persistTurnFinish(input: PersistTurnFinishInput): Promise<void> {
+  const nextMessages = finalizeTurnMessages(input)
   await saveMessages(input.threadId, nextMessages)
   await updateThread(input.threadId, {
     updatedAt: Date.now(),

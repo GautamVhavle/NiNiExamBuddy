@@ -10,7 +10,6 @@ import type { NiniUIMessage, PersonaConfig } from '@shared/types'
 import { Mascot } from '@/components/brand/Mascot'
 import { RuledSheet } from '@/components/brand/RuledSheet'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Message,
@@ -21,6 +20,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { copy } from '@/copy'
 import { useSettings } from '@/stores/settings'
+import { ErrorTurn } from './ErrorTurn'
 import { Markdown } from './Markdown'
 import { NoticeBadge } from './NoticeBadge'
 import { WorkTrace } from './WorkTrace'
@@ -235,15 +235,13 @@ function AssistantTurnImpl({
         ) : null}
 
         {interrupted ? (
-          <Badge
-            variant="hand"
-            role="status"
-            className="h-auto max-w-full min-w-0 whitespace-normal px-2.5 py-1 text-left leading-snug"
-          >
-            <span className="min-w-0 [overflow-wrap:anywhere]">
-              {copy.chat.interrupted}
-            </span>
-          </Badge>
+          <ErrorTurn
+            inline
+            message={copy.chat.interrupted}
+            onRetry={
+              onRegenerate && !streaming ? () => onRegenerate(message.id) : undefined
+            }
+          />
         ) : null}
 
         {replyText || interrupted ? (

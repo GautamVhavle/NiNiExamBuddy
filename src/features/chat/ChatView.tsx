@@ -1,25 +1,40 @@
 // src/features/chat/ChatView.tsx — one mounted chat for one thread.
-// Owns `useChat<NiniUIMessage>` (throttled rendering), send/stop wiring and
-// Dexie persistence. Transcript rendering lives in MessageList (Task 5.2);
-// Task 5.3 swaps MinimalComposer for the Prompt Input composer.
-import { useCallback, useMemo, useRef, useState } from 'react'
-import type { FormEvent, KeyboardEvent } from 'react'
+// Owns `useChat<NiniUIMessage>` (throttled rendering), send/stop/retry wiring
+// and Dexie persistence. Transcript rendering lives in MessageList (Task 5.2),
+// the Prompt Input composer in Composer (Task 5.3), the empty state in
+// EmptyState and error/interrupted recovery in ErrorTurn.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useChat } from '@ai-sdk/react'
-import { ArrowUpIcon, SquareIcon } from 'lucide-react'
+import { ChevronDownIcon } from 'lucide-react'
 import { nanoid } from 'nanoid'
-import type { ChatIntent, NiniUIMessage } from '@shared/types'
+import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
+import { DEFAULT_TIER, TIERS } from '@shared/tiers'
+import type { ChatIntent, NiniUIMessage, TierId } from '@shared/types'
+import { Badge } from '@/components/ui/badge'
 import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupTextarea,
-} from '@/components/ui/input-group'
-import { copy, pickLine } from '@/copy'
-import { useIsMobile } from '@/hooks/use-mobile'
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { InputGroupButton } from '@/components/ui/input-group'
+import { copy } from '@/copy'
+import { updateThread, useThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
+import { Composer } from './Composer'
+import { ChatEmptyState } from './EmptyState'
+import { ErrorTurn } from './ErrorTurn'
 import { MessageList } from './MessageList'
+import {
+  finalizeTurnMessages,
+  persistTurnFinish,
+  persistUserSend,
+} from './persist'
 import { createChatTransport } from './transport'
-import { persistTurnFinish, persistUserSend } from './persist'
 
 export type ChatViewProps = {
   threadId: string
@@ -32,6 +47,11 @@ export type ChatViewProps = {
 }
 
 const THROTTLE_MS = 50
+const TIER_LIST = Object.values(TIERS)
+
+function isTierId(value: unknown): value is TierId {
+  return typeof value === 'string' && value in TIERS
+}
 
 function messageText(message: NiniUIMessage): string {
   const texts: string[] = []
@@ -41,44 +61,226 @@ function messageText(message: NiniUIMessage): string {
   return texts.join('\n')
 }
 
-function chatErrorMessage(error: unknown): string {
-  if (!error || typeof error !== 'object') return copy.errors.generic
-  const record = error as { message?: unknown; code?: unknown }
-  const message = typeof record.message === 'string' ? record.message : ''
+function resolveBuiltInPersona(id: string) {
+  return (
+    BUILT_IN_PERSONAS.find((persona) => persona.id === id) ??
+    BUILT_IN_PERSONAS.find((persona) => persona.id === DEFAULT_PERSONA_ID) ??
+    BUILT_IN_PERSONAS[0]
+  )
+}
 
-  if (message.length > 0) {
-    try {
-      const parsed: unknown = JSON.parse(message)
-      if (parsed && typeof parsed === 'object' && 'error' in parsed) {
-        const inner = (parsed as { error?: { message?: unknown } }).error
-        if (inner && typeof inner.message === 'string' && inner.message.length > 0) {
-          return inner.message
+// Lightweight Model Selector placeholders until Task 8.1 lands the real
+// PersonaPicker / TierPicker (same DropdownMenuRadioGroup structure, so the
+// swap is a slot change inside Composer).
+
+function PersonaMenu({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const current = resolveBuiltInPersona(value)
+  if (!current) return null
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <InputGroupButton
+            size="sm"
+            variant="outline"
+            className="h-11 max-w-40 gap-1.5 rounded-full px-3"
+            aria-label={copy.composer.persona.triggerAria.replace('{name}', current.name)}
+          />
         }
-      }
-    } catch {
-      // Not a JSON ApiErrorBody; stream errors are already Hinglish text.
-    }
-    if (!/failed to fetch|networkerror|load failed/i.test(message)) return message
-  }
+      >
+        <span aria-hidden="true">{current.emoji}</span>
+        <span className="min-w-0 truncate">{current.name}</span>
+        <ChevronDownIcon
+          aria-hidden="true"
+          className="size-3.5 shrink-0 text-muted-foreground"
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" side="top" className="w-56">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{copy.composer.persona.label}</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={current.id}
+            onValueChange={(next) => {
+              if (typeof next === 'string') onChange(next)
+            }}
+          >
+            {BUILT_IN_PERSONAS.map((persona) => (
+              <DropdownMenuRadioItem
+                key={persona.id}
+                value={persona.id}
+                closeOnClick
+                className="min-h-11 gap-2"
+              >
+                <span aria-hidden="true">{persona.emoji}</span>
+                <span className="min-w-0 truncate">{persona.name}</span>
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
 
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return copy.errors.offline
-  if (typeof record.code === 'string') {
-    if (record.code === 'RATE_LIMITED') return copy.errors.rateLimit
-    if (record.code === 'UPSTREAM_ERROR') return copy.errors.upstream
-    if (record.code === 'UPSTREAM_TIMEOUT') return copy.errors.timeout
-    if (record.code === 'PAYLOAD_TOO_LARGE') return copy.errors.requestTooLarge
-  }
-  return copy.errors.generic
+function TierMenu({ value, onChange }: { value: TierId; onChange: (tier: TierId) => void }) {
+  const current = TIERS[value] ?? TIERS[DEFAULT_TIER]
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <InputGroupButton
+            size="sm"
+            variant="outline"
+            className="h-11 max-w-52 gap-1.5 rounded-full px-3"
+            aria-label={copy.composer.tier.triggerAria.replace('{label}', current.label)}
+          />
+        }
+      >
+        <Badge variant="secondary" className="px-1.5 text-xs font-bold">
+          {current.size}
+        </Badge>
+        <span className="min-w-0 truncate">{current.label}</span>
+        <ChevronDownIcon
+          aria-hidden="true"
+          className="size-3.5 shrink-0 text-muted-foreground"
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" side="top" className="w-64">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{copy.composer.tier.label}</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={current.id}
+            onValueChange={(next) => {
+              if (isTierId(next)) onChange(next)
+            }}
+          >
+            {TIER_LIST.map((tier) => (
+              <DropdownMenuRadioItem
+                key={tier.id}
+                value={tier.id}
+                closeOnClick
+                className="min-h-11 items-start py-2"
+              >
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <Badge variant="secondary" className="px-1.5 text-xs font-bold">
+                      {tier.size}
+                    </Badge>
+                    <span className="min-w-0 truncate">{tier.label}</span>
+                  </span>
+                  <span className="min-w-0 text-xs font-normal whitespace-normal text-muted-foreground">
+                    {tier.blurb}
+                  </span>
+                </span>
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function MobilePickerMenu({
+  personaId,
+  tierId,
+  onPersonaChange,
+  onTierChange,
+}: {
+  personaId: string
+  tierId: TierId
+  onPersonaChange: (id: string) => void
+  onTierChange: (tier: TierId) => void
+}) {
+  const currentPersona = resolveBuiltInPersona(personaId)
+  const currentTier = TIERS[tierId] ?? TIERS[DEFAULT_TIER]
+  if (!currentPersona) return null
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <InputGroupButton
+            size="sm"
+            variant="outline"
+            className="h-11 max-w-44 gap-1 rounded-full px-3"
+            aria-label={copy.composer.mobilePickerAria
+              .replace('{persona}', currentPersona.name)
+              .replace('{tier}', currentTier.label)}
+          />
+        }
+      >
+        <span aria-hidden="true">{currentPersona.emoji}</span>
+        <span className="min-w-0 truncate">{currentPersona.name}</span>
+        <span aria-hidden="true" className="text-muted-foreground">
+          ·
+        </span>
+        <span className="font-mono text-xs font-bold">{currentTier.size}</span>
+        <ChevronDownIcon
+          aria-hidden="true"
+          className="size-3.5 shrink-0 text-muted-foreground"
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" side="top" className="w-64">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{copy.composer.persona.label}</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={currentPersona.id}
+            onValueChange={(next) => {
+              if (typeof next === 'string') onPersonaChange(next)
+            }}
+          >
+            {BUILT_IN_PERSONAS.map((persona) => (
+              <DropdownMenuRadioItem
+                key={persona.id}
+                value={persona.id}
+                closeOnClick
+                className="min-h-11 gap-2"
+              >
+                <span aria-hidden="true">{persona.emoji}</span>
+                <span className="min-w-0 truncate">{persona.name}</span>
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{copy.composer.tier.label}</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={currentTier.id}
+            onValueChange={(next) => {
+              if (isTierId(next)) onTierChange(next)
+            }}
+          >
+            {TIER_LIST.map((tier) => (
+              <DropdownMenuRadioItem
+                key={tier.id}
+                value={tier.id}
+                closeOnClick
+                className="min-h-11 gap-2"
+              >
+                <Badge variant="secondary" className="px-1.5 text-xs font-bold">
+                  {tier.size}
+                </Badge>
+                <span className="min-w-0 truncate">{tier.label}</span>
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
 }
 
 export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatViewProps) {
   const transport = useMemo(() => createChatTransport(), [])
-  const isMobile = useIsMobile()
-  const enterToSend = useSettings((state) => state.enterToSend)
-  const [draft, setDraft] = useState('')
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const liveThread = useThread(threadId)
+  const defaultPersonaId = useSettings((state) => state.defaultPersonaId)
+  const defaultTier = useSettings((state) => state.defaultTier)
+
+  const [editPrefill, setEditPrefill] = useState<{ text: string; nonce: number } | null>(null)
   const messagesRef = useRef<NiniUIMessage[]>(initialMessages)
   const persistQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const setMessagesRef = useRef<((next: NiniUIMessage[]) => void) | null>(null)
 
   const enqueuePersist = useCallback((task: () => Promise<void>): Promise<void> => {
     const next = persistQueueRef.current.then(task, task)
@@ -86,150 +288,178 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
     return next
   }, [])
 
-  const { messages, sendMessage, regenerate, status, error, stop } = useChat<NiniUIMessage>({
-    id: threadId,
-    messages: initialMessages,
-    transport,
-    throttle: THROTTLE_MS,
-    onData: (_dataPart) => {
-      // Seam (Task 7.2): handle data-title, data-suggestions, data-concept,
-      // data-threadMemory, data-memoryOps and data-notice parts here.
-    },
-    onFinish: ({ message, messages: finishedMessages, isAbort, isError }) => {
-      messagesRef.current = finishedMessages
-      void enqueuePersist(() =>
-        persistTurnFinish({
-          threadId,
+  const { messages, sendMessage, regenerate, status, error, stop, clearError, setMessages } =
+    useChat<NiniUIMessage>({
+      id: threadId,
+      messages: initialMessages,
+      transport,
+      throttle: THROTTLE_MS,
+      onData: (_dataPart) => {
+        // Seam (Task 7.2): handle data-title, data-suggestions, data-concept,
+        // data-threadMemory, data-memoryOps and data-notice parts here.
+      },
+      onFinish: ({ message, messages: finishedMessages, isAbort, isError }) => {
+        const finalMessages = finalizeTurnMessages({
           messages: finishedMessages,
           message,
           isAbort,
           isError,
-        }),
-      )
-    },
-  })
+        })
+        messagesRef.current = finalMessages
+        // Stamp interrupted in live state too, so Stop/stream errors render the
+        // inline ErrorTurn + *Phir se try kar* without needing a reload.
+        if (isAbort || isError) setMessagesRef.current?.(finalMessages)
+        void enqueuePersist(() =>
+          persistTurnFinish({
+            threadId,
+            messages: finishedMessages,
+            message,
+            isAbort,
+            isError,
+          }),
+        )
+      },
+    })
+
+  useEffect(() => {
+    setMessagesRef.current = setMessages
+  }, [setMessages])
 
   const busy = status === 'submitted' || status === 'streaming'
-  const canSend = draft.trim().length > 0 && !busy
+
+  const personaId = liveThread?.personaId ?? defaultPersonaId
+  const tierId = liveThread?.tier ?? defaultTier
+
+  const handlePersonaChange = useCallback(
+    (nextId: string) => {
+      if (liveThread) {
+        void updateThread(threadId, { personaId: nextId })
+      } else {
+        useSettings.getState().set({ defaultPersonaId: nextId })
+      }
+    },
+    [liveThread, threadId],
+  )
+
+  const handleTierChange = useCallback(
+    (nextTier: TierId) => {
+      if (liveThread) {
+        void updateThread(threadId, { tier: nextTier })
+      } else {
+        useSettings.getState().set({ defaultTier: nextTier })
+      }
+    },
+    [liveThread, threadId],
+  )
+
+  const handleSend = useCallback(
+    async (rawText: string): Promise<void> => {
+      const text = rawText.trim()
+      if (!text || status === 'submitted' || status === 'streaming') return
+
+      const intent: ChatIntent = 'chat'
+      const userMessage: NiniUIMessage = {
+        id: nanoid(),
+        role: 'user',
+        parts: [{ type: 'text', text }],
+        metadata: { createdAt: Date.now(), intent },
+      }
+
+      if (onEnsureThread) {
+        await onEnsureThread()
+      }
+
+      const nextMessages = [...messagesRef.current, userMessage]
+      messagesRef.current = nextMessages
+      setEditPrefill(null)
+      void sendMessage(userMessage, { body: { intent } })
+      void enqueuePersist(() => persistUserSend(threadId, nextMessages))
+    },
+    [enqueuePersist, onEnsureThread, sendMessage, status, threadId],
+  )
+
+  const handleStarter = useCallback(
+    (text: string) => {
+      void handleSend(text).catch(() => undefined)
+    },
+    [handleSend],
+  )
 
   const handleRegenerate = useCallback(
     (messageId: string) => {
+      clearError()
       void regenerate({ messageId })
     },
-    [regenerate],
+    [clearError, regenerate],
   )
+
+  const handleRetryError = useCallback(() => {
+    const last = messagesRef.current.at(-1)
+    if (!last) return
+    handleRegenerate(last.id)
+  }, [handleRegenerate])
+
+  const handleStop = useCallback(() => {
+    void stop()
+  }, [stop])
 
   const handleEditMessage = useCallback((message: NiniUIMessage) => {
     const text = messageText(message)
     if (!text) return
-    setDraft(text)
-    window.requestAnimationFrame(() => textareaRef.current?.focus())
+    setEditPrefill((current) => ({ text, nonce: (current?.nonce ?? 0) + 1 }))
   }, [])
 
-  const handleSend = async () => {
-    const text = draft.trim()
-    if (!text || busy) return
-    setDraft('')
-
-    const intent: ChatIntent = 'chat'
-    const userMessage: NiniUIMessage = {
-      id: nanoid(),
-      role: 'user',
-      parts: [{ type: 'text', text }],
-      metadata: { createdAt: Date.now(), intent },
-    }
-
-    try {
-      await onEnsureThread?.()
-    } catch {
-      setDraft(text)
-      return
-    }
-
-    const nextMessages = [...messagesRef.current, userMessage]
-    messagesRef.current = nextMessages
-    void sendMessage(userMessage, { body: { intent } })
-    void enqueuePersist(() => persistUserSend(threadId, nextMessages))
-  }
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    void handleSend()
-  }
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key !== 'Enter' || event.shiftKey) return
-    if (isMobile || !enterToSend) return
-    event.preventDefault()
-    void handleSend()
-  }
+  const lastMessage = messages.at(-1)
+  const hasInterruptedTurn =
+    lastMessage?.role === 'assistant' && lastMessage.metadata?.interrupted === true
+  const trailingError =
+    error && status === 'error' && !hasInterruptedTurn ? (
+      <ErrorTurn error={error} onRetry={handleRetryError} />
+    ) : null
 
   return (
     <div data-slot="chat-view" className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {messages.length === 0 ? (
-        <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-y-auto px-4 py-10 sm:px-6">
-          <p className="max-w-lg text-center font-display text-xl leading-snug text-muted-foreground wrap-break-word">
-            {pickLine(copy.empty.newChatHeadline, threadId)}
-          </p>
-        </div>
-      ) : (
-        <MessageList
-          messages={messages}
-          busy={busy}
-          onRegenerate={handleRegenerate}
-          onEditMessage={handleEditMessage}
-          className="min-h-0 flex-1"
-        />
-      )}
-
-      {error ? (
-        <div className="mx-auto w-full max-w-(--chat-width) shrink-0 px-4 pb-2 sm:px-6">
-          <p
-            role="alert"
-            className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive wrap-break-word"
-          >
-            {chatErrorMessage(error)}
-          </p>
-        </div>
-      ) : null}
+      <MessageList
+        messages={messages}
+        busy={busy}
+        onRegenerate={handleRegenerate}
+        onEditMessage={handleEditMessage}
+        empty={
+          <ChatEmptyState
+            className="flex-1 justify-center"
+            stateKey={threadId}
+            currentThreadId={threadId}
+            onStarter={handleStarter}
+            startersDisabled={busy}
+          />
+        }
+        trailing={trailingError}
+        className="min-h-0 flex-1"
+      />
 
       <div
         data-slot="chat-composer"
-        className="shrink-0 border-t border-border px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:px-6"
+        className="relative z-composer shrink-0 border-t border-border px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:px-6"
       >
-        <form onSubmit={handleSubmit} className="mx-auto w-full max-w-(--chat-width)">
-          <InputGroup>
-            <InputGroupTextarea
-              ref={textareaRef}
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder={pickLine(copy.composer.placeholders, threadId)}
-              aria-label={copy.chat.composerLabel}
-              rows={1}
-              className="max-h-[40dvh] min-h-11 overflow-y-auto"
+        <Composer
+          className="mx-auto w-full max-w-(--chat-width)"
+          onSend={handleSend}
+          status={status}
+          onStop={handleStop}
+          personaSlot={<PersonaMenu value={personaId} onChange={handlePersonaChange} />}
+          tierSlot={<TierMenu value={tierId} onChange={handleTierChange} />}
+          mobilePickerSlot={
+            <MobilePickerMenu
+              personaId={personaId}
+              tierId={tierId}
+              onPersonaChange={handlePersonaChange}
+              onTierChange={handleTierChange}
             />
-            <InputGroupAddon align="block-end" className="pt-1">
-              <InputGroupButton
-                type={busy ? 'button' : 'submit'}
-                variant="default"
-                size="icon-sm"
-                aria-label={busy ? copy.chat.stop : copy.chat.send}
-                disabled={!busy && !canSend}
-                className="ml-auto size-11 rounded-full"
-                onClick={
-                  busy
-                    ? () => {
-                        void stop()
-                      }
-                    : undefined
-                }
-              >
-                {busy ? <SquareIcon /> : <ArrowUpIcon />}
-              </InputGroupButton>
-            </InputGroupAddon>
-          </InputGroup>
-        </form>
+          }
+          threadId={threadId}
+          initialText={editPrefill?.text}
+          prefillKey={editPrefill?.nonce}
+        />
       </div>
     </div>
   )

@@ -3,6 +3,7 @@
 // follows the reply while pinned at the bottom, and shows "jump to latest" when
 // the reader scrolls up mid-stream. Completed turns are memoised.
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { cn } from 'cn'
 import type { NiniUIMessage } from '@shared/types'
@@ -30,6 +31,10 @@ export type MessageListProps = {
   onEditMessage?: (message: NiniUIMessage) => void
   /** Space reserved above the aligned edge (e.g. a sticky header height). */
   scrollMargin?: number
+  /** Shown inside the scroller while there are no messages (chat EmptyState). */
+  empty?: ReactNode
+  /** Extra turn rendered after the transcript (e.g. ErrorTurn for a stream error). */
+  trailing?: ReactNode
   className?: string
 }
 
@@ -87,6 +92,8 @@ export function MessageList({
   onRegenerate,
   onEditMessage,
   scrollMargin = 0,
+  empty,
+  trailing,
   className,
 }: MessageListProps) {
   const { reduced } = useMotionPrefs()
@@ -123,6 +130,12 @@ export function MessageList({
             aria-busy={busy}
             className="mx-auto w-full max-w-(--chat-width) gap-6 px-4 py-4 sm:px-6"
           >
+            {messages.length === 0 && empty ? (
+              <MessageScrollerItem className="flex flex-1 flex-col [content-visibility:visible]!">
+                {empty}
+              </MessageScrollerItem>
+            ) : null}
+
             {rows.map((row) => {
               if (row.kind === 'user') {
                 const animate = !initialIds.has(row.message.id)
@@ -182,6 +195,15 @@ export function MessageList({
                 </MessageScrollerItem>
               )
             })}
+
+            {trailing ? (
+              <MessageScrollerItem
+                messageId="trailing-turn"
+                className="[content-visibility:visible]!"
+              >
+                {trailing}
+              </MessageScrollerItem>
+            ) : null}
           </MessageScrollerContent>
         </MessageScrollerViewport>
         <MessageScrollerButton

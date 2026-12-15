@@ -82,6 +82,28 @@ export const copy = {
       'Question ki photo bhi chalegi. Haan, tedhi wali bhi.',
       'Type kar, judge nahi karunga. Zyada nahi.',
     ],
+    attach: {
+      label: 'Attach kar',
+      menuLabel: 'Kya attach karna hai?',
+      photo: 'Photo khinch',
+      gallery: 'Gallery se',
+      document: 'Document',
+      stash: 'Stash se',
+      soonTag: 'jald',
+      soon: 'Attachments jald aa rahe hain. Tab tak type karke poochh le.',
+    },
+    removeFile: 'File hata de',
+    counterLabel: 'Akshar gine hue',
+    overLimit: 'Message {max} akshar se lamba hai. Thoda chhota karke bhej.',
+    persona: {
+      label: 'Character',
+      triggerAria: 'Character badal: {name}',
+    },
+    tier: {
+      label: 'Level',
+      triggerAria: 'Level badal: {label}',
+    },
+    mobilePickerAria: 'Character aur level: {persona}, {tier}',
   },
   thinking: {
     labels: {
@@ -155,6 +177,19 @@ export const copy = {
     editPreview: 'Edit se text yahan aaya (asli chat mein composer mein jaata hai):',
     busy: 'Stream chal raha hai…',
     done: 'Script khatam. Reset dabao.',
+    composerTitle: 'Composer — Prompt Input + Model Selector',
+    composerDescription:
+      'Autosize ≤ 40 vh, Enter/Shift+Enter per device, counter after 80%, send ↔ stop, attach menu, phone chip.',
+    composerDisabledReason: 'Abhi message band hai — pehle koi chat khol.',
+    composerSent: 'Bheja: {text}',
+    composerStopped: 'Stop dabaya — aadha jawab yahin ruk gaya.',
+    emptyStateTitle: 'Chat empty state',
+    emptyStateDescription:
+      'Mascot, rotating headline, 4 personalised starter sticky notes and the continue card.',
+    errorTurnTitle: 'ErrorTurn — Phir se try kar',
+    errorTurnDescription:
+      'Assistant-style error turn for rate limit, upstream and interrupted replies.',
+    retryClicks: 'retry clicks: {count}',
   },
   stamps: {
     labels: {
@@ -342,6 +377,8 @@ export const copy = {
   errors: {
     title: 'Kuch atak gaya',
     generic: 'Kuch toh gadbad ho gayi. Phir se try kar, ya page refresh kar de.',
+    badRequest: 'Request mein kuch theek nahi hai. Check karke phir se bhej.',
+    internal: 'Kuch andar hi andar gadbad ho gayi. Phir se try kar.',
     rateLimit: 'Itne sawaal? Thoda saans le, 1 minute mein phir try kar.',
     upstream: 'Dimaag thoda hang hai. Phir se bhej, ho jayega.',
     timeout: 'Jawab bahut lamba soch liya. Chhota sawaal bhej ya phir try kar.',
@@ -373,6 +410,34 @@ export const copy = {
       '{name}, aaj kis chapter ki band bajayein?',
       'Syllabus bada hai, par tu bhi kam nahi.',
     ],
+    helper: 'Starter chuno ya neeche apna doubt type kar.',
+    starters: {
+      scary: '{subject} ko shuru se samjha de',
+      defaults: [
+        'Ek concept simple words mein samjha de',
+        'Ek tough topic ka desi analogy de',
+        'Exam ke liye 5 quick revision points bana de',
+        'Aaj ki padhai ka 10 minute ka plan bana de',
+      ],
+      stage: {
+        'class-6-8': 'Aaj ka homework easy words mein samjha de',
+        'class-9-10': 'Board exam ke liye ek chapter ka quick revision de',
+        'class-11-12-science': 'Ek formula aasaan bhasha mein samjha de',
+        'class-11-12-commerce': 'Ek accountancy concept real example se samjha de',
+        'class-11-12-arts': 'Ek history chapter ki kahani jaisi summary de',
+        jee: 'Ek JEE-level question ka step-by-step solution de',
+        neet: 'Ek NEET biology concept ka NCERT-level breakdown de',
+        college: 'Ek tough unit ka 5-line revision de',
+        'govt-exams': 'Ek current-affairs topic ka 5-point summary de',
+        curious: 'Ek random interesting concept samjha de',
+      },
+    },
+    continue: {
+      eyebrow: 'Pichli chat',
+      title: 'Kal ka chapter continue kar',
+      action: 'Khol de',
+      ariaLabel: 'Pichli chat continue kar: {title}',
+    },
     library: 'Stash khaali hai. PDF daal, main padh lunga — tu chill kar. 📄',
     characters: 'Apna khud ka teacher bana. Gussa kam, mazaa zyada.',
     progress: 'Abhi toh paudha hai. Roz thoda paani (padhai) daal. 🌱',
