@@ -548,9 +548,9 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 ### Task 7.1: Server side-calls — title, digest, compaction, memory ops
 **Files:** Create `server/ai/side-calls.ts`, `server/ai/prompts/side-calls.ts` · Modify `server/ai/chat-stream.ts`, `server/ai/safety.ts`
 **Produces:** `runSideCalls(args: { threadId: string; learnerText: string; replyText: string; persona: PersonaConfig; wantTitle: boolean; wantMemoryOps: boolean; compact?: NiniUIMessage[]; threadMemory?: ThreadMemory; memories: SoulPayload['memories']; signal: AbortSignal }): Promise<{ title?: string; suggestions?: string[]; concept?: { name: string; subject?: string }; threadMemory?: ThreadMemory; memoryOps?: MemoryOps }>` — `Promise.allSettled`; each per ai-engineering §9 (model, timeout, `functionCalling` → `jsonMode` retry); digest always runs; failures dropped (Review Focus 5). `filterMemoryOps(ops: MemoryOps): MemoryOps` deny-list in `safety.ts` (Review Focus 7).
-- [ ] Emit `data-suggestions`, `data-concept` (persisted) and `data-title`, `data-threadMemory`, `data-memoryOps` (`transient: true`).
-- [ ] Verify via curl: first message with `wantTitle`, `wantMemoryOps` and a 20-message `compact` → stream ends with all data parts then `finish`; a learner line "mera naam Riya hai aur mujhe cricket pasand hai, aur meri tabiyat kharab hai" yields an interest memory but no health memory; with a broken utility model id the reply still completes.
-- [ ] Commit `feat(ai): add titles, digest, compaction and memory side-calls`.
+- [x] Emit `data-suggestions`, `data-concept` (persisted) and `data-title`, `data-threadMemory`, `data-memoryOps` (`transient: true`).
+- [x] Verify via curl: first message with `wantTitle`, `wantMemoryOps` and a 20-message `compact` → stream ends with all data parts then `finish`; a learner line "mera naam Riya hai aur mujhe cricket pasand hai, aur meri tabiyat kharab hai" yields an interest memory but no health memory; with a broken utility model id the reply still completes.
+- [x] Commit `feat(ai): add titles, digest, compaction and memory side-calls`.
 
 ### Task 7.2: Client — titles, suggestions, Dimaag meter, markers & compaction
 **Files:** Create `src/features/chat/{SuggestionChips,ContextMeter,ThreadMarker}.tsx` · Modify `ChatView.tsx`, `build-request.ts`, `AppHeader.tsx`
