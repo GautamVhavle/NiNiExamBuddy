@@ -612,9 +612,9 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 ### Task 8.1: Level & character pickers
 **Files:** Create `src/features/tiers/TierPicker.tsx`, `src/features/personas/{usePersonas.ts,PersonaPicker.tsx}` · Modify `Composer.tsx`, `AppHeader.tsx`
 **Produces:** `usePersonas(): { all: PersonaConfig[]; get(id: string): PersonaConfig }` (built-ins + Dexie customs; unknown id → NiNi) · `<TierPicker value onChange />` (Model Selector pattern menu 2 per ai-elements §4.5: `DropdownMenuRadioGroup`, size `Badge`, Hinglish label + blurb as item description, 👁️ for photo support) · `<PersonaPicker value onChange />` (Model Selector menu 1: avatar, name, tagline, roast meter; "Naya character bana" link).
-- [ ] Per-thread persona/tier on `Thread`, defaults from settings; mid-thread change affects the next turn; switching character animates the margin avatar (`fadeSwap`) and inserts a `character-switch` `ThreadMarker` (deck: "{character} ne class le li hai").
-- [ ] Verify voice changes on the next reply; `grep -ri deepseek dist/` returns nothing.
-- [ ] Commit `feat(personas): add level and character pickers`.
+- [x] Per-thread persona/tier on `Thread`, defaults from settings; mid-thread change affects the next turn; switching character animates the margin avatar (`fadeSwap`) and inserts a `character-switch` `ThreadMarker` (deck: "{character} ne class le li hai").
+- [x] Verify voice changes on the next reply; `grep -ri deepseek dist/` returns nothing.
+- [x] Commit `feat(personas): add level and character pickers`.
 
 ### Task 8.2: Character studio — "Apna character bana"
 **Files:** Create `src/features/personas/{CharactersRoute,CharacterEditor,CharacterPreview}.tsx`, `src/features/personas/character-card.ts`
