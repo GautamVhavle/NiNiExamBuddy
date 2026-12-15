@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { Variants } from 'motion/react'
 import { useSettings } from '@/stores/settings'
 
-/** Motion timings, easings and springs — the single source for every animation (docs/design-system.md §3). */
+/** Motion timings, easings and springs, the single source for every animation (docs/design-system.md §3). */
 export const duration = { instant: 0.09, fast: 0.15, base: 0.22, slow: 0.36 } as const
 
 export const ease = { out: [0.22, 1, 0.36, 1], inOut: [0.65, 0, 0.35, 1] } as const
@@ -150,6 +150,6 @@ export function haptic(kind: 'tap' | 'success' | 'error'): void {
   try {
     navigator.vibrate(HAPTIC_PATTERN[kind])
   } catch {
-    // Vibration can throw in restricted frames — haptics are best-effort.
+    // Vibration can throw in restricted frames, haptics are best-effort.
   }
 }

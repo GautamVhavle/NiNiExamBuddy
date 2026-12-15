@@ -1,4 +1,4 @@
-// usePersonas — built-in characters + custom characters from Dexie (Task 8.1).
+// usePersonas, built-in characters + custom characters from Dexie (Task 8.1).
 // Built-ins always win on id collisions; unknown ids fall back to NiNi.
 import { useCallback, useMemo } from 'react'
 import type { PersonaConfig } from '@shared/types'

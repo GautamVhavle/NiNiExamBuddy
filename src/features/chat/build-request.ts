@@ -1,4 +1,4 @@
-// src/features/chat/build-request.ts — client-side request assembly for POST /api/chat.
+// src/features/chat/build-request.ts, client-side request assembly for POST /api/chat.
 // Implements docs/ai-engineering §4 steps 1–9: window + compaction, soul
 // selection (features/memory/select.ts, §6.4) and the §6.3 memory-ops cadence.
 import { ASSISTANT_TEXT_MAX, LIMITS } from '@shared/limits'

@@ -1,4 +1,4 @@
-// server/routes/quiz.ts — POST /api/quiz boundary + quiz generation (docs/ai-engineering §8, §9, §10.5).
+// server/routes/quiz.ts, POST /api/quiz boundary + quiz generation (docs/ai-engineering §8, §9, §10.5).
 // Structured output: zod + functionCalling, retry once with jsonMode (§9); an invalid draft
 // (0 or 2+ correct options, wrong count, malformed JSON) is regenerated once and then maps to
 // UPSTREAM_ERROR (Review Focus 5). Never logs transcript, context, soul or provider messages.
@@ -9,6 +9,7 @@ import { Hono } from 'hono'
 import { nanoid } from 'nanoid'
 import type { z } from 'zod'
 import { LIMITS } from '../../shared/limits.ts'
+import { stripEmDashes } from '../../shared/text.ts'
 import { QuizDraftSchema, QuizRequestSchema } from '../../shared/schemas.ts'
 import type {
   ApiErrorCode,
@@ -50,7 +51,7 @@ quiz.post('/', async (c) => {
   if (!result.success) throw new ApiError('BAD_REQUEST')
 
   const input: QuizRequestBody = result.data
-  // Safe metadata only — never topic, transcript, focus concepts, soul or memory content.
+  // Safe metadata only, never topic, transcript, focus concepts, soul or memory content.
   console.info(
     `[quiz] request tier=${input.tier} persona=${input.persona.id} count=${input.count} difficulty=${input.difficulty}`,
   )
@@ -98,9 +99,10 @@ function balancedCorrectPositions(questionCount: number, random: () => number): 
 
 function toQuizOption(option: DraftOption, index: number): QuizOption {
   const id = OPTION_IDS[index]
-  if (option.correct) return { id, text: option.text }
-  const whyWrong = option.whyWrong?.trim()
-  return whyWrong ? { id, text: option.text, whyWrong } : { id, text: option.text }
+  const text = stripEmDashes(option.text.trim())
+  if (option.correct) return { id, text }
+  const whyWrong = option.whyWrong ? stripEmDashes(option.whyWrong.trim()) : ''
+  return whyWrong ? { id, text, whyWrong } : { id, text }
 }
 
 /** Shuffles one question's options, puts the correct option at `targetPosition`, and maps ids a–d. */
@@ -121,12 +123,12 @@ export function shapeQuestion(
   const shapedOptions = options.map(toQuizOption)
   return {
     id: nanoid(),
-    concept: question.concept,
-    prompt: question.prompt,
+    concept: stripEmDashes(question.concept),
+    prompt: stripEmDashes(question.prompt),
     options: shapedOptions,
     correctId: OPTION_IDS[targetPosition],
-    nudge: question.nudge,
-    explanation: question.explanation,
+    nudge: stripEmDashes(question.nudge),
+    explanation: stripEmDashes(question.explanation),
   }
 }
 
@@ -142,8 +144,8 @@ export function shapeQuiz(
   )
   return {
     id: nanoid(),
-    title: draft.title,
-    topic: draft.topic,
+    title: stripEmDashes(draft.title),
+    topic: stripEmDashes(draft.topic),
     difficulty,
     questions,
   }

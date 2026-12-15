@@ -1,4 +1,4 @@
-// src/features/progress/PointsChip.tsx — sidebar header chip: 🔥 streak · 🧠 points.
+// src/features/progress/PointsChip.tsx, sidebar header chip: 🔥 streak · 🧠 points.
 // Counts up with a spring when points change and bumps the flame when the
 // streak increments (design-system §3). Hidden when gamification is off.
 import { useEffect, useRef, useState } from 'react'

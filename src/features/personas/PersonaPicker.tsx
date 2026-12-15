@@ -1,4 +1,4 @@
-// src/features/personas/PersonaPicker.tsx — Model Selector menu 1
+// src/features/personas/PersonaPicker.tsx, Model Selector menu 1
 // (docs/ai-elements.md §4.5): trigger with avatar + name; menu lists built-in +
 // custom characters with avatar, name, tagline, roast meter, selected radio and
 // a "Naya character bana" link to the studio. Also exports the phone combined
@@ -30,7 +30,7 @@ import { usePersonas } from './usePersonas'
 export { PersonaAvatar } from './PersonaAvatar'
 export type { PersonaAvatarProps } from './PersonaAvatar'
 
-/** 0–5 dot roast meter (sarcasm level) — target of the roast, never the learner. */
+/** 0–5 dot roast meter (sarcasm level), target of the roast, never the learner. */
 export function RoastMeter({ level }: { level: PersonaConfig['sarcasm'] }) {
   return (
     <span

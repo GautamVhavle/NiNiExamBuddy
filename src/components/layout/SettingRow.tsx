@@ -14,7 +14,7 @@ export type SettingRowProps = {
   title: React.ReactNode
   description?: React.ReactNode
   actions?: React.ReactNode
-  /** Id of the control (e.g. a Switch) — makes the whole row a clickable label. */
+  /** Id of the control (e.g. a Switch), makes the whole row a clickable label. */
   htmlFor?: string
   className?: string
   contentClassName?: string

@@ -1,4 +1,4 @@
-// src/lib/repos/personas.ts — custom characters store (built-ins live in shared/personas).
+// src/lib/repos/personas.ts, custom characters store (built-ins live in shared/personas).
 import type { PersonaConfig } from '@shared/types'
 import { db, persist, useLive, withStorage } from '@/lib/db'
 

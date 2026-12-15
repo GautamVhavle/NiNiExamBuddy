@@ -153,7 +153,8 @@ const DEMO_NOTEBOOKS: readonly Notebook[] = [
     id: 'ks-notebook-bio',
     name: 'Biology ke rough notes',
     emoji: '🧬',
-    colorIndex: 0,
+    icon: 'dna',
+    colorIndex: 2,
     pinned: false,
     createdAt: 1,
     updatedAt: 1,
@@ -162,7 +163,8 @@ const DEMO_NOTEBOOKS: readonly Notebook[] = [
     id: 'ks-notebook-phys',
     name: 'Physics ke dukh',
     emoji: '🔭',
-    colorIndex: 1,
+    icon: 'atom',
+    colorIndex: 3,
     pinned: false,
     createdAt: 2,
     updatedAt: 2,
@@ -272,7 +274,7 @@ const SAMPLE_SOURCES: readonly SourceDocumentPart[] = [
     providerMetadata: {
       nini: {
         snippet:
-          'Calvin cycle stroma mein chalta hai aur glucose banata hai — roshni ke bina bhi chalta hai.',
+          'Calvin cycle stroma mein chalta hai aur glucose banata hai, roshni ke bina bhi chalta hai.',
         locator: 'p.7',
       },
     },
@@ -360,7 +362,7 @@ const KS_TIME = Date.parse('2026-12-15T10:00:00+05:30')
 
 const KS_LONG_REASONING = [
   'Pehle main soch rahi hoon ki photosynthesis ko kaise todun taaki ekdum simple lage.',
-  'Light reaction thylakoid mein hota hai, Calvin cycle stroma mein — dono ko ek kahani banani hogi.',
+  'Light reaction thylakoid mein hota hai, Calvin cycle stroma mein, dono ko ek kahani banani hogi.',
   'Formula wale hisse mein $$E = h\\nu$$ aur area ka display equation dikhana hai, phir ek TS function aur mermaid diagram.',
   'Table mein step, jagah aur output teen columns rakhungi, aur notice chips bhi isi turn mein dikhenge.',
   'Last mein ek lamba bina-space string bhi daalungi taaki page sideways na scroll kare.',
@@ -398,7 +400,7 @@ const KS_BIG_ANSWER = [
   '',
   'Thodi aur detail chahiye toh [NASA ki photosynthesis page](https://science.nasa.gov) khol le.',
   '',
-  'Ye raha ek 2 000-char bina space wala string — page kabhi sideways scroll nahi karega:',
+  'Ye raha ek 2 000-char bina space wala string, page kabhi sideways scroll nahi karega:',
   '',
   KS_UNBROKEN,
 ].join('\n')
@@ -406,7 +408,7 @@ const KS_BIG_ANSWER = [
 const KS_LIVE_REASONING = [
   'Ab quadratic ka discriminant samjhane wali hoon.',
   'Pehle formula yaad karni hogi: $$D = b^2 - 4ac$$.',
-  'Phir TS function likhungi jisme teen cases hain — real, double aur complex.',
+  'Phir TS function likhungi jisme teen cases hain, real, double aur complex.',
   'Code fence band hone tak copy button disabled rakhna hai, uske baad hi copy allowed.',
   'Aakhir mein ek chhoti table bhi dikhani hai taaki dono cases compare ho sakein.',
   'Table aur math dono ko mobile width pe bhi fit rehna chahiye bina page scroll ke.',
@@ -447,7 +449,7 @@ const ksChat = createChat<NiniUIMessage>({
   sourceIdPrefix: 'ks-src',
   now: new Date(KS_TIME),
 })
-  .user('Is diagram wale topic ko samjha de — formula, table, code aur diagram ke saath.', {
+  .user('Is diagram wale topic ko samjha de, formula, table, code aur diagram ke saath.', {
     metadata: {
       createdAt: KS_TIME,
       attachments: [{ docId: 'ks-doc-bio', name: 'bio-notes.pdf', kind: 'pdf', pages: 12 }],
@@ -484,7 +486,7 @@ const ksChat = createChat<NiniUIMessage>({
         providerMetadata: {
           nini: {
             snippet:
-              'Calvin cycle stroma mein chalta hai aur glucose banata hai — roshni ke bina bhi chalta hai.',
+              'Calvin cycle stroma mein chalta hai aur glucose banata hai, roshni ke bina bhi chalta hai.',
             locator: 'p.7',
           },
         },
@@ -518,7 +520,7 @@ const ksChat = createChat<NiniUIMessage>({
     },
     { metadata: { createdAt: KS_TIME + 5600, personaId: 'nini', interrupted: true } },
   )
-  .user('Ab streaming wala turn chala — TS code ka copy pehle lock rakhna.', {
+  .user('Ab streaming wala turn chala, TS code ka copy pehle lock rakhna.', {
     metadata: { createdAt: KS_TIME + 9000 },
   })
   .assistant(
@@ -713,11 +715,11 @@ function SourcesAndStashSamples() {
 
       <div className="flex min-w-0 flex-col gap-2.5">
         <p className="font-hand text-xs text-muted-foreground">
-          DocCard — ready (linked), scanned (needsOcr), selectable + skeleton
+          DocCard, ready (linked), scanned (needsOcr), selectable + skeleton
         </p>
         <DocCard
           doc={SAMPLE_STUDY_DOCS[0] as StudyDoc}
-          notebookName="Biology ke rough notes"
+          notebook={DEMO_NOTEBOOKS[0]}
           linkedToChat
           onOpen={() => toast(`KS preview: ${SAMPLE_STUDY_DOCS[0]?.name ?? ''}`)}
           onChat={() => toast(`KS chat: ${SAMPLE_STUDY_DOCS[0]?.name ?? ''}`)}
@@ -733,7 +735,7 @@ function SourcesAndStashSamples() {
         />
         <DocCard
           doc={SAMPLE_STUDY_DOCS[2] as StudyDoc}
-          notebookName="Biology ke rough notes"
+          notebook={DEMO_NOTEBOOKS[0]}
           selectable
           selected={selectedId === SAMPLE_STUDY_DOCS[2]?.id}
           onToggleSelect={(doc) =>
@@ -1524,7 +1526,7 @@ function ksQuizQuestion(input: {
     return {
       id,
       text,
-      whyWrong: input.whyWrong ?? 'Ye common trap hai — dhyaan se soch.',
+      whyWrong: input.whyWrong ?? 'Ye common trap hai, dhyaan se soch.',
     }
   })
   return {
@@ -1552,7 +1554,7 @@ const KS_QUIZ_QUESTION = ksQuizQuestion({
   nudge: 'Soch: roshni absorb karne wala pigment kahan baitha hai?',
   explanation:
     'Thylakoid membrane mein photosystems light absorb karte hain aur **ATP + NADPH** banate hain. Calvin cycle stroma mein hota hai.',
-  whyWrong: 'Ye common trap hai — roshni wala kaam kahan hota hai, wahi soch.',
+  whyWrong: 'Ye common trap hai, roshni wala kaam kahan hota hai, wahi soch.',
 })
 
 const KS_REPORT_QUESTIONS: readonly QuizQuestion[] = [
@@ -1578,7 +1580,7 @@ const KS_REPORT_QUESTIONS: readonly QuizQuestion[] = [
     ],
     correctId: 'c',
     nudge: 'Patti ke chhote chhed kya andar-bahar aane dete hain?',
-    explanation: 'Stomata se CO₂ andar aur O₂ bahar jaati hai — gas exchange.',
+    explanation: 'Stomata se CO₂ andar aur O₂ bahar jaati hai, gas exchange.',
   }),
   ksQuizQuestion({
     id: 'ks-report-q4',
@@ -1586,7 +1588,7 @@ const KS_REPORT_QUESTIONS: readonly QuizQuestion[] = [
     prompt: 'Chlorophyll kis rang ki roshni sabse zyada absorb karta hai?',
     texts: ['Hara', 'Peela', 'Safed', 'Neela-baingani'],
     correctId: 'd',
-    nudge: 'Jo rang dikhta hai wahi reflect hota hai — absorbed nahi.',
+    nudge: 'Jo rang dikhta hai wahi reflect hota hai, absorbed nahi.',
     explanation: 'Chlorophyll blue-violet aur red roshni absorb karta hai; hara reflect karta hai.',
   }),
   ksQuizQuestion({
@@ -1595,8 +1597,8 @@ const KS_REPORT_QUESTIONS: readonly QuizQuestion[] = [
     prompt: 'Photosynthesis ka limiting factor kaun ban sakta hai?',
     texts: ['Roshni', 'Oxygen', 'Nitrogen', 'Glucose'],
     correctId: 'a',
-    nudge: 'Jab ek cheez kam pade toh poora process ruk jaata hai — kaunsi?',
-    explanation: 'Roshni, CO₂ ya paani — jo sabse kam pade, wahi limiting factor hai.',
+    nudge: 'Jab ek cheez kam pade toh poora process ruk jaata hai, kaunsi?',
+    explanation: 'Roshni, CO₂ ya paani, jo sabse kam pade, wahi limiting factor hai.',
   }),
 ]
 
@@ -1934,7 +1936,7 @@ function ProgressSamples() {
         </ul>
         {selectedConcept ? (
           <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
-            {selectedConcept.name} — {copy.progress.reviseAction} / {copy.progress.quizAction}
+            {selectedConcept.name}, {copy.progress.reviseAction} / {copy.progress.quizAction}
           </p>
         ) : null}
         <ItemGroup className="gap-2">

@@ -1,4 +1,4 @@
-// src/features/tiers/TierPicker.tsx — Model Selector menu 2
+// src/features/tiers/TierPicker.tsx, Model Selector menu 2
 // (docs/ai-elements.md §4.5): DropdownMenuRadioGroup of the five levels with
 // size Badge, Hinglish label + blurb, 👁️ for photo support and a text-only
 // hint for the higher levels. Level names/blurbs live in shared/tiers.ts.

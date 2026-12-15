@@ -1,4 +1,4 @@
-// server/http/body.ts — bounded request-body reading shared by POST routes.
+// server/http/body.ts, bounded request-body reading shared by POST routes.
 import { ApiError } from './errors.ts'
 
 const CONTENT_LENGTH_HEADER = 'content-length'

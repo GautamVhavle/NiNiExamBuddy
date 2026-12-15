@@ -1,4 +1,4 @@
-// shared/tiers.ts — client-visible level info; provider models live only in server/ai/models.ts
+// shared/tiers.ts, client-visible level info; provider models live only in server/ai/models.ts
 import type { TierId } from './types.ts'
 
 export type TierInfo = {
@@ -24,7 +24,7 @@ export const TIERS: Record<TierId, TierInfo> = {
     label: 'Chhota Recharge',
     size: 'S',
     emoji: '🔋',
-    blurb: 'Chhote doubts, quick jawab — halka recharge, seedha kaam.',
+    blurb: 'Chhote doubts, quick jawab, halka recharge, seedha kaam.',
     vision: true,
     budgets: {
       soulTokens: 400,
@@ -39,7 +39,7 @@ export const TIERS: Record<TierId, TierInfo> = {
     label: 'Medium Masala',
     size: 'M',
     emoji: '🌶️',
-    blurb: 'Roz ki padhai ka default — concepts, photos aur balanced masala.',
+    blurb: 'Roz ki padhai ka default, concepts, photos aur balanced masala.',
     vision: true,
     budgets: {
       soulTokens: 600,
@@ -54,7 +54,7 @@ export const TIERS: Record<TierId, TierInfo> = {
     label: 'Bada Packet',
     size: 'L',
     emoji: '📦',
-    blurb: 'Lambe chapters ka bada packet — detailed answers, gadhaai full.',
+    blurb: 'Lambe chapters ka bada packet, detailed answers, gadhaai full.',
     vision: false,
     budgets: {
       soulTokens: 800,
@@ -69,7 +69,7 @@ export const TIERS: Record<TierId, TierInfo> = {
     label: 'Topper Mode',
     size: 'XL',
     emoji: '🎯',
-    blurb: 'Topper mode — exam-level depth, traps aur shortcuts.',
+    blurb: 'Topper mode, exam-level depth, traps aur shortcuts.',
     vision: false,
     budgets: {
       soulTokens: 800,
@@ -84,7 +84,7 @@ export const TIERS: Record<TierId, TierInfo> = {
     label: 'Baahubali Brain',
     size: 'XXL',
     emoji: '💪',
-    blurb: 'Baahubali brain — poora syllabus ek baar mein, teach mode ke saath.',
+    blurb: 'Baahubali brain, poora syllabus ek baar mein, teach mode ke saath.',
     vision: false,
     budgets: {
       soulTokens: 1_000,

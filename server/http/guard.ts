@@ -1,4 +1,4 @@
-// server/http/guard.ts — same-origin + JSON content-type guard for paid model routes
+// server/http/guard.ts, same-origin + JSON content-type guard for paid model routes
 // (POST /api/chat, POST /api/quiz). Blocks simple cross-origin form/text POSTs that
 // bypass CORS preflight, while allowing same-origin browser requests and non-browser
 // callers (curl, smoke script) that send no Origin / Sec-Fetch-Site headers.

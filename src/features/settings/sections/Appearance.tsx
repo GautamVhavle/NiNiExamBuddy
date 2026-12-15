@@ -1,4 +1,4 @@
-// Appearance.tsx — Settings › Look & feel (Task 8.3): 6 themes + System as mini
+// Appearance.tsx, Settings › Look & feel (Task 8.3): 6 themes + System as mini
 // Rough Copy pages, font size, density, chat width, highlighter, motion and
 // haptics. Every control writes `useSettings` immediately; `initThemeRuntime`
 // (theme/font/density/width) and `useMotionPrefs` (motion/haptics) react live.

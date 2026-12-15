@@ -1,4 +1,4 @@
-// src/features/progress/ProgressRoute.tsx — `/progress` (design-system §7):
+// src/features/progress/ProgressRoute.tsx, `/progress` (design-system §7):
 // streak + 7-day markers, daily points ring vs dailyGoal, rank stamp + bar to
 // next rank, mastery map grouped by subject (tap → revise chat / quiz) and
 // quiz history. Everything hides behind a kind off-state when gamification is
@@ -247,7 +247,7 @@ export function StreakCard({
               </span>
             ) : null}
             <span className="sr-only">
-              {day.day} — {day.qualified ? copy.progress.dayQualified : copy.progress.dayMissed}
+              {day.day}, {day.qualified ? copy.progress.dayQualified : copy.progress.dayMissed}
               {day.isToday ? ` (${copy.progress.todayLabel})` : ''}
             </span>
           </li>

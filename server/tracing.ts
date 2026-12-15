@@ -1,4 +1,4 @@
-// server/tracing.ts — optional LangSmith tracing hook (docs/ai-engineering §11).
+// server/tracing.ts, optional LangSmith tracing hook (docs/ai-engineering §11).
 // Off by default: tracing turns on only when any LangChain/LangSmith tracing flag
 // (LANGSMITH_TRACING, LANGSMITH_TRACING_V2, LANGCHAIN_TRACING, LANGCHAIN_TRACING_V2)
 // is truthy AND an API key (LANGSMITH_API_KEY or legacy LANGCHAIN_API_KEY) is present.
@@ -94,7 +94,7 @@ export function ensureTracingFromEnv(): TracingState {
 
   if (!loggedOnce) {
     loggedOnce = true
-    // Safe metadata only — never the key, prompts or payloads.
+    // Safe metadata only, never the key, prompts or payloads.
     console.info(`[tracing] LangSmith tracing enabled project=${project}`)
   }
 

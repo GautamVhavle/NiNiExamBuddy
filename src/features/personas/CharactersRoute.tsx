@@ -1,4 +1,4 @@
-// src/features/personas/CharactersRoute.tsx — Characters studio grid
+// src/features/personas/CharactersRoute.tsx, Characters studio grid
 // (docs/design-system.md §7): first card "Apna character bana", then the six
 // built-ins and the learner's custom characters as shadcn Cards with avatar,
 // name, tagline, roast meter and accent band. Custom cards can be edited, set

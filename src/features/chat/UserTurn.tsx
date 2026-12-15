@@ -1,4 +1,4 @@
-// src/features/chat/UserTurn.tsx — one user turn (docs/ai-elements.md §4.2):
+// src/features/chat/UserTurn.tsx, one user turn (docs/ai-elements.md §4.2):
 // sticky-note message that slaps in, inline image/file attachments and footer
 // actions (Copy, Edit) per the Message pattern.
 import { memo, useEffect, useState } from 'react'

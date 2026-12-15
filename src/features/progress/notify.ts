@@ -1,4 +1,4 @@
-// src/features/progress/notify.ts — optional toasts after a recorded progress event.
+// src/features/progress/notify.ts, optional toasts after a recorded progress event.
 import { showToast } from '@/lib/toast'
 import { copy } from '@/copy'
 import { readProgress } from './record'

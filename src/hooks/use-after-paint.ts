@@ -1,4 +1,4 @@
-// src/hooks/use-after-paint.ts — true only after the browser has had a chance
+// src/hooks/use-after-paint.ts, true only after the browser has had a chance
 // to paint the first frame. Used to defer non-critical lazy chunks so they
 // don't compete with the first chat paint on slow networks.
 import { useEffect, useState } from 'react'

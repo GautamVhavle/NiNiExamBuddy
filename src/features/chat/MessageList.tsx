@@ -1,4 +1,4 @@
-// src/features/chat/MessageList.tsx — the thread (docs/ai-elements.md §4.1).
+// src/features/chat/MessageList.tsx, the thread (docs/ai-elements.md §4.1).
 // AI Elements Chat = MessageScroller*: opens at the last anchor without a flash,
 // follows the reply while pinned at the bottom, and shows "jump to latest" when
 // the reader scrolls up mid-stream. Completed turns are memoised.
@@ -64,7 +64,7 @@ export type MessageListProps = {
   onEditMessage?: (message: NiniUIMessage) => void
   /** Rewind to an assistant turn (only offered when later messages exist). */
   onRewind?: (messageId: string) => void
-  /** *Bhool ja* on a saved memory chip — persist the updated chip state. */
+  /** *Bhool ja* on a saved memory chip, persist the updated chip state. */
   onMemoryForgotten?: (messageId: string, memoryId: string) => void
   /** Suggestions rendered below the latest reply (SuggestionChips). */
   suggestionsSlot?: ReactNode

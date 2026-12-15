@@ -1,4 +1,4 @@
-// server/ai/models.ts — server-only model routing (PLAN §4.2, docs/ai-engineering §9)
+// server/ai/models.ts, server-only model routing (PLAN §4.2, docs/ai-engineering §9)
 // Provider model ids live only in this file and are never sent to the client.
 import { TIERS } from '../../shared/tiers.ts'
 import type { TierId } from '../../shared/types.ts'
@@ -40,7 +40,7 @@ export type PurposeParams = {
   timeoutMs: number
 }
 
-// docs/ai-engineering §9 — model routing & parameters.
+// docs/ai-engineering §9, model routing & parameters.
 export const PURPOSE_PARAMS: Record<ModelPurpose, PurposeParams> = {
   chat: { model: 'tier', effort: 'tier', temperature: 0.8, maxOutputTokens: 'tier', timeoutMs: 300_000 },
   digest: { model: FLASH_MODEL, effort: 'low', temperature: 0.7, maxOutputTokens: 400, timeoutMs: 15_000 },

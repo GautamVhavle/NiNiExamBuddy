@@ -1,4 +1,4 @@
-// src/features/quiz/useQuizRun.ts — pure state machine + hook for one quiz run.
+// src/features/quiz/useQuizRun.ts, pure state machine + hook for one quiz run.
 // Scoring (docs/ai-engineering §8 / PLAN Task 9.2): right on the first try = 1,
 // right after a hint or a wrong try = 0.5, wrong twice = 0. Max 2 attempts per
 // question (one retry), hinted reveals the nudge and caps the question at 0.5.
@@ -34,7 +34,7 @@ export type QuizAnswers = Record<string, QuizAnswerRecord>
 export type QuizQuestionResult = {
   question: QuizQuestion
   run: QuizQuestionRun
-  /** Wrong twice (awarded 0) — feeds *Galtiyan samjha* and struggle memories. */
+  /** Wrong twice (awarded 0), feeds *Galtiyan samjha* and struggle memories. */
   missed: boolean
 }
 

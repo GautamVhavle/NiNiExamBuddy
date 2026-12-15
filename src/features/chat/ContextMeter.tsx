@@ -1,4 +1,4 @@
-// ContextMeter — the "Dimaag meter" in the chat header
+// ContextMeter, the "Dimaag meter" in the chat header
 // (docs/ai-elements.md §4.8, Context pattern: HoverCard + Progress).
 // `used` is the latest assistant reply's `metadata.usage.inputTokens`; `limit`
 // is the tier's input budgets (soul + thread memory + study context + history).

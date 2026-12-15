@@ -1,4 +1,4 @@
-// src/lib/api.ts — typed JSON client for non-streaming API routes.
+// src/lib/api.ts, typed JSON client for non-streaming API routes.
 // Chat streaming stays in features/chat/transport.ts; quiz and other JSON
 // endpoints share the ApiError mapping (shared/types ApiErrorBody → Hinglish
 // user-safe messages from src/copy) and a loose response validator.

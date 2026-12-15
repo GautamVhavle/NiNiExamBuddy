@@ -1,4 +1,4 @@
-// src/features/chat/WorkTrace.tsx — "how NiNi answered" (docs/ai-elements.md §4.4):
+// src/features/chat/WorkTrace.tsx, "how NiNi answered" (docs/ai-elements.md §4.4):
 // Chain of Thought summary + Reasoning + Sources (SourcesLine.tsx) + Memory
 // lines on Trace. Sources render from `source-document` parts and memories from
 // `metadata.memoryIds` (Task 7.4) whenever the message carries them.
@@ -10,6 +10,7 @@ import {
   LoaderCircleIcon,
 } from 'lucide-react'
 import { DEFAULT_PERSONA_ID } from '@shared/personas'
+import { stripEmDashes } from '@shared/text'
 import type { MemoryItem, NiniUIMessage } from '@shared/types'
 import {
   Trace,
@@ -96,7 +97,7 @@ function MemoryLine({
                   <TraceIcon>
                     <BrainIcon />
                   </TraceIcon>
-                  <TraceTitle>{item.text}</TraceTitle>
+                  <TraceTitle>{stripEmDashes(item.text)}</TraceTitle>
                 </TraceLine>
               </Link>
             ))}
@@ -175,7 +176,7 @@ export function WorkTrace({
     ? reasoningParts.map((part, index) => (
         <ReasoningLine
           key={part.id ?? `${message.id}:reasoning:${index}`}
-          text={part.text}
+          text={stripEmDashes(part.text)}
           running={streaming && part.state === 'streaming'}
           seconds={index === reasoningParts.length - 1 ? seconds : undefined}
           label={pickLine(labels, `${message.id}:reasoning:${index}`)}

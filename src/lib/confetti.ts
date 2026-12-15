@@ -1,4 +1,4 @@
-// src/lib/confetti.ts — lazy-loaded celebration confetti. Canvas confetti is
+// src/lib/confetti.ts, lazy-loaded celebration confetti. Canvas confetti is
 // only imported when a celebration actually fires, so it never rides in the
 // shell or first-paint chunks.
 import type { Options } from 'canvas-confetti'

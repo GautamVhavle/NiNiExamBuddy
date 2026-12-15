@@ -1,4 +1,4 @@
-// server/routes/chat.ts — POST /api/chat boundary: byte cap → JSON → zod → streaming chat.
+// server/routes/chat.ts, POST /api/chat boundary: byte cap → JSON → zod → streaming chat.
 import { Hono } from 'hono'
 import { LIMITS } from '../../shared/limits.ts'
 import { ChatRequestSchema } from '../../shared/schemas.ts'
@@ -22,7 +22,7 @@ chat.post('/', async (c) => {
 
   const input: ChatRequestBody = result.data
   const hasImages = hasImageInLastTwoUserMessages(input.messages)
-  // Safe metadata only — never message text, attachments, soul, memory or secrets.
+  // Safe metadata only, never message text, attachments, soul, memory or secrets.
   console.info(`[chat] request tier=${input.tier} persona=${input.persona.id} images=${hasImages}`)
 
   return streamChat(input, c.req.raw.signal)

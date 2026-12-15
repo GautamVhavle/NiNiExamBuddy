@@ -1,9 +1,9 @@
-// server/ai/safety.ts — untrusted-text helpers (docs/ai-engineering §11) and the
+// server/ai/safety.ts, untrusted-text helpers (docs/ai-engineering §11) and the
 // memory deny-list (docs/ai-engineering §6.3, Review Focus 7).
 import { LIMITS } from '../../shared/limits.ts'
 import type { MemoryOps } from '../../shared/types.ts'
 
-const MEMORY_ADD_MAX = 3 // §6.3 — ≤ 3 adds per side-call
+const MEMORY_ADD_MAX = 3 // §6.3, ≤ 3 adds per side-call
 const MEMORY_LIST_MAX = LIMITS.memory.maxItems // 60
 const MEMORY_ID_MAX = 128 // matches ID_MAX in shared/schemas.ts
 
@@ -21,7 +21,7 @@ export function sanitiseUntrusted(text: string, max: number): string {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Memory ops deny-list (Review Focus 7 — server-side second filter behind the memory prompt)
+// Memory ops deny-list (Review Focus 7, server-side second filter behind the memory prompt)
 // ---------------------------------------------------------------------------------------------
 
 // Sensitive categories from docs/ai-engineering §6.3 + §11. The prompt already forbids them;

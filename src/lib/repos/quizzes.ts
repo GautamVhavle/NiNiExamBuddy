@@ -1,4 +1,4 @@
-// src/lib/repos/quizzes.ts — saved quiz attempts for the report card and history.
+// src/lib/repos/quizzes.ts, saved quiz attempts for the report card and history.
 import { nanoid } from 'nanoid'
 import { db, persist, useLive, withStorage } from '@/lib/db'
 import type { QuizRecord } from '@/lib/db'

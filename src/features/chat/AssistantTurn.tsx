@@ -1,4 +1,4 @@
-// src/features/chat/AssistantTurn.tsx — one assistant reply (docs/ai-elements.md §4.3):
+// src/features/chat/AssistantTurn.tsx, one assistant reply (docs/ai-elements.md §4.3):
 // ruled sheet with the character avatar in the margin, WorkTrace, Markdown,
 // notices, interrupted badge and Message pattern footer actions.
 import { Suspense, lazy, memo, useEffect, useMemo, useState } from 'react'
@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { CheckIcon, CopyIcon, RefreshCcwIcon } from 'lucide-react'
 import { cn } from 'cn'
+import { stripEmDashes } from '@shared/text'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { Feedback, NiniUIMessage, PersonaConfig } from '@shared/types'
 import { RuledSheet } from '@/components/brand/RuledSheet'
@@ -59,13 +60,13 @@ export type AssistantTurnProps = {
   onRegenerate?: (messageId: string) => void
   /** Teacher-stamp feedback on a completed reply (got-it / simpler / lost). */
   onFeedback?: (messageId: string, feedback: Feedback) => void
-  /** True while another turn is streaming — stamps are disabled, not pressable. */
+  /** True while another turn is streaming, stamps are disabled, not pressable. */
   feedbackDisabled?: boolean
   /** Rewind to this assistant turn (offered only when later messages exist). */
   onRewind?: (messageId: string) => void
   onOpenSource?: (part: SourceDocumentPart) => void
   onOpenMemory?: (memoryId: string) => void
-  /** A saved memory chip was forgotten (*Bhool ja*) — persist the updated chip state. */
+  /** A saved memory chip was forgotten (*Bhool ja*), persist the updated chip state. */
   onMemoryForgotten?: (messageId: string, memoryId: string) => void
   className?: string
 }
@@ -189,7 +190,7 @@ function AssistantTurnImpl({
     (part): part is Extract<NiniUIMessage['parts'][number], { type: 'text' }> =>
       part.type === 'text' && part.text.trim().length > 0,
   )
-  const replyText = textParts.map((part) => part.text).join('\n\n')
+  const replyText = stripEmDashes(textParts.map((part) => part.text).join('\n\n'))
   const notices = message.parts.filter(
     (part): part is NoticePart => part.type === 'data-notice',
   )

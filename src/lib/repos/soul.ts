@@ -1,4 +1,4 @@
-// src/lib/repos/soul.ts — the learner's "soul" (single row keyed 'me').
+// src/lib/repos/soul.ts, the learner's "soul" (single row keyed 'me').
 import type { Soul } from '@shared/types'
 import { db, persist, useLive, withStorage } from '@/lib/db'
 import type { StoredSoul } from '@/lib/db'

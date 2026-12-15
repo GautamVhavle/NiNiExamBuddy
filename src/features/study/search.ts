@@ -1,4 +1,4 @@
-// src/features/study/search.ts — study-material retrieval for chat turns
+// src/features/study/search.ts, study-material retrieval for chat turns
 // (docs/ai-engineering.md §7):
 //   • scope = chunks of docs linked to this thread, its notebook, or attached in
 //     any message of this thread; pinned docs (last 3 turns) get a ×2 boost

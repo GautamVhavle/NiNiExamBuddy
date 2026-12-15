@@ -1,4 +1,4 @@
-// SuggestionChips — one-tap follow-up prompts under the latest reply
+// SuggestionChips, one-tap follow-up prompts under the latest reply
 // (docs/ai-elements.md §4.7, Suggestion pattern: scroll-fade-x row of Button
 // chips). The trailing *Quiz le mera* chip is a clean seam for Task 9.2.
 import { motion } from 'motion/react'
@@ -6,12 +6,13 @@ import { Button } from '@/components/ui/button'
 import { copy, pickLine } from '@/copy'
 import { spring, useMotionPrefs } from '@/lib/motion'
 import { cn } from 'cn'
+import { stripEmDashes } from '@shared/text'
 
 export type SuggestionChipsProps = {
   suggestions: readonly string[]
   /** Tapping a chip sends its label as the next user message. */
   onSelect: (suggestion: string) => void
-  /** Trailing *Quiz le mera* chip — opens the QuizLauncher config (ChatView). */
+  /** Trailing *Quiz le mera* chip, opens the QuizLauncher config (ChatView). */
   onQuiz?: () => void
   /** Got-it stamp highlights the Quiz le mera chip until the next send. */
   quizHighlight?: boolean
@@ -33,7 +34,9 @@ export function SuggestionChips({
   className,
 }: SuggestionChipsProps) {
   const { reduced } = useMotionPrefs()
-  const items = suggestions.filter((item) => item.trim().length > 0)
+  const items = suggestions
+    .map((item) => stripEmDashes(item).trim())
+    .filter((item) => item.length > 0)
   if (items.length === 0 && !onQuiz) return null
 
   return (

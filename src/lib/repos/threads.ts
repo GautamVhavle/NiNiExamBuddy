@@ -1,4 +1,4 @@
-// src/lib/repos/threads.ts — chat thread CRUD, soft delete/undo, purge cascade and live lists.
+// src/lib/repos/threads.ts, chat thread CRUD, soft delete/undo, purge cascade and live lists.
 import { DEFAULT_PERSONA_ID } from '@shared/personas'
 import { DEFAULT_TIER } from '@shared/tiers'
 import { nanoid } from 'nanoid'
@@ -16,7 +16,7 @@ export const sortThreads = (a: Thread, b: Thread): number =>
   b.updatedAt - a.updatedAt ||
   b.createdAt - a.createdAt
 
-/** Reads one thread (including soft-deleted rows — callers decide) or null. */
+/** Reads one thread (including soft-deleted rows, callers decide) or null. */
 export async function getThread(id: string): Promise<Thread | null> {
   return withStorage<Thread | null>(async () => (await db.threads.get(id)) ?? null, null)
 }
@@ -148,7 +148,7 @@ export async function purgeDeleted(olderThanMs: number = Date.now()): Promise<nu
 
 /**
  * Purges one soft-deleted thread after its own undo window (same cascade as
- * `purgeDeleted`). Returns false when the thread is missing or was restored —
+ * `purgeDeleted`). Returns false when the thread is missing or was restored 
  * the soft-deleted check and the cascade share one rw transaction.
  */
 export async function purgeThread(id: string): Promise<boolean> {

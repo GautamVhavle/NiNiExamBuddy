@@ -1,4 +1,4 @@
-// src/features/chat/context-budget.ts — Dimaag meter math shared by the full
+// src/features/chat/context-budget.ts, Dimaag meter math shared by the full
 // ContextMeter (HoverCard) and its lightweight first-paint fallback.
 import { DEFAULT_TIER, TIERS } from '@shared/tiers'
 import type { TierId } from '@shared/types'

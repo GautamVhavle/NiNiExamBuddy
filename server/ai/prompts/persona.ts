@@ -1,4 +1,4 @@
-// server/ai/prompts/persona.ts — L1 persona card (docs/ai-engineering §10.2)
+// server/ai/prompts/persona.ts, L1 persona card (docs/ai-engineering §10.2)
 // Character fields are untrusted: length-capped, angle brackets stripped, confined to <persona>.
 import { LIMITS } from '../../../shared/limits.ts'
 import { BUILT_IN_PERSONAS } from '../../../shared/personas.ts'
@@ -16,7 +16,7 @@ const CATCHPHRASE_MAX = Math.max(
   ),
 )
 
-// docs/ai-engineering §10.2 — style descriptions.
+// docs/ai-engineering §10.2, style descriptions.
 export const STYLE_DESCRIPTIONS: Record<TeachingStyle, string> = {
   analogies: 'lead with vivid analogies',
   'step-by-step': 'numbered, crisp steps; zero fluff',

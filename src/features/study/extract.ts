@@ -1,4 +1,4 @@
-// src/features/study/extract.ts — browser-side document extraction for chat
+// src/features/study/extract.ts, browser-side document extraction for chat
 // attachments (Task 6.2): PDF (unpdf, per page), DOCX (mammoth) and TXT/MD.
 // Heavy libraries are dynamically imported only when a matching file is
 // attached. Long PDFs yield to the main thread between pages so attaching a

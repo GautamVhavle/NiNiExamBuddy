@@ -49,7 +49,7 @@ function errorSummary(err: unknown): string {
 
 /**
  * Turns any thrown value into an `ApiErrorBody` response.
- * Logs only the code and message server-side — never stacks, request bodies or env values.
+ * Logs only the code and message server-side, never stacks, request bodies or env values.
  * Unknown errors collapse to a generic `INTERNAL` so internals never reach the client.
  */
 export function toErrorResponse(err: unknown): Response {

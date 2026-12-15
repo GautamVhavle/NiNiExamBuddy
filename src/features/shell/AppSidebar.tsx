@@ -41,9 +41,17 @@ type SidebarNavLinkProps = {
   icon: ReactNode
   active: boolean
   onNavigate: () => void
+  emphasis?: boolean
 }
 
-function SidebarNavLink({ to, label, icon, active, onNavigate }: SidebarNavLinkProps) {
+function SidebarNavLink({
+  to,
+  label,
+  icon,
+  active,
+  onNavigate,
+  emphasis = false,
+}: SidebarNavLinkProps) {
   const { isMobile } = useSidebar()
 
   return (
@@ -56,7 +64,11 @@ function SidebarNavLink({ to, label, icon, active, onNavigate }: SidebarNavLinkP
         // swallow the first Escape press meant to close the sidebar sheet.
         tooltip={isMobile ? undefined : label}
         size="lg"
-        className={MENU_BUTTON}
+        className={
+          emphasis
+            ? `${MENU_BUTTON} rounded-xl bg-sidebar-primary text-sidebar-primary-foreground shadow-soft hover:bg-sidebar-primary/90 hover:text-sidebar-primary-foreground active:bg-sidebar-primary/90 data-active:bg-sidebar-primary data-active:text-sidebar-primary-foreground`
+            : `${MENU_BUTTON} rounded-xl`
+        }
       >
         {icon}
         <span className="min-w-0 truncate group-data-[collapsible=icon]:hidden">{label}</span>
@@ -123,20 +135,21 @@ export function AppSidebar() {
   return (
     <>
       <Sidebar collapsible="icon" className="h-dvh border-sidebar-border">
-        <SidebarHeader className="gap-2 pt-[max(env(safe-area-inset-top),0.5rem)]">
+        <SidebarHeader className="gap-2 px-2 pt-[max(env(safe-area-inset-top),0.5rem)] group-data-[collapsible=icon]:px-1">
           <div className="flex min-w-0 items-center justify-center px-2 py-1 group-data-[collapsible=icon]:px-0">
             <Logo showWordmark={!collapsed} className="min-w-0" />
           </div>
 
           <PointsChip collapsed={collapsed} onNavigate={closeSheet} />
 
-          <SidebarMenu>
+          <SidebarMenu className="gap-1.5">
             <SidebarNavLink
               to="/"
               label={copy.sidebar.newChat}
               icon={<PlusIcon />}
               active={isActive('/')}
               onNavigate={closeSheet}
+              emphasis
             />
             <SidebarMenuItem>
               <SidebarMenuButton
@@ -146,7 +159,7 @@ export function AppSidebar() {
                 aria-label={copy.sidebar.search}
                 aria-keyshortcuts="Meta+K Control+K"
                 tooltip={isMobile ? undefined : copy.sidebar.search}
-                className={MENU_BUTTON}
+                className={`${MENU_BUTTON} rounded-xl border border-sidebar-border/85 bg-sidebar/45 text-sidebar-foreground/80 hover:border-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-accent-foreground`}
                 onClick={() => {
                   closeSheet()
                   openCommandSearch()
@@ -168,9 +181,9 @@ export function AppSidebar() {
           <ThreadList onNavigate={closeSheet} />
         </SidebarContent>
 
-        <SidebarFooter className="pb-[max(env(safe-area-inset-bottom),0.5rem)]">
+        <SidebarFooter className="px-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] group-data-[collapsible=icon]:px-1">
           <SidebarSeparator className="mb-1" />
-          <SidebarMenu>
+          <SidebarMenu className="gap-0.5">
             <SidebarNavLink
               to="/library"
               label={copy.nav.library}

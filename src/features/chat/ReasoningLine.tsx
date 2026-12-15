@@ -1,4 +1,4 @@
-// src/features/chat/ReasoningLine.tsx — AI Elements Reasoning pattern on Trace:
+// src/features/chat/ReasoningLine.tsx, AI Elements Reasoning pattern on Trace:
 // a plain running line until text arrives, then a collapsible that opens while
 // running, closes when done, and lets the reader's choice win.
 import { useState } from 'react'

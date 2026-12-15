@@ -76,7 +76,9 @@ Pools are `readonly string[]` with the plain line first.
 - 17–22: Shaam ho gayi, syllabus abhi bhi wahi hai.
 - 22–02: Raat ka padhai mode. Ullu bhi impressed hai. 🦉
 - 02–05: Raat ke {time} baje? Ya toh topper ho ya kal exam hai.
-- Naya chat button: Naya chat · Search: Chats dhoondh… · Pinned header: Dil ke kareeb · Notebooks: Copiyan · Loose chats: Khule panne
+- Naya chat button: Naya chat · Search: Chats dhoondh… · Pinned header: Dil ke kareeb · Folders: Folders (button: Naya folder) · Chats: Chats (buckets: Aaj / Kal / Is hafte / Pehle)
+- Folder dialog: Naya folder · Folder badal · Icon chun (Icons / Emoji tabs) · Mix kar de · Rang chun (Peela, Gulabi, Hara, Neela, Narangi, Firozi, Baingani) · Folder bana de
+- Corner labels: Dil ke kareeb · Folders · Chats · Aaj · Kal · Is hafte · Pehle
 
 ### Empty states
 - New chat headline (rotate): Kya padhna hai aaj, ya bas scroll karna hai? · {name}, aaj kis chapter ki band bajayein? · Syllabus bada hai, par tu bhi kam nahi.

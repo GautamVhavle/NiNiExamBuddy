@@ -1,4 +1,4 @@
-// src/features/chat/SourcesLine.tsx — AI Elements Sources pattern over the
+// src/features/chat/SourcesLine.tsx, AI Elements Sources pattern over the
 // message's `source-document` parts (docs/ai-elements.md §4.4, vendored
 // docs/vendor/shadcn/ai-elements/sources.md):
 //   "Tere notes se {n} jagah padha" → TraceCollapsible list of TraceLines

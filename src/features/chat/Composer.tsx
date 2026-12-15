@@ -1,4 +1,4 @@
-// src/features/chat/Composer.tsx — Prompt Input + Model Selector slots
+// src/features/chat/Composer.tsx, Prompt Input + Model Selector slots
 // (docs/ai-elements.md §4.5): InputGroup with a PromptInputTextarea that
 // autosizes up to 40dvh, attach DropdownMenu (Photo khinch / Gallery se,
 // Document, Stash se), real PersonaPicker + TierPicker slots on desktop and
@@ -51,7 +51,7 @@ import {
 import { compressImage, ImageAttachError, isImageFile } from '@/features/study/image'
 import { presets, useMotionPrefs } from '@/lib/motion'
 
-// "Stash se" picker pulls DocCard/DocPreview + Markdown — load it on first open.
+// "Stash se" picker pulls DocCard/DocPreview + Markdown, load it on first open.
 const StashPicker = lazy(() =>
   import('@/features/study/StashPicker').then((module) => ({ default: module.StashPicker })),
 )
@@ -106,7 +106,7 @@ function getTouchPrimarySnapshot(): boolean {
   return window.matchMedia(COARSE_POINTER_QUERY).matches
 }
 
-/** `(pointer: coarse)` / `(hover: none)` — Enter adds a newline on touch, never sends. */
+/** `(pointer: coarse)` / `(hover: none)`, Enter adds a newline on touch, never sends. */
 function useTouchPrimary(): boolean {
   return useSyncExternalStore(subscribeTouchPrimary, getTouchPrimarySnapshot, () => false)
 }
@@ -311,7 +311,7 @@ export function Composer({
       if (target?.kind === 'document') {
         docControllersRef.current.get(id)?.abort()
         docControllersRef.current.delete(id)
-        // The doc was saved on attach; removing an unsent chip frees the row —
+        // The doc was saved on attach; removing an unsent chip frees the row 
         // unless it was picked from Stash, which must stay in the library.
         if (target.docId && !target.fromStash) void deleteDoc(target.docId)
       }

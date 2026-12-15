@@ -1,4 +1,4 @@
-// shared/schemas.ts — zod contracts at the API boundary (all caps derived from shared/limits.ts)
+// shared/schemas.ts, zod contracts at the API boundary (all caps derived from shared/limits.ts)
 import { z } from 'zod'
 import { ASSISTANT_TEXT_MAX, CONTEXT_MAX_CHUNKS, LIMITS } from './limits.ts'
 import { BUILT_IN_PERSONAS } from './personas.ts'
@@ -12,11 +12,11 @@ const PART_TYPE_MAX = 64 // AI SDK part type tags (`text`, `data-threadMemory`, 
 const EMOJI_MAX = 32 // ZWJ emoji sequences
 const REF_MAX = 16 // citation refs: 'S1'…
 const DOC_NAME_MAX = 255 // file names
-const SUGGESTION_MAX = 70 // §10.4 — ≤ 70 chars each
-const MEMORY_OPS_ADD_MAX = 3 // §6.3 — ≤ 3 adds
-const SOUL_STRUGGLES_MAX = 5 // §6.4 — up to 5 shaky concepts
-const THREAD_MEMORY_SUMMARY_MAX = 2_500 // §5 — summary ≤ 250 words
-const THREAD_MEMORY_LIST_MAX = 8 // §5 — each list ≤ 8 items × ≤ 80 chars
+const SUGGESTION_MAX = 70 // §10.4, ≤ 70 chars each
+const MEMORY_OPS_ADD_MAX = 3 // §6.3, ≤ 3 adds
+const SOUL_STRUGGLES_MAX = 5 // §6.4, up to 5 shaky concepts
+const THREAD_MEMORY_SUMMARY_MAX = 2_500 // §5, summary ≤ 250 words
+const THREAD_MEMORY_LIST_MAX = 8 // §5, each list ≤ 8 items × ≤ 80 chars
 const THREAD_MEMORY_ITEM_MAX = 80 // §5
 
 // Caps derived from LIMITS / TIERS / built-in data.

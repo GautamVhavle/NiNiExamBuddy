@@ -1,4 +1,4 @@
-// src/features/soul/WelcomeRoute.tsx — `/welcome` first-run "Pehle intro".
+// src/features/soul/WelcomeRoute.tsx, `/welcome` first-run "Pehle intro".
 // Done: save soul, seed onboarding memories, set the default persona, create the
 // "Pehli mulaqat 👋" thread with a welcome user message (`intent: 'welcome'`)
 // and open it so ChatView streams the personalised welcome reply.

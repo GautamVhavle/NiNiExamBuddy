@@ -1,4 +1,4 @@
-// SavedNotice.tsx — instant-save feedback for Settings (docs/design-system.md §7):
+// SavedNotice.tsx, instant-save feedback for Settings (docs/design-system.md §7):
 // a tiny "Saved ✓" tick that appears for a moment after any control changes.
 // `SavedNoticeProvider` holds the shared timer; sections call `useSavedFlash()`
 // after persisting a change and the route renders `<SavedIndicator />` in the

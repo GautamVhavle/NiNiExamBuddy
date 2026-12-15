@@ -1,4 +1,4 @@
-// SettingsRoute.tsx — `/settings/:section?` (Task 8.3, docs/design-system.md §7):
+// SettingsRoute.tsx, `/settings/:section?` (Task 8.3, docs/design-system.md §7):
 // desktop = 240 px left section nav + content (max 760 px); phone = section
 // list → section detail (iOS-settings pattern, browser back/forward works).
 // `PageShell` + `SavedNoticeProvider` put the "Saved ✓" tick in the header.

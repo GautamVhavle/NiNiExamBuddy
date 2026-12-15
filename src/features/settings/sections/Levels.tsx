@@ -1,4 +1,4 @@
-// Levels.tsx — Settings › Levels (Task 8.3): default level with the tier
+// Levels.tsx, Settings › Levels (Task 8.3): default level with the tier
 // blurbs, "what each is good for", relative speed and vision-support notes.
 import { EyeIcon, GaugeIcon } from 'lucide-react'
 import { TIERS } from '@shared/tiers'

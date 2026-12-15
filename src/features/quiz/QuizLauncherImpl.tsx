@@ -1,4 +1,4 @@
-// src/features/quiz/QuizLauncherImpl.tsx — quiz launcher + config (header Popover on
+// src/features/quiz/QuizLauncherImpl.tsx, quiz launcher + config (header Popover on
 // desktop, bottom Drawer on phones, Dialog for Library) → requestQuiz → QuizSheet.
 // focusConcepts = shaky concepts from this thread first, then other shaky
 // concepts and thread concepts; transcript is the latest 12k chars of the chat;

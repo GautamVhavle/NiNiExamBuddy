@@ -1,4 +1,4 @@
-// src/features/progress/record.ts — Dimaag Points recorder, daily caps, streaks,
+// src/features/progress/record.ts, Dimaag Points recorder, daily caps, streaks,
 // ranks and the live `useProgress` hook (PLAN §4.2, docs/ai-engineering.md §8).
 // All writes go through one serial queue so caps and rank crossings stay exact
 // when two events land together (e.g. last quiz answer + quiz-complete).
@@ -326,7 +326,7 @@ export function syncStreakSnapshot(
       noticeShownFor = lastQualifiedDay
     }
     if (!lastDayStillQualifies) {
-      // Data was wiped or storage was empty — reset quietly, never guilt-trip.
+      // Data was wiped or storage was empty, reset quietly, never guilt-trip.
       lastQualifiedDay = null
       pendingNotice = false
     }

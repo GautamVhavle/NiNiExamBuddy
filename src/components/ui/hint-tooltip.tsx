@@ -1,4 +1,4 @@
-// src/components/ui/hint-tooltip.tsx — lazy-loaded wrapper for the one
+// src/components/ui/hint-tooltip.tsx, lazy-loaded wrapper for the one
 // composer hint tooltip, so Base UI tooltip + positioner aren't in first paint.
 import type { ReactNode } from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip'

@@ -1,4 +1,4 @@
-// src/features/memory/apply-ops.ts — applies server `MemoryOps` to IndexedDB
+// src/features/memory/apply-ops.ts, applies server `MemoryOps` to IndexedDB
 // (docs/ai-engineering §6.2–§6.3): add/update/remove with text caps, duplicate
 // filtering, the 60-item cap + oldest-unpinned eviction, and full undo
 // snapshots so *Bhool ja* can restore the exact prior state.
@@ -65,7 +65,7 @@ export type SaveMemoryWithCapResult = {
 }
 
 /**
- * §6.2: saves one memory under the 60-item cap — dedupes against existing
+ * §6.2: saves one memory under the 60-item cap, dedupes against existing
  * texts (case-insensitive, normalized), evicts the oldest unpinned memory when
  * full, and skips the add if every memory is pinned. Shares the eviction
  * policy with `applyMemoryOps` so non-batch writers (quiz missed concepts)
@@ -123,7 +123,7 @@ export async function applyMemoryOps(
   const updated: MemoryItem[] = []
   const removed: MemoryItem[] = []
 
-  // 1. Updates — keep the first previous snapshot per id.
+  // 1. Updates, keep the first previous snapshot per id.
   const seenUpdates = new Set<string>()
   for (const op of ops.update) {
     if (seenUpdates.has(op.id)) continue
@@ -140,7 +140,7 @@ export async function applyMemoryOps(
     updated.push(next)
   }
 
-  // 2. Removals — after updates so the removed snapshot is the original value.
+  // 2. Removals, after updates so the removed snapshot is the original value.
   const removedIds = new Set<string>()
   for (const id of ops.remove) {
     if (removedIds.has(id)) continue
@@ -152,7 +152,7 @@ export async function applyMemoryOps(
     removed.push(updatedBefore.get(id) ?? before)
   }
 
-  // 3. Adds — capped, deduped, evicting unpinned memories when full.
+  // 3. Adds, capped, deduped, evicting unpinned memories when full.
   const seenKeys = new Set(Array.from(items.values()).map((item) => textKey(item.text)))
   for (const op of ops.add.slice(0, MAX_ADDS_PER_TURN)) {
     const text = normalizeMemoryText(op.text)
@@ -193,7 +193,7 @@ export async function applyMemoryOps(
  * and restores any memories evicted by the cap.
  *
  * Passing a partial result (`{ added: [item], updated: [], removed: [] }`)
- * removes just that one added memory — the *Bhool ja* single-chip undo.
+ * removes just that one added memory, the *Bhool ja* single-chip undo.
  */
 export async function undoMemoryOps(result: AppliedMemoryOps): Promise<void> {
   const previousById = new Map(

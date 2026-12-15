@@ -1,4 +1,4 @@
-// src/features/personas/PersonaAvatar.tsx — lightweight character art used by
+// src/features/personas/PersonaAvatar.tsx, lightweight character art used by
 // chat turns and previews without pulling the picker's menus into the chunk.
 import { cn } from 'cn'
 import { DEFAULT_PERSONA_ID } from '@shared/personas'

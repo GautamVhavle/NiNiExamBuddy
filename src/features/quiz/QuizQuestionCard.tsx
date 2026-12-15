@@ -1,4 +1,4 @@
-// src/features/quiz/QuizQuestionCard.tsx — one quiz question as a paper card
+// src/features/quiz/QuizQuestionCard.tsx, one quiz question as a paper card
 // built on the controlled Questionnaire (docs/ai-elements.md §4.10):
 // Shortcuts 1–4, custom validation for retry (invalid + QuestionnaireError),
 // Custom Progress via QuestionnaireProgress render. A–D paper options, prompt
@@ -147,10 +147,10 @@ function OptionChoice({
             <XIcon aria-hidden="true" className="size-5 shrink-0 text-margin" />
           ) : null}
           {isCorrectRevealed ? (
-            <span className="sr-only"> — {copy.quiz.optionCorrect}</span>
+            <span className="sr-only">, {copy.quiz.optionCorrect}</span>
           ) : null}
           {isWrongPick ? (
-            <span className="sr-only"> — {copy.quiz.optionWrong}</span>
+            <span className="sr-only">, {copy.quiz.optionWrong}</span>
           ) : null}
         </span>
       </QuestionnaireChoice>

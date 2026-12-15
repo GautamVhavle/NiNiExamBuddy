@@ -1,4 +1,4 @@
-// src/features/personas/CharacterEditor.tsx — `/characters/new`, `/characters/new?remix=<id>`
+// src/features/personas/CharacterEditor.tsx, `/characters/new`, `/characters/new?remix=<id>`
 // and `/characters/:id` (docs/design-system.md §7 Characters studio).
 //
 // New / Remix → creates a custom character; edit custom → updates it; a built-in
@@ -1402,7 +1402,7 @@ function CharacterEditorInner({
 
 /**
  * `/characters/new` (blank or `?remix=<id>`), `/characters/:id` (edit custom)
- * and built-in ids (open their Remix — saving creates a new custom copy).
+ * and built-in ids (open their Remix, saving creates a new custom copy).
  */
 export default function CharacterEditor() {
   const { id } = useParams()

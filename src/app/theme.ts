@@ -8,7 +8,7 @@ export type ThemeMeta = {
   id: ThemeId
   label: string
   mode: ThemeMode
-  /** Paper colour from PLAN.md §3 — used for <meta name="theme-color">. */
+  /** Paper colour from PLAN.md §3, used for <meta name="theme-color">. */
   paper: string
 }
 

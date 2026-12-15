@@ -1,4 +1,4 @@
-// Goals.tsx — Settings › Padhai goals (Task 8.3): gamification switch and the
+// Goals.tsx, Settings › Padhai goals (Task 8.3): gamification switch and the
 // 20 / 50 / 100 daily Dimaag Points goal.
 import { FlameIcon, TrophyIcon } from 'lucide-react'
 import type { DailyGoal } from '@/stores/settings'

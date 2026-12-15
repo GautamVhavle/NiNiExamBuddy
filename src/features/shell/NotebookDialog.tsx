@@ -1,8 +1,14 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { cn } from 'cn'
-import { CheckIcon, XIcon } from 'lucide-react'
+import { CheckIcon, ChevronRightIcon, ShuffleIcon, XIcon } from 'lucide-react'
 import { toast } from 'sonner'
+import {
+  DEFAULT_NOTEBOOK_ICON_ID,
+  NOTEBOOK_ICONS,
+  NotebookIcon,
+  isKnownNotebookIconId,
+} from '@/components/brand/NotebookIcon'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -25,6 +31,12 @@ import { Input } from '@/components/ui/input'
 import { copy } from '@/copy'
 import { useIsMobile } from '@/hooks/use-mobile'
 import type { Notebook } from '@/lib/db'
+import {
+  NOTEBOOK_COLORS,
+  normalizeNotebookColor,
+  notebookTint,
+  type NotebookColorIndex,
+} from '@/lib/notebook-style'
 import { createNotebook, deleteNotebook, updateNotebook } from '@/lib/repos/notebooks'
 
 const NAME_MAX = 30
@@ -57,12 +69,6 @@ const NOTEBOOK_EMOJIS = [
 ] as const
 
 const DEFAULT_EMOJI = NOTEBOOK_EMOJIS[0]
-
-const NOTEBOOK_COLORS = [
-  { index: 0 as const, className: 'bg-hl-1' },
-  { index: 1 as const, className: 'bg-hl-2' },
-  { index: 2 as const, className: 'bg-hl-3' },
-] as const
 
 type ResponsiveOverlayProps = {
   open: boolean
@@ -148,12 +154,14 @@ export type NotebookDialogProps = {
   onOpenChange: (open: boolean) => void
 }
 
-/** Create/edit notebook: name ≤ 30, 24-emoji picker, colour 0–2. */
+/** Create/edit folder: name ≤ 30, react-icons icon or emoji, 7 theme colours. */
 export function NotebookDialog({ open, notebook, onOpenChange }: NotebookDialogProps) {
   const isEdit = Boolean(notebook)
   const [name, setName] = useState('')
   const [emoji, setEmoji] = useState<string>(DEFAULT_EMOJI)
-  const [colorIndex, setColorIndex] = useState<0 | 1 | 2>(0)
+  const [iconId, setIconId] = useState<string | null>(DEFAULT_NOTEBOOK_ICON_ID)
+  const [pickerTab, setPickerTab] = useState<'icons' | 'emoji'>('icons')
+  const [colorIndex, setColorIndex] = useState<NotebookColorIndex>(0)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const nameId = useId()
@@ -161,11 +169,55 @@ export function NotebookDialog({ open, notebook, onOpenChange }: NotebookDialogP
 
   useEffect(() => {
     if (!open) return
+    const hasIcon = isKnownNotebookIconId(notebook?.icon)
     setName(notebook?.name ?? '')
     setEmoji(notebook?.emoji ?? DEFAULT_EMOJI)
-    setColorIndex(notebook?.colorIndex ?? 0)
+    setIconId(hasIcon ? notebook!.icon! : notebook ? null : DEFAULT_NOTEBOOK_ICON_ID)
+    setPickerTab(hasIcon || !notebook ? 'icons' : 'emoji')
+    setColorIndex(normalizeNotebookColor(notebook?.colorIndex ?? 0))
     setError(null)
   }, [open, notebook])
+
+  const previewIcon = pickerTab === 'icons' ? iconId : null
+  const previewEmoji = emoji
+  const previewName = name.trim().slice(0, NAME_MAX) || copy.notebooks.previewNamePlaceholder
+
+  const colorLabels = copy.notebooks.colors
+  const iconLabels = copy.notebooks.iconNames as Record<string, string>
+
+  const preview = useMemo(
+    () => (
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.notebooks.previewLabel}
+        </span>
+        <div
+          data-slot="notebook-preview"
+          className="flex min-w-0 items-center gap-2 rounded-xl border border-border bg-sidebar/70 p-1.5 text-sidebar-foreground"
+          style={{ backgroundColor: notebookTint(colorIndex, 8) }}
+        >
+          <ChevronRightIcon
+            aria-hidden="true"
+            className="size-4 shrink-0 text-sidebar-foreground/60"
+          />
+          <NotebookIcon
+            icon={previewIcon}
+            emoji={previewEmoji}
+            colorIndex={colorIndex}
+            size="md"
+          />
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">{previewName}</span>
+          <span
+            className="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums"
+            style={{ backgroundColor: notebookTint(colorIndex, 22) }}
+          >
+            {copy.notebooks.previewCount.replace('{count}', '0')}
+          </span>
+        </div>
+      </div>
+    ),
+    [colorIndex, previewEmoji, previewIcon, previewName],
+  )
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -175,19 +227,38 @@ export function NotebookDialog({ open, notebook, onOpenChange }: NotebookDialogP
       setError(copy.notebooks.nameRequired)
       return
     }
+    const icon = pickerTab === 'icons' ? (iconId ?? DEFAULT_NOTEBOOK_ICON_ID) : undefined
     setSaving(true)
     try {
       if (notebook) {
-        await updateNotebook(notebook.id, { name: trimmed, emoji, colorIndex })
+        await updateNotebook(notebook.id, {
+          name: trimmed,
+          emoji,
+          colorIndex,
+          icon,
+        })
         toast(copy.notebooks.updated)
       } else {
-        await createNotebook({ name: trimmed, emoji, colorIndex })
+        await createNotebook({
+          name: trimmed,
+          emoji,
+          colorIndex,
+          ...(icon ? { icon } : {}),
+        })
         toast(copy.notebooks.created)
       }
       onOpenChange(false)
     } finally {
       setSaving(false)
     }
+  }
+
+  const shuffleStyle = () => {
+    const nextIcon = NOTEBOOK_ICONS[Math.floor(Math.random() * NOTEBOOK_ICONS.length)]
+    const nextColor = NOTEBOOK_COLORS[Math.floor(Math.random() * NOTEBOOK_COLORS.length)]
+    if (nextIcon) setIconId(nextIcon.id)
+    if (nextColor) setColorIndex(nextColor.index)
+    setPickerTab('icons')
   }
 
   return (
@@ -198,9 +269,24 @@ export function NotebookDialog({ open, notebook, onOpenChange }: NotebookDialogP
       description={isEdit ? copy.notebooks.editDescription : copy.notebooks.createDescription}
     >
       <form
-        className="flex min-w-0 flex-col gap-4 pt-2"
+        className="flex min-w-0 flex-col gap-4 pt-2 sm:max-h-[80dvh] sm:overflow-y-auto sm:pr-1"
         onSubmit={(event) => void handleSubmit(event)}
       >
+        <div className="flex min-w-0 items-end gap-2">
+          <div className="min-w-0 flex-1">{preview}</div>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-lg"
+            className="size-11 shrink-0"
+            aria-label={copy.notebooks.shuffleAria}
+            title={copy.notebooks.shuffle}
+            onClick={shuffleStyle}
+          >
+            <ShuffleIcon aria-hidden="true" className="size-4" />
+          </Button>
+        </div>
+
         <Field data-invalid={Boolean(error)}>
           <div className="flex min-w-0 items-center justify-between gap-2">
             <FieldLabel htmlFor={nameId}>{copy.notebooks.nameLabel}</FieldLabel>
@@ -232,67 +318,136 @@ export function NotebookDialog({ open, notebook, onOpenChange }: NotebookDialogP
           ) : null}
         </Field>
 
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <span id={`${nameId}-emoji`} className="text-sm font-medium text-foreground">
-            {copy.notebooks.emojiLabel}
-          </span>
-          <div
-            role="group"
-            aria-labelledby={`${nameId}-emoji`}
-            className="grid grid-cols-6 gap-1"
-          >
-            {NOTEBOOK_EMOJIS.map((option) => {
-              const selected = emoji === option
-              return (
-                <Button
-                  key={option}
-                  type="button"
-                  variant="ghost"
-                  size="icon-lg"
-                  aria-pressed={selected}
-                  onClick={() => setEmoji(option)}
-                  className={cn(
-                    'size-11 text-lg',
-                    selected && 'bg-accent ring-2 ring-ring',
-                  )}
-                >
-                  {option}
-                </Button>
-              )
-            })}
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <span id={`${nameId}-icon`} className="text-sm font-medium text-foreground">
+              {copy.notebooks.iconLabel}
+            </span>
+            <div
+              role="tablist"
+              aria-label={copy.notebooks.iconLabel}
+              className="flex rounded-lg border border-border bg-muted/50 p-0.5"
+            >
+              {(['icons', 'emoji'] as const).map((tab) => {
+                const selected = pickerTab === tab
+                return (
+                  <button
+                    key={tab}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    className={cn(
+                      'min-h-11 rounded-lg px-3 text-xs font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+                      selected
+                        ? 'bg-background text-foreground shadow-soft'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                    onClick={() => setPickerTab(tab)}
+                  >
+                    {tab === 'icons' ? copy.notebooks.iconTab : copy.notebooks.emojiTab}
+                  </button>
+                )
+              })}
+            </div>
           </div>
+
+          {pickerTab === 'icons' ? (
+            <div
+              role="group"
+              aria-labelledby={`${nameId}-icon`}
+              className="grid grid-cols-6 gap-1.5"
+            >
+              {NOTEBOOK_ICONS.map(({ id, Icon }) => {
+                const selected = iconId === id
+                const label = iconLabels[id] ?? id
+                return (
+                  <Button
+                    key={id}
+                    type="button"
+                    variant="ghost"
+                    size="icon-lg"
+                    aria-pressed={selected}
+                    aria-label={label}
+                    title={label}
+                    onClick={() => setIconId(id)}
+                    className={cn(
+                      'size-11 rounded-xl border p-0 text-foreground',
+                      selected
+                        ? 'border-transparent ring-2 ring-ring ring-offset-2 ring-offset-popover'
+                        : 'border-transparent hover:bg-muted',
+                    )}
+                    style={
+                      selected
+                        ? { backgroundColor: notebookTint(colorIndex, 26) }
+                        : undefined
+                    }
+                  >
+                    <Icon aria-hidden="true" className="size-5 shrink-0" />
+                  </Button>
+                )
+              })}
+            </div>
+          ) : (
+            <div
+              role="group"
+              aria-labelledby={`${nameId}-icon`}
+              className="grid grid-cols-6 gap-1"
+            >
+              {NOTEBOOK_EMOJIS.map((option) => {
+                const selected = emoji === option
+                return (
+                  <Button
+                    key={option}
+                    type="button"
+                    variant="ghost"
+                    size="icon-lg"
+                    aria-pressed={selected}
+                    onClick={() => setEmoji(option)}
+                    className={cn(
+                      'size-11 text-lg',
+                      selected && 'bg-accent ring-2 ring-ring',
+                    )}
+                  >
+                    {option}
+                  </Button>
+                )
+              })}
+            </div>
+          )}
         </div>
 
-        <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col gap-2">
           <span id={`${nameId}-color`} className="text-sm font-medium text-foreground">
             {copy.notebooks.colorLabel}
           </span>
           <div
             role="group"
             aria-labelledby={`${nameId}-color`}
-            className="flex items-center gap-2"
+            className="flex flex-wrap items-center gap-2"
           >
             {NOTEBOOK_COLORS.map((option) => {
               const selected = colorIndex === option.index
+              const label = colorLabels[option.index] ?? String(option.index)
               return (
-                <Button
+                <button
                   key={option.index}
                   type="button"
-                  variant="ghost"
-                  size="icon-lg"
                   aria-pressed={selected}
-                  aria-label={copy.notebooks.colors[option.index]}
+                  aria-label={label}
+                  title={label}
                   onClick={() => setColorIndex(option.index)}
                   className={cn(
-                    'size-11 rounded-full border-2 border-foreground/80 p-0',
-                    option.className,
+                    'relative flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-foreground/75 outline-none transition-transform focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover active:scale-95',
                     selected && 'ring-2 ring-ring ring-offset-2 ring-offset-popover',
                   )}
+                  style={{ backgroundColor: option.cssVar }}
                 >
                   {selected ? (
-                    <CheckIcon aria-hidden="true" className="size-5 text-hl-ink" />
+                    <span className="flex size-6 items-center justify-center rounded-full bg-popover text-foreground shadow-soft">
+                      <CheckIcon aria-hidden="true" className="size-3.5" />
+                    </span>
                   ) : null}
-                </Button>
+                </button>
               )
             })}
           </div>

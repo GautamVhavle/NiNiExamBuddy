@@ -1,4 +1,4 @@
-// About.tsx — Settings › About (Task 8.3): app version (from /api/health with a
+// About.tsx, Settings › About (Task 8.3): app version (from /api/health with a
 // safe fallback), read-only PROMPT_VERSION, credits, links and shortcuts.
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'

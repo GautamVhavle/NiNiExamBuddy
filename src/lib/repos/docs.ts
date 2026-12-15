@@ -1,4 +1,4 @@
-// src/lib/repos/docs.ts — study documents + their retrieval chunks (Mera Stash).
+// src/lib/repos/docs.ts, study documents + their retrieval chunks (Mera Stash).
 import { db, persist, useLive, withStorage } from '@/lib/db'
 import type { DocChunk, StudyDoc } from '@/lib/db'
 import { getThread } from '@/lib/repos/threads'
@@ -87,7 +87,7 @@ async function writeDocThread(docId: string, threadId: string): Promise<boolean>
 
 /**
  * Links a doc (and all its chunks) to a thread so retrieval for that thread
- * includes it — used by Library's *Is pe chat kar* and StashPicker. Overwrites
+ * includes it, used by Library's *Is pe chat kar* and StashPicker. Overwrites
  * an existing/stale link on purpose.
  */
 export async function linkDocToThread(docId: string, threadId: string): Promise<boolean> {

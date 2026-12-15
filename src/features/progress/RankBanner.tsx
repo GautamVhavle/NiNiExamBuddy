@@ -1,4 +1,4 @@
-// src/features/progress/RankBanner.tsx — "Level up" paper banner: new rank
+// src/features/progress/RankBanner.tsx, "Level up" paper banner: new rank
 // rubber stamp, confetti and tap-to-dismiss (design-system §3, copy-deck rank
 // up). Mounted once in the shell (connected to the rank-up store); the
 // controlled `rank`/`onDismiss` props power the kitchen-sink preview.
@@ -100,7 +100,7 @@ export function RankBanner({ rank: rankProp, onDismiss, className }: RankBannerP
           <motion.button
             type="button"
             onClick={dismiss}
-            aria-label={`${message} — ${copy.progress.rankUpDismiss}`}
+            aria-label={`${message}, ${copy.progress.rankUpDismiss}`}
             className="pointer-events-auto mx-auto flex min-h-11 w-full max-w-xl min-w-0 cursor-pointer items-center gap-3 rounded-lg border-2 border-foreground/80 bg-paper px-4 py-3 text-left text-foreground shadow-ink outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring"
           >
             <motion.img

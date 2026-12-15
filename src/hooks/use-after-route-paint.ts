@@ -1,4 +1,4 @@
-// src/hooks/use-after-route-paint.ts — waits until a route's main surface is
+// src/hooks/use-after-route-paint.ts, waits until a route's main surface is
 // in the DOM and one animation frame has passed, so shell chrome (sidebar,
 // banners) never competes with the route's first paint.
 import { useEffect, useState } from 'react'

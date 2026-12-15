@@ -1,4 +1,4 @@
-// src/features/chat/ChatView.tsx — one mounted chat for one thread.
+// src/features/chat/ChatView.tsx, one mounted chat for one thread.
 // Owns `useChat<NiniUIMessage>` (throttled rendering), send/stop/retry wiring
 // and Dexie persistence. Transcript rendering lives in MessageList (Task 5.2),
 // the Prompt Input composer in Composer (Task 5.3), the empty state in
@@ -12,6 +12,7 @@ import type {
 import { useChat } from '@ai-sdk/react'
 import type { ChatStatus, FileUIPart } from 'ai'
 import { nanoid } from 'nanoid'
+import { stripEmDashes } from '@shared/text'
 import type {
   AppliedMemoryOps,
   AttachmentRef,
@@ -220,7 +221,7 @@ function conceptInMessage(
   return null
 }
 
-/** Latest `data-concept` in the transcript — the thread's current concept. */
+/** Latest `data-concept` in the transcript, the thread's current concept. */
 function latestConceptInTranscript(
   messages: NiniUIMessage[],
 ): { name: string; subject?: string } | null {
@@ -346,9 +347,10 @@ function suggestionsInMessage(message: NiniUIMessage | undefined): string[] {
     if (part?.type !== 'data-suggestions') continue
     const items = (part as SuggestionsPart).data?.items
     if (Array.isArray(items)) {
-      return items.filter(
-        (item): item is string => typeof item === 'string' && item.trim().length > 0,
-      )
+      return items
+        .filter((item): item is string => typeof item === 'string')
+        .map((item) => stripEmDashes(item).trim())
+        .filter((item) => item.length > 0)
     }
   }
   return []
@@ -476,7 +478,7 @@ export function ChatView({
   const [dragActive, setDragActive] = useState(false)
   const [quizHighlight, setQuizHighlight] = useState(false)
   const [composerHasDraft, setComposerHasDraft] = useState(false)
-  // Live-region text for reply completion/stop — updated once at finish, never
+  // Live-region text for reply completion/stop, updated once at finish, never
   // per streamed token (docs/design-system.md §3, web-design-guidelines).
   const [announcement, setAnnouncement] = useState('')
   const announceTimerRef = useRef<number | null>(null)
@@ -583,7 +585,7 @@ export function ChatView({
       onData: (dataPart) => {
         switch (dataPart.type) {
           case 'data-title': {
-            const title = dataPart.data.title.trim()
+            const title = stripEmDashes(dataPart.data.title).trim()
             if (!title) break
             void (async () => {
               const current = await getThread(threadId)
@@ -611,9 +613,10 @@ export function ChatView({
           case 'data-suggestions': {
             const items = Array.isArray(dataPart.data.items) ? dataPart.data.items : []
             setSuggestions(
-              items.filter(
-                (item): item is string => typeof item === 'string' && item.trim().length > 0,
-              ),
+              items
+                .filter((item): item is string => typeof item === 'string')
+                .map((item) => stripEmDashes(item).trim())
+                .filter((item) => item.length > 0),
             )
             break
           }
@@ -759,7 +762,7 @@ export function ChatView({
   }, [flushCheckpoint, stopCheckpointTimer])
 
   // First-run welcome thread / Library *Galtiyan samjha*: the user message was
-  // persisted with a non-chat intent and there is no reply yet — stream it
+  // persisted with a non-chat intent and there is no reply yet, stream it
   // automatically. Deferred one tick so React StrictMode's dev double-mount
   // (which calls `chat.stop()` between the simulated unmount/remount) doesn't
   // abort it.
@@ -1016,7 +1019,7 @@ export function ChatView({
   /**
    * Teacher-stamp feedback on a completed reply (Task 7.5):
    * got-it → concept +1 + Quiz chip highlight; simpler → "Thoda simple karo 🥲"
-   * with intent 're-explain' and concept −1; lost → "Bouncer gaya 💀 — ekdum
+   * with intent 're-explain' and concept −1; lost → "Bouncer gaya 💀, ekdum
    * shuru se samjhao" with intent 'eli5' and concept −2. Switching stamps
    * applies only the delta between the old and new stamp; re-pressing the
    * selected stamp is a no-op.

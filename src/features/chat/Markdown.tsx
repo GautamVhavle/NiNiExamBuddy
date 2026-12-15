@@ -1,4 +1,4 @@
-// src/features/chat/Markdown.tsx — assistant markdown (docs/ai-elements.md §4.6).
+// src/features/chat/Markdown.tsx, assistant markdown (docs/ai-elements.md §4.6).
 // Streamdown + KaTeX math + mermaid + shadcn Code Block via `components.code`,
 // `typeset typeset-nini`, highlighter bold, external links and `[S1]` Inline
 // Citation hover cards (HoverCard + Button, tap toggles on touch) built from the
@@ -44,7 +44,7 @@ export type MarkdownProps = {
   text: string
   streaming?: boolean
   accent?: MarkdownAccent
-  /** The message's `source-document` parts — the only refs that become citations. */
+  /** The message's `source-document` parts, the only refs that become citations. */
   sources?: readonly SourceDocumentPart[]
   className?: string
 }

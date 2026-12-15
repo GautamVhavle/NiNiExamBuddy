@@ -1,4 +1,4 @@
-// src/features/progress/rank-up.ts — tiny store for the rank-up banner.
+// src/features/progress/rank-up.ts, tiny store for the rank-up banner.
 // `recordProgress` announces a crossed rank here; `RankBanner` (mounted once
 // in the shell) renders it. Deduped per rank id per session so concurrent
 // events (e.g. last quiz answer + quiz-complete) never show two banners.

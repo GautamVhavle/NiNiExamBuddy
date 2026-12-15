@@ -1,4 +1,4 @@
-// src/features/memory/select.ts — selects the learner soul payload for a chat
+// src/features/memory/select.ts, selects the learner soul payload for a chat
 // turn (docs/ai-engineering §6.4): profile always, all pinned memories first,
 // then remaining memories ranked by 0.6 × keyword overlap + 0.4 × recency until
 // the soul token budget, plus up to 5 most-recent shaky concepts as struggles.

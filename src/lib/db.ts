@@ -1,6 +1,7 @@
-// src/lib/db.ts — Dexie database (v1), storage resilience bus, live-query helper
+// src/lib/db.ts, Dexie database (v1), storage resilience bus, live-query helper
 // and JSON backup / restore. Repositories in src/lib/repos/* own table-specific reads.
 import { SoulSchema } from '@shared/schemas'
+import { isNotebookColorIndex, type NotebookColorIndex } from '@/lib/notebook-style'
 import type {
   MemoryItem,
   NiniUIMessage,
@@ -17,8 +18,11 @@ import { copy } from '@/copy'
 export type Notebook = {
   id: string
   name: string
+  /** Legacy emoji (also the fallback when no react-icons `icon` is set). */
   emoji: string
-  colorIndex: 0 | 1 | 2
+  /** User-picked icon id from `NOTEBOOK_ICONS`; absent means use `emoji`. */
+  icon?: string
+  colorIndex: NotebookColorIndex
   pinned: boolean
   createdAt: number
   updatedAt: number
@@ -131,7 +135,7 @@ export class NiniDatabase extends Dexie {
 export const db = new NiniDatabase()
 
 // ---------------------------------------------------------------------------
-// Storage health bus — tiny, dependency-free, safe to call from any repo.
+// Storage health bus, tiny, dependency-free, safe to call from any repo.
 // ---------------------------------------------------------------------------
 
 export type StorageHealth = 'ok' | 'unavailable' | 'nearly-full'
@@ -328,7 +332,7 @@ export async function initStorageHealth(): Promise<StorageHealth> {
 }
 
 // ---------------------------------------------------------------------------
-// Data portability — export, validated merge-import, wipe.
+// Data portability, export, validated merge-import, wipe.
 // ---------------------------------------------------------------------------
 
 export const DATA_SCHEMA_VERSION = 1
@@ -448,7 +452,8 @@ const isNotebook = (value: unknown): value is Notebook =>
   isString(value.id) &&
   isString(value.name) &&
   isString(value.emoji) &&
-  (value.colorIndex === 0 || value.colorIndex === 1 || value.colorIndex === 2) &&
+  (value.icon === undefined || (isString(value.icon) && value.icon.length <= 32)) &&
+  isNotebookColorIndex(value.colorIndex) &&
   isBoolean(value.pinned) &&
   isNumber(value.createdAt) &&
   isNumber(value.updatedAt)

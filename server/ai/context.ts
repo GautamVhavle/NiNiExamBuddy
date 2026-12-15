@@ -1,4 +1,4 @@
-// server/ai/context.ts — context engine: layered prompt assembly + server-side budget guard.
+// server/ai/context.ts, context engine: layered prompt assembly + server-side budget guard.
 // Implements docs/ai-engineering §2 (context architecture) and §3 (budgets & trim order).
 import { AIMessage, HumanMessage, SystemMessage } from '@langchain/core/messages'
 import type { BaseMessage, ContentBlock } from '@langchain/core/messages'
@@ -133,7 +133,7 @@ function renderStudyMaterial(chunks: ContextChunk[]): string {
   return lines.join('\n')
 }
 
-/** docs/ai-engineering §2 — L5 block prepended to the last user message, never persisted. */
+/** docs/ai-engineering §2, L5 block prepended to the last user message, never persisted. */
 function renderTurnContext(
   intent: ChatIntent,
   chunks: ContextChunk[],
@@ -422,7 +422,7 @@ function fitPlan(plan: BudgetPlan, tier: TierId): FitToBudgetResult {
     refresh()
   }
 
-  // 4. Unpinned memories (least recently used first — the client already ranked them).
+  // 4. Unpinned memories (least recently used first, the client already ranked them).
   while (systemOver()) {
     const next = trimLastMemoryLine(systemText)
     if (next === null) break

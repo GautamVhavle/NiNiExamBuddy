@@ -1,4 +1,4 @@
-// src/features/soul/onboarding-steps.ts — typed "Pehle intro" step config.
+// src/features/soul/onboarding-steps.ts, typed "Pehle intro" step config.
 // Copy lives in src/copy (docs/copy-deck.md Onboarding); subject / interest
 // option names are data constants seeded from the task spec.
 import { LIMITS } from '@shared/limits'

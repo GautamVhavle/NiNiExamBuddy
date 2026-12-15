@@ -1,4 +1,4 @@
-// src/features/soul/OnboardingFlow.tsx — "Pehle intro" (docs/ai-elements.md §4.10,
+// src/features/soul/OnboardingFlow.tsx, "Pehle intro" (docs/ai-elements.md §4.10,
 // docs/design-system.md §7 First run). Built on the controlled Questionnaire
 // with animated items, Card composition, explicit Baad mein skip and Resume
 // defaults from `initial` (reused by Settings › Tu "Intro dobara de").

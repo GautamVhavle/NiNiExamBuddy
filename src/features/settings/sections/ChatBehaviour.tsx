@@ -1,4 +1,4 @@
-// ChatBehaviour.tsx — Settings › Chat ka mood (Task 8.3): thinking visibility,
+// ChatBehaviour.tsx, Settings › Chat ka mood (Task 8.3): thinking visibility,
 // enter-to-send, suggestions, idle nudges and copy tone (Masti / Seedha).
 import { BellIcon, BrainIcon, MessageSquareIcon, PaletteIcon, SparklesIcon } from 'lucide-react'
 import { PageSection } from '@/components/layout/PageSection'

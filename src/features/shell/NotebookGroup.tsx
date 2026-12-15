@@ -1,12 +1,9 @@
 import { memo } from 'react'
+import type { CSSProperties } from 'react'
 import { cn } from 'cn'
 import { AnimatePresence } from 'motion/react'
-import {
-  ChevronRightIcon,
-  MoreHorizontalIcon,
-  PencilIcon,
-  Trash2Icon,
-} from 'lucide-react'
+import { ChevronRightIcon, MoreHorizontalIcon, PencilIcon, Trash2Icon } from 'lucide-react'
+import { NotebookIcon } from '@/components/brand/NotebookIcon'
 import { Button } from '@/components/ui/button'
 import {
   Collapsible,
@@ -23,14 +20,8 @@ import { SidebarMenu } from '@/components/ui/sidebar'
 import { copy } from '@/copy'
 import type { Notebook, Thread } from '@/lib/db'
 import { useMotionPrefs } from '@/lib/motion'
+import { notebookAccent, notebookTint } from '@/lib/notebook-style'
 import { ThreadItem } from './ThreadItem'
-
-/** Notebook colours reuse the highlighter tokens (`colorIndex` 0–2). */
-const NOTEBOOK_TINTS = [
-  'bg-hl-1 text-hl-ink',
-  'bg-hl-2 text-hl-ink',
-  'bg-hl-3 text-hl-ink',
-] as const
 
 export type NotebookGroupProps = {
   notebook: Notebook
@@ -42,7 +33,7 @@ export type NotebookGroupProps = {
   onDelete: (notebook: Notebook) => void
 }
 
-/** Collapsible notebook section: emoji + name + active-chat count, then its chats. */
+/** Collapsible folder section: colored icon tile + name + chat count, then its chats. */
 export const NotebookGroup = memo(function NotebookGroup({
   notebook,
   threads,
@@ -55,38 +46,45 @@ export const NotebookGroup = memo(function NotebookGroup({
   const { reduced } = useMotionPrefs()
   const count = threads.length
   const countLabel = copy.notebooks.countLabel.replace('{count}', String(count))
+  const accent = notebookAccent(notebook.colorIndex)
+  const containsActive = threads.some((thread) => thread.id === activeThreadId)
+  const style = { '--folder-accent': accent } as CSSProperties
 
   return (
-    <Collapsible defaultOpen className="group/collapsible min-w-0 rounded-md">
-      <div className="flex min-w-0 items-center gap-0.5">
+    <Collapsible defaultOpen className="group/collapsible min-w-0">
+      <div
+        data-slot="folder-row"
+        data-active={containsActive ? 'true' : undefined}
+        style={style}
+        className="sidebar-folder-row flex min-w-0 items-center gap-0.5 rounded-xl"
+      >
         <CollapsibleTrigger
           render={<button type="button" />}
-          className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-sm font-medium text-sidebar-foreground outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl px-1.5 text-left text-sm font-medium text-sidebar-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
           <ChevronRightIcon
             aria-hidden="true"
             className={cn(
-              'size-4 shrink-0 text-sidebar-foreground/70 group-data-[open]/collapsible:rotate-90',
+              'size-4 shrink-0 text-sidebar-foreground/60 group-data-[open]/collapsible:rotate-90',
               !reduced && 'transition-transform duration-150 motion-reduce:transition-none',
             )}
           />
-          <span
-            aria-hidden="true"
-            className={cn(
-              'flex size-7 shrink-0 items-center justify-center rounded-md text-base',
-              NOTEBOOK_TINTS[notebook.colorIndex],
-            )}
-          >
-            {notebook.emoji}
-          </span>
+          <NotebookIcon
+            icon={notebook.icon}
+            emoji={notebook.emoji}
+            colorIndex={notebook.colorIndex}
+            size="sm"
+          />
           <span className="min-w-0 flex-1 truncate">{notebook.name}</span>
-          <span
-            className="shrink-0 rounded-full px-1.5 py-0.5 text-xs tabular-nums text-sidebar-foreground/70"
-            aria-label={countLabel}
-          >
-            {count}
-          </span>
         </CollapsibleTrigger>
+
+        <span
+          className="shrink-0 rounded-full px-1.5 py-0.5 text-[0.68rem] font-semibold tabular-nums text-sidebar-foreground/80"
+          style={{ backgroundColor: notebookTint(notebook.colorIndex, 20) }}
+          aria-label={countLabel}
+        >
+          {count}
+        </span>
 
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -96,7 +94,7 @@ export const NotebookGroup = memo(function NotebookGroup({
                 variant="ghost"
                 size="icon-lg"
                 className="size-11 shrink-0 text-sidebar-foreground/80"
-                aria-label={`${copy.notebooks.actionsLabel} — ${notebook.name}`}
+                aria-label={`${copy.notebooks.actionsLabel}: ${notebook.name}`}
               />
             }
           >
@@ -120,9 +118,12 @@ export const NotebookGroup = memo(function NotebookGroup({
       </div>
 
       <CollapsibleContent>
-        <div className="min-w-0 pl-4">
+        <div
+          className="mt-0.5 ml-[1.15rem] min-w-0 border-l-2 pl-1.5"
+          style={{ borderColor: notebookTint(notebook.colorIndex, 44) }}
+        >
           {count === 0 ? (
-            <p className="min-w-0 px-2 py-1.5 text-xs text-sidebar-foreground/70 wrap-break-word">
+            <p className="min-w-0 px-2 py-1.5 font-hand text-xs text-sidebar-foreground/65 wrap-break-word">
               {copy.notebooks.empty}
             </p>
           ) : (

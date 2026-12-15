@@ -1,4 +1,4 @@
-// src/lib/repos/memories.ts — transparent long-term memories (view, edit, delete, touch).
+// src/lib/repos/memories.ts, transparent long-term memories (view, edit, delete, touch).
 import { LIMITS } from '@shared/limits'
 import type { MemoryItem, MemoryKind } from '@shared/types'
 import { nanoid } from 'nanoid'

@@ -2,12 +2,16 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, LayoutGroup } from 'motion/react'
 import { PlusIcon } from 'lucide-react'
 import { useLocation } from 'react-router'
+import { NotebookIcon } from '@/components/brand/NotebookIcon'
 import { Button } from '@/components/ui/button'
 import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebar,
 } from '@/components/ui/sidebar'
 import { copy } from '@/copy'
 import type { Notebook, Thread } from '@/lib/db'
@@ -74,7 +78,7 @@ const buildSections = (threads: readonly Thread[], notebooks: readonly Notebook[
       else byNotebook.set(thread.notebookId, [thread])
     }
     // A notebookId that isn't in `notebooks` yet means the notebooks live query
-    // hasn't settled — wait for it instead of flashing the thread as loose.
+    // hasn't settled: wait for it instead of flashing the thread as loose.
   }
 
   return {
@@ -93,13 +97,15 @@ export type ThreadListProps = {
 }
 
 /**
- * Sidebar organisation: Pinned · Notebooks (collapsible groups) · Loose chats
- * bucketed by local day. Live queries from the local-first repos.
+ * Sidebar "copy shelf": Pinned · Folders (collapsible groups with custom icon +
+ * colour) · Loose chats bucketed by local day. Collapsed desktop rail keeps the
+ * folder icons one tap away.
  */
 export function ThreadList({ onNavigate }: ThreadListProps) {
   const threads = useThreads()
   const notebooks = useNotebooks()
   const { pathname } = useLocation()
+  const { setOpen } = useSidebar()
   const [notebookDialog, setNotebookDialog] = useState<{ notebook: Notebook | null } | null>(
     null,
   )
@@ -141,113 +147,162 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
   )
 
   return (
-    <div
-      data-slot="thread-list"
-      className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden"
-    >
-      <LayoutGroup>
-        {sections.pinned.length > 0 ? (
-          <SidebarGroup className="py-1.5" data-section="pinned">
-            <SidebarGroupLabel>{copy.sidebar.pinnedHeader}</SidebarGroupLabel>
+    <>
+      <div
+        data-slot="thread-list"
+        className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden"
+      >
+        <LayoutGroup>
+          {sections.pinned.length > 0 ? (
+            <SidebarGroup className="px-2 py-1.5" data-section="pinned">
+              <SidebarGroupLabel className="h-auto px-2 py-1 font-hand text-sm font-bold tracking-wide text-sidebar-foreground/60">
+                {copy.sidebar.pinnedHeader}
+              </SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  <AnimatePresence initial={false}>
+                    {sections.pinned.map((thread) => (
+                      <ThreadItem
+                        key={`pinned-${thread.id}`}
+                        thread={thread}
+                        notebooks={notebooks}
+                        active={activeThreadId === thread.id}
+                        onNavigate={onNavigate}
+                      />
+                    ))}
+                  </AnimatePresence>
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ) : null}
+
+          <SidebarGroup className="px-2 py-1.5" data-section="notebooks">
+            <div className="flex min-w-0 items-center justify-between gap-1.5 px-1">
+              <SidebarGroupLabel className="h-auto min-w-0 flex-1 px-1 py-1 font-hand text-sm font-bold tracking-wide text-sidebar-foreground/60">
+                {copy.sidebar.notebooks}
+              </SidebarGroupLabel>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-11 shrink-0 gap-1 rounded-xl border border-dashed border-sidebar-border/90 px-2.5 text-[0.72rem] font-semibold text-sidebar-foreground/75 hover:border-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                aria-label={copy.notebooks.createLabel}
+                onClick={openCreate}
+              >
+                <PlusIcon aria-hidden="true" className="size-3.5" />
+                {copy.sidebar.newFolderAction}
+              </Button>
+            </div>
             <SidebarGroupContent>
-              <SidebarMenu>
-                <AnimatePresence initial={false}>
-                  {sections.pinned.map((thread) => (
-                    <ThreadItem
-                      key={`pinned-${thread.id}`}
-                      thread={thread}
+              {sections.notebookGroups.length === 0 ? (
+                <p className="mx-1 my-1 min-w-0 rounded-xl border border-dashed border-sidebar-border/80 px-3 py-2.5 font-hand text-xs leading-relaxed text-sidebar-foreground/65 wrap-break-word">
+                  {copy.sidebar.notebooksPlaceholder}
+                </p>
+              ) : (
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  {sections.notebookGroups.map(({ notebook, threads: notebookThreads }) => (
+                    <NotebookGroup
+                      key={notebook.id}
+                      notebook={notebook}
+                      threads={notebookThreads}
                       notebooks={notebooks}
-                      active={activeThreadId === thread.id}
+                      activeThreadId={activeThreadId}
                       onNavigate={onNavigate}
+                      onEdit={openEdit}
+                      onDelete={openDelete}
                     />
                   ))}
-                </AnimatePresence>
-              </SidebarMenu>
+                </div>
+              )}
             </SidebarGroupContent>
           </SidebarGroup>
-        ) : null}
 
-        <SidebarGroup className="py-1.5" data-section="notebooks">
-          <div className="flex min-w-0 items-center justify-between gap-1">
-            <SidebarGroupLabel className="h-auto min-w-0 flex-1 px-2 py-1.5">
-              {copy.sidebar.notebooks}
-            </SidebarGroupLabel>
-            <Button
+          {looseCount > 0 ? (
+            <SidebarGroup className="px-2 py-1.5" data-section="loose">
+              <SidebarGroupLabel className="h-auto px-2 py-1 font-hand text-sm font-bold tracking-wide text-sidebar-foreground/60">
+                {copy.sidebar.looseChats}
+              </SidebarGroupLabel>
+              <SidebarGroupContent>
+                {LOOSE_BUCKETS.map((bucket) => {
+                  const bucketThreads = sections.loose[bucket]
+                  if (bucketThreads.length === 0) return null
+                  return (
+                    <div key={bucket} data-bucket={bucket} className="min-w-0">
+                      <div className="px-2 pt-2 pb-0.5 font-hand text-xs font-bold tracking-wide text-sidebar-foreground/50">
+                        {copy.sidebar.timeBuckets[bucket]}
+                      </div>
+                      <SidebarMenu>
+                        <AnimatePresence initial={false}>
+                          {bucketThreads.map((thread) => (
+                            <ThreadItem
+                              key={thread.id}
+                              thread={thread}
+                              notebooks={notebooks}
+                              active={activeThreadId === thread.id}
+                              onNavigate={onNavigate}
+                            />
+                          ))}
+                        </AnimatePresence>
+                      </SidebarMenu>
+                    </div>
+                  )
+                })}
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ) : null}
+
+          {threads.length === 0 ? (
+            <p
+              data-slot="thread-list-empty"
+              className="mx-3 my-1 min-w-0 rounded-xl border border-dashed border-sidebar-border/80 px-3 py-2.5 font-hand text-xs leading-relaxed text-sidebar-foreground/65 wrap-break-word"
+            >
+              {copy.sidebar.emptyThreads}
+            </p>
+          ) : null}
+        </LayoutGroup>
+      </div>
+
+      <div
+        data-slot="folder-rail"
+        className="hidden min-w-0 flex-col items-center gap-1 px-1 py-2 group-data-[collapsible=icon]:flex"
+      >
+        <SidebarMenu>
+          {notebooks.slice(0, 6).map((notebook) => (
+            <SidebarMenuItem key={notebook.id}>
+              <SidebarMenuButton
+                type="button"
+                size="lg"
+                onClick={() => setOpen(true)}
+                tooltip={notebook.name}
+                aria-label={notebook.name}
+                className="size-11! justify-center rounded-xl p-0!"
+              >
+                <NotebookIcon
+                  icon={notebook.icon}
+                  emoji={notebook.emoji}
+                  colorIndex={notebook.colorIndex}
+                  size="sm"
+                />
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          ))}
+          <SidebarMenuItem>
+            <SidebarMenuButton
               type="button"
-              variant="ghost"
-              size="icon-lg"
-              className="size-11 shrink-0 text-sidebar-foreground/80"
+              size="lg"
+              onClick={() => {
+                setOpen(true)
+                openCreate()
+              }}
+              tooltip={copy.notebooks.createLabel}
               aria-label={copy.notebooks.createLabel}
-              onClick={openCreate}
+              className="size-11! justify-center rounded-xl p-0!"
             >
               <PlusIcon aria-hidden="true" />
-            </Button>
-          </div>
-          <SidebarGroupContent>
-            {sections.notebookGroups.length === 0 ? (
-              <p className="min-w-0 px-2 py-1 text-xs text-sidebar-foreground/70 wrap-break-word">
-                {copy.sidebar.notebooksPlaceholder}
-              </p>
-            ) : (
-              <div className="flex min-w-0 flex-col gap-0.5">
-                {sections.notebookGroups.map(({ notebook, threads: notebookThreads }) => (
-                  <NotebookGroup
-                    key={notebook.id}
-                    notebook={notebook}
-                    threads={notebookThreads}
-                    notebooks={notebooks}
-                    activeThreadId={activeThreadId}
-                    onNavigate={onNavigate}
-                    onEdit={openEdit}
-                    onDelete={openDelete}
-                  />
-                ))}
-              </div>
-            )}
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        {looseCount > 0 ? (
-          <SidebarGroup className="py-1.5" data-section="loose">
-            <SidebarGroupLabel>{copy.sidebar.looseChats}</SidebarGroupLabel>
-            <SidebarGroupContent>
-              {LOOSE_BUCKETS.map((bucket) => {
-                const bucketThreads = sections.loose[bucket]
-                if (bucketThreads.length === 0) return null
-                return (
-                  <div key={bucket} data-bucket={bucket} className="min-w-0">
-                    <div className="px-2 pt-2 pb-0.5 text-xs font-medium text-sidebar-foreground/70">
-                      {copy.sidebar.timeBuckets[bucket]}
-                    </div>
-                    <SidebarMenu>
-                      <AnimatePresence initial={false}>
-                        {bucketThreads.map((thread) => (
-                          <ThreadItem
-                            key={thread.id}
-                            thread={thread}
-                            notebooks={notebooks}
-                            active={activeThreadId === thread.id}
-                            onNavigate={onNavigate}
-                          />
-                        ))}
-                      </AnimatePresence>
-                    </SidebarMenu>
-                  </div>
-                )
-              })}
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ) : null}
-
-        {threads.length === 0 ? (
-          <p
-            data-slot="thread-list-empty"
-            className="min-w-0 px-4 py-2 text-xs text-sidebar-foreground/70 wrap-break-word"
-          >
-            {copy.sidebar.emptyThreads}
-          </p>
-        ) : null}
-      </LayoutGroup>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </div>
 
       <NotebookDialog
         open={notebookDialog !== null}
@@ -263,6 +318,6 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
           if (!open) setDeleteTarget(null)
         }}
       />
-    </div>
+    </>
   )
 }

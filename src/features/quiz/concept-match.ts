@@ -1,9 +1,9 @@
-// src/features/quiz/concept-match.ts — keeps quiz concept updates on exact focus
+// src/features/quiz/concept-match.ts, keeps quiz concept updates on exact focus
 // concept names (docs/ai-engineering §8): a drifting draft concept like
 // "light reaction: products" maps back to the focus concept "light reaction"
 // so mastery deltas and struggle memories update the concept that triggered
 // the quiz instead of creating a look-alike row.
-const SUFFIX_SEPARATOR = /^\s*[:—–-]/
+const SUFFIX_SEPARATOR = /^\s*[: –-]/
 
 function clean(value: string): string {
   return value.trim().replace(/\s+/g, ' ')
@@ -11,7 +11,7 @@ function clean(value: string): string {
 
 /**
  * Resolves a quiz question's `concept` to a focus concept's exact name when it
- * is that focus concept plus a separator suffix (`:`, `—`, `–`, `-`). Exact
+ * is that focus concept plus a separator suffix (`:`, `, `, `–`, `-`). Exact
  * matches keep the focus concept's spelling; unrelated concepts come back
  * trimmed with collapsed whitespace. Deterministic: longest focus match wins,
  * ties go to the first focus concept listed.

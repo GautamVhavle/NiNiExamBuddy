@@ -1,4 +1,4 @@
-// src/features/chat/AttachMenu.tsx — attach (+) DropdownMenu. Lazy-loaded
+// src/features/chat/AttachMenu.tsx, attach (+) DropdownMenu. Lazy-loaded
 // after first paint so Base UI menu code stays out of the first chat paint.
 import type { ReactNode } from 'react'
 import {

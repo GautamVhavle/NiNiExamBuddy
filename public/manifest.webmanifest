@@ -1,7 +1,7 @@
 {
   "name": "NiNiExamBuddy",
   "short_name": "NiNi",
-  "description": "Hinglish study buddy — padhai, but make it a roast. Concepts desi analogies se samjho, yaad rakhne do aur quiz do.",
+  "description": "Hinglish study buddy: padhai, but make it a roast. Concepts desi analogies se samjho, yaad rakhne do aur quiz do.",
   "lang": "hi-Latn",
   "dir": "ltr",
   "start_url": "/",

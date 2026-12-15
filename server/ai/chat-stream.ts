@@ -1,5 +1,6 @@
-// server/ai/chat-stream.ts — LangChain chat stream → AI SDK UI message stream + side-call data parts.
+// server/ai/chat-stream.ts, LangChain chat stream → AI SDK UI message stream + side-call data parts.
 import { createUIMessageStream, createUIMessageStreamResponse } from 'ai'
+import { streamStripEmDashes } from '../../shared/text.ts'
 import type { UIMessageStreamWriter } from 'ai'
 import type { AIMessageChunk } from '@langchain/core/messages'
 import type {
@@ -20,17 +21,38 @@ import { createChatModel, sessionCallOptions } from './model.ts'
 import { PROMPT_VERSION } from './prompts/version.ts'
 import { runSideCalls } from './side-calls.ts'
 import type { SideCallResults } from './side-calls.ts'
+import type { DigestHistoryTurn } from './prompts/side-calls.ts'
 
 const TIER_FALLBACK_NOTICE =
   'Ye level text-only hai, isliye photo wala sawaal Chhota/Medium level pe solve kiya.'
 const CONTEXT_TRIMMED_NOTICE =
-  'Chat lamba tha, isliye purana context thoda trim kiya — jawab phir bhi aayega.'
+  'Chat lamba tha, isliye purana context thoda trim kiya, jawab phir bhi aayega.'
 // Snippet stored on each source-document part's providerMetadata for the Inline Citation
 // hover card (docs/ai-elements.md §4.6: first 160 chars of the chunk) and Sources preview.
 const SOURCE_SNIPPET_CHARS = 160
 
 function sourceSnippet(text: string): string {
   return text.replace(/\s+/g, ' ').trim().slice(0, SOURCE_SNIPPET_CHARS)
+}
+
+/** Earlier text turns before the latest user message, for grounded follow-up suggestions. */
+function recentHistory(messages: ChatRequestBody['messages']): DigestHistoryTurn[] {
+  const turns: DigestHistoryTurn[] = []
+  for (const message of messages) {
+    if (message.role !== 'user' && message.role !== 'assistant') continue
+    const text = message.parts
+      .filter(
+        (part): part is Extract<NiniUIMessage['parts'][number], { type: 'text' }> =>
+          part.type === 'text' && part.text.trim().length > 0,
+      )
+      .map((part) => part.text)
+      .join('\n')
+      .trim()
+    if (text.length === 0) continue
+    turns.push({ role: message.role, text })
+  }
+  if (turns.at(-1)?.role === 'user') turns.pop()
+  return turns.slice(-6)
 }
 
 type CaptureState = {
@@ -226,7 +248,7 @@ function streamErrorText(error: unknown, signal: AbortSignal): string {
 }
 
 /**
- * Streams one chat turn as an AI SDK UI message stream (SSE). Logs only error codes —
+ * Streams one chat turn as an AI SDK UI message stream (SSE). Logs only error codes 
  * never prompts, messages, attachments, soul, memory or provider secrets.
  */
 export function streamChat(input: ChatRequestBody, signal: AbortSignal): Response {
@@ -338,7 +360,11 @@ export function streamChat(input: ChatRequestBody, signal: AbortSignal): Respons
               reasoningOpen = true
               if (reasoningStartAt === null) reasoningStartAt = now
             }
-            writer.write({ type: 'reasoning-delta', id: reasoningId, delta: reasoning })
+            writer.write({
+              type: 'reasoning-delta',
+              id: reasoningId,
+              delta: streamStripEmDashes(reasoning),
+            })
           }
 
           const text = extractTextContent(chunk)
@@ -355,8 +381,9 @@ export function streamChat(input: ChatRequestBody, signal: AbortSignal): Respons
               sawText = true
               if (reasoningStartAt !== null && reasoningEndAt === null) reasoningEndAt = now
             }
-            replyText += text
-            writer.write({ type: 'text-delta', id: textId, delta: text })
+            const cleanText = streamStripEmDashes(text)
+            replyText += cleanText
+            writer.write({ type: 'text-delta', id: textId, delta: cleanText })
           }
         }
 
@@ -385,6 +412,7 @@ export function streamChat(input: ChatRequestBody, signal: AbortSignal): Respons
           wantMemoryOps: input.wantMemoryOps,
           compact: input.compact,
           threadMemory: input.threadMemory,
+          history: recentHistory(input.messages),
           memories: input.soul.memories,
           signal,
         })

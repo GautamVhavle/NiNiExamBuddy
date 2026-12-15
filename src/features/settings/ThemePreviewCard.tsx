@@ -1,4 +1,4 @@
-// ThemePreviewCard.tsx — theme cards rendered as mini Rough Copy pages
+// ThemePreviewCard.tsx, theme cards rendered as mini Rough Copy pages
 // (docs/design-system.md §7 Settings): ruled lines, red margin, a highlighter
 // swipe and a sticky note, all drawn with the theme's own tokens by putting
 // `data-theme` on the nested preview wrapper. Reused by Settings › Look & feel

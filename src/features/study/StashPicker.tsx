@@ -1,4 +1,4 @@
-// src/features/study/StashPicker.tsx — pick documents from the learner's Stash
+// src/features/study/StashPicker.tsx, pick documents from the learner's Stash
 // to attach to the current chat (docs/design-system.md §5.9: bottom Drawer on
 // phones, Dialog on desktop). Picked docs are handed to the Composer as
 // attachment chips (`AttachmentRef`s on the next message); loose docs are
@@ -76,7 +76,7 @@ export function StashPicker({
   const sourceDocs = docs ?? liveDocs
   const excluded = new Set(excludeDocIds ?? [])
   const available = sourceDocs.filter((doc) => !excluded.has(doc.id))
-  const notebookById = new Map(notebooks.map((notebook) => [notebook.id, notebook.name]))
+  const notebookById = new Map(notebooks.map((notebook) => [notebook.id, notebook]))
 
   useEffect(() => {
     if (!open) return
@@ -194,7 +194,7 @@ export function StashPicker({
             <DocCard
               key={doc.id}
               doc={doc}
-              notebookName={doc.notebookId ? notebookById.get(doc.notebookId) : undefined}
+              notebook={doc.notebookId ? (notebookById.get(doc.notebookId) ?? null) : null}
               selectable
               selected={selectedIds.has(doc.id)}
               onToggleSelect={toggle}

@@ -1,4 +1,4 @@
-// server/ai/model.ts — ChatDeepSeek factory and per-thread call options
+// server/ai/model.ts, ChatDeepSeek factory and per-thread call options
 import { ChatDeepSeek } from '@langchain/deepseek'
 import type { TierId } from '../../shared/types.ts'
 import { getAppVersion, getEnv } from '../env.ts'

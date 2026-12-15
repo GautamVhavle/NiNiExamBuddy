@@ -9,7 +9,7 @@ export type ServerEnv = {
   APP_VERSION: string
 }
 
-/** Safe to call without a provider key — the health route uses this. */
+/** Safe to call without a provider key, the health route uses this. */
 export function getAppVersion(): string {
   return process.env.APP_VERSION?.trim() || DEFAULT_APP_VERSION
 }

@@ -1,4 +1,4 @@
-// src/features/chat/FeedbackStamps.tsx — teacher-stamp feedback under a completed
+// src/features/chat/FeedbackStamps.tsx, teacher-stamp feedback under a completed
 // assistant reply (docs/ai-elements.md §4.3, design-system §3, Task 7.5).
 import type { Feedback } from '@shared/types'
 import type { Variants } from 'motion/react'

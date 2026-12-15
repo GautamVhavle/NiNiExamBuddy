@@ -1,4 +1,4 @@
-// ConfirmDialog.tsx — responsive destructive confirm (docs/design-system.md §5.9):
+// ConfirmDialog.tsx, responsive destructive confirm (docs/design-system.md §5.9):
 // phone → bottom Drawer, desktop → Dialog. Optional children render extra
 // content (e.g. the typed "haan pakka" input) between the header and actions.
 import { useState } from 'react'

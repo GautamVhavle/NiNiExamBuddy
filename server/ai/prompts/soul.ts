@@ -1,4 +1,4 @@
-// server/ai/prompts/soul.ts — L2 learner soul block (docs/ai-engineering §6.5) and L3 thread memory
+// server/ai/prompts/soul.ts, L2 learner soul block (docs/ai-engineering §6.5) and L3 thread memory
 // Profile, memory and thread-memory text are untrusted: sanitised before entering the prompt.
 import { LIMITS } from '../../../shared/limits.ts'
 import type {
@@ -10,10 +10,10 @@ import type {
 } from '../../../shared/types.ts'
 import { sanitiseUntrusted } from '../safety.ts'
 
-const STRUGGLES_MAX = 5 // §6.4 — up to 5 shaky concepts
-const THREAD_MEMORY_SUMMARY_MAX = 2_500 // §5 — summary ≤ 250 words (schema cap)
-const THREAD_MEMORY_ITEM_MAX = 80 // §5 — each list item ≤ 80 chars
-const THREAD_MEMORY_LIST_MAX = 8 // §5 — each list ≤ 8 items
+const STRUGGLES_MAX = 5 // §6.4, up to 5 shaky concepts
+const THREAD_MEMORY_SUMMARY_MAX = 2_500 // §5, summary ≤ 250 words (schema cap)
+const THREAD_MEMORY_ITEM_MAX = 80 // §5, each list item ≤ 80 chars
+const THREAD_MEMORY_LIST_MAX = 8 // §5, each list ≤ 8 items
 
 const STAGE_LABELS: Record<StudyStage, string> = {
   'class-6-8': 'Class 6–8',
@@ -48,13 +48,13 @@ function sanitiseList(items: string[], countMax: number, itemMax: number): strin
 function addressLine(profile: Soul, name: string): string {
   switch (profile.addressAs) {
     case 'bhai':
-      return `Name: ${name} — address as "bhai"; use masculine verb forms ("samjha?").`
+      return `Name: ${name}, address as "bhai"; use masculine verb forms ("samjha?").`
     case 'behen':
-      return `Name: ${name} — address as "behen"; use feminine verb forms ("samjhi?").`
+      return `Name: ${name}, address as "behen"; use feminine verb forms ("samjhi?").`
     case 'dost':
-      return `Name: ${name} — address as "dost"; use gender-neutral constructions ("samajh aaya?", "clear hua?").`
+      return `Name: ${name}, address as "dost"; use gender-neutral constructions ("samajh aaya?", "clear hua?").`
     case 'naam':
-      return `Name: ${name} — address as "${name}"; use gender-neutral constructions ("samajh aaya?", "clear hua?").`
+      return `Name: ${name}, address as "${name}"; use gender-neutral constructions ("samajh aaya?", "clear hua?").`
   }
 }
 

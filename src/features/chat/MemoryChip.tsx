@@ -1,4 +1,4 @@
-// src/features/chat/MemoryChip.tsx — transparent long-term memory chip under an
+// src/features/chat/MemoryChip.tsx, transparent long-term memory chip under an
 // assistant reply (docs/ai-engineering §6.3, design-system §3 "Memory saved",
 // Review Focus 7). Every save shows immediately as "🧠 Yaad rakh liya: …" with
 // *Bhool ja*; updates/removes get a quiet summary line. The applied result is
@@ -9,6 +9,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import type { Variants } from 'motion/react'
 import { toast } from 'sonner'
 import { cn } from 'cn'
+import { stripEmDashes } from '@shared/text'
 import type { AppliedMemoryOps, MemoryItem } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { copy } from '@/copy'
@@ -81,7 +82,7 @@ function buildEntries(
     entries.push({
       key: `added:${item.id}`,
       kind: 'added',
-      label: copy.memory.saved.replace('{text}', item.text),
+      label: copy.memory.saved.replace('{text}', stripEmDashes(item.text)),
       memory: item,
     })
   }
@@ -90,7 +91,7 @@ function buildEntries(
     entries.push({
       key: `updated:${item.id}`,
       kind: 'updated',
-      label: copy.memory.updated.replace('{text}', item.text),
+      label: copy.memory.updated.replace('{text}', stripEmDashes(item.text)),
       memory: item,
     })
   }
@@ -98,7 +99,7 @@ function buildEntries(
     entries.push({
       key: `removed:${item.id}:${item.text}`,
       kind: 'removed',
-      label: copy.memory.removed.replace('{text}', item.text),
+      label: copy.memory.removed.replace('{text}', stripEmDashes(item.text)),
     })
   }
   return entries

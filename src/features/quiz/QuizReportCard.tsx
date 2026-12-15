@@ -1,4 +1,4 @@
-// src/features/quiz/QuizReportCard.tsx — the rough-copy report card
+// src/features/quiz/QuizReportCard.tsx, the rough-copy report card
 // (design-system §3/§7): red-pen circled score, rank rubber stamp with
 // public/assets/quiz/stamp-*.svg art, missed concepts, per-question review and
 // the *Galtiyan samjha* / *Ek aur round* / *Share* actions.

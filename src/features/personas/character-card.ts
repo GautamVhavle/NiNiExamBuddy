@@ -1,4 +1,4 @@
-// src/features/personas/character-card.ts — "Nini character card" export /
+// src/features/personas/character-card.ts, "Nini character card" export /
 // import + the persona draft rules shared by the character studio editor.
 //
 // Card shape (v1, JSON):

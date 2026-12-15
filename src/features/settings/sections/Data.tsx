@@ -1,4 +1,4 @@
-// Data.tsx — Settings › Data & privacy (Task 8.3): storage meter, export /
+// Data.tsx, Settings › Data & privacy (Task 8.3): storage meter, export /
 // import backup, privacy explainer and the bordered "Khatra zone" with
 // delete-all chats / docs / memories and the typed-confirm "haan pakka" wipe.
 import { useCallback, useEffect, useId, useRef, useState } from 'react'

@@ -1,4 +1,4 @@
-// Profile.tsx — Settings › Tu (Task 8.3): edit every `Soul` field inline
+// Profile.tsx, Settings › Tu (Task 8.3): edit every `Soul` field inline
 // (instant save via `saveSoul`), rerun `OnboardingFlow` with `initial` from
 // "Intro dobara de", and show a CTA when no profile exists yet.
 import { useCallback, useEffect, useId, useRef, useState } from 'react'

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { cn } from 'cn'
+import { stripEmDashes } from '@shared/text'
 import { useNavigate } from 'react-router'
 import {
   MessageSquareIcon,
@@ -9,6 +10,7 @@ import {
   TrendingUpIcon,
   XIcon,
 } from 'lucide-react'
+import { NotebookIcon } from '@/components/brand/NotebookIcon'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -105,7 +107,12 @@ function SearchContent({ query, onQueryChange, onDone }: SearchContentProps) {
                 value={`${notebook.name} notebook ${notebook.id}`}
                 onSelect={() => void startChatInNotebook(notebook.id)}
               >
-                <span aria-hidden="true">{notebook.emoji}</span>
+                <NotebookIcon
+                  icon={notebook.icon}
+                  emoji={notebook.emoji}
+                  colorIndex={notebook.colorIndex}
+                  size="sm"
+                />
                 <span className="min-w-0 flex-1 truncate">{notebook.name}</span>
                 <CommandShortcut>{copy.command.startChatInNotebook}</CommandShortcut>
               </CommandItem>
@@ -116,7 +123,7 @@ function SearchContent({ query, onQueryChange, onDone }: SearchContentProps) {
         {threads.length > 0 ? (
           <CommandGroup heading={copy.command.threadsGroup}>
             {threads.map((thread) => {
-              const title = thread.title.trim() || copy.empty.loading.titlePending
+              const title = stripEmDashes(thread.title.trim()) || copy.empty.loading.titlePending
               return (
                 <CommandItem
                   key={thread.id}

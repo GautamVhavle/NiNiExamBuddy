@@ -11,8 +11,10 @@ const HIGHLIGHT_IMAGE = [
   'linear-gradient(var(--hl-3), var(--hl-3))',
 ] as const
 
-const REST_STATE = { backgroundSize: '100% 0.72em', backgroundPosition: '0 82%' }
-const START_STATE = { backgroundSize: '0% 0.72em', backgroundPosition: '0 82%' }
+// Full-height swipe keeps the dark ink readable across the whole glyph (the
+// lower-0.72em band used to leave ascenders dark-on-dark in dark themes).
+const REST_STATE = { backgroundSize: '100% 100%', backgroundPosition: '0 50%' }
+const START_STATE = { backgroundSize: '0% 100%', backgroundPosition: '0 50%' }
 
 export type HighlightProps = {
   colorIndex?: 0 | 1 | 2
@@ -29,7 +31,7 @@ export function Highlight({ colorIndex = 0, children, className }: HighlightProp
   const { reduced } = useMotionPrefs()
   const backgroundImage = HIGHLIGHT_IMAGE[colorIndex] ?? HIGHLIGHT_IMAGE[0]
   const markClass = cn(
-    'box-decoration-clone rounded-xs bg-transparent bg-no-repeat px-0.5 font-semibold text-hl-ink',
+    'box-decoration-clone rounded-[0.22em] bg-transparent bg-no-repeat px-1 py-0.5 font-semibold text-hl-ink',
     className,
   )
 

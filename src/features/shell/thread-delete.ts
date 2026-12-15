@@ -1,4 +1,4 @@
-// src/features/shell/thread-delete.ts — delete-with-undo timers that survive unmount/reload.
+// src/features/shell/thread-delete.ts, delete-with-undo timers that survive unmount/reload.
 import { toast } from 'sonner'
 import { copy } from '@/copy'
 import type { Thread } from '@/lib/db'
@@ -29,7 +29,7 @@ function schedulePurge(id: string, delayMs: number): void {
 
 /**
  * Soft-deletes one thread and shows the Undo toast. After its own undo window
- * (plus a small grace for a late click) only that thread is purged — other
+ * (plus a small grace for a late click) only that thread is purged, other
  * chats deleted in the meantime keep their full window.
  */
 export async function deleteThreadWithUndo(thread: Thread): Promise<boolean> {

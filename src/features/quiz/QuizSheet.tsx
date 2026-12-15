@@ -1,4 +1,4 @@
-// src/features/quiz/QuizSheet.tsx — full quiz flow overlay: phone → bottom
+// src/features/quiz/QuizSheet.tsx, full quiz flow overlay: phone → bottom
 // Drawer (full height), desktop → right Sheet (480 px). Handles generating,
 // error, active QuizQuestionCard and the QuizReportCard transition. Closing
 // mid-quiz (X, Esc, overlay, swipe) asks to confirm via ConfirmDialog.

@@ -1,4 +1,4 @@
-// src/features/chat/ContextMeterSlot.tsx — first-paint chip for the Dimaag
+// src/features/chat/ContextMeterSlot.tsx, first-paint chip for the Dimaag
 // meter; the HoverCard + Progress implementation loads after first paint.
 import { Suspense, lazy } from 'react'
 import { Button } from '@/components/ui/button'

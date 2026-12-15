@@ -9,7 +9,7 @@
 @source "../node_modules/@streamdown/mermaid/dist/*.js";
 
 /* Brand token utilities that are composed dynamically (e.g. accent highlighter) or
-   only appear once feature code lands — keep them in the build from day one. */
+   only appear once feature code lands, keep them in the build from day one. */
 @source inline("bg-paper text-paper border-paper bg-rule bg-margin border-margin text-margin bg-hl-1 bg-hl-2 bg-hl-3 text-hl-ink bg-sticky text-sticky border-sticky text-success bg-success/10 border-success text-warning bg-warning/10 border-warning text-destructive-foreground bg-destructive-foreground shadow-ink shadow-soft z-base z-header z-composer z-nudge z-overlay z-dialog z-toast z-confetti");
 
 @custom-variant dark (&:is(.dark *));
@@ -146,6 +146,62 @@
     pointer-events: none;
     opacity: 0.5;
   }
+}
+
+/* Sidebar "copy shelf": faint ruled-paper backdrop and folder/chat accents. */
+[data-slot='sidebar-inner'],
+[data-slot='sidebar'][data-mobile='true'] {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(2.25rem - 1px),
+    color-mix(in oklch, var(--sidebar-border) 24%, transparent) calc(2.25rem - 1px),
+    color-mix(in oklch, var(--sidebar-border) 24%, transparent) 2.25rem
+  );
+}
+
+.sidebar-folder-row {
+  border: 1px solid transparent;
+  transition:
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sidebar-folder-row:hover {
+  background-color: color-mix(in oklch, var(--folder-accent, var(--hl-1)) 11%, var(--sidebar));
+}
+
+.sidebar-folder-row[data-active='true'] {
+  background-color: color-mix(in oklch, var(--folder-accent, var(--hl-1)) 15%, var(--sidebar));
+  border-color: color-mix(in oklch, var(--folder-accent, var(--hl-1)) 28%, transparent);
+}
+
+.sidebar-thread-row {
+  position: relative;
+  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sidebar-thread-row:hover {
+  background-color: color-mix(in oklch, var(--row-accent, var(--sidebar-primary)) 12%, var(--sidebar));
+  color: var(--sidebar-foreground);
+}
+
+.sidebar-thread-row[data-active='true'],
+.sidebar-thread-row[data-active='true']:hover {
+  background-color: color-mix(in oklch, var(--row-accent, var(--sidebar-primary)) 20%, var(--sidebar));
+  color: var(--sidebar-foreground);
+  font-weight: 600;
+}
+
+.sidebar-thread-row[data-active='true']::before {
+  content: '';
+  position: absolute;
+  top: 22%;
+  bottom: 22%;
+  left: 0;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--row-accent, var(--sidebar-primary));
 }
 
 /* Reduced motion: settings.motion='reduced' mirrors onto <html data-motion>, and

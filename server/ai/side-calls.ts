@@ -1,4 +1,4 @@
-// server/ai/side-calls.ts — best-effort side-calls after the chat reply completes:
+// server/ai/side-calls.ts, best-effort side-calls after the chat reply completes:
 // title, digest (suggestions + concept), thread-memory compaction and memory ops.
 // Implements docs/ai-engineering §5, §6.3, §8, §9, §10.4. Side-calls run in parallel,
 // each with its own timeout, `functionCalling` → `jsonMode` retry and zod validation;
@@ -7,6 +7,7 @@ import { HumanMessage, SystemMessage } from '@langchain/core/messages'
 import type { BaseMessage } from '@langchain/core/messages'
 import type { ChatDeepSeek } from '@langchain/deepseek'
 import { LIMITS } from '../../shared/limits.ts'
+import { stripEmDashes } from '../../shared/text.ts'
 import {
   DigestSchema,
   MemoryOpsSchema,
@@ -30,7 +31,11 @@ import {
   buildMemoryOpsPrompt,
   buildTitlePrompt,
 } from './prompts/side-calls.ts'
-import type { CompactionPromptMessage, SideCallPrompt } from './prompts/side-calls.ts'
+import type {
+  CompactionPromptMessage,
+  DigestHistoryTurn,
+  SideCallPrompt,
+} from './prompts/side-calls.ts'
 import { filterMemoryOps, sanitiseUntrusted } from './safety.ts'
 
 const SIDE_CALL_TIER = 'medium' // utility purposes route to flash/low via PURPOSE_PARAMS
@@ -38,14 +43,14 @@ const STRUCTURED_METHODS = ['functionCalling', 'jsonMode'] as const
 type StructuredMethod = (typeof STRUCTURED_METHODS)[number]
 
 const TITLE_MAX = LIMITS.persona.tagline // matches TitleSchema in shared/schemas.ts
-const SUGGESTION_MAX = 70 // §10.4 — ≤ 70 chars each
+const SUGGESTION_MAX = 70 // §10.4, ≤ 70 chars each
 const CONCEPT_TEXT_MAX = LIMITS.soul.examGoal // matches DigestSchema
-const THREAD_MEMORY_SUMMARY_MAX = 2_500 // §5 — summary ≤ 250 words (schema cap)
-const THREAD_MEMORY_ITEM_MAX = 80 // §5 — each list item ≤ 80 chars
-const THREAD_MEMORY_LIST_MAX = 8 // §5 — each list ≤ 8 items
+const THREAD_MEMORY_SUMMARY_MAX = 2_500 // §5, summary ≤ 250 words (schema cap)
+const THREAD_MEMORY_ITEM_MAX = 80 // §5, each list item ≤ 80 chars
+const THREAD_MEMORY_LIST_MAX = 8 // §5, each list ≤ 8 items
 const MESSAGE_ID_MAX = 128 // matches ID_MAX in shared/schemas.ts
 
-// §10.4 — compaction returns ThreadMemory without `upToMessageId`; the server anchors it
+// §10.4, compaction returns ThreadMemory without `upToMessageId`; the server anchors it
 // to the last compacted message id (docs/ai-engineering §5).
 const ThreadMemoryDraftSchema = ThreadMemorySchema.omit({ upToMessageId: true })
 
@@ -58,6 +63,8 @@ export type SideCallArgs = {
   wantMemoryOps: boolean
   compact?: NiniUIMessage[]
   threadMemory?: ThreadMemory
+  /** Earlier conversation turns (before the latest user message), oldest first. */
+  history?: DigestHistoryTurn[]
   memories: SoulPayload['memories']
   signal: AbortSignal
 }
@@ -109,7 +116,7 @@ type StructuredInvoke = (
 /**
  * Runs one utility call: `functionCalling` structured output, retrying once with `jsonMode`
  * (§9). The whole sequence shares one timeout from PURPOSE_PARAMS; any parse/provider
- * failure resolves to `undefined`. Logs only the purpose/method — never content.
+ * failure resolves to `undefined`. Logs only the purpose/method, never content.
  */
 async function callStructured(
   purpose: ModelPurpose,
@@ -177,7 +184,7 @@ function messageText(message: NiniUIMessage): string {
 function sanitiseList(items: string[], countMax: number, itemMax: number): string[] {
   return items
     .slice(0, countMax)
-    .map((item) => sanitiseUntrusted(item, itemMax))
+    .map((item) => stripEmDashes(sanitiseUntrusted(item, itemMax)))
     .filter((item) => item.length > 0)
 }
 
@@ -186,7 +193,7 @@ function sanitiseList(items: string[], countMax: number, itemMax: number): strin
 // ---------------------------------------------------------------------------------------------
 
 function normaliseTitle(raw: string): string | undefined {
-  let title = sanitiseUntrusted(raw, TITLE_MAX)
+  let title = stripEmDashes(sanitiseUntrusted(raw, TITLE_MAX))
   title = title.replace(/^["'“”‘’]+/, '').replace(/["'“”‘’]+$/, '').trim()
   title = title.replace(/[.!?,;:…]+$/u, '').trim()
   title = sanitiseUntrusted(title, TITLE_MAX)
@@ -217,7 +224,7 @@ async function runTitleTask(args: SideCallArgs): Promise<string | undefined> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Digest — suggestions + concept (always runs)
+// Digest, suggestions + concept (always runs)
 // ---------------------------------------------------------------------------------------------
 
 async function runDigestTask(args: SideCallArgs): Promise<DigestResult | undefined> {
@@ -231,6 +238,8 @@ async function runDigestTask(args: SideCallArgs): Promise<DigestResult | undefin
         personaName: args.persona.name,
         learnerText: args.learnerText,
         replyText: args.replyText,
+        history: args.history,
+        threadMemory: args.threadMemory,
         format: method,
       })
       const structured = model.withStructuredOutput(DigestSchema, { method, name: 'digest' })
@@ -241,18 +250,26 @@ async function runDigestTask(args: SideCallArgs): Promise<DigestResult | undefin
   const parsed = DigestSchema.safeParse(raw)
   if (!parsed.success) return undefined
 
-  const suggestions = parsed.data.suggestions.map((item) =>
-    sanitiseUntrusted(item, SUGGESTION_MAX),
-  )
-  if (suggestions.some((item) => item.length === 0)) return undefined
+  const learnerKey = sanitiseUntrusted(args.learnerText, SUGGESTION_MAX).toLowerCase()
+  const seen = new Set<string>()
+  const suggestions: string[] = []
+  for (const item of parsed.data.suggestions) {
+    const clean = stripEmDashes(sanitiseUntrusted(item, SUGGESTION_MAX)).trim()
+    const key = clean.toLowerCase()
+    if (clean.length === 0 || key === learnerKey || seen.has(key)) continue
+    seen.add(key)
+    suggestions.push(clean)
+    if (suggestions.length === 3) break
+  }
+  if (suggestions.length === 0) return undefined
 
   const result: DigestResult = { suggestions }
   const conceptRaw = parsed.data.concept
   if (conceptRaw) {
-    const name = sanitiseUntrusted(conceptRaw.name, CONCEPT_TEXT_MAX)
+    const name = stripEmDashes(sanitiseUntrusted(conceptRaw.name, CONCEPT_TEXT_MAX))
     if (name.length === 0) return undefined
     const subject = conceptRaw.subject
-      ? sanitiseUntrusted(conceptRaw.subject, CONCEPT_TEXT_MAX)
+      ? stripEmDashes(sanitiseUntrusted(conceptRaw.subject, CONCEPT_TEXT_MAX))
       : ''
     result.concept = subject.length > 0 ? { name, subject } : { name }
   }
@@ -261,7 +278,7 @@ async function runDigestTask(args: SideCallArgs): Promise<DigestResult | undefin
 }
 
 // ---------------------------------------------------------------------------------------------
-// Compaction — merge previous ThreadMemory with the overflow messages (§5)
+// Compaction, merge previous ThreadMemory with the overflow messages (§5)
 // ---------------------------------------------------------------------------------------------
 
 async function runCompactionTask(args: SideCallArgs): Promise<ThreadMemory | undefined> {
@@ -302,7 +319,7 @@ async function runCompactionTask(args: SideCallArgs): Promise<ThreadMemory | und
   const draft = ThreadMemoryDraftSchema.safeParse(raw)
   if (!draft.success) return undefined
 
-  const summary = sanitiseUntrusted(draft.data.summary, THREAD_MEMORY_SUMMARY_MAX)
+  const summary = stripEmDashes(sanitiseUntrusted(draft.data.summary, THREAD_MEMORY_SUMMARY_MAX))
   const concepts = sanitiseList(
     draft.data.concepts,
     THREAD_MEMORY_LIST_MAX,
@@ -339,7 +356,7 @@ async function runCompactionTask(args: SideCallArgs): Promise<ThreadMemory | und
 }
 
 // ---------------------------------------------------------------------------------------------
-// Memory ops — durable learning facts + deny-list filter (§6.3)
+// Memory ops, durable learning facts + deny-list filter (§6.3)
 // ---------------------------------------------------------------------------------------------
 
 async function runMemoryOpsTask(args: SideCallArgs): Promise<MemoryOps | undefined> {
@@ -371,8 +388,13 @@ async function runMemoryOpsTask(args: SideCallArgs): Promise<MemoryOps | undefin
   // The model only sees these notes; ignore hallucinated update/remove ids.
   const knownIds = new Set(args.memories.map((memory) => memory.id))
   const ops: MemoryOps = {
-    add: filtered.add,
-    update: filtered.update.filter((item) => knownIds.has(item.id)),
+    add: filtered.add.map((item) => ({
+      ...item,
+      text: stripEmDashes(item.text),
+    })),
+    update: filtered.update
+      .filter((item) => knownIds.has(item.id))
+      .map((item) => ({ ...item, text: stripEmDashes(item.text) })),
     remove: filtered.remove.filter((id) => knownIds.has(id)),
   }
 

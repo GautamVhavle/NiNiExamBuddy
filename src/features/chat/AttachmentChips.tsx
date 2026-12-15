@@ -1,4 +1,4 @@
-// src/features/chat/AttachmentChips.tsx — Prompt Input attachment chips + the
+// src/features/chat/AttachmentChips.tsx, Prompt Input attachment chips + the
 // chat drag-drop overlay (docs/ai-elements.md §4.5). Chips wrap the AI Elements
 // Attachment primitives: thumbnail (image), document states (extracting page
 // progress, ready with pages/truncation note, scanned → pages-to-photos CTA,
@@ -62,7 +62,7 @@ export type DocumentAttachmentDraft = {
   file?: File
   /** True while rendering scanned pages to JPEGs. */
   converting?: boolean
-  /** Picked from Stash (already persisted) — removing the chip must not delete the doc. */
+  /** Picked from Stash (already persisted), removing the chip must not delete the doc. */
   fromStash?: boolean
 }
 

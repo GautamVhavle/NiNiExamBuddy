@@ -1,4 +1,4 @@
-// src/lib/repos/notebooks.ts — notebook CRUD + live list.
+// src/lib/repos/notebooks.ts, notebook CRUD + live list.
 import { nanoid } from 'nanoid'
 import { copy } from '@/copy'
 import { db, persist, useLive, withStorage } from '@/lib/db'
@@ -27,6 +27,7 @@ export async function createNotebook(init: CreateNotebookInit = {}): Promise<Not
     createdAt: init.createdAt ?? now,
     updatedAt: init.updatedAt ?? now,
   }
+  if (init.icon !== undefined) notebook.icon = init.icon
   await persist(() => db.notebooks.put(notebook))
   return notebook
 }
@@ -48,6 +49,7 @@ export async function updateNotebook(
       if (patch.name !== undefined) {
         next.name = patch.name.trim().slice(0, NAME_MAX) || existing.name
       }
+      if ('icon' in patch && patch.icon === undefined) delete next.icon
       await db.notebooks.put(next)
       return next
     })

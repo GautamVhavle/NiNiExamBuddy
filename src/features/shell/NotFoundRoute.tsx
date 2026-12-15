@@ -1,4 +1,4 @@
-// src/features/shell/NotFoundRoute.tsx — lazy 404 route so EmptyState/Mascot
+// src/features/shell/NotFoundRoute.tsx, lazy 404 route so EmptyState/Mascot
 // don't sit in the entry chunk.
 import { Link } from 'react-router'
 import { EmptyState } from '@/components/layout/EmptyState'

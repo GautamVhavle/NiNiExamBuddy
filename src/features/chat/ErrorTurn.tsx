@@ -1,4 +1,4 @@
-// src/features/chat/ErrorTurn.tsx — assistant-style error / interrupted turn
+// src/features/chat/ErrorTurn.tsx, assistant-style error / interrupted turn
 // (PLAN Review Focus 3: stream dies → partial text stays, marked interrupted,
 // *Phir se try kar* regenerates). Never renders raw provider, network or stack
 // text: ApiErrorBody / stream errors map to user-safe Hinglish copy.

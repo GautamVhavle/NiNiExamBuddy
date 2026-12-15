@@ -1,4 +1,4 @@
-// src/features/chat/ChatRoute.tsx — `/` (new draft chat) and `/c/:threadId` (saved chat).
+// src/features/chat/ChatRoute.tsx, `/` (new draft chat) and `/c/:threadId` (saved chat).
 // The route is a shared layout route in router.tsx so `/` → `/c/<id>` (replace)
 // keeps the same ChatView instance mounted: same draft id, same React key.
 import { useCallback, useEffect, useState } from 'react'
@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/layout/EmptyState'
 import { buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AppHeader } from '@/features/shell/AppHeader'
+import { stripEmDashes } from '@shared/text'
 import { copy } from '@/copy'
 import { loadMessages, useLastAssistantInputTokens } from '@/lib/repos/messages'
 import type { StoredMessage } from '@/lib/repos/messages'
@@ -149,7 +150,7 @@ export default function ChatRoute() {
   const deleted = liveThread?.deletedAt !== undefined
   const headerTitle =
     liveThread !== undefined && !deleted
-      ? liveThread.title
+      ? stripEmDashes(liveThread.title)
       : routeThreadId === undefined || isLive
         ? copy.empty.loading.titlePending
         : copy.nav.chat

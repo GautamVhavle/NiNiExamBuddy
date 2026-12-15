@@ -114,7 +114,7 @@ Rules:
 | Sources / citations | AI Elements Sources |
 | Onboarding & quiz questions | shadcn `Questionnaire` (restyled as paper cards) |
 | Markdown | Streamdown + `@streamdown/math`, `@streamdown/mermaid`; fenced code → shadcn `CodeBlock` (no `@streamdown/code`) |
-| Sidebar | shadcn `Sidebar` |
+| Sidebar | shadcn `Sidebar`: quiet `copy shelf` chrome with faint ruled-paper backdrop, folder groups (react-icons icon + theme-token colour tile, count pill, colored guide line), color-coded chat rows with folder-tinted active state, and a collapsed folder-icon rail |
 | Search | shadcn `Command` (⌘K) |
 | Overlays | `Sheet`, `Drawer`, `Dialog`, `Popover`, `Tooltip` |
 | Forms | `Field`, `Input`, `Textarea`, `Slider`, `Switch`, `ToggleGroup`, `RadioGroup`, `Select` |

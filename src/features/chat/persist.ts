@@ -1,4 +1,4 @@
-// src/features/chat/persist.ts — Dexie persistence helpers for one chat turn.
+// src/features/chat/persist.ts, Dexie persistence helpers for one chat turn.
 // The user message and an interrupted placeholder assistant row are saved at
 // send time; throttled checkpoints keep the in-flight reply's partial text in
 // Dexie; the finished turn (including partial assistant text on Stop / error /

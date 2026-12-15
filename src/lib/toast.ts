@@ -1,4 +1,4 @@
-// src/lib/toast.ts — lazy sonner toast helper for first-paint chat modules.
+// src/lib/toast.ts, lazy sonner toast helper for first-paint chat modules.
 // Sonner's runtime (and the Toaster) load after the chat paints; toasts are
 // best-effort fire-and-forget niceties.
 type Toast = typeof import('sonner')['toast']

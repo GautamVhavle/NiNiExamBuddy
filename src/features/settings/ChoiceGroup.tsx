@@ -1,4 +1,4 @@
-// ChoiceGroup.tsx — single-choice option sets built on shadcn ToggleGroup
+// ChoiceGroup.tsx, single-choice option sets built on shadcn ToggleGroup
 // (Base UI flavour: value is an array). Three explicit layouts: wrapping chips,
 // card rows (2-up on larger screens) and a vertical list.
 import type { ReactNode } from 'react'

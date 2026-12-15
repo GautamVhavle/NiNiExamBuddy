@@ -1,4 +1,4 @@
-// src/features/study/DocCard.tsx — one StudyDoc row in Mera Stash
+// src/features/study/DocCard.tsx, one StudyDoc row in Mera Stash
 // (docs/design-system.md §7 Library): shadcn `Item` with kind icon, meta
 // (kind · pages/chars · bytes · date), notebook/thread + needsOcr badges and the
 // *Is pe chat kar* / *Iska quiz bana* / delete actions. `selectable` turns the
@@ -24,8 +24,9 @@ import {
   ItemTitle,
 } from '@/components/ui/item'
 import { Skeleton } from '@/components/ui/skeleton'
+import { NotebookIcon } from '@/components/brand/NotebookIcon'
 import { copy } from '@/copy'
-import type { StudyDoc } from '@/lib/db'
+import type { Notebook, StudyDoc } from '@/lib/db'
 
 const BYTE_KB = 1024
 const BYTE_MB = BYTE_KB * 1024
@@ -68,8 +69,8 @@ function KindIcon({ kind }: { kind: StudyDoc['kind'] }) {
 
 export type DocCardProps = {
   doc: StudyDoc
-  /** Notebook name shown as a context badge (the doc's notebook). */
-  notebookName?: string | null
+  /** Notebook shown as a context badge (icon + name). */
+  notebook?: Pick<Notebook, 'name' | 'emoji' | 'icon' | 'colorIndex'> | null
   /** Shows "Chat se judi" when the doc is linked to a thread. */
   linkedToChat?: boolean
   /** StashPicker mode: clicking toggles selection and hides the action buttons. */
@@ -85,7 +86,7 @@ export type DocCardProps = {
 
 export function DocCard({
   doc,
-  notebookName,
+  notebook,
   linkedToChat = false,
   selectable = false,
   selected = false,
@@ -171,7 +172,7 @@ export function DocCard({
         <ItemDescription className="line-clamp-none min-w-0 text-xs wrap-break-word [overflow-wrap:anywhere]">
           {meta}
         </ItemDescription>
-        {doc.needsOcr || notebookName || linkedToChat ? (
+        {doc.needsOcr || notebook || linkedToChat ? (
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             {doc.needsOcr ? (
               <Badge variant="hand" className="gap-1">
@@ -179,9 +180,16 @@ export function DocCard({
                 {copy.library.needsOcr}
               </Badge>
             ) : null}
-            {notebookName ? (
-              <Badge variant="secondary" className="max-w-full">
-                <span className="min-w-0 truncate">{notebookName}</span>
+            {notebook ? (
+              <Badge variant="secondary" className="max-w-full gap-1.5 pr-2.5 pl-1">
+                <NotebookIcon
+                  icon={notebook.icon}
+                  emoji={notebook.emoji}
+                  colorIndex={notebook.colorIndex}
+                  size="sm"
+                  className="size-5 rounded-md text-[0.7rem]"
+                />
+                <span className="min-w-0 truncate">{notebook.name}</span>
               </Badge>
             ) : null}
             {linkedToChat ? <Badge variant="outline">{copy.library.linkedToChat}</Badge> : null}

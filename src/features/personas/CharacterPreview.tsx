@@ -1,4 +1,4 @@
-// src/features/personas/CharacterPreview.tsx — "Test kar" preview panel
+// src/features/personas/CharacterPreview.tsx, "Test kar" preview panel
 // (docs/design-system.md §7 Characters studio).
 //
 // Sends one editable question (default "Gravity kya hai?") to POST /api/chat

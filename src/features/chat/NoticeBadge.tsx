@@ -1,4 +1,4 @@
-// src/features/chat/NoticeBadge.tsx — compact notice for `data-notice` parts
+// src/features/chat/NoticeBadge.tsx, compact notice for `data-notice` parts
 // (tier fallback, context trimmed). Copy comes from the part, falling back to
 // the copy deck by kind.
 import { InfoIcon } from 'lucide-react'

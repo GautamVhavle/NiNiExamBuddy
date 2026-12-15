@@ -1,4 +1,4 @@
-// Characters.tsx — Settings › Characters (Task 8.3): pick the default study
+// Characters.tsx, Settings › Characters (Task 8.3): pick the default study
 // buddy from built-ins + custom characters and jump into the studio to edit or
 // remix any of them.
 import { Link } from 'react-router'

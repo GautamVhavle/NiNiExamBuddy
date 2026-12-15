@@ -1,4 +1,4 @@
-// src/lib/repos/concepts.ts — concept mastery tracking (docs/ai-engineering.md §8).
+// src/lib/repos/concepts.ts, concept mastery tracking (docs/ai-engineering.md §8).
 import { LIMITS } from '@shared/limits'
 import { db, useLive, withStorage } from '@/lib/db'
 import type { ConceptRecord } from '@/lib/db'

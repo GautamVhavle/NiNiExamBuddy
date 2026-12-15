@@ -1,4 +1,4 @@
-// src/lib/repos/progress.ts — Dimaag Points event log for streaks, ranks and goals.
+// src/lib/repos/progress.ts, Dimaag Points event log for streaks, ranks and goals.
 import { nanoid } from 'nanoid'
 import { db, persist, useLive, withStorage } from '@/lib/db'
 import type { ProgressEvent } from '@/lib/db'

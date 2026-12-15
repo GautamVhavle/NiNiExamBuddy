@@ -1,4 +1,4 @@
-// src/features/study/chunk.ts — splits a saved StudyDoc into retrieval chunks
+// src/features/study/chunk.ts, splits a saved StudyDoc into retrieval chunks
 // (docs/ai-engineering.md §7): ~LIMITS.chunkChars with LIMITS.chunkOverlap,
 // paragraph → sentence → word boundaries, page-scoped when `pageTexts` is
 // present so every chunk carries a `p.N` locator. Chunk refs are 1-based and

@@ -1,4 +1,4 @@
-// src/features/chat/EmptyState.tsx — chat empty state for `/` drafts and empty
+// src/features/chat/EmptyState.tsx, chat empty state for `/` drafts and empty
 // threads (docs/design-system.md §7 Chat): mascot desk art, rotating headline,
 // four starter sticky-note buttons personalised from soul stage / scary subject,
 // and a "Kal ka chapter continue kar" card for the last thread.
@@ -7,6 +7,7 @@ import { Link } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowRightIcon, XIcon } from 'lucide-react'
 import { cn } from 'cn'
+import { stripEmDashes } from '@shared/text'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { Soul } from '@shared/types'
 import { Mascot } from '@/components/brand/Mascot'
@@ -123,7 +124,7 @@ export type ChatEmptyStateProps = {
   startersDisabled?: boolean
   /** Deterministic key for the rotating headline (usually the thread id). */
   stateKey?: string
-  /** Current thread id — excluded from the continue card when the thread is empty. */
+  /** Current thread id, excluded from the continue card when the thread is empty. */
   currentThreadId?: string
   /** Kitchen-sink override. `undefined` reads the live soul. */
   soul?: Soul | null
@@ -166,7 +167,7 @@ function latestThread(threads: readonly Thread[], excludeId?: string): Thread | 
 }
 
 function ContinueCard({ thread }: { thread: Thread }) {
-  const title = thread.title.trim() || copy.empty.loading.titlePending
+  const title = stripEmDashes(thread.title.trim()) || copy.empty.loading.titlePending
   const pending = thread.titleStatus === 'pending'
   const persona =
     BUILT_IN_PERSONAS.find((item) => item.id === thread.personaId) ??

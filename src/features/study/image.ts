@@ -1,4 +1,4 @@
-// src/features/study/image.ts — client-side photo compression for chat attachments (Task 6.1).
+// src/features/study/image.ts, client-side photo compression for chat attachments (Task 6.1).
 // Photos become a JPEG data URL (max edge 1600 px, ≤ 1.5 MB, quality ≈ 0.82) before
 // they enter a `file` UI message part. HEIC / undecodable photos fail with a typed
 // Hinglish error the composer renders on the attachment chip.

@@ -1,4 +1,4 @@
-// src/features/study/LibraryRoute.tsx — "Mera Stash" (`/library`,
+// src/features/study/LibraryRoute.tsx, "Mera Stash" (`/library`,
 // docs/design-system.md §7): PageShell + drop zone / upload + docs grouped by
 // notebook as shadcn `Item` rows (DocCard). Tap a doc name for the preview
 // Sheet with *Is pe chat kar*, *Iska quiz bana* (Task 9.2 seam) and delete
@@ -12,6 +12,7 @@ import { cn } from 'cn'
 import { toast } from 'sonner'
 import { LIMITS } from '@shared/limits'
 import type { NiniUIMessage } from '@shared/types'
+import { NotebookIcon } from '@/components/brand/NotebookIcon'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { PageSection } from '@/components/layout/PageSection'
 import { PageShell } from '@/components/layout/PageShell'
@@ -82,7 +83,7 @@ type DocQuizListener = (doc: StudyDoc) => void
 let docQuizListener: DocQuizListener | null = null
 
 /**
- * Task 9.2 seam — *Iska quiz bana* calls this with the doc to open the quiz
+ * Task 9.2 seam, *Iska quiz bana* calls this with the doc to open the quiz
  * launcher; the Launcher uses the doc's chunks as `context` (mounted inside
  * LibraryRoute via the registered listener).
  */
@@ -131,7 +132,7 @@ function UploadStatus({ progress }: { progress: UploadProgress }) {
         className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
       />
       <span className="shimmer min-w-0 truncate">
-        {progress.name} — {label}
+        {progress.name}, {label}
       </span>
     </p>
   )
@@ -685,9 +686,19 @@ export default function LibraryRoute() {
             key={group.key}
             eyebrow={group.notebook ? copy.library.groupEyebrow : copy.library.looseEyebrow}
             title={
-              group.notebook
-                ? `${group.notebook.emoji} ${group.notebook.name}`
-                : copy.library.looseGroup
+              group.notebook ? (
+                <span className="flex min-w-0 items-center gap-2">
+                  <NotebookIcon
+                    icon={group.notebook.icon}
+                    emoji={group.notebook.emoji}
+                    colorIndex={group.notebook.colorIndex}
+                    size="md"
+                  />
+                  <span className="min-w-0 truncate">{group.notebook.name}</span>
+                </span>
+              ) : (
+                copy.library.looseGroup
+              )
             }
           >
             <ItemGroup className="min-w-0 gap-2.5">
@@ -695,7 +706,7 @@ export default function LibraryRoute() {
                 <DocCard
                   key={doc.id}
                   doc={doc}
-                  notebookName={doc.notebookId ? notebookById.get(doc.notebookId)?.name : undefined}
+                  notebook={doc.notebookId ? (notebookById.get(doc.notebookId) ?? null) : null}
                   linkedToChat={doc.threadId !== null}
                   onOpen={(item) => setPreviewId(item.id)}
                   onChat={(item) => void handleChat(item)}

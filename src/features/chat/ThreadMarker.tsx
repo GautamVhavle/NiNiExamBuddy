@@ -1,4 +1,4 @@
-// ThreadMarker — system events in the thread + the assistant rewind menu
+// ThreadMarker, system events in the thread + the assistant rewind menu
 // (docs/ai-elements.md §4.9, Checkpoint pattern: Marker variant="separator"
 // with MarkerIcon + MarkerContent, and a Restore action when provided).
 import type { ReactNode } from 'react'

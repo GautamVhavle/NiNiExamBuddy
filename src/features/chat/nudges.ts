@@ -1,4 +1,4 @@
-// src/features/chat/nudges.ts — idle-nudge selection (Task 7.5, design-system §3):
+// src/features/chat/nudges.ts, idle-nudge selection (Task 7.5, design-system §3):
 // suggestions from the latest reply first, then canned per-character pools
 // personalised with the learner's name and scary subjects.
 import type { Soul } from '@shared/types'

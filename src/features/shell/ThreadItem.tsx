@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react'
-import type { KeyboardEvent } from 'react'
+import type { CSSProperties, KeyboardEvent } from 'react'
 import { cn } from 'cn'
 import { motion } from 'motion/react'
 import { NavLink, useNavigate } from 'react-router'
@@ -12,6 +12,8 @@ import {
   PinOffIcon,
   Trash2Icon,
 } from 'lucide-react'
+import { stripEmDashes } from '@shared/text'
+import { NotebookIcon } from '@/components/brand/NotebookIcon'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -28,6 +30,7 @@ import { SidebarMenuButton } from '@/components/ui/sidebar'
 import { copy } from '@/copy'
 import { presets, spring, useMotionPrefs } from '@/lib/motion'
 import type { Notebook, Thread } from '@/lib/db'
+import { notebookAccent } from '@/lib/notebook-style'
 import { updateThread } from '@/lib/repos/threads'
 import { deleteThreadWithUndo } from './thread-delete'
 
@@ -41,8 +44,8 @@ export type ThreadItemProps = {
 }
 
 /**
- * One chat row: active highlight, pending-title shimmer, inline rename and
- * the `⋯` menu (Rename · Pin/Unpin · Move to notebook · Delete with 5 s undo).
+ * One chat row: folder-color coding, active highlighter tint, pending-title shimmer,
+ * inline rename and the `⋯` menu (Rename · Pin/Unpin · Move to folder · Delete with 5 s undo).
  * The menu trigger is always visible on touch, hover/focus-revealed on desktop.
  */
 export const ThreadItem = memo(function ThreadItem({
@@ -60,7 +63,13 @@ export const ThreadItem = memo(function ThreadItem({
   const editingStartedAt = useRef(0)
 
   const pending = thread.titleStatus === 'pending'
-  const displayTitle = thread.title.trim() || copy.empty.loading.titlePending
+  const rawTitle = thread.title.trim()
+  const displayTitle = rawTitle ? stripEmDashes(rawTitle) : copy.empty.loading.titlePending
+  const notebook = thread.notebookId
+    ? notebooks.find((item) => item.id === thread.notebookId)
+    : undefined
+  const accent = notebook ? notebookAccent(notebook.colorIndex) : 'var(--sidebar-primary)'
+  const rowStyle = { '--row-accent': accent } as CSSProperties
 
   useEffect(() => {
     if (!editing) return
@@ -125,12 +134,14 @@ export const ThreadItem = memo(function ThreadItem({
     <motion.li
       data-slot="thread-item"
       data-active={active ? 'true' : undefined}
+      data-folder-color={notebook?.colorIndex}
       layout={reduced ? false : 'position'}
       transition={spring.gentle}
       variants={presets.listItem}
       initial={reduced ? false : 'hidden'}
       animate="visible"
       exit="exit"
+      style={rowStyle}
       className="group/thread-item relative min-w-0"
     >
       {editing ? (
@@ -153,18 +164,26 @@ export const ThreadItem = memo(function ThreadItem({
             isActive={active}
             aria-current={active ? 'page' : undefined}
             aria-label={
-              pending ? `${displayTitle} — ${copy.empty.loading.skeletonAria}` : undefined
+              pending
+                ? `${displayTitle}, ${copy.empty.loading.skeletonAria}`
+                : undefined
             }
             title={pending ? undefined : displayTitle}
             size="default"
-            className="min-h-11 min-w-0 pr-12"
+            className="sidebar-thread-row min-h-11 min-w-0 rounded-xl pr-12 pl-2.5"
           >
             {thread.pinned ? (
               <PinIcon
                 aria-hidden="true"
-                className="size-3.5 shrink-0 text-sidebar-foreground/70"
+                className="size-3.5 shrink-0 text-margin"
               />
-            ) : null}
+            ) : (
+              <span
+                aria-hidden="true"
+                className="size-2 shrink-0 rounded-full"
+                style={{ backgroundColor: accent }}
+              />
+            )}
             {pending ? (
               <span
                 className={cn(
@@ -201,7 +220,7 @@ export const ThreadItem = memo(function ThreadItem({
                     'opacity-100',
                     'md:pointer-fine:opacity-0 md:pointer-fine:group-hover/thread-item:opacity-100 md:pointer-fine:group-focus-within/thread-item:opacity-100 md:pointer-fine:aria-expanded:opacity-100',
                   )}
-                  aria-label={`${copy.sidebar.thread.actionsLabel} — ${displayTitle}`}
+                  aria-label={`${copy.sidebar.thread.actionsLabel}: ${displayTitle}`}
                 />
               }
             >
@@ -237,17 +256,20 @@ export const ThreadItem = memo(function ThreadItem({
                       {copy.sidebar.thread.noNotebook}
                     </span>
                   </DropdownMenuItem>
-                  {notebooks.map((notebook) => (
+                  {notebooks.map((item) => (
                     <DropdownMenuItem
-                      key={notebook.id}
+                      key={item.id}
                       className="min-h-11"
-                      onClick={() => moveTo(notebook.id)}
+                      onClick={() => moveTo(item.id)}
                     >
-                      <span aria-hidden="true" className="shrink-0">
-                        {notebook.emoji}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate">{notebook.name}</span>
-                      {thread.notebookId === notebook.id ? (
+                      <NotebookIcon
+                        icon={item.icon}
+                        emoji={item.emoji}
+                        colorIndex={item.colorIndex}
+                        size="sm"
+                      />
+                      <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                      {thread.notebookId === item.id ? (
                         <CheckIcon aria-hidden="true" />
                       ) : null}
                     </DropdownMenuItem>

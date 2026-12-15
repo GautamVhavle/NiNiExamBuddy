@@ -1,4 +1,4 @@
-// src/features/quiz/QuizLauncher.tsx — lazy boundary for the quiz feature.
+// src/features/quiz/QuizLauncher.tsx, lazy boundary for the quiz feature.
 // Chat/header/Library/Progress only ship a lightweight trigger; the launcher,
 // sheet, question card, report card and quiz state machine load on first open.
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'

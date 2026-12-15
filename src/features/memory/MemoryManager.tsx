@@ -1,4 +1,4 @@
-// MemoryManager.tsx — transparent long-term memory editor (Task 8.3, Settings ›
+// MemoryManager.tsx, transparent long-term memory editor (Task 8.3, Settings ›
 // Yaadein, docs/ai-engineering §6.2/§6.6): memories grouped by kind with inline
 // text edit (≤ 120), pin, delete, "Naya add kar" (source `user`) and "Sab bhula
 // de" behind a confirm. Live via `useMemories()`.
@@ -7,6 +7,7 @@ import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import { PencilIcon, PinIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from 'cn'
+import { stripEmDashes } from '@shared/text'
 import { LIMITS } from '@shared/limits'
 import type { MemoryItem, MemoryKind } from '@shared/types'
 import { EmptyState } from '@/components/layout/EmptyState'
@@ -70,7 +71,8 @@ function MemoryRow({
 }: MemoryRowProps) {
   const editId = useId()
   const manager = copy.settings.memory.manager
-  const label = item.text.length > 48 ? `${item.text.slice(0, 48)}…` : item.text
+  const labelText = stripEmDashes(item.text)
+  const label = labelText.length > 48 ? `${labelText.slice(0, 48)}…` : labelText
 
   return (
     <Item
@@ -147,7 +149,7 @@ function MemoryRow({
               <span className="font-hand text-xs text-muted-foreground">{manager.sourceLabel[item.source]}</span>
             </div>
             <p className="min-w-0 text-sm leading-relaxed wrap-break-word text-foreground [overflow-wrap:anywhere]">
-              {item.text}
+              {stripEmDashes(item.text)}
             </p>
           </ItemContent>
           <ItemActions className="w-full shrink-0 flex-wrap justify-start gap-1 sm:w-auto sm:justify-end">

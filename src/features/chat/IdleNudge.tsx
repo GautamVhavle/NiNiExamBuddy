@@ -1,4 +1,4 @@
-// src/features/chat/IdleNudge.tsx — idle nudge above the composer (Task 7.5,
+// src/features/chat/IdleNudge.tsx, idle nudge above the composer (Task 7.5,
 // design-system §3): after 25 s idle on a replied thread (8 s on an empty
 // thread) with an empty composer and no stream, NiNi peeks and offers a
 // sticky-note suggestion. Tap sends, × dismisses, ≤ 2 per thread per session.

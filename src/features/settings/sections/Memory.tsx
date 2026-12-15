@@ -1,4 +1,4 @@
-// Memory.tsx — Settings › Yaadein (Task 8.3): memoryEnabled switch plus the
+// Memory.tsx, Settings › Yaadein (Task 8.3): memoryEnabled switch plus the
 // MemoryManager (grouped memories with edit/pin/delete/add/wipe).
 import { BrainIcon } from 'lucide-react'
 import { PageSection } from '@/components/layout/PageSection'

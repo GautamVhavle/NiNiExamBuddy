@@ -1,4 +1,4 @@
-// src/lib/repos/messages.ts — per-thread message persistence with stable seq order.
+// src/lib/repos/messages.ts, per-thread message persistence with stable seq order.
 import type { Feedback, NiniMetadata, NiniUIMessage } from '@shared/types'
 import { db, persist, useLive, withStorage } from '@/lib/db'
 import type { StoredMessage } from '@/lib/db'
@@ -107,7 +107,7 @@ export function putMessageSync(
 
 /**
  * Live provider input-token count from the most recent assistant reply that
- * reported usage — the Dimaag meter's `used` value (docs/ai-elements.md §4.8).
+ * reported usage, the Dimaag meter's `used` value (docs/ai-elements.md §4.8).
  */
 export function useLastAssistantInputTokens(threadId: string | null | undefined): number {
   return useLive(
