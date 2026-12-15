@@ -627,18 +627,18 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 
 ### Task 8.3: Settings page
 **Files:** Create `src/features/settings/SettingsRoute.tsx`, `src/features/settings/sections/{Profile,Memory,Characters,Levels,Appearance,ChatBehaviour,Goals,Data,About}.tsx`, `src/features/memory/MemoryManager.tsx`
-- [ ] Layout per design-system §7 (desktop left nav; phone list → detail), `PageShell` + `SettingRow` (shadcn `Item`) with `ItemDescription` helper lines from the deck's Settings section, `Field` for forms, `Kbd` for shortcuts, instant save with "Saved ✓". ⌘, opens it.
-- [ ] **Tu (Profile/Soul):** edit every `Soul` field inline; *Intro dobara de* reruns `OnboardingFlow` with `initial`.
-- [ ] **Yaadein (Memory):** `memoryEnabled` switch ("NiNi ko yaad rakhne de"); `MemoryManager` grouped by kind — edit text, pin, delete, *Naya add kar* (source `user`), *Sab bhula de* (confirm); empty state art.
-- [ ] **Characters:** default character, list with edit/remix links to the studio.
-- [ ] **Levels:** default level with the funny blurbs and what each is good for.
-- [ ] **Look & feel:** theme cards rendered as mini Rough Copy pages (6 + System), font size, density, chat width, highlighter on/off, motion (system/full/reduced), haptics.
-- [ ] **Chat ka mood:** show thinking, enter-to-send, suggestions, idle nudges, copy tone (*Masti* / *Seedha*).
-- [ ] **Padhai goals:** gamification on/off, daily goal 20/50/100.
-- [ ] **Data & privacy:** storage meter, export, import, "Khatra zone": delete all chats / docs / memories / everything (typed confirm "haan pakka"); privacy explainer.
-- [ ] **About:** version, `PROMPT_VERSION`, credits.
-- [ ] Verify every control takes effect immediately (themes incl. Shiki/KaTeX, font scale in messages, motion off kills animations); export → wipe → import restores everything; phone navigation back/forward works.
-- [ ] Commit `feat(settings): add full settings page with soul, memory and personalisation controls`.
+- [x] Layout per design-system §7 (desktop left nav; phone list → detail), `PageShell` + `SettingRow` (shadcn `Item`) with `ItemDescription` helper lines from the deck's Settings section, `Field` for forms, `Kbd` for shortcuts, instant save with "Saved ✓". ⌘, opens it.
+- [x] **Tu (Profile/Soul):** edit every `Soul` field inline; *Intro dobara de* reruns `OnboardingFlow` with `initial`.
+- [x] **Yaadein (Memory):** `memoryEnabled` switch ("NiNi ko yaad rakhne de"); `MemoryManager` grouped by kind — edit text, pin, delete, *Naya add kar* (source `user`), *Sab bhula de* (confirm); empty state art.
+- [x] **Characters:** default character, list with edit/remix links to the studio.
+- [x] **Levels:** default level with the funny blurbs and what each is good for.
+- [x] **Look & feel:** theme cards rendered as mini Rough Copy pages (6 + System), font size, density, chat width, highlighter on/off, motion (system/full/reduced), haptics.
+- [x] **Chat ka mood:** show thinking, enter-to-send, suggestions, idle nudges, copy tone (*Masti* / *Seedha*).
+- [x] **Padhai goals:** gamification on/off, daily goal 20/50/100.
+- [x] **Data & privacy:** storage meter, export, import, "Khatra zone": delete all chats / docs / memories / everything (typed confirm "haan pakka"); privacy explainer.
+- [x] **About:** version, `PROMPT_VERSION`, credits.
+- [x] Verify every control takes effect immediately (themes incl. Shiki/KaTeX, font scale in messages, motion off kills animations); export → wipe → import restores everything; phone navigation back/forward works.
+- [x] Commit `feat(settings): add full settings page with soul, memory and personalisation controls`.
 
 ---
 
