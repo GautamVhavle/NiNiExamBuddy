@@ -176,6 +176,7 @@ export const ChatRequestSchema = z.object({
   threadMemory: ThreadMemorySchema.optional(),
   compact: z.array(ChatMessageSchema).max(LIMITS.compactMaxMessages).optional(),
   context: z.array(ContextChunkSchema).max(CONTEXT_MAX_CHUNKS),
+  notesInScope: z.boolean().optional(),
   wantTitle: z.boolean(),
   wantMemoryOps: z.boolean(),
 })

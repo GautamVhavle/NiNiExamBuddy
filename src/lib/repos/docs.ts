@@ -56,6 +56,41 @@ export async function deleteDoc(id: string): Promise<boolean> {
   }, false)
 }
 
+async function writeDocThread(docId: string, threadId: string): Promise<boolean> {
+  return withStorage(async () => {
+    return db.transaction('rw', [db.docs, db.chunks], async () => {
+      const doc = await db.docs.get(docId)
+      if (!doc) return false
+      await db.docs.put({ ...doc, threadId })
+      const chunks = await db.chunks.where('docId').equals(docId).toArray()
+      const moved = chunks
+        .filter((chunk) => chunk.threadId !== threadId)
+        .map((chunk) => ({ ...chunk, threadId }))
+      if (moved.length > 0) await db.chunks.bulkPut(moved)
+      return true
+    })
+  }, false)
+}
+
+/**
+ * Links a doc (and all its chunks) to a thread so retrieval for that thread
+ * includes it — used by Library's *Is pe chat kar* and StashPicker. Overwrites
+ * an existing/stale link on purpose.
+ */
+export async function linkDocToThread(docId: string, threadId: string): Promise<boolean> {
+  return writeDocThread(docId, threadId)
+}
+
+/**
+ * Links a doc only when it has no thread link yet (`threadId === null`), so a
+ * doc already attached to another chat is never stolen from it.
+ */
+export async function linkLooseDocToThread(docId: string, threadId: string): Promise<boolean> {
+  const doc = await getDoc(docId)
+  if (!doc || doc.threadId !== null) return false
+  return writeDocThread(docId, threadId)
+}
+
 export async function listDocs(filter: DocFilter = {}): Promise<StudyDoc[]> {
   return withStorage(async () => {
     const docs = await db.docs.toArray()

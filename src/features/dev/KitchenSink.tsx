@@ -55,13 +55,18 @@ import type { AttachmentDraft, DocumentAttachmentDraft } from '@/features/chat/A
 import { Composer } from '@/features/chat/Composer'
 import { ChatEmptyState } from '@/features/chat/EmptyState'
 import { ErrorTurn } from '@/features/chat/ErrorTurn'
+import { Markdown } from '@/features/chat/Markdown'
 import { MessageList } from '@/features/chat/MessageList'
+import { SourcesLine } from '@/features/chat/SourcesLine'
+import type { SourceDocumentPart } from '@/features/chat/SourcesLine'
+import { DocCard, DocCardSkeleton } from '@/features/study/DocCard'
+import { StashPicker } from '@/features/study/StashPicker'
 import { CommandSearch } from '@/features/shell/CommandSearch'
 import { NotebookDialog } from '@/features/shell/NotebookDialog'
 import { NotebookGroup } from '@/features/shell/NotebookGroup'
 import { StorageBanner } from '@/features/shell/StorageBanner'
 import { ThreadItem } from '@/features/shell/ThreadItem'
-import type { Notebook, Thread } from '@/lib/db'
+import type { Notebook, StudyDoc, Thread } from '@/lib/db'
 import { useMotionPrefs } from '@/lib/motion'
 import { openCommandSearch } from '@/stores/command-search'
 import { useSettings, type SettingsData } from '@/stores/settings'
@@ -147,6 +152,90 @@ const DEMO_THREADS: readonly Thread[] = [
     updatedAt: 1,
   },
 ]
+
+const KS_DOC_TIME = Date.parse('2026-12-15T10:00:00+05:30')
+
+const SAMPLE_STUDY_DOCS: readonly StudyDoc[] = [
+  {
+    id: 'ks-doc-bio',
+    notebookId: 'ks-notebook-bio',
+    threadId: 'ks-thread-1',
+    name: 'bio-notes.pdf',
+    kind: 'pdf',
+    bytes: 1_482_112,
+    pages: 12,
+    text: 'Photosynthesis: light reaction thylakoid membrane mein hota hai; Calvin cycle stroma mein chalta hai.',
+    needsOcr: false,
+    createdAt: KS_DOC_TIME,
+  },
+  {
+    id: 'ks-doc-scan',
+    notebookId: null,
+    threadId: null,
+    name: 'physics-scan.pdf',
+    kind: 'pdf',
+    bytes: 2_140_000,
+    pages: 4,
+    text: '',
+    needsOcr: true,
+    createdAt: KS_DOC_TIME - 86_400_000,
+  },
+  {
+    id: 'ks-doc-chem',
+    notebookId: 'ks-notebook-bio',
+    threadId: null,
+    name: 'chemistry-formulas.txt',
+    kind: 'text',
+    bytes: 4_120,
+    text: 'Mole concept: 1 mole = 6.022 × 10^23 particles. Molarity = moles / litre.',
+    needsOcr: false,
+    createdAt: KS_DOC_TIME - 172_800_000,
+  },
+]
+
+const SAMPLE_SOURCES: readonly SourceDocumentPart[] = [
+  {
+    type: 'source-document',
+    sourceId: 'S1',
+    mediaType: 'text/plain',
+    title: 'bio-notes.pdf · p.4',
+    filename: 'bio-notes.pdf',
+    providerMetadata: {
+      nini: {
+        snippet:
+          'Light reaction thylakoid membrane mein hota hai aur sooraj ki roshni se ATP aur NADPH banta hai.',
+        locator: 'p.4',
+      },
+    },
+  },
+  {
+    type: 'source-document',
+    sourceId: 'S2',
+    mediaType: 'text/plain',
+    title: 'bio-notes.pdf · p.7',
+    filename: 'bio-notes.pdf',
+    providerMetadata: {
+      nini: {
+        snippet:
+          'Calvin cycle stroma mein chalta hai aur glucose banata hai — roshni ke bina bhi chalta hai.',
+        locator: 'p.7',
+      },
+    },
+  },
+]
+
+const KS_CITATION_MARKDOWN = [
+  'Light reaction mein **ATP** aur NADPH banta hai [S1]. Calvin cycle stroma mein chalta hai [S2].',
+  '',
+  'Ye ref sources mein nahi hai, literal rehna chahiye: [S9].',
+  '',
+  'Inline code mein bhi literal: `[S1]`.',
+  '',
+  '```ts',
+  '// [S1] code fence ke andar literal rehta hai',
+  'const cite = "[S2]"',
+  '```',
+].join('\n')
 
 const closestWidth = (): FrameWidth => {
   if (typeof window === 'undefined') return 1440
@@ -239,6 +328,7 @@ const KS_BIG_ANSWER = [
   '| Calvin cycle | Stroma | Glucose | Ye dark mein bhi chalta hai |',
   '',
   '```ts',
+  '// [S1] code fence ke andar literal rehta hai',
   'export function energy(h: number, nu: number): number {',
   '  return h * nu',
   '}',
@@ -323,12 +413,26 @@ const ksChat = createChat<NiniUIMessage>({
         title: 'bio-notes.pdf · p.4',
         mediaType: 'text/plain',
         filename: 'bio-notes.pdf',
+        providerMetadata: {
+          nini: {
+            snippet:
+              'Light reaction thylakoid membrane mein hota hai aur sooraj ki roshni se ATP aur NADPH banta hai.',
+            locator: 'p.4',
+          },
+        },
       })
       writer.sourceDocument({
         sourceId: 'S2',
         title: 'bio-notes.pdf · p.7',
         mediaType: 'text/plain',
         filename: 'bio-notes.pdf',
+        providerMetadata: {
+          nini: {
+            snippet:
+              'Calvin cycle stroma mein chalta hai aur glucose banata hai — roshni ke bina bhi chalta hai.',
+            locator: 'p.7',
+          },
+        },
       })
       writer.data({
         type: 'data-notice',
@@ -370,6 +474,12 @@ const ksChat = createChat<NiniUIMessage>({
         title: 'maths-notes.pdf · p.2',
         mediaType: 'text/plain',
         filename: 'maths-notes.pdf',
+        providerMetadata: {
+          nini: {
+            snippet: 'Quadratic ka discriminant $$D = b^2 - 4ac$$ roots ka nature decide karta hai.',
+            locator: 'p.2',
+          },
+        },
       })
       writer.sleep(150)
       writer.text(KS_LIVE_ANSWER, { delayMs: 25 })
@@ -493,6 +603,97 @@ function ScriptedChatDemo() {
           className="h-full"
         />
       </div>
+    </div>
+  )
+}
+
+function StashPickerSample() {
+  const [open, setOpen] = useState(false)
+  const [picked, setPicked] = useState<string[]>([])
+
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 px-3"
+          onClick={() => setOpen(true)}
+        >
+          StashPicker kholo
+        </Button>
+        {picked.length > 0 ? (
+          <span className="min-w-0 font-mono text-xs text-muted-foreground wrap-break-word">
+            picked: {picked.join(', ')}
+          </span>
+        ) : null}
+      </div>
+      <StashPicker
+        open={open}
+        onOpenChange={setOpen}
+        threadId="ks-thread-1"
+        docs={SAMPLE_STUDY_DOCS}
+        onPicked={(docs) => setPicked(docs.map((doc) => doc.name))}
+      />
+    </div>
+  )
+}
+
+function SourcesAndStashSamples() {
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="min-w-0 rounded-xl border border-border bg-card px-4 py-3">
+        <p className="mb-2 font-hand text-xs text-muted-foreground">SourcesLine (Trace)</p>
+        <SourcesLine sources={SAMPLE_SOURCES} messageId="ks-sources" />
+      </div>
+
+      <div className="min-w-0 rounded-xl border border-border bg-paper px-4 py-3">
+        <p className="mb-2 font-hand text-xs text-muted-foreground">
+          Markdown + Inline Citation ([S1] hover / tap; [S9] & code literal)
+        </p>
+        <Markdown text={KS_CITATION_MARKDOWN} sources={SAMPLE_SOURCES} accent={0} />
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2.5">
+        <p className="font-hand text-xs text-muted-foreground">
+          DocCard — ready (linked), scanned (needsOcr), selectable + skeleton
+        </p>
+        <DocCard
+          doc={SAMPLE_STUDY_DOCS[0] as StudyDoc}
+          notebookName="Biology ke rough notes"
+          linkedToChat
+          onOpen={() => toast(`KS preview: ${SAMPLE_STUDY_DOCS[0]?.name ?? ''}`)}
+          onChat={() => toast(`KS chat: ${SAMPLE_STUDY_DOCS[0]?.name ?? ''}`)}
+          onStartQuiz={() => toast(copy.library.quizSoon)}
+          onDelete={() => toast(`KS delete: ${SAMPLE_STUDY_DOCS[0]?.name ?? ''}`)}
+        />
+        <DocCard
+          doc={SAMPLE_STUDY_DOCS[1] as StudyDoc}
+          onOpen={() => toast(`KS preview: ${SAMPLE_STUDY_DOCS[1]?.name ?? ''}`)}
+          onChat={() => toast(`KS chat: ${SAMPLE_STUDY_DOCS[1]?.name ?? ''}`)}
+          onStartQuiz={() => toast(copy.library.quizSoon)}
+          onDelete={() => toast(`KS delete: ${SAMPLE_STUDY_DOCS[1]?.name ?? ''}`)}
+        />
+        <DocCard
+          doc={SAMPLE_STUDY_DOCS[2] as StudyDoc}
+          notebookName="Biology ke rough notes"
+          selectable
+          selected={selectedId === SAMPLE_STUDY_DOCS[2]?.id}
+          onToggleSelect={(doc) =>
+            setSelectedId((current) => (current === doc.id ? null : doc.id))
+          }
+        />
+        <DocCardSkeleton />
+      </div>
+
+      <StashPickerSample />
+
+      <p className="font-hand text-xs text-muted-foreground">
+        StashPicker: phone pe bottom Drawer, desktop pe Dialog; Stash ab Composer ke "+ → Stash se"
+        se bhi khulta hai.
+      </p>
     </div>
   )
 }
@@ -1443,6 +1644,14 @@ export function KitchenSink() {
                     <Skeleton className="h-4 w-4/5" />
                   </div>
                 </div>
+              </PageSection>
+
+              <PageSection
+                eyebrow="Study"
+                title="Sources, Inline Citation & Mera Stash"
+                description="SourcesLine over source-document parts, [S1] Inline Citation hover cards (tap on phones) with doc name + page + snippet, DocCard states and the StashPicker preview."
+              >
+                <SourcesAndStashSamples />
               </PageSection>
 
               <PageSection

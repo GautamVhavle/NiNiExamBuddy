@@ -1,7 +1,7 @@
 // src/features/chat/AssistantTurn.tsx — one assistant reply (docs/ai-elements.md §4.3):
 // ruled sheet with the character avatar in the margin, WorkTrace, Markdown,
 // notices, interrupted badge and Message pattern footer actions.
-import { memo, useEffect, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { CheckIcon, CopyIcon, RefreshCcwIcon } from 'lucide-react'
 import { cn } from 'cn'
@@ -23,8 +23,9 @@ import { useSettings } from '@/stores/settings'
 import { ErrorTurn } from './ErrorTurn'
 import { Markdown } from './Markdown'
 import { NoticeBadge } from './NoticeBadge'
+import { collectSources } from './SourcesLine'
+import type { SourceDocumentPart } from './SourcesLine'
 import { WorkTrace } from './WorkTrace'
-import type { SourceDocumentPart } from './WorkTrace'
 
 export type AssistantTurnProps = {
   message: NiniUIMessage
@@ -150,10 +151,11 @@ function AssistantTurnImpl({
   const notices = message.parts.filter(
     (part): part is NoticePart => part.type === 'data-notice',
   )
+  const sources = useMemo(() => collectSources(message.parts), [message.parts])
   const hasReasoning = message.parts.some(
     (part) => part.type === 'reasoning' && part.text.trim().length > 0,
   )
-  const hasSources = message.parts.some((part) => part.type === 'source-document')
+  const hasSources = sources.length > 0
   const hasMemory = (message.metadata?.memoryIds?.length ?? 0) > 0
   const interrupted = message.metadata?.interrupted === true
 
@@ -222,6 +224,7 @@ function AssistantTurnImpl({
             text={replyText}
             streaming={streaming}
             accent={activePersona.accent}
+            sources={sources}
           />
         ) : null}
 

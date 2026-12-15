@@ -26,6 +26,13 @@ const TIER_FALLBACK_NOTICE =
   'Ye level text-only hai, isliye photo wala sawaal Chhota/Medium level pe solve kiya.'
 const CONTEXT_TRIMMED_NOTICE =
   'Chat lamba tha, isliye purana context thoda trim kiya — jawab phir bhi aayega.'
+// Snippet stored on each source-document part's providerMetadata for the Inline Citation
+// hover card (docs/ai-elements.md §4.6: first 160 chars of the chunk) and Sources preview.
+const SOURCE_SNIPPET_CHARS = 160
+
+function sourceSnippet(text: string): string {
+  return text.replace(/\s+/g, ' ').trim().slice(0, SOURCE_SNIPPET_CHARS)
+}
 
 export type SideCallArgs = {
   threadId: string
@@ -280,6 +287,12 @@ export function streamChat(input: ChatRequestBody, signal: AbortSignal): Respons
           mediaType: 'text/plain',
           title: chunk.locator ? `${chunk.docName} · ${chunk.locator}` : chunk.docName,
           filename: chunk.docName,
+          providerMetadata: {
+            nini: {
+              snippet: sourceSnippet(chunk.text),
+              ...(chunk.locator ? { locator: chunk.locator } : {}),
+            },
+          },
         })
       }
 

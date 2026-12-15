@@ -25,7 +25,6 @@ import type {
 } from 'react'
 import type { ChatStatus, FileUIPart } from 'ai'
 import { nanoid } from 'nanoid'
-import { toast } from 'sonner'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   ArrowUpIcon,
@@ -65,6 +64,7 @@ import {
   renderPdfPagesAsImages,
 } from '@/features/study/extract'
 import { compressImage, ImageAttachError, isImageFile } from '@/features/study/image'
+import { StashPicker } from '@/features/study/StashPicker'
 import { presets, useMotionPrefs } from '@/lib/motion'
 import { deleteDoc, saveDoc } from '@/lib/repos/docs'
 import type { StudyDoc } from '@/lib/repos/docs'
@@ -142,7 +142,7 @@ const ATTACH_ITEMS = [
     key: 'stash',
     label: copy.composer.attach.stash,
     icon: <LibraryBigIcon aria-hidden="true" />,
-    stub: true,
+    stub: false,
   },
 ] as const
 
@@ -203,6 +203,7 @@ export function Composer({
   const [attachments, setAttachments] = useState<AttachmentDraft[]>([])
   const [attachNotice, setAttachNotice] = useState<string | null>(null)
   const [submitPending, setSubmitPending] = useState(false)
+  const [stashOpen, setStashOpen] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
   const galleryInputRef = useRef<HTMLInputElement>(null)
@@ -325,8 +326,9 @@ export function Composer({
       if (target?.kind === 'document') {
         docControllersRef.current.get(id)?.abort()
         docControllersRef.current.delete(id)
-        // The doc was saved on attach; removing an unsent chip frees the row.
-        if (target.docId) void deleteDoc(target.docId)
+        // The doc was saved on attach; removing an unsent chip frees the row —
+        // unless it was picked from Stash, which must stay in the library.
+        if (target.docId && !target.fromStash) void deleteDoc(target.docId)
       }
       releasePreview(id)
       commitAttachments((current) => current.filter((attachment) => attachment.id !== id))
@@ -653,8 +655,44 @@ export function Composer({
     if (key === 'photo') photoInputRef.current?.click()
     else if (key === 'gallery') galleryInputRef.current?.click()
     else if (key === 'document') documentInputRef.current?.click()
-    else toast(copy.composer.attach.soon)
+    else setStashOpen(true)
   }
+
+  const handleStashPicked = useCallback(
+    (docs: StudyDoc[]) => {
+      if (docs.length === 0) return
+      const drafts: DocumentAttachmentDraft[] = docs.map((doc) => {
+        const draft: DocumentAttachmentDraft = {
+          id: nanoid(),
+          kind: 'document',
+          name: doc.name,
+          status: 'ready',
+          docKind: doc.kind,
+          bytes: doc.bytes,
+          docId: doc.id,
+          fromStash: true,
+        }
+        if (typeof doc.pages === 'number') draft.pages = doc.pages
+        return draft
+      })
+      commitAttachments((current) => {
+        const existing = new Set(
+          current
+            .filter((item): item is DocumentAttachmentDraft => item.kind === 'document')
+            .map((item) => item.docId)
+            .filter((id): id is string => typeof id === 'string'),
+        )
+        return [...current, ...drafts.filter((draft) => !draft.docId || !existing.has(draft.docId))]
+      })
+      setAttachNotice(null)
+    },
+    [commitAttachments],
+  )
+
+  const attachedDocIds = attachments
+    .filter((item): item is DocumentAttachmentDraft => item.kind === 'document')
+    .map((item) => item.docId)
+    .filter((id): id is string => typeof id === 'string')
 
   const submit = async () => {
     if (submitLockRef.current || active || disabled || pending || overLimit || processing) return
@@ -747,8 +785,9 @@ export function Composer({
   )
 
   return (
-    <form
-      data-slot="composer"
+    <>
+      <form
+        data-slot="composer"
       data-status={status}
       data-submitting={pending && !active ? 'true' : undefined}
       aria-busy={pending && !active ? true : undefined}
@@ -920,6 +959,14 @@ export function Composer({
           </span>
         </div>
       ) : null}
-    </form>
+      </form>
+      <StashPicker
+        open={stashOpen}
+        onOpenChange={setStashOpen}
+        threadId={threadId ?? null}
+        excludeDocIds={attachedDocIds}
+        onPicked={handleStashPicked}
+      />
+    </>
   )
 }

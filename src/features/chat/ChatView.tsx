@@ -27,6 +27,7 @@ import { InputGroupButton } from '@/components/ui/input-group'
 import { copy } from '@/copy'
 import { isDocumentFile } from '@/features/study/extract'
 import { isImageFile } from '@/features/study/image'
+import { linkLooseDocToThread } from '@/lib/repos/docs'
 import { putMessageSync } from '@/lib/repos/messages'
 import { updateThread, useThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
@@ -556,6 +557,11 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
         }
         if (!mountedRef.current) return
         if (isBusyStatus(statusRef.current)) return
+        // Stash-picked docs without a thread link join this thread so retrieval
+        // includes them (docs/ai-engineering §7 scope = thread + notebook).
+        for (const doc of docs) {
+          await linkLooseDocToThread(doc.docId, threadId)
+        }
 
         const nextMessages = [...messagesRef.current, userMessage]
         messagesRef.current = nextMessages

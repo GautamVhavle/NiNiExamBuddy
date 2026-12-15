@@ -62,6 +62,8 @@ export type DocumentAttachmentDraft = {
   file?: File
   /** True while rendering scanned pages to JPEGs. */
   converting?: boolean
+  /** Picked from Stash (already persisted) — removing the chip must not delete the doc. */
+  fromStash?: boolean
 }
 
 export type AttachmentDraft = ImageAttachmentDraft | DocumentAttachmentDraft

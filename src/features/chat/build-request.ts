@@ -1,7 +1,7 @@
 // src/features/chat/build-request.ts — client-side request assembly for POST /api/chat.
-// Implements docs/ai-engineering §4 steps 1–4, 8–9 now. Compaction (step 5),
-// study retrieval (step 7) and memory selection (step 6, stubbed in
-// features/memory/select.ts) plug into the marked seams in Tasks 7.2, 6.3 and 7.4.
+// Implements docs/ai-engineering §4 steps 1–4, 7, 9 now. Compaction (step 5) and
+// full memory selection (step 6, stubbed in features/memory/select.ts) plug into
+// the marked seams in Tasks 7.2 and 7.4.
 import { LIMITS } from '@shared/limits'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import { TIERS } from '@shared/tiers'
@@ -9,13 +9,13 @@ import { estimateTokens } from '@shared/tokens'
 import type {
   ChatIntent,
   ChatRequestBody,
-  ContextChunk,
   NiniUIMessage,
   PersonaConfig,
   TierId,
 } from '@shared/types'
 import { copy } from '@/copy'
 import { selectSoulPayload } from '@/features/memory/select'
+import { hasStudyDocsInScope, searchStudyMaterial } from '@/features/study/search'
 import { getPersona } from '@/lib/repos/personas'
 import { getThread } from '@/lib/repos/threads'
 import type { Thread } from '@/lib/repos/threads'
@@ -218,6 +218,62 @@ function latestUserText(messages: NiniUIMessage[]): string {
   return ''
 }
 
+function userMessageText(message: NiniUIMessage): string {
+  const texts: string[] = []
+  for (const part of message.parts) {
+    if (part.type === 'text') texts.push(part.text)
+  }
+  return texts.join('\n').trim()
+}
+
+/** Last `concept` name emitted by the digest side-call (`data-concept` part), if any. */
+function lastAssistantConcept(messages: NiniUIMessage[]): string {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (message.role !== 'assistant') continue
+    for (const part of message.parts) {
+      if (part.type !== 'data-concept') continue
+      const name = part.data?.name
+      if (typeof name === 'string' && name.trim().length > 0) return name.trim()
+    }
+  }
+  return ''
+}
+
+/** docs/ai-engineering §7 query: newest user text + previous user text + last concept. */
+function buildStudyQuery(messages: NiniUIMessage[]): string {
+  const parts: string[] = []
+  let usersSeen = 0
+  for (let index = messages.length - 1; index >= 0 && usersSeen < 2; index -= 1) {
+    const message = messages[index]
+    if (message.role !== 'user') continue
+    const text = userMessageText(message)
+    if (text.length > 0) parts.push(text)
+    usersSeen += 1
+  }
+  const concept = lastAssistantConcept(messages)
+  if (concept) parts.push(concept)
+  return parts.join(' ').trim()
+}
+
+/** Docs attached in the last 3 user turns → ×2 boost (docs/ai-engineering §7). */
+function collectPinnedDocIds(messages: NiniUIMessage[]): string[] {
+  const ids: string[] = []
+  const seen = new Set<string>()
+  let usersSeen = 0
+  for (let index = messages.length - 1; index >= 0 && usersSeen < 3; index -= 1) {
+    const message = messages[index]
+    if (message.role !== 'user') continue
+    usersSeen += 1
+    for (const attachment of message.metadata?.attachments ?? []) {
+      if (seen.has(attachment.docId)) continue
+      seen.add(attachment.docId)
+      ids.push(attachment.docId)
+    }
+  }
+  return ids
+}
+
 async function resolvePersona(id: string): Promise<PersonaConfig> {
   const builtIn = BUILT_IN_PERSONAS.find((persona) => persona.id === id)
   if (builtIn) return builtIn
@@ -250,13 +306,31 @@ function dropOldestImage(messages: NiniUIMessage[]): boolean {
   return false
 }
 
-/** Step 9: keep the serialised request under `LIMITS.requestMaxBytes`. */
+/**
+ * Step 9: keep the serialised request under `LIMITS.requestMaxBytes`. Images go
+ * first; if the body is still over, study chunks are dropped from the tail
+ * (lowest-ranked last) so the request stays bounded even with huge pastes.
+ */
 function fitByteCap(body: ChatRequestBody): ChatRequestBody {
   const messages = [...body.messages]
-  let next: ChatRequestBody = { ...body, messages }
+  const context = [...body.context]
+  const build = (): ChatRequestBody => ({
+    ...body,
+    messages: [...messages],
+    context: [...context],
+  })
+  let next = build()
   while (bodyBytes(next) > LIMITS.requestMaxBytes) {
-    if (!dropOldestImage(messages)) throw new ChatPayloadTooLargeError()
-    next = { ...body, messages: [...messages] }
+    if (dropOldestImage(messages)) {
+      next = build()
+      continue
+    }
+    if (context.length > 0) {
+      context.pop()
+      next = build()
+      continue
+    }
+    throw new ChatPayloadTooLargeError()
   }
   return next
 }
@@ -280,8 +354,21 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
     budget: TIERS[tier].budgets.soulTokens,
   })
 
-  // Step 7 seam (Task 6.3): searchStudyMaterial() fills this within the study budget.
-  const context: ContextChunk[] = []
+  // Step 7: study-material retrieval within the tier's study budget (docs/ai-engineering §7).
+  const notebookId = thread?.notebookId ?? null
+  const pinnedDocIds = collectPinnedDocIds(input.messages)
+  const context = await searchStudyMaterial({
+    threadId: input.threadId,
+    notebookId,
+    query: buildStudyQuery(input.messages),
+    pinnedDocIds,
+    tokenBudget: TIERS[tier].budgets.contextTokens,
+  })
+  // No chunk matched, but docs are attached → L5 hint so the reply owns
+  // "Tere notes mein ye nahi hai" before answering from general knowledge.
+  const notesInScope =
+    context.length === 0 &&
+    (await hasStudyDocsInScope({ threadId: input.threadId, notebookId, pinnedDocIds }))
 
   // Step 5 seam (Task 7.2): compute `compact` from overflow outside the window and
   // attach it only when the threshold is crossed.
@@ -299,6 +386,7 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
     // Memory-ops seam (Task 7.4): cadence from docs/ai-engineering §6.3 + settings.memoryEnabled.
     wantMemoryOps: false,
   }
+  if (notesInScope) body.notesInScope = true
   if (thread?.memory !== undefined) body.threadMemory = thread.memory
 
   // Step 9: byte cap.

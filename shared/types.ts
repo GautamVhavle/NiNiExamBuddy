@@ -127,6 +127,8 @@ export type ChatRequestBody = {
   threadMemory?: ThreadMemory
   compact?: NiniUIMessage[]
   context: ContextChunk[]
+  /** Study docs are in scope for this thread but no chunk matched (L5 "notes nahi hai" hint). */
+  notesInScope?: boolean
   wantTitle: boolean
   wantMemoryOps: boolean
 }

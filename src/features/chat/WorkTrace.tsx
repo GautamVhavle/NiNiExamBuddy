@@ -1,13 +1,12 @@
 // src/features/chat/WorkTrace.tsx — "how NiNi answered" (docs/ai-elements.md §4.4):
-// Chain of Thought summary + Reasoning + Sources + Memory lines on Trace.
-// Sources render from `source-document` parts (Task 6.3) and memories from
+// Chain of Thought summary + Reasoning + Sources (SourcesLine.tsx) + Memory
+// lines on Trace. Sources render from `source-document` parts and memories from
 // `metadata.memoryIds` (Task 7.4) whenever the message carries them.
 import { useState } from 'react'
 import { Link } from 'react-router'
 import {
   BrainIcon,
   CircleCheckIcon,
-  FileTextIcon,
   LoaderCircleIcon,
 } from 'lucide-react'
 import { DEFAULT_PERSONA_ID } from '@shared/personas'
@@ -25,11 +24,10 @@ import { copy, pickLine } from '@/copy'
 import { useMemories } from '@/lib/repos/memories'
 import { useSettings } from '@/stores/settings'
 import { ReasoningLine } from './ReasoningLine'
+import { collectSources, SourcesLine } from './SourcesLine'
+import type { SourceDocumentPart } from './SourcesLine'
 
-export type SourceDocumentPart = Extract<
-  NiniUIMessage['parts'][number],
-  { type: 'source-document' }
->
+export type { SourceDocumentPart }
 
 type ReasoningPart = Extract<NiniUIMessage['parts'][number], { type: 'reasoning' }>
 
@@ -48,73 +46,6 @@ const THINKING_LABELS: Record<string, readonly string[]> = copy.thinking.labels
 
 function labelsFor(personaId: string): readonly string[] {
   return THINKING_LABELS[personaId] ?? THINKING_LABELS[DEFAULT_PERSONA_ID] ?? copy.thinking.done
-}
-
-function dedupeSources(parts: NiniUIMessage['parts']): SourceDocumentPart[] {
-  const seen = new Set<string>()
-  const sources: SourceDocumentPart[] = []
-  for (const part of parts) {
-    if (part.type !== 'source-document') continue
-    if (seen.has(part.sourceId)) continue
-    seen.add(part.sourceId)
-    sources.push(part)
-  }
-  return sources
-}
-
-function SourcesLine({
-  sources,
-  messageId,
-  onOpenSource,
-}: {
-  sources: SourceDocumentPart[]
-  messageId: string
-  onOpenSource?: (part: SourceDocumentPart) => void
-}) {
-  return (
-    <Trace>
-      <TraceCollapsible>
-        <TraceCollapsibleTrigger>
-          <TraceLine>
-            <TraceIcon>
-              <FileTextIcon />
-            </TraceIcon>
-            <TraceTitle>
-              {pickLine(copy.trace.sources, `${messageId}:sources`, {
-                n: String(sources.length),
-              })}
-            </TraceTitle>
-          </TraceLine>
-        </TraceCollapsibleTrigger>
-        <TraceCollapsibleContent>
-          <Trace>
-            {sources.map((source) => {
-              const label = source.title || source.filename || copy.trace.sourceFallback
-              const line = (
-                <TraceLine>
-                  <TraceIcon>
-                    <FileTextIcon />
-                  </TraceIcon>
-                  <TraceTitle>{label}</TraceTitle>
-                </TraceLine>
-              )
-              if (!onOpenSource) return <div key={source.sourceId}>{line}</div>
-              return (
-                <button
-                  key={source.sourceId}
-                  type="button"
-                  className="w-fit max-w-full min-w-0 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                  onClick={() => onOpenSource(source)}
-                >
-                  {line}
-                </button>
-              )
-            })}
-          </Trace>
-        </TraceCollapsibleContent>
-      </TraceCollapsible>
-    </Trace>
-  )
 }
 
 function MemoryLine({
@@ -198,7 +129,7 @@ export function WorkTrace({
     (part): part is ReasoningPart =>
       part.type === 'reasoning' && part.text.trim().length > 0,
   )
-  const sources = dedupeSources(message.parts)
+  const sources = collectSources(message.parts)
   const memoryIds = message.metadata?.memoryIds ?? []
   const hasText = message.parts.some(
     (part) => part.type === 'text' && part.text.trim().length > 0,

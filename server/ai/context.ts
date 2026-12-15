@@ -23,6 +23,10 @@ const REF_MAX = 16
 const LOCATOR_MAX = LIMITS.memory.text
 const FILENAME_MAX = 120
 const TRIM_PLACEHOLDER = '[Photo budget ke liye hata di]'
+// Turn-context hint (docs/ai-engineering §7 + study_material_rules): notes exist in this
+// thread's scope but nothing matched, so the model must own that before answering generally.
+const NO_NOTES_MATCH_HINT =
+  '<study_notes_note>Learner\'s study notes are attached in this chat, but no relevant passage matched this question. If the answer is not in their notes, start your reply with the exact line "Tere notes mein ye nahi hai" and then answer from general knowledge.</study_notes_note>'
 
 type UserBlock =
   | { type: 'text'; text: string }
@@ -40,6 +44,7 @@ type BudgetPlan = {
   items: HistoryItem[]
   intent: ChatIntent
   chunks: ContextChunk[]
+  notesInScope: boolean
 }
 
 export type FitToBudgetResult = {
@@ -111,11 +116,16 @@ function renderStudyMaterial(chunks: ContextChunk[]): string {
 }
 
 /** docs/ai-engineering §2 — L5 block prepended to the last user message, never persisted. */
-function renderTurnContext(intent: ChatIntent, chunks: ContextChunk[]): string {
+function renderTurnContext(
+  intent: ChatIntent,
+  chunks: ContextChunk[],
+  notesInScope = false,
+): string {
   const lines: string[] = []
   if (intent !== 'chat') lines.push(`<intent>${intent}</intent>`)
   const material = renderStudyMaterial(chunks)
   if (material) lines.push(material)
+  else if (notesInScope) lines.push(NO_NOTES_MATCH_HINT)
   if (lines.length === 0) return ''
   return ['<turn_context>', ...lines, '</turn_context>'].join('\n')
 }
@@ -221,7 +231,7 @@ export async function assembleMessages(
     if (item) items.push(item)
   }
 
-  const l5 = renderTurnContext(input.intent, input.context)
+  const l5 = renderTurnContext(input.intent, input.context, input.notesInScope === true)
   const messages: BaseMessage[] = [new SystemMessage(systemText)]
   for (const item of items) {
     if (item.role === 'assistant') {
@@ -238,6 +248,7 @@ export async function assembleMessages(
     items: items.map((item) => ({ ...item, images: [...item.images] })),
     intent: input.intent,
     chunks: [...input.context],
+    notesInScope: input.notesInScope === true,
   })
 
   return messages
@@ -316,10 +327,11 @@ function computeUsage(
   items: HistoryItem[],
   intent: ChatIntent,
   chunks: ContextChunk[],
+  notesInScope: boolean,
 ): { system: number; history: number; context: number; total: number } {
   const system = estimateTokens(systemText)
   const context = estimateTokens(renderStudyMaterial(chunks))
-  const turnContextTokens = estimateTokens(renderTurnContext(intent, chunks))
+  const turnContextTokens = estimateTokens(renderTurnContext(intent, chunks, notesInScope))
   const l5Extra = Math.max(0, turnContextTokens - context)
 
   let history = 0
@@ -354,9 +366,9 @@ function fitPlan(plan: BudgetPlan, tier: TierId): FitToBudgetResult {
   const chunks: ContextChunk[] = [...plan.chunks]
   let trimmed = false
 
-  let usage = computeUsage(systemText, items, plan.intent, chunks)
+  let usage = computeUsage(systemText, items, plan.intent, chunks, plan.notesInScope)
   const refresh = () => {
-    usage = computeUsage(systemText, items, plan.intent, chunks)
+    usage = computeUsage(systemText, items, plan.intent, chunks, plan.notesInScope)
   }
 
   const historyOver = () => usage.history > historyBudget || usage.total > totalBudget
@@ -410,7 +422,7 @@ function fitPlan(plan: BudgetPlan, tier: TierId): FitToBudgetResult {
     refresh()
   }
 
-  const l5 = renderTurnContext(plan.intent, chunks)
+  const l5 = renderTurnContext(plan.intent, chunks, plan.notesInScope)
   const messages: BaseMessage[] = [new SystemMessage(systemText)]
   for (const item of items) {
     if (item.role === 'assistant') {

@@ -1,8 +1,10 @@
 // src/features/chat/Markdown.tsx — assistant markdown (docs/ai-elements.md §4.6).
 // Streamdown + KaTeX math + mermaid + shadcn Code Block via `components.code`,
-// `typeset typeset-nini`, highlighter bold, external links and the `[S1]`
-// citation seam (Inline Citation lands in Task 6.3).
-import { createContext, useContext } from 'react'
+// `typeset typeset-nini`, highlighter bold, external links and `[S1]` Inline
+// Citation hover cards (HoverCard + Button, tap toggles on touch) built from the
+// message's `source-document` parts.
+import { createContext, useContext, useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
 import {
   Streamdown,
   defaultComponents,
@@ -26,8 +28,15 @@ import {
   CodeBlockLine,
   CodeBlockTitle,
 } from '@/components/ui/code-block'
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from '@/components/ui/hover-card'
 import { copy } from '@/copy'
 import { useHighlightedCode } from '@/hooks/use-highlighted-code'
+import { readSourceMeta } from './SourcesLine'
+import type { SourceDocumentPart } from './SourcesLine'
 
 export type MarkdownAccent = 0 | 1 | 2
 
@@ -35,10 +44,13 @@ export type MarkdownProps = {
   text: string
   streaming?: boolean
   accent?: MarkdownAccent
+  /** The message's `source-document` parts — the only refs that become citations. */
+  sources?: readonly SourceDocumentPart[]
   className?: string
 }
 
 const MarkdownAccentContext = createContext<MarkdownAccent>(0)
+const MarkdownSourceContext = createContext<ReadonlyMap<string, SourceDocumentPart>>(new Map())
 
 const plugins = { math, mermaid }
 
@@ -48,8 +60,12 @@ const translations: Partial<StreamdownTranslations> = {
   copied: copy.markdown.copied,
 }
 
-/** `[S1]` → `[S1](#cite-S1)` outside fenced and inline code (seam for Task 6.3). */
-function linkifyCitations(text: string): string {
+/**
+ * `[S1]` → `[S1](#cite-S1)` outside fenced and inline code. MarkdownLink turns
+ * `#cite-*` into Inline Citations only when the ref exists in the message's
+ * `source-document` parts (otherwise the literal `[S1]` text stays).
+ */
+export function linkifyCitations(text: string): string {
   if (!text.includes('[S')) return text
 
   let output = ''
@@ -102,24 +118,88 @@ function MarkdownStrong({ children }: React.ComponentProps<'strong'> & ExtraProp
   return <Highlight colorIndex={accent}>{children}</Highlight>
 }
 
+function labelText(children: ReactNode, fallback: string): string {
+  if (typeof children === 'string') return children
+  if (typeof children === 'number') return String(children)
+  if (Array.isArray(children)) {
+    const joined = children
+      .map((child) => (typeof child === 'string' || typeof child === 'number' ? String(child) : ''))
+      .join('')
+    return joined || fallback
+  }
+  return fallback
+}
+
+/**
+ * AI Elements Inline Citation (docs/ai-elements.md §4.6, vendored
+ * ai-elements/inline-citation.md): HoverCard on a `Button size="xs"`. Hover and
+ * keyboard focus open it on desktop; on touch a tap toggles it (pointerType
+ * `touch`), and the invisible `after:` hit area grows to ~44 px on phones.
+ */
+function CitationChip({ source, label }: { source: SourceDocumentPart; label: string }) {
+  const [open, setOpen] = useState(false)
+  const meta = readSourceMeta(source)
+  const title = meta.locator ? `${meta.docName} · ${meta.locator}` : meta.docName
+
+  return (
+    <HoverCard open={open} onOpenChange={setOpen}>
+      <HoverCardTrigger
+        delay={10}
+        closeDelay={100}
+        render={
+          <Button
+            type="button"
+            variant="secondary"
+            size="xs"
+            data-citation-ref={meta.ref}
+            aria-label={copy.markdown.citationAria
+              .replace('{ref}', meta.ref)
+              .replace('{title}', title)}
+            className="relative mx-0.5 inline-flex h-6 min-w-7 align-baseline font-mono text-[0.72em] font-semibold after:absolute after:-inset-2.5 after:content-[''] sm:after:hidden"
+            onPointerDown={(event) => {
+              if (event.pointerType === 'touch') setOpen((value) => !value)
+            }}
+          />
+        }
+      >
+        [{label}]
+      </HoverCardTrigger>
+      <HoverCardContent className="flex w-72 max-w-[calc(100vw-1.5rem)] flex-col gap-1">
+        <div className="min-w-0 text-sm font-medium wrap-break-word [overflow-wrap:anywhere]">
+          {meta.docName}
+        </div>
+        {meta.locator ? (
+          <div className="font-mono text-xs text-muted-foreground">{meta.locator}</div>
+        ) : null}
+        <p className="min-w-0 text-xs text-muted-foreground wrap-break-word [overflow-wrap:anywhere]">
+          {meta.snippet || copy.trace.sourceSnippetMissing}
+        </p>
+      </HoverCardContent>
+    </HoverCard>
+  )
+}
+
 function MarkdownLink({
   href,
   title,
   className,
   children,
 }: React.ComponentProps<'a'> & ExtraProps) {
+  const sources = useContext(MarkdownSourceContext)
+
   if (href?.startsWith('#cite-')) {
     const ref = href.slice('#cite-'.length)
-    // Seam (Task 6.3): render the AI Elements Inline Citation HoverCard here
-    // using the message's `source-document` parts.
-    return (
-      <sup
-        data-citation-ref={ref}
-        className="mx-0.5 font-mono text-[0.72em] font-semibold text-primary"
-      >
-        {children ?? ref}
-      </sup>
-    )
+    const label = labelText(children, ref)
+    const source = sources.get(ref)
+    // Match only valid refs present in this message's sources; unknown refs stay literal.
+    if (!source) {
+      return (
+        <span data-citation-ref={ref} className="font-mono text-[0.85em]">
+          [{label}]
+        </span>
+      )
+    }
+    return <CitationChip source={source} label={label} />
   }
 
   return (
@@ -241,28 +321,39 @@ export function Markdown({
   text,
   streaming = false,
   accent = 0,
+  sources,
   className,
 }: MarkdownProps) {
+  const sourceMap = useMemo(() => {
+    const map = new Map<string, SourceDocumentPart>()
+    for (const source of sources ?? []) {
+      if (!map.has(source.sourceId)) map.set(source.sourceId, source)
+    }
+    return map
+  }, [sources])
+
   return (
     <MarkdownAccentContext.Provider value={accent}>
-      <div
-        data-slot="markdown"
-        data-accent={accent}
-        className={cn('typeset typeset-nini min-w-0 max-w-full', className)}
-      >
-        <Streamdown
-          className="min-w-0 [&_p]:[overflow-wrap:anywhere] [&_li]:[overflow-wrap:anywhere]"
-          plugins={plugins}
-          components={markdownComponents}
-          parseIncompleteMarkdown
-          isAnimating={streaming}
-          controls={false}
-          translations={translations}
-          mermaid={mermaidOptions}
+      <MarkdownSourceContext.Provider value={sourceMap}>
+        <div
+          data-slot="markdown"
+          data-accent={accent}
+          className={cn('typeset typeset-nini min-w-0 max-w-full', className)}
         >
-          {linkifyCitations(text)}
-        </Streamdown>
-      </div>
+          <Streamdown
+            className="min-w-0 [&_p]:[overflow-wrap:anywhere] [&_li]:[overflow-wrap:anywhere]"
+            plugins={plugins}
+            components={markdownComponents}
+            parseIncompleteMarkdown
+            isAnimating={streaming}
+            controls={false}
+            translations={translations}
+            mermaid={mermaidOptions}
+          >
+            {linkifyCitations(text)}
+          </Streamdown>
+        </div>
+      </MarkdownSourceContext.Provider>
     </MarkdownAccentContext.Provider>
   )
 }
