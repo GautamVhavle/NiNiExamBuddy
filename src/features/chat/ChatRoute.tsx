@@ -11,11 +11,12 @@ import { buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AppHeader } from '@/features/shell/AppHeader'
 import { copy } from '@/copy'
-import { loadMessages } from '@/lib/repos/messages'
+import { loadMessages, useLastAssistantInputTokens } from '@/lib/repos/messages'
 import type { StoredMessage } from '@/lib/repos/messages'
 import { createThread, getThread, useThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
 import { ChatView } from './ChatView'
+import { ContextMeter } from './ContextMeter'
 
 const EMPTY_MESSAGES: NiniUIMessage[] = []
 
@@ -77,11 +78,13 @@ export default function ChatRoute() {
   const location = useLocation()
   const navigate = useNavigate()
   const onboarding = useSettings((state) => state.onboarding)
+  const defaultTier = useSettings((state) => state.defaultTier)
 
   const draftId = routeThreadId === undefined ? draftIdFor(location.key) : ''
   const activeId = routeThreadId ?? draftId
 
   const liveThread = useThread(activeId)
+  const usedTokens = useLastAssistantInputTokens(activeId)
   // Set when this mount created the thread on first send from `/`; while it
   // matches the route param we keep the already-mounted ChatView (no skeleton).
   const [liveThreadId, setLiveThreadId] = useState<string | null>(null)
@@ -147,6 +150,10 @@ export default function ChatRoute() {
       : routeThreadId === undefined || isLive
         ? copy.empty.loading.titlePending
         : copy.nav.chat
+  const titlePending =
+    routeThreadId === undefined ||
+    (liveThread !== undefined && !deleted && liveThread.titleStatus === 'pending')
+  const meterTier = liveThread?.tier ?? defaultTier
 
   let body: ReactNode
   if (routeThreadId === undefined) {
@@ -190,7 +197,11 @@ export default function ChatRoute() {
 
   return (
     <>
-      <AppHeader title={headerTitle} />
+      <AppHeader
+        title={headerTitle}
+        titlePending={titlePending}
+        actions={deleted ? undefined : <ContextMeter tier={meterTier} usedTokens={usedTokens} />}
+      />
       {body}
     </>
   )

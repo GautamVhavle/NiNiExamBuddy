@@ -9,9 +9,17 @@ import { useChat } from '@ai-sdk/react'
 import type { ChatStatus, FileUIPart } from 'ai'
 import { ChevronDownIcon } from 'lucide-react'
 import { nanoid } from 'nanoid'
+import { toast } from 'sonner'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import { DEFAULT_TIER, TIERS } from '@shared/tiers'
-import type { AttachmentRef, ChatIntent, NiniMetadata, NiniUIMessage, TierId } from '@shared/types'
+import type {
+  AttachmentRef,
+  ChatIntent,
+  NiniDataParts,
+  NiniMetadata,
+  NiniUIMessage,
+  TierId,
+} from '@shared/types'
 import { Badge } from '@/components/ui/badge'
 import {
   DropdownMenu,
@@ -27,9 +35,11 @@ import { InputGroupButton } from '@/components/ui/input-group'
 import { copy } from '@/copy'
 import { isDocumentFile } from '@/features/study/extract'
 import { isImageFile } from '@/features/study/image'
+import { upsertConcept } from '@/lib/repos/concepts'
 import { linkLooseDocToThread } from '@/lib/repos/docs'
-import { putMessageSync } from '@/lib/repos/messages'
-import { updateThread, useThread } from '@/lib/repos/threads'
+import { putMessageSync, saveMessages } from '@/lib/repos/messages'
+import { getThread, updateThread, useThread } from '@/lib/repos/threads'
+import type { Thread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
 import { DropOverlay } from './AttachmentChips'
 import { Composer } from './Composer'
@@ -39,12 +49,15 @@ import { ErrorTurn } from './ErrorTurn'
 import { MessageList } from './MessageList'
 import {
   buildInterruptedCheckpoint,
+  countUserTurns,
   createInterruptedPlaceholder,
+  createMarkerMessage,
   finalizeTurnMessages,
   persistCheckpoint,
   persistTurnFinish,
   persistTurnStart,
 } from './persist'
+import { SuggestionChips } from './SuggestionChips'
 import { createChatTransport } from './transport'
 
 export type ChatViewProps = {
@@ -59,7 +72,45 @@ export type ChatViewProps = {
 
 const THROTTLE_MS = 50
 const CHECKPOINT_INTERVAL_MS = 900
+const REWIND_UNDO_MS = 5_000
 const TIER_LIST = Object.values(TIERS)
+
+type SuggestionsPart = Extract<
+  NiniUIMessage['parts'][number],
+  { type: 'data-suggestions' }
+>
+
+function isMarkerOnlyMessage(message: NiniUIMessage): boolean {
+  return (
+    message.parts.length > 0 &&
+    message.parts.every((part) => part.type === 'data-marker')
+  )
+}
+
+/** Latest real turn (markers are client-only rows and don't count). */
+function lastConversationMessage(messages: NiniUIMessage[]): NiniUIMessage | undefined {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (message && !isMarkerOnlyMessage(message)) return message
+  }
+  return undefined
+}
+
+/** Persisted `data-suggestions` part of an assistant reply, if any. */
+function suggestionsInMessage(message: NiniUIMessage | undefined): string[] {
+  if (!message || message.role !== 'assistant') return []
+  for (let index = message.parts.length - 1; index >= 0; index -= 1) {
+    const part = message.parts[index]
+    if (part?.type !== 'data-suggestions') continue
+    const items = (part as SuggestionsPart).data?.items
+    if (Array.isArray(items)) {
+      return items.filter(
+        (item): item is string => typeof item === 'string' && item.trim().length > 0,
+      )
+    }
+  }
+  return []
+}
 
 type InFlightTurn = {
   /** Stable DB id for the assistant row until onFinish replaces the turn. */
@@ -348,10 +399,14 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
   const liveThread = useThread(threadId)
   const defaultPersonaId = useSettings((state) => state.defaultPersonaId)
   const defaultTier = useSettings((state) => state.defaultTier)
+  const suggestionsEnabled = useSettings((state) => state.suggestions)
 
   const [editPrefill, setEditPrefill] = useState<{ text: string; nonce: number } | null>(null)
   const [preparingThread, setPreparingThread] = useState(false)
   const [dragActive, setDragActive] = useState(false)
+  const [suggestions, setSuggestions] = useState<string[]>(() =>
+    suggestionsInMessage(lastConversationMessage(initialMessages)),
+  )
   const composerRef = useRef<ComposerHandle>(null)
   const dragDepthRef = useRef(0)
   const messagesRef = useRef<NiniUIMessage[]>(initialMessages)
@@ -361,6 +416,7 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
   const mountedRef = useRef(true)
   const inFlightRef = useRef<InFlightTurn | null>(null)
   const checkpointTimerRef = useRef<number | null>(null)
+  const pendingMarkerRef = useRef<NiniDataParts['marker'] | null>(null)
 
   const enqueuePersist = useCallback((task: () => Promise<void>): Promise<void> => {
     const next = persistQueueRef.current.then(task, task)
@@ -416,38 +472,82 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
       messages: initialMessages,
       transport,
       throttle: THROTTLE_MS,
-      onData: (_dataPart) => {
-        // Seam (Task 7.2): handle data-title, data-suggestions, data-concept,
-        // data-threadMemory, data-memoryOps and data-notice parts here.
+      onData: (dataPart) => {
+        switch (dataPart.type) {
+          case 'data-title': {
+            const title = dataPart.data.title.trim()
+            if (!title) break
+            void (async () => {
+              const current = await getThread(threadId)
+              // A user rename (`manual`) always wins over a late auto-title.
+              if (!current || current.titleStatus === 'manual') return
+              await updateThread(threadId, { title, titleStatus: 'done' })
+            })()
+            break
+          }
+          case 'data-threadMemory': {
+            void updateThread(threadId, { memory: dataPart.data })
+            // The compaction marker is appended once `onFinish` has the final
+            // transcript, then persisted with the turn in the same snapshot.
+            pendingMarkerRef.current = {
+              kind: 'compaction',
+              text: copy.chat.markers.compaction,
+            }
+            break
+          }
+          case 'data-concept': {
+            const name = dataPart.data.name.trim()
+            if (name) void upsertConcept(name, dataPart.data.subject, 0, threadId)
+            break
+          }
+          case 'data-suggestions': {
+            const items = Array.isArray(dataPart.data.items) ? dataPart.data.items : []
+            setSuggestions(
+              items.filter(
+                (item): item is string => typeof item === 'string' && item.trim().length > 0,
+              ),
+            )
+            break
+          }
+          default:
+            // data-memoryOps is handled in Task 7.4; data-notice lives in message parts.
+            break
+        }
       },
       onFinish: ({ message, messages: finishedMessages, isAbort, isError }) => {
         // Stop periodic checkpoints before the final snapshot is queued, so no
         // late tick can re-insert an interrupted placeholder after completion.
         inFlightRef.current = null
         stopCheckpointTimer()
-        const finalMessages = finalizeTurnMessages({
+        const pendingMarker = pendingMarkerRef.current
+        pendingMarkerRef.current = null
+        const finalized = finalizeTurnMessages({
           messages: finishedMessages,
           message,
           isAbort,
           isError,
         })
+        const finalMessages = pendingMarker
+          ? [...finalized, createMarkerMessage(pendingMarker.kind, pendingMarker.text)]
+          : finalized
         // Mirror interrupted markup into live state only when there is an
         // assistant turn to mark. A pre-start failure (HTTP error, network
         // abort) has no assistant in `finishedMessages`: keep live state on
         // the user message so `trailingError` renders ErrorTurn with the
         // mapped `error` copy, while persistence still stores the interrupted
-        // placeholder row from `finalizeTurnMessages`.
+        // placeholder row from `finalizeTurnMessages`. A compaction marker row
+        // is also mirrored live so the thread shows it without a reload.
         const hasAssistant =
           message.parts.length > 0 ||
           finishedMessages.some((item) => item.id === message.id)
-        const mirrorLive = isAbort || (isError && hasAssistant)
+        const mirrorLive = isAbort || (isError && hasAssistant) || pendingMarker !== null
         const liveMessages = mirrorLive ? finalMessages : finishedMessages
         messagesRef.current = liveMessages
-        if (mirrorLive) setMessagesRef.current?.(liveMessages)
+        if (mirrorLive) setMessagesRef.current?.(finalMessages)
         void enqueuePersist(() =>
           persistTurnFinish({
             threadId,
-            messages: finishedMessages,
+            messages: finalMessages,
             message,
             isAbort,
             isError,
@@ -533,6 +633,7 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
       // `ready` while `onEnsureThread` runs, so a double Enter / double tap
       // must be dropped here, not re-checked after the await.
       sendInFlightRef.current = true
+      setSuggestions([])
 
       const intent: ChatIntent = 'chat'
       const parts: NiniUIMessage['parts'] = [...files]
@@ -662,6 +763,7 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
       }
       startCheckpointTimer()
       messagesRef.current = trimmed
+      setSuggestions([])
       clearError()
       void regenerate({ messageId }).catch(() => {
         inFlightRef.current = null
@@ -692,6 +794,85 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
     setEditPrefill((current) => ({ text, nonce: (current?.nonce ?? 0) + 1 }))
   }, [])
 
+  // Seam for Task 9.2: replace with the real Quiz launcher for this thread.
+  const handleQuiz = useCallback(() => {
+    toast(copy.quiz.soon)
+  }, [])
+
+  /**
+   * *Yahan tak wapas chal* (docs/ai-elements.md §4.9 Checkpoint restore): keep
+   * everything up to and including the chosen assistant turn, drop later rows,
+   * insert a `rewind` marker and offer Undo. Thread memory is cleared when its
+   * anchor message was dropped; Undo restores both messages and memory.
+   */
+  const handleRewind = useCallback(
+    (messageId: string) => {
+      if (sendInFlightRef.current || isBusyStatus(statusRef.current)) return
+      const current = messagesRef.current
+      const index = current.findIndex((message) => message.id === messageId)
+      if (index === -1) return
+      const target = current[index]
+      if (!target || target.role !== 'assistant' || isMarkerOnlyMessage(target)) return
+      const trimmed = current.slice(0, index + 1)
+      if (trimmed.length === current.length) return
+
+      const marker = createMarkerMessage('rewind', copy.chat.markers.rewind)
+      const nextMessages = [...trimmed, marker]
+      const previousMessages = current
+      messagesRef.current = nextMessages
+      setMessagesRef.current?.(nextMessages)
+      setSuggestions([])
+      setEditPrefill(null)
+
+      void enqueuePersist(async () => {
+        const thread = await getThread(threadId)
+        const previousMemory = thread?.memory
+        const keptIds = new Set(trimmed.map((message) => message.id))
+        const clearMemory =
+          previousMemory !== undefined && !keptIds.has(previousMemory.upToMessageId)
+        await saveMessages(threadId, nextMessages)
+        const patch: Partial<Omit<Thread, 'id'>> = {
+          updatedAt: Date.now(),
+          userTurns: countUserTurns(nextMessages),
+        }
+        if (clearMemory) patch.memory = undefined
+        await updateThread(threadId, patch)
+
+        toast(copy.chat.markers.rewind, {
+          duration: REWIND_UNDO_MS,
+          action: {
+            label: copy.toasts.undo,
+            onClick: () => {
+              messagesRef.current = previousMessages
+              setMessagesRef.current?.(previousMessages)
+              setSuggestions(suggestionsInMessage(lastConversationMessage(previousMessages)))
+              void enqueuePersist(async () => {
+                await saveMessages(threadId, previousMessages)
+                const undoPatch: Partial<Omit<Thread, 'id'>> = {
+                  updatedAt: Date.now(),
+                  userTurns: countUserTurns(previousMessages),
+                }
+                if (previousMemory !== undefined) undoPatch.memory = previousMemory
+                await updateThread(threadId, undoPatch)
+              })
+            },
+          },
+        })
+      })
+    },
+    [enqueuePersist, threadId],
+  )
+
+  const lastConversation = useMemo(
+    () => lastConversationMessage(messages),
+    [messages],
+  )
+  const canShowSuggestions =
+    suggestionsEnabled &&
+    suggestions.length > 0 &&
+    lastConversation?.role === 'assistant' &&
+    lastConversation.metadata?.interrupted !== true
+
   const lastMessage = messages.at(-1)
   const hasInterruptedTurn =
     lastMessage?.role === 'assistant' && lastMessage.metadata?.interrupted === true
@@ -716,6 +897,20 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
         error={error}
         onRegenerate={handleRegenerate}
         onEditMessage={handleEditMessage}
+        onRewind={handleRewind}
+        suggestionsSlot={
+          canShowSuggestions ? (
+            <SuggestionChips
+              suggestions={suggestions}
+              onSelect={(text) => {
+                void handleSend(text)
+              }}
+              onQuiz={handleQuiz}
+              disabled={busy}
+              headerKey={`${threadId}:${lastConversation?.id ?? 'suggestions'}`}
+            />
+          ) : null
+        }
         empty={
           <ChatEmptyState
             className="flex-1 justify-center"

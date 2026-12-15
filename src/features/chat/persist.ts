@@ -3,7 +3,8 @@
 // send time; throttled checkpoints keep the in-flight reply's partial text in
 // Dexie; the finished turn (including partial assistant text on Stop / error /
 // thread switch) is saved from `onFinish`.
-import type { NiniMetadata, NiniUIMessage } from '@shared/types'
+import { nanoid } from 'nanoid'
+import type { NiniDataParts, NiniMetadata, NiniUIMessage } from '@shared/types'
 import { saveMessages, upsertMessage } from '@/lib/repos/messages'
 import { updateThread } from '@/lib/repos/threads'
 
@@ -34,6 +35,24 @@ export async function persistUserSend(
 ): Promise<void> {
   await saveMessages(threadId, messages)
   await updateThread(threadId, { updatedAt: Date.now() })
+}
+
+/**
+ * Client-only thread marker row (docs/ai-elements.md §4.9): a lightweight
+ * assistant-less message whose only part is `data-marker`. `buildChatRequest`
+ * drops it from requests; MessageList renders it as a Checkpoint separator.
+ */
+export function createMarkerMessage(
+  kind: NiniDataParts['marker']['kind'],
+  text: string,
+  createdAt: number = Date.now(),
+): NiniUIMessage {
+  return {
+    id: nanoid(),
+    role: 'assistant',
+    parts: [{ type: 'data-marker', data: { kind, text } }],
+    metadata: { createdAt },
+  }
 }
 
 /** Empty assistant row for a turn that hasn't streamed anything yet. */

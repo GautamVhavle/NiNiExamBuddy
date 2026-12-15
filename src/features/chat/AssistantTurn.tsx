@@ -25,6 +25,7 @@ import { Markdown } from './Markdown'
 import { NoticeBadge } from './NoticeBadge'
 import { collectSources } from './SourcesLine'
 import type { SourceDocumentPart } from './SourcesLine'
+import { AssistantTurnMenu } from './ThreadMarker'
 import { WorkTrace } from './WorkTrace'
 
 export type AssistantTurnProps = {
@@ -36,6 +37,8 @@ export type AssistantTurnProps = {
   /** Live stream error for an interrupted last turn; maps to user-safe copy. */
   error?: unknown
   onRegenerate?: (messageId: string) => void
+  /** Rewind to this assistant turn (offered only when later messages exist). */
+  onRewind?: (messageId: string) => void
   onOpenSource?: (part: SourceDocumentPart) => void
   onOpenMemory?: (memoryId: string) => void
   className?: string
@@ -129,6 +132,7 @@ function AssistantTurnImpl({
   showAvatar = true,
   error,
   onRegenerate,
+  onRewind,
   onOpenSource,
   onOpenMemory,
   className,
@@ -268,6 +272,12 @@ function AssistantTurnImpl({
               >
                 <RefreshCcwIcon />
               </ActionButton>
+            ) : null}
+            {onRewind ? (
+              <AssistantTurnMenu
+                onRewind={() => onRewind(message.id)}
+                disabled={streaming}
+              />
             ) : null}
           </MessageFooter>
         ) : null}

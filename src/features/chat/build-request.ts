@@ -1,7 +1,6 @@
 // src/features/chat/build-request.ts — client-side request assembly for POST /api/chat.
-// Implements docs/ai-engineering §4 steps 1–4, 7, 9 now. Compaction (step 5) and
-// full memory selection (step 6, stubbed in features/memory/select.ts) plug into
-// the marked seams in Tasks 7.2 and 7.4.
+// Implements docs/ai-engineering §4 steps 1–5, 7–9. Soul selection (step 6) is
+// wired through features/memory/select.ts (full selection lands in Task 7.4).
 import { LIMITS } from '@shared/limits'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import { TIERS } from '@shared/tiers'
@@ -32,6 +31,11 @@ const LONG_MESSAGE_SHARE = 0.25
 const HEAD_SHARE = 0.6
 const TAIL_SHARE = 0.2
 const DROPPED_IMAGE_TEXT = '[Photo budget ke liye hata di]'
+// docs/ai-engineering §4 step 5: compaction thresholds and caps.
+const COMPACT_MIN_TOKENS = 1_500
+const COMPACT_OVERFLOW_SHARE = 0.15
+const COMPACT_OVERFLOW_COUNT = 12
+const COMPACT_TOKEN_SHARE = 0.5
 
 type MessagePart = NiniUIMessage['parts'][number]
 
@@ -209,6 +213,52 @@ function selectWindow(messages: NiniUIMessage[], tier: TierId): NiniUIMessage[] 
   return picked.reverse()
 }
 
+/**
+ * Step 5: incremental, anchored compaction set. `overflow` is every cleaned
+ * message after `threadMemory.upToMessageId` (or from the start when there is
+ * no memory yet) that fell outside the history window. Once the overflow is
+ * big enough, send its oldest-first prefix capped at `compactMaxMessages` and
+ * half the history budget; the server anchors the merged memory to the last
+ * compacted message so the next turn only offers what is still uncovered.
+ */
+function selectCompactionMessages(
+  all: NiniUIMessage[],
+  windowMessages: NiniUIMessage[],
+  threadMemory: Thread['memory'],
+  tier: TierId,
+): NiniUIMessage[] {
+  if (all.length === 0 || windowMessages.length === 0) return []
+  const windowFirst = windowMessages[0]
+  if (!windowFirst) return []
+  const windowStart = all.findIndex((message) => message.id === windowFirst.id)
+  if (windowStart <= 0) return []
+
+  let firstUncovered = 0
+  if (threadMemory !== undefined) {
+    const anchor = all.findIndex((message) => message.id === threadMemory.upToMessageId)
+    firstUncovered = anchor >= 0 ? anchor + 1 : 0
+  }
+  if (firstUncovered >= windowStart) return []
+  const overflow = all.slice(firstUncovered, windowStart)
+
+  const historyBudget = TIERS[tier].budgets.historyTokens
+  const overflowTokens = overflow.reduce((sum, message) => sum + messageTokens(message), 0)
+  const threshold = Math.max(COMPACT_MIN_TOKENS, COMPACT_OVERFLOW_SHARE * historyBudget)
+  if (overflowTokens <= threshold && overflow.length < COMPACT_OVERFLOW_COUNT) return []
+
+  const tokenCap = COMPACT_TOKEN_SHARE * historyBudget
+  const compact: NiniUIMessage[] = []
+  let usedTokens = 0
+  for (const message of overflow) {
+    if (compact.length >= LIMITS.compactMaxMessages) break
+    const tokens = messageTokens(message)
+    if (compact.length > 0 && usedTokens + tokens > tokenCap) break
+    compact.push(message)
+    usedTokens += tokens
+  }
+  return compact
+}
+
 function latestUserText(messages: NiniUIMessage[]): string {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index]
@@ -349,20 +399,32 @@ function dropOldestImage(messages: NiniUIMessage[]): boolean {
 
 /**
  * Step 9: keep the serialised request under `LIMITS.requestMaxBytes`. Images go
- * first; if the body is still over, study chunks are dropped from the tail
+ * first; then compact messages are dropped from the newest end (so the anchor
+ * never skips older uncovered messages), then study chunks from the tail
  * (lowest-ranked last) so the request stays bounded even with huge pastes.
  */
 function fitByteCap(body: ChatRequestBody): ChatRequestBody {
   const messages = [...body.messages]
+  const compact = body.compact ? [...body.compact] : undefined
   const context = [...body.context]
-  const build = (): ChatRequestBody => ({
-    ...body,
-    messages: [...messages],
-    context: [...context],
-  })
+  const build = (): ChatRequestBody => {
+    const next: ChatRequestBody = {
+      ...body,
+      messages: [...messages],
+      context: [...context],
+    }
+    if (compact && compact.length > 0) next.compact = [...compact]
+    else delete next.compact
+    return next
+  }
   let next = build()
   while (bodyBytes(next) > LIMITS.requestMaxBytes) {
     if (dropOldestImage(messages)) {
+      next = build()
+      continue
+    }
+    if (compact && compact.length > 0) {
+      compact.pop()
       next = build()
       continue
     }
@@ -388,6 +450,9 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
   const withoutOldImages = stripOlderImages(cleaned)
   const capped = capLongMessages(withoutOldImages, tier)
   const windowMessages = selectWindow(capped, tier)
+
+  // Step 5: compaction set from overflow outside the window (anchored to thread.memory).
+  const compact = selectCompactionMessages(capped, windowMessages, thread?.memory, tier)
 
   // Step 6: soul selection (stub today; full selection in Task 7.4).
   const soul = await selectSoulPayload({
@@ -432,9 +497,6 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
     }
   }
 
-  // Step 5 seam (Task 7.2): compute `compact` from overflow outside the window and
-  // attach it only when the threshold is crossed.
-
   const body: ChatRequestBody = {
     id: input.threadId,
     messages: windowMessages,
@@ -443,13 +505,14 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
     soul,
     intent: input.intent,
     context,
-    // Step 8: first exchange of a pending-titled thread asks for a title.
+    // Step 8: a pending-titled thread asks for a title (first exchange).
     wantTitle: thread?.titleStatus === 'pending',
     // Memory-ops seam (Task 7.4): cadence from docs/ai-engineering §6.3 + settings.memoryEnabled.
     wantMemoryOps: false,
   }
   if (notesInScope) body.notesInScope = true
   if (thread?.memory !== undefined) body.threadMemory = thread.memory
+  if (compact.length > 0) body.compact = compact
 
   // Step 9: byte cap.
   return fitByteCap(body)

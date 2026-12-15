@@ -50,15 +50,19 @@ import { Switch } from '@/components/ui/switch'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { copy, pickLine } from '@/copy'
 import { AppHeader } from '@/features/shell/AppHeader'
+import { AssistantTurn } from '@/features/chat/AssistantTurn'
 import { AttachmentChips, DropOverlay } from '@/features/chat/AttachmentChips'
 import type { AttachmentDraft, DocumentAttachmentDraft } from '@/features/chat/AttachmentChips'
 import { Composer } from '@/features/chat/Composer'
+import { ContextMeter } from '@/features/chat/ContextMeter'
 import { ChatEmptyState } from '@/features/chat/EmptyState'
 import { ErrorTurn } from '@/features/chat/ErrorTurn'
 import { Markdown } from '@/features/chat/Markdown'
 import { MessageList } from '@/features/chat/MessageList'
 import { SourcesLine } from '@/features/chat/SourcesLine'
 import type { SourceDocumentPart } from '@/features/chat/SourcesLine'
+import { SuggestionChips } from '@/features/chat/SuggestionChips'
+import { ThreadMarker } from '@/features/chat/ThreadMarker'
 import { DocCard, DocCardSkeleton } from '@/features/study/DocCard'
 import { StashPicker } from '@/features/study/StashPicker'
 import { CommandSearch } from '@/features/shell/CommandSearch'
@@ -981,6 +985,92 @@ function ErrorTurnSamples() {
   )
 }
 
+const KS_REWIND_MESSAGE: NiniUIMessage = {
+  id: 'ks-rewind-sample',
+  role: 'assistant',
+  parts: [{ type: 'text', text: copy.kitchen.rewindSampleReply }],
+  metadata: { createdAt: KS_TIME, personaId: 'nini' },
+}
+
+function FollowupSamples() {
+  return (
+    <div className="flex min-w-0 flex-col gap-5">
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.suggestionsDemoLabel}
+        </span>
+        <div className="w-full max-w-sm min-w-0">
+          <SuggestionChips
+            suggestions={copy.kitchen.suggestions}
+            onSelect={(text) =>
+              toast(copy.kitchen.suggestionPicked.replace('{text}', text))
+            }
+            onQuiz={() => toast(copy.quiz.soon)}
+            headerKey="ks-suggestions"
+          />
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.contextDemoLabel}
+        </span>
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-col items-center gap-1">
+            <ContextMeter tier="medium" usedTokens={5_000} />
+            <span className="font-mono text-xs text-muted-foreground">low · 13%</span>
+          </div>
+          <div className="flex flex-col items-center gap-1">
+            <ContextMeter tier="medium" usedTokens={24_000} />
+            <span className="font-mono text-xs text-muted-foreground">mid · 64%</span>
+          </div>
+          <div className="flex flex-col items-center gap-1">
+            <ContextMeter tier="medium" usedTokens={36_000} />
+            <span className="font-mono text-xs text-muted-foreground">high · 96%</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-paper p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.markerDemoLabel}
+        </span>
+        <ThreadMarker marker={{ kind: 'compaction', text: copy.chat.markers.compaction }} />
+        <ThreadMarker marker={{ kind: 'rewind', text: copy.chat.markers.rewind }} />
+        <ThreadMarker
+          marker={{
+            kind: 'character-switch',
+            text: copy.chat.markers.characterSwitch.replace(
+              '{character}',
+              'Sharma Ji Ka Beta',
+            ),
+          }}
+        />
+        <ThreadMarker marker={{ kind: 'level-switch', text: copy.chat.markers.levelSwitch }} />
+        <ThreadMarker
+          marker={{
+            kind: 'quiz-done',
+            text: copy.chat.markers.quizDone
+              .replace('{score}', '4')
+              .replace('{total}', '5')
+              .replace('{rankLine}', copy.quiz.rankLines[2]),
+          }}
+        />
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-paper p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.rewindDemoLabel}
+        </span>
+        <AssistantTurn
+          message={KS_REWIND_MESSAGE}
+          onRewind={() => toast(copy.kitchen.rewindSampleToast)}
+        />
+      </div>
+    </div>
+  )
+}
+
 /**
  * Dev-only kitchen sink (docs/design-system.md §9): every variant, brand
  * skin, layout primitive and state, with theme / width / reduced-motion /
@@ -1289,6 +1379,14 @@ export function KitchenSink() {
                 description={copy.kitchen.chatDescription}
               >
                 <ScriptedChatDemo />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Chat"
+                title={copy.kitchen.followupsTitle}
+                description={copy.kitchen.followupsDescription}
+              >
+                <FollowupSamples />
               </PageSection>
 
               <PageSection

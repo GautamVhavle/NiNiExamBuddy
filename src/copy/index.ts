@@ -53,6 +53,8 @@ export const copy = {
     copied: 'Copy ho gaya',
     edit: 'Badal de',
     rewind: 'Yahan tak wapas chal',
+    replyActions: 'Reply ke options',
+    suggestionsAria: 'Aage ke suggestions',
     suggestionsHeader: ['Aage kya?', 'Ye bhi pooch sakta hai:'],
     idleNudges: [
       'Kuch aur poochhna hai? Ye try kar:',
@@ -62,13 +64,20 @@ export const copy = {
       '{name}, ek aur sawaal aur phir chai break. Deal?',
     ],
     context: {
+      label: 'Dimaag meter',
+      aria: 'Dimaag meter: {percent}% bhara',
+      tokens: '{used} / {limit} token',
+      progressAria: 'Dimaag ka kitna hissa bhara hai',
       low: 'Dimaag fresh hai. Aur pooch.',
       mid: 'Dimaag thoda bhar raha hai. Koi tension nahi, main sambhaal lunga.',
       high: 'Dimaag full! Purani baatein notes mein likh raha hoon taaki kuch na bhoole.',
+      compactionNote:
+        'Lambi chat mein purani baatein notes mein save hoti rehti hain, isliye continuity bani rehti hai.',
     },
     markers: {
       compaction: '📒 Purani baatein notes mein likh li — ab dimaag halka hai',
       characterSwitch: '{character} ne class le li hai',
+      levelSwitch: 'Level badal gaya — ab naye mode mein jawab milega',
       quizDone: 'Quiz khatam — {score}/{total}. {rankLine}',
       rewind: 'Yahan tak wapas aa gaye. Time travel complete.',
     },
@@ -293,6 +302,24 @@ export const copy = {
       'Chips: image ready · processing · error · doc progress · ready · truncated · scanned · error',
     attachmentsOverlayLabel: 'Drop overlay',
     composerSentFiles: 'Bheja: {count} photo ke saath',
+    followupsTitle: 'Suggestion chips, Dimaag meter & markers',
+    followupsDescription:
+      'Follow-up tabs in a scroll-fade row with the Quiz le mera slot, 🧠 context meter bands, Checkpoint markers and the assistant ⋯ rewind menu.',
+    suggestionsDemoLabel: 'Suggestions — latest reply ke neeche',
+    suggestions: [
+      'Mitosis aur meiosis ka farq ek line mein bata de',
+      'Ek aur desi analogy de',
+      'Iska ek chhota numerical solve kar de',
+      'Chapter ka 5-point revision de',
+    ],
+    suggestionPicked: 'Suggestion tap: {text}',
+    contextDemoLabel: 'Dimaag meter — low, mid, high bands',
+    markerDemoLabel: 'Thread markers — compaction, rewind, character, level, quiz',
+    rewindDemoLabel: 'Assistant ⋯ menu — Yahan tak wapas chal',
+    rewindSampleReply:
+      'Ye sample reply hai. Footer ke ⋯ menu se "Yahan tak wapas chal" dabao — Undo toast dikhega.',
+    rewindSampleToast:
+      'Sample rewind — asli chat mein messages hat jaate aur Undo toast aata.',
   },
   stamps: {
     labels: {
@@ -391,6 +418,7 @@ export const copy = {
   },
   quiz: {
     launcherTitle: 'Quiz le mera',
+    soon: 'Quiz abhi jald aa raha hai. Tab tak concept clear karke rakh.',
     difficulties: {
       aasan: 'Aasan',
       'theek-thaak': 'Theek-thaak',

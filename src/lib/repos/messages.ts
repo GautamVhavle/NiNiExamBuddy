@@ -1,6 +1,6 @@
 // src/lib/repos/messages.ts — per-thread message persistence with stable seq order.
 import type { Feedback, NiniMetadata, NiniUIMessage } from '@shared/types'
-import { db, persist, withStorage } from '@/lib/db'
+import { db, persist, useLive, withStorage } from '@/lib/db'
 import type { StoredMessage } from '@/lib/db'
 
 export type { StoredMessage }
@@ -103,6 +103,28 @@ export function putMessageSync(
   } catch {
     return false
   }
+}
+
+/**
+ * Live provider input-token count from the most recent assistant reply that
+ * reported usage — the Dimaag meter's `used` value (docs/ai-elements.md §4.8).
+ */
+export function useLastAssistantInputTokens(threadId: string | null | undefined): number {
+  return useLive(
+    async () => {
+      if (!threadId) return 0
+      const rows = await db.messages.where('threadId').equals(threadId).sortBy('seq')
+      for (let index = rows.length - 1; index >= 0; index -= 1) {
+        const row = rows[index]
+        if (!row || row.role !== 'assistant') continue
+        const input = row.metadata?.usage?.inputTokens
+        if (typeof input === 'number' && Number.isFinite(input) && input > 0) return input
+      }
+      return 0
+    },
+    [threadId],
+    0,
+  )
 }
 
 /** Updates metadata.feedback on one stored message; pass undefined to clear it. */

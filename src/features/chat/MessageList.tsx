@@ -6,8 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { cn } from 'cn'
-import type { NiniUIMessage } from '@shared/types'
-import { Marker, MarkerContent } from '@/components/ui/marker'
+import type { NiniDataParts, NiniUIMessage } from '@shared/types'
 import { MessageGroup } from '@/components/ui/message'
 import {
   MessageScroller,
@@ -20,6 +19,7 @@ import {
 import { copy } from '@/copy'
 import { haptic, presets, useMotionPrefs } from '@/lib/motion'
 import { AssistantTurn } from './AssistantTurn'
+import { ThreadMarker } from './ThreadMarker'
 import { UserTurn } from './UserTurn'
 
 const MotionMessageScrollerItem = motion.create(MessageScrollerItem)
@@ -31,6 +31,10 @@ export type MessageListProps = {
   error?: unknown
   onRegenerate?: (messageId: string) => void
   onEditMessage?: (message: NiniUIMessage) => void
+  /** Rewind to an assistant turn (only offered when later messages exist). */
+  onRewind?: (messageId: string) => void
+  /** Suggestions rendered below the latest reply (SuggestionChips). */
+  suggestionsSlot?: ReactNode
   /** Space reserved above the aligned edge (e.g. a sticky header height). */
   scrollMargin?: number
   /** Shown inside the scroller while there are no messages (chat EmptyState). */
@@ -44,7 +48,7 @@ type MarkerPart = Extract<NiniUIMessage['parts'][number], { type: 'data-marker' 
 
 type Row =
   | { kind: 'user'; message: NiniUIMessage }
-  | { kind: 'marker'; id: string; text: string }
+  | { kind: 'marker'; id: string; marker: NiniDataParts['marker'] }
   | { kind: 'assistant'; personaId: string; messages: NiniUIMessage[] }
 
 function isMarkerOnly(message: NiniUIMessage): boolean {
@@ -54,22 +58,26 @@ function isMarkerOnly(message: NiniUIMessage): boolean {
   )
 }
 
-function markerText(message: NiniUIMessage): string {
-  const texts: string[] = []
+function markerFromMessage(message: NiniUIMessage): NiniDataParts['marker'] | null {
+  const markers: MarkerPart[] = []
   for (const part of message.parts) {
-    if (part.type === 'data-marker') {
-      const marker: MarkerPart = part
-      texts.push(marker.data.text)
-    }
+    if (part.type === 'data-marker') markers.push(part)
   }
-  return texts.join(' ')
+  const first = markers[0]
+  if (!first) return null
+  const text = markers
+    .map((part) => part.data.text)
+    .filter((value) => value.trim().length > 0)
+    .join(' ')
+  return { ...first.data, text: text || first.data.text }
 }
 
 function buildRows(messages: NiniUIMessage[]): Row[] {
   const rows: Row[] = []
   for (const message of messages) {
     if (isMarkerOnly(message)) {
-      rows.push({ kind: 'marker', id: message.id, text: markerText(message) })
+      const marker = markerFromMessage(message)
+      if (marker) rows.push({ kind: 'marker', id: message.id, marker })
       continue
     }
     if (message.role === 'user') {
@@ -94,6 +102,8 @@ export function MessageList({
   error,
   onRegenerate,
   onEditMessage,
+  onRewind,
+  suggestionsSlot,
   scrollMargin = 0,
   empty,
   trailing,
@@ -101,6 +111,10 @@ export function MessageList({
 }: MessageListProps) {
   const { reduced } = useMotionPrefs()
   const rows = useMemo(() => buildRows(messages), [messages])
+  const messageOrder = useMemo(
+    () => new Map(messages.map((message, index) => [message.id, index])),
+    [messages],
+  )
 
   // Ids present at mount are history: they do not slap in and do not vibrate.
   const [initialIds] = useState<Set<string>>(
@@ -168,11 +182,7 @@ export function MessageList({
                     messageId={row.id}
                     className="[content-visibility:visible]!"
                   >
-                    <Marker variant="separator" role="status" className="not-typeset">
-                      <MarkerContent className="min-w-0 font-hand text-xs text-muted-foreground">
-                        {row.text}
-                      </MarkerContent>
-                    </Marker>
+                    <ThreadMarker marker={row.marker} />
                   </MessageScrollerItem>
                 )
               }
@@ -185,25 +195,39 @@ export function MessageList({
                   className="[content-visibility:visible]!"
                 >
                   <MessageGroup>
-                    {row.messages.map((message, index) => (
-                      <AssistantTurn
-                        key={message.id}
-                        message={message}
-                        streaming={busy && message.id === lastMessageId}
-                        showAvatar={index === row.messages.length - 1}
-                        onRegenerate={onRegenerate}
-                        error={
-                          message.id === lastMessageId &&
-                          message.metadata?.interrupted === true
-                            ? error
-                            : undefined
-                        }
-                      />
-                    ))}
+                    {row.messages.map((message, index) => {
+                      const order = messageOrder.get(message.id) ?? messages.length - 1
+                      const canRewind = onRewind !== undefined && order < messages.length - 1
+                      return (
+                        <AssistantTurn
+                          key={message.id}
+                          message={message}
+                          streaming={busy && message.id === lastMessageId}
+                          showAvatar={index === row.messages.length - 1}
+                          onRegenerate={onRegenerate}
+                          onRewind={canRewind ? onRewind : undefined}
+                          error={
+                            message.id === lastMessageId &&
+                            message.metadata?.interrupted === true
+                              ? error
+                              : undefined
+                          }
+                        />
+                      )
+                    })}
                   </MessageGroup>
                 </MessageScrollerItem>
               )
             })}
+
+            {suggestionsSlot ? (
+              <MessageScrollerItem
+                messageId="suggestions-slot"
+                className="[content-visibility:visible]!"
+              >
+                {suggestionsSlot}
+              </MessageScrollerItem>
+            ) : null}
 
             {trailing ? (
               <MessageScrollerItem
