@@ -668,11 +668,11 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 ### Task 9.3: Progress — streaks, Dimaag Points, ranks, mastery map
 **Files:** Create `src/features/progress/{ProgressRoute,PointsChip,RankBanner}.tsx`, `src/features/progress/record.ts` · Modify `AppSidebar.tsx` (one mount line), `ChatView.tsx` / `useQuizRun.ts` (call `record`)
 **Produces:** `recordProgress(event: { type: ProgressEvent['type']; correctness?: 'first-try' | 'after-nudge' }): Promise<{ pointsAdded: number; streakChanged: boolean; rankUp?: (typeof RANKS)[number] }>` (applies `POINTS` with daily caps; a learn-turn = user message whose reply ≥ 200 chars) · `useProgress(): { todayPoints: number; totalPoints: number; streak: number; rank; nextRank; dailyGoal }`.
-- [ ] `PointsChip` in sidebar header (🔥 streak · 🧠 points) with count-up spring; `RankBanner` on rank-up (stamp art, confetti, tap to dismiss).
-- [ ] `/progress` per design-system §7: streak, daily ring vs `dailyGoal`, rank bar, mastery map (tap → revise chat / quiz), quiz history.
-- [ ] Streak break shows `streakBroken` copy once, kindly. Everything hidden when `gamification=false`.
-- [ ] Verify: points cap per day (spam 30 short messages → ≤ 20 learn points), streak increments across a simulated day change, rank-up banner fires once.
-- [ ] Commit `feat(progress): add streaks, points, ranks and mastery map`.
+- [x] `PointsChip` in sidebar header (🔥 streak · 🧠 points) with count-up spring; `RankBanner` on rank-up (stamp art, confetti, tap to dismiss).
+- [x] `/progress` per design-system §7: streak, daily ring vs `dailyGoal`, rank bar, mastery map (tap → revise chat / quiz), quiz history.
+- [x] Streak break shows `streakBroken` copy once, kindly. Everything hidden when `gamification=false`.
+- [x] Verify: points cap per day (spam 30 short messages → ≤ 20 learn points), streak increments across a simulated day change, rank-up banner fires once.
+- [x] Commit `feat(progress): add streaks, points, ranks and mastery map`.
 
 ---
 
