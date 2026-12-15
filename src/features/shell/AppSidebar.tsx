@@ -22,6 +22,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { copy } from '@/copy'
+import { PointsChip } from '@/features/progress/PointsChip'
 import { openCommandSearch } from '@/stores/command-search'
 import { CommandSearch } from './CommandSearch'
 import { ThreadList } from './ThreadList'
@@ -103,16 +104,7 @@ export function AppSidebar() {
             <Logo showWordmark={!collapsed} className="min-w-0" />
           </div>
 
-          {/* Task 9.3 mounts <PointsChip /> in this slot. */}
-          <div
-            data-slot="points-chip-slot"
-            className="flex min-h-11 min-w-0 items-center justify-center rounded-md border border-dashed border-sidebar-border px-2 text-sidebar-foreground/70 group-data-[collapsible=icon]:px-0"
-          >
-            <span aria-hidden="true" className="min-w-0 truncate font-hand text-sm">
-              {collapsed ? '🧠' : '🔥 — · 🧠 —'}
-            </span>
-            <span className="sr-only">{copy.progress.pointsTooltip}</span>
-          </div>
+          <PointsChip collapsed={collapsed} onNavigate={closeSheet} />
 
           <SidebarMenu>
             <SidebarNavLink

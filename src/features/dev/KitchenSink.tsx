@@ -15,6 +15,7 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { toast } from 'sonner'
 import { LIMITS } from '@shared/limits'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
+import { RANKS } from '@shared/progress'
 import type {
   AppliedMemoryOps,
   Feedback,
@@ -108,7 +109,19 @@ import { NotebookDialog } from '@/features/shell/NotebookDialog'
 import { NotebookGroup } from '@/features/shell/NotebookGroup'
 import { StorageBanner } from '@/features/shell/StorageBanner'
 import { ThreadItem } from '@/features/shell/ThreadItem'
-import type { Notebook, StudyDoc, Thread } from '@/lib/db'
+import { PointsChip } from '@/features/progress/PointsChip'
+import { RankBanner } from '@/features/progress/RankBanner'
+import {
+  ConceptPill,
+  DailyGoalCard,
+  QuizHistoryItem,
+  RankCard,
+  StreakCard,
+} from '@/features/progress/ProgressRoute'
+import { previousDay } from '@/features/progress/record'
+import type { DayStatus } from '@/features/progress/record'
+import { localDay } from '@/lib/repos/progress'
+import type { ConceptRecord, Notebook, QuizRecord, StudyDoc, Thread } from '@/lib/db'
 import { presets, useMotionPrefs } from '@/lib/motion'
 import { openCommandSearch } from '@/stores/command-search'
 import { useSettings, type SettingsData } from '@/stores/settings'
@@ -1770,6 +1783,168 @@ function QuizReportSamples() {
   )
 }
 
+const KS_PROGRESS_CONCEPTS: readonly ConceptRecord[] = [
+  {
+    id: 'ks-photosynthesis',
+    name: 'Photosynthesis',
+    subject: 'Biology',
+    score: 0,
+    status: 'shaky',
+    updatedAt: 1,
+  },
+  {
+    id: 'ks-calvin-cycle',
+    name: 'Calvin cycle',
+    subject: 'Biology',
+    score: 1,
+    status: 'learning',
+    updatedAt: 1,
+  },
+  {
+    id: 'ks-newton-laws',
+    name: 'Newton laws',
+    subject: 'Physics',
+    score: 4,
+    status: 'solid',
+    updatedAt: 1,
+  },
+]
+
+const KS_QUIZ_HISTORY_TIME = 1_765_000_000_000
+
+function ProgressSamples() {
+  const [points, setPoints] = useState(320)
+  const streak = 5
+  const [rankIndex, setRankIndex] = useState<number | null>(null)
+  const [selectedConcept, setSelectedConcept] = useState<ConceptRecord | null>(null)
+  const previewRank = rankIndex === null ? null : (RANKS[rankIndex] ?? null)
+  const today = localDay()
+
+  const days = useMemo<DayStatus[]>(() => {
+    const keys: string[] = []
+    let cursor = today
+    for (let index = 0; index < 7; index += 1) {
+      keys.unshift(cursor)
+      cursor = previousDay(cursor)
+    }
+    return keys.map((day, index) => ({
+      day,
+      qualified: index !== 3 && index !== 5,
+      isToday: index === 6,
+    }))
+  }, [today])
+
+  const sampleQuiz = useMemo<QuizRecord>(
+    () => ({
+      id: 'ks-history-quiz',
+      threadId: 'ks-thread',
+      quiz: KS_REPORT_QUIZ,
+      answers: {},
+      score: 4,
+      createdAt: KS_QUIZ_HISTORY_TIME,
+    }),
+    [],
+  )
+
+  return (
+    <div className="flex min-w-0 flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-2">
+        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+          {copy.kitchen.progressChipLabel}
+        </h3>
+        <div className="flex min-w-0 flex-wrap items-end gap-4">
+          <div className="w-56 max-w-full min-w-0 rounded-lg border border-sidebar-border bg-sidebar p-2">
+            <PointsChip preview={{ streak, totalPoints: points }} />
+          </div>
+          <div className="w-16 min-w-0 rounded-lg border border-sidebar-border bg-sidebar p-1">
+            <PointsChip collapsed preview={{ streak, totalPoints: points }} />
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={() => setPoints((value) => value + 10)}
+          >
+            {copy.kitchen.progressChipBump}
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2">
+        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+          {copy.kitchen.progressRankLabel}
+        </h3>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {RANKS.map((rank, index) => (
+            <Button
+              key={rank.id}
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => setRankIndex(index)}
+            >
+              {rank.label}
+            </Button>
+          ))}
+        </div>
+        <div className="flex min-w-0 flex-wrap items-end gap-3">
+          {RANKS.map((rank) => (
+            <img
+              key={rank.id}
+              src={`/assets/ranks/${rank.id}.svg`}
+              alt={rank.label}
+              className="size-16 max-w-full object-contain"
+            />
+          ))}
+        </div>
+        <RankBanner rank={previewRank} onDismiss={() => setRankIndex(null)} />
+        {previewRank ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 w-fit"
+            onClick={() => setRankIndex(null)}
+          >
+            {copy.progress.rankUpDismissHint}
+          </Button>
+        ) : null}
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-3">
+        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+          {copy.kitchen.progressOverviewLabel}
+        </h3>
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+          <StreakCard streak={streak} days={days} />
+          <DailyGoalCard points={30} goal={50} />
+        </div>
+        <RankCard totalPoints={points} />
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-3">
+        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+          {copy.kitchen.progressMasteryLabel}
+        </h3>
+        <ul className="flex min-w-0 flex-wrap gap-2">
+          {KS_PROGRESS_CONCEPTS.map((concept) => (
+            <li key={concept.id} className="min-w-0 max-w-full">
+              <ConceptPill concept={concept} onSelect={setSelectedConcept} />
+            </li>
+          ))}
+        </ul>
+        {selectedConcept ? (
+          <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
+            {selectedConcept.name} — {copy.progress.reviseAction} / {copy.progress.quizAction}
+          </p>
+        ) : null}
+        <ItemGroup className="gap-2">
+          <QuizHistoryItem record={sampleQuiz} />
+        </ItemGroup>
+      </div>
+    </div>
+  )
+}
+
 export function KitchenSink() {
   const theme = useSettings((state) => state.theme)
   const motionPref = useSettings((state) => state.motion)
@@ -2127,6 +2302,14 @@ export function KitchenSink() {
                     <QuizReportSamples />
                   </div>
                 </div>
+              </PageSection>
+
+              <PageSection
+                eyebrow="Quiz"
+                title={copy.kitchen.progressTitle}
+                description={copy.kitchen.progressDescription}
+              >
+                <ProgressSamples />
               </PageSection>
 
               <PageSection

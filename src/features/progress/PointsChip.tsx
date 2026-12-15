@@ -1,0 +1,158 @@
+// src/features/progress/PointsChip.tsx — sidebar header chip: 🔥 streak · 🧠 points.
+// Counts up with a spring when points change and bumps the flame when the
+// streak increments (design-system §3). Hidden when gamification is off.
+import { useEffect, useRef, useState } from 'react'
+import { NavLink } from 'react-router'
+import { animate, motion, useAnimationControls } from 'motion/react'
+import { cn } from 'cn'
+import { copy } from '@/copy'
+import { ease, spring, useMotionPrefs } from '@/lib/motion'
+import { useSettings } from '@/stores/settings'
+import { useProgress } from './record'
+
+export type PointsChipPreview = { streak: number; totalPoints: number }
+
+export type PointsChipProps = {
+  /** Icon-rail layout (collapsed desktop sidebar). */
+  collapsed?: boolean
+  onNavigate?: () => void
+  /** Static preview for /dev/kitchen-sink; omitted → live `useProgress()`. */
+  preview?: PointsChipPreview
+  className?: string
+}
+
+export function PointsChip({
+  collapsed = false,
+  onNavigate,
+  preview,
+  className,
+}: PointsChipProps) {
+  const live = useProgress()
+  const gamification = useSettings((state) => state.gamification)
+  const { reduced } = useMotionPrefs()
+  const streak = preview?.streak ?? live.streak
+  const totalPoints = preview?.totalPoints ?? live.totalPoints
+
+  const [displayPoints, setDisplayPoints] = useState(totalPoints)
+  const previousPointsRef = useRef(totalPoints)
+  const previousStreakRef = useRef(streak)
+  const flameControls = useAnimationControls()
+  const flamePulsedRef = useRef(false)
+
+  // Count-up spring on the points number (spring on number, reduced → snap).
+  // While reduced, `shownPoints` reads `totalPoints` directly; the ref keeps
+  // the last animated value so toggling reduced off resumes from the right place.
+  useEffect(() => {
+    if (reduced) return
+    const from = previousPointsRef.current
+    previousPointsRef.current = totalPoints
+    if (from === totalPoints) return
+    const controls = animate(from, totalPoints, {
+      ...spring.snappy,
+      onUpdate: (value) => setDisplayPoints(Math.round(value)),
+      onComplete: () => setDisplayPoints(totalPoints),
+    })
+    return () => controls.stop()
+  }, [totalPoints, reduced])
+
+  // Flame bumps when the streak increments; a short 3-cycle pulse on first
+  // render (design-system §3 rule 8: loops stop after 3 cycles).
+  useEffect(() => {
+    const previous = previousStreakRef.current
+    previousStreakRef.current = streak
+    if (reduced) {
+      flamePulsedRef.current = true
+      return
+    }
+    if (streak > previous) {
+      flamePulsedRef.current = true
+      void flameControls.start({
+        scale: [1, 1.35, 1],
+        rotate: [0, -8, 0],
+        transition: spring.bouncy,
+      })
+      return
+    }
+    if (!flamePulsedRef.current && streak > 0) {
+      flamePulsedRef.current = true
+      void flameControls.start({
+        scale: [1, 1.1, 1],
+        transition: { duration: 1.1, repeat: 2, ease: ease.inOut },
+      })
+    }
+  }, [streak, reduced, flameControls])
+
+  if (!gamification && !preview) return null
+
+  const shownPoints = reduced ? totalPoints : displayPoints
+  const aria = copy.progress.chipAria
+    .replace('{streak}', String(streak))
+    .replace('{points}', String(totalPoints))
+
+  const linkClassName = cn(
+    'flex min-h-11 w-full min-w-0 items-center justify-center rounded-lg border border-sidebar-border bg-sidebar-accent/45 px-2 py-1 font-hand font-bold text-sidebar-foreground transition-colors outline-none hover:bg-sidebar-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-sidebar-ring/50',
+    collapsed ? 'flex-col gap-0 text-[0.7rem] leading-tight' : 'gap-1.5 text-sm',
+    className,
+  )
+
+  return (
+    <div
+      data-slot="points-chip-slot"
+      className="flex min-h-11 min-w-0 items-center justify-center px-2 group-data-[collapsible=icon]:px-0"
+    >
+      <NavLink
+        to="/progress"
+        onClick={onNavigate}
+        aria-label={aria}
+        title={copy.progress.pointsTooltip}
+        data-slot="points-chip"
+        data-streak={streak}
+        data-points={totalPoints}
+        data-collapsed={collapsed ? 'true' : undefined}
+        className={linkClassName}
+      >
+        {collapsed ? (
+          <>
+            <span aria-hidden="true" className="inline-flex items-center gap-0.5">
+              <motion.span animate={flameControls} className="inline-block">
+                🔥
+              </motion.span>
+              <span className="tabular-nums" data-slot="streak-value">
+                {streak}
+              </span>
+            </span>
+            <span aria-hidden="true" className="inline-flex items-center gap-0.5">
+              <span>🧠</span>
+              <span className="tabular-nums" data-slot="points-value">
+                {shownPoints}
+              </span>
+            </span>
+          </>
+        ) : (
+          <span
+            aria-hidden="true"
+            className="inline-flex min-w-0 items-center justify-center gap-1.5"
+          >
+            <span className="inline-flex items-center gap-1">
+              <motion.span animate={flameControls} className="inline-block">
+                🔥
+              </motion.span>
+              <span className="tabular-nums" data-slot="streak-value">
+                {streak}
+              </span>
+            </span>
+            <span>·</span>
+            <span className="inline-flex items-center gap-1">
+              <span>🧠</span>
+              <span className="tabular-nums" data-slot="points-value">
+                {shownPoints}
+              </span>
+            </span>
+          </span>
+        )}
+      </NavLink>
+    </div>
+  )
+}
+
+export default PointsChip

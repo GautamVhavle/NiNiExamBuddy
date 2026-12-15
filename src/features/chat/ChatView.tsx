@@ -34,6 +34,13 @@ import {
 import { usePersonas } from '@/features/personas/usePersonas'
 import { QuizLauncher } from '@/features/quiz/QuizLauncher'
 import type { QuizCompletedEvent, QuizLauncherHandle } from '@/features/quiz/QuizLauncher'
+import { announceProgress } from '@/features/progress/notify'
+import {
+  LEARN_TURN_MIN_CHARS,
+  claimGotIt,
+  claimLearnTurn,
+  recordProgress,
+} from '@/features/progress/record'
 import { TierPicker } from '@/features/tiers/TierPicker'
 import { AppHeader } from '@/features/shell/AppHeader'
 import { isDocumentFile } from '@/features/study/extract'
@@ -149,6 +156,25 @@ function isMarkerOnlyMessage(message: NiniUIMessage): boolean {
     message.parts.length > 0 &&
     message.parts.every((part) => part.type === 'data-marker')
   )
+}
+
+/** User message that this assistant reply answers (one learn-turn per user message). */
+function precedingUserMessage(
+  messages: readonly NiniUIMessage[],
+  assistantId: string,
+): NiniUIMessage | null {
+  const assistantIndex = messages.findIndex((item) => item.id === assistantId)
+  if (assistantIndex >= 0) {
+    for (let index = assistantIndex - 1; index >= 0; index -= 1) {
+      const item = messages[index]
+      if (item?.role === 'user') return item
+    }
+  }
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const item = messages[index]
+    if (item?.role === 'user') return item
+  }
+  return null
 }
 
 function hasAnyMemoryOp(ops: MemoryOps): boolean {
@@ -533,6 +559,22 @@ export function ChatView({
           memoryIds !== null
             ? withMemoryIdsOnTurn(withMarker, message.id, memoryIds)
             : withMarker
+        // Learn-turn: a fresh (not aborted/errored) reply of ≥ 200 chars for a
+        // user message earns +2 once per user message (regenerate/retry of the
+        // same turn stays a no-op via the persisted claim).
+        if (
+          !isAbort &&
+          !isError &&
+          message.metadata?.interrupted !== true &&
+          messageText(message).trim().length >= LEARN_TURN_MIN_CHARS
+        ) {
+          const userTurn = precedingUserMessage(finalMessages, message.id)
+          if (userTurn && claimLearnTurn(userTurn.id)) {
+            void recordProgress({ type: 'learn-turn' })
+              .then(announceProgress)
+              .catch(() => undefined)
+          }
+        }
         // Mirror interrupted markup into live state only when there is an
         // assistant turn to mark. A pre-start failure (HTTP error, network
         // abort) has no assistant in `finishedMessages`: keep live state on
@@ -893,6 +935,12 @@ export function ChatView({
       if (feedback === 'got-it') {
         setQuizHighlight(true)
         toast(pickLine(copy.stamps.toasts.gotIt, `${messageId}:got-it`))
+        // +5 once per reply even if the learner switches stamps and returns.
+        if (claimGotIt(messageId)) {
+          void recordProgress({ type: 'got-it' })
+            .then(announceProgress)
+            .catch(() => undefined)
+        }
       } else if (feedback === 'simpler') {
         setQuizHighlight(false)
         toast(pickLine(copy.stamps.toasts.simpler, `${messageId}:simpler`))

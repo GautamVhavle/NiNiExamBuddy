@@ -1,13 +1,839 @@
-import { RoutePlaceholder } from '@/features/shell/RoutePlaceholder'
-import { copy } from '@/copy'
+// src/features/progress/ProgressRoute.tsx — `/progress` (design-system §7):
+// streak + 7-day markers, daily points ring vs dailyGoal, rank stamp + bar to
+// next rank, mastery map grouped by subject (tap → revise chat / quiz) and
+// quiz history. Everything hides behind a kind off-state when gamification is
+// off. `streakBroken` shows once, kindly.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { nanoid } from 'nanoid'
+import { toast } from 'sonner'
+import { BookOpenIcon, ListChecksIcon } from 'lucide-react'
+import { cn } from 'cn'
+import type { NiniUIMessage } from '@shared/types'
+import { EmptyState } from '@/components/layout/EmptyState'
+import { PageSection } from '@/components/layout/PageSection'
+import { PageShell } from '@/components/layout/PageShell'
+import { Button, buttonVariants } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from '@/components/ui/drawer'
+import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from '@/components/ui/item'
+import { Progress } from '@/components/ui/progress'
+import { SidebarTrigger } from '@/components/ui/sidebar'
+import { Skeleton } from '@/components/ui/skeleton'
+import { copy, pickLine } from '@/copy'
+import { useIsMobile } from '@/hooks/use-mobile'
+import type { ConceptRecord, QuizRecord } from '@/lib/db'
+import { useConcepts } from '@/lib/repos/concepts'
+import { upsertMessage } from '@/lib/repos/messages'
+import { localDay } from '@/lib/repos/progress'
+import { useQuizRecords } from '@/lib/repos/quizzes'
+import { createThread, updateThread } from '@/lib/repos/threads'
+import { useSettings } from '@/stores/settings'
+import { QuizLauncher } from '@/features/quiz/QuizLauncher'
+import type { QuizLauncherHandle } from '@/features/quiz/QuizLauncher'
+import {
+  QUIZ_RANK_BANDS,
+  formatQuizScore,
+  rankBandFor,
+} from '@/features/quiz/QuizReportCard'
+import {
+  consumeStreakBrokenNotice,
+  nextRankFor,
+  rankFor,
+  recentDayStatuses,
+  syncStreakSnapshot,
+  useProgress,
+  useProgressEventsState,
+} from './record'
+import type { DayStatus } from './record'
 
-/** Placeholder `/progress` route — streaks, points and ranks land in Task 9.3. */
-export default function ProgressRoute() {
+const EMPTY_MESSAGES: readonly NiniUIMessage[] = []
+const STATUS_ORDER: Record<ConceptRecord['status'], number> = {
+  shaky: 0,
+  learning: 1,
+  solid: 2,
+}
+const STATUS_CLASS: Record<ConceptRecord['status'], string> = {
+  shaky: 'bg-hl-2 text-hl-ink',
+  learning: 'bg-hl-1 text-hl-ink',
+  solid: 'bg-hl-3 text-hl-ink',
+}
+const STATUS_DOT_CLASS: Record<ConceptRecord['status'], string> = {
+  shaky: 'bg-hl-2',
+  learning: 'bg-hl-1',
+  solid: 'bg-hl-3',
+}
+
+// ---------------------------------------------------------------------------
+// Presentational pieces (also used by the kitchen sink)
+// ---------------------------------------------------------------------------
+
+export function DailyGoalRing({
+  points,
+  goal,
+  className,
+}: {
+  points: number
+  goal: number
+  className?: string
+}) {
+  const size = 92
+  const stroke = 8
+  const radius = (size - stroke) / 2
+  const circumference = 2 * Math.PI * radius
+  const ratio = goal > 0 ? Math.min(1, Math.max(0, points / goal)) : 0
+  const percent = Math.round(ratio * 100)
+  const met = goal > 0 && points >= goal
+  const aria = copy.progress.dailyGoalAria
+    .replace('{points}', String(points))
+    .replace('{goal}', String(goal))
+
   return (
-    <RoutePlaceholder
+    <div
+      data-slot="daily-goal-ring"
+      data-goal-met={met ? 'true' : undefined}
+      role="img"
+      aria-label={aria}
+      className={cn(
+        'relative inline-flex size-[5.75rem] shrink-0 items-center justify-center',
+        className,
+      )}
+    >
+      <svg viewBox={`0 0 ${size} ${size}`} className="size-full -rotate-90" aria-hidden="true">
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          strokeWidth={stroke}
+          className="stroke-muted"
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - ratio)}
+          className={met ? 'stroke-success' : 'stroke-primary'}
+        />
+      </svg>
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 flex items-center justify-center font-display text-lg leading-none text-foreground tabular-nums"
+      >
+        {percent}%
+      </span>
+    </div>
+  )
+}
+
+export function DailyGoalCard({
+  points,
+  goal,
+  className,
+}: {
+  points: number
+  goal: number
+  className?: string
+}) {
+  const met = goal > 0 && points >= goal
+  const remaining = Math.max(0, goal - points)
+
+  return (
+    <div
+      data-slot="daily-goal-card"
+      data-goal-met={met ? 'true' : undefined}
+      className={cn(
+        'flex min-w-0 items-center gap-4 rounded-xl border-2 border-foreground/80 bg-paper px-4 py-4 text-foreground shadow-ink',
+        className,
+      )}
+    >
+      <DailyGoalRing points={points} goal={goal} />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.progress.dailyGoalTitle}
+        </span>
+        <span className="font-display text-2xl leading-none tabular-nums">
+          {copy.progress.dailyGoalValue
+            .replace('{points}', String(points))
+            .replace('{goal}', String(goal))}
+        </span>
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.progress.dailyGoalUnit}
+        </span>
+        <span className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
+          {met
+            ? copy.progress.dailyGoalMet
+            : copy.progress.dailyGoalPending.replace('{remaining}', String(remaining))}
+        </span>
+      </div>
+    </div>
+  )
+}
+
+export function StreakCard({
+  streak,
+  days,
+  className,
+}: {
+  streak: number
+  days: readonly DayStatus[]
+  className?: string
+}) {
+  return (
+    <div
+      data-slot="streak-card"
+      data-streak={streak}
+      className={cn(
+        'flex min-w-0 flex-col gap-3 rounded-xl border-2 border-foreground/80 bg-paper px-4 py-4 text-foreground shadow-ink',
+        className,
+      )}
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <span aria-hidden="true" className="text-3xl leading-none">
+          🔥
+        </span>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.progress.streakTitle}
+          </span>
+          <span className="font-display text-2xl leading-none tabular-nums">
+            {copy.progress.streakValue.replace('{streak}', String(streak))}
+          </span>
+        </div>
+      </div>
+      <ol
+        aria-label={copy.progress.streakDaysAria}
+        className="flex min-w-0 items-center justify-between gap-1.5"
+      >
+        {days.map((day) => (
+          <li key={day.day} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+            <span
+              aria-hidden="true"
+              className={cn(
+                'size-3.5 rounded-full border-2 border-foreground/70',
+                day.qualified ? 'bg-primary' : 'bg-background',
+                day.isToday && 'ring-2 ring-primary/40 ring-offset-1 ring-offset-paper',
+              )}
+            />
+            {day.isToday ? (
+              <span
+                aria-hidden="true"
+                className="font-hand text-[0.6rem] leading-none font-bold text-muted-foreground"
+              >
+                {copy.progress.todayLabel}
+              </span>
+            ) : null}
+            <span className="sr-only">
+              {day.day} — {day.qualified ? copy.progress.dayQualified : copy.progress.dayMissed}
+              {day.isToday ? ` (${copy.progress.todayLabel})` : ''}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
+        {pickLine(copy.progress.streakHint, 'progress-streak-hint')}
+      </p>
+    </div>
+  )
+}
+
+export function RankCard({
+  totalPoints,
+  className,
+}: {
+  totalPoints: number
+  className?: string
+}) {
+  const rank = rankFor(totalPoints)
+  const nextRank = nextRankFor(rank)
+  const span = nextRank ? Math.max(1, nextRank.min - rank.min) : 1
+  const current = Math.max(0, totalPoints - rank.min)
+  const percent = nextRank ? Math.min(100, Math.max(0, Math.round((current / span) * 100))) : 100
+  const remaining = nextRank ? Math.max(0, nextRank.min - totalPoints) : 0
+  const barAria = nextRank
+    ? copy.progress.rankBarAria
+        .replace('{rank}', rank.label)
+        .replace('{next}', nextRank.label)
+        .replace('{percent}', String(percent))
+    : copy.progress.rankBarMaxAria.replace('{rank}', rank.label)
+
+  return (
+    <div
+      data-slot="rank-card"
+      data-rank={rank.id}
+      className={cn(
+        'flex min-w-0 flex-col gap-3 rounded-xl border-2 border-foreground/80 bg-paper px-4 py-4 text-foreground shadow-ink',
+        className,
+      )}
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <img
+          src={`/assets/ranks/${rank.id}.svg`}
+          alt={copy.progress.rankStampAlt.replace('{rank}', rank.label)}
+          className="size-16 shrink-0 object-contain"
+          loading="lazy"
+        />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.progress.rankTitle}
+          </span>
+          <span className="min-w-0 font-display text-lg leading-tight wrap-break-word">
+            {rank.label}
+          </span>
+          <span className="font-hand text-xs text-muted-foreground">
+            {copy.progress.rankPoints.replace('{points}', String(totalPoints))}
+          </span>
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <Progress
+          value={percent}
+          aria-label={barAria}
+          className="min-w-0 [&_[data-slot=progress-track]]:h-2"
+        />
+        <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
+          {nextRank
+            ? copy.progress.rankNext
+                .replace('{rank}', nextRank.label)
+                .replace('{remaining}', String(remaining))
+            : copy.progress.rankMax}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+export function ConceptPill({
+  concept,
+  onSelect,
+  className,
+}: {
+  concept: ConceptRecord
+  onSelect: (concept: ConceptRecord) => void
+  className?: string
+}) {
+  const statusLabel = copy.progress.masteryStatus[concept.status]
+  return (
+    <button
+      type="button"
+      data-slot="concept-pill"
+      data-concept-status={concept.status}
+      aria-label={copy.progress.masteryConceptAria
+        .replace('{concept}', concept.name)
+        .replace('{status}', statusLabel)}
+      onClick={() => onSelect(concept)}
+      className={cn(
+        'inline-flex min-h-11 max-w-full min-w-0 items-center gap-2 rounded-md border-2 border-foreground/70 px-3 py-2 font-hand text-sm font-bold shadow-ink transition-shadow outline-none hover:shadow-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
+        STATUS_CLASS[concept.status],
+        className,
+      )}
+    >
+      <span className="min-w-0 truncate">{concept.name}</span>
+      <span className="shrink-0 rounded-full border border-foreground/40 bg-background/70 px-1.5 py-0.5 font-sans text-[0.625rem] font-semibold text-foreground">
+        {statusLabel}
+      </span>
+    </button>
+  )
+}
+
+function historyDate(createdAt: number): string {
+  const day = localDay(createdAt)
+  const today = localDay()
+  if (day === today) return copy.progress.quizHistoryToday
+  const date = new Date(createdAt)
+  const sameYear = date.getFullYear() === new Date().getFullYear()
+  return date.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  })
+}
+
+export function QuizHistoryItem({ record }: { record: QuizRecord }) {
+  const total = record.quiz.questions.length
+  const percent = total > 0 ? Math.round((record.score / total) * 100) : 0
+  const band = rankBandFor(percent)
+  const info = QUIZ_RANK_BANDS[band]
+  const scoreLabel = copy.progress.quizHistoryScore
+    .replace('{score}', formatQuizScore(record.score))
+    .replace('{total}', String(total))
+
+  return (
+    <Item
+      variant="outline"
+      data-slot="quiz-history-item"
+      className="min-w-0 border-rule/70 bg-paper"
+    >
+      <ItemMedia
+        variant="image"
+        className="size-11 shrink-0 rounded-md border border-rule/60 bg-background/60"
+      >
+        <img
+          src={info.art}
+          alt=""
+          aria-hidden="true"
+          className="size-full object-contain p-1"
+          loading="lazy"
+        />
+      </ItemMedia>
+      <ItemContent className="min-w-0">
+        <ItemTitle
+          className="min-w-0 max-w-full truncate font-sans text-sm font-semibold"
+          title={record.quiz.title}
+        >
+          {record.quiz.title}
+        </ItemTitle>
+        <ItemDescription className="min-w-0 font-hand text-xs text-muted-foreground">
+          {copy.progress.quizHistoryMeta
+            .replace('{percent}', String(percent))
+            .replace('{date}', historyDate(record.createdAt))}
+          {' · '}
+          {info.label}
+        </ItemDescription>
+      </ItemContent>
+      <span
+        aria-label={scoreLabel}
+        className="shrink-0 rounded-full border border-foreground/70 bg-hl-3 px-2 py-0.5 font-display text-xs text-hl-ink tabular-nums"
+      >
+        {formatQuizScore(record.score)}/{total}
+      </span>
+    </Item>
+  )
+}
+
+function MasteryLegend() {
+  return (
+    <ul
+      aria-label={copy.progress.masteryLegendAria}
+      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5"
+    >
+      {(['shaky', 'learning', 'solid'] as const).map((status) => (
+        <li
+          key={status}
+          className="inline-flex items-center gap-1.5 font-hand text-xs font-bold text-muted-foreground"
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              'size-3 rounded-sm border border-foreground/70',
+              STATUS_DOT_CLASS[status],
+            )}
+          />
+          {copy.progress.masteryStatus[status]}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function StreakBrokenNotice() {
+  return (
+    <div
+      data-slot="streak-broken-notice"
+      role="status"
+      className="flex min-w-0 items-start gap-2 rounded-lg border border-warning/60 bg-warning/10 px-3 py-2.5 font-hand text-sm font-bold text-foreground"
+    >
+      <span aria-hidden="true">🌱</span>
+      <p className="min-w-0 wrap-break-word">{copy.progress.streakBroken}</p>
+    </div>
+  )
+}
+
+function ProgressSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label={copy.progress.loadingAria}
+      className="flex min-w-0 flex-col gap-4"
+    >
+      <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+        <Skeleton className="h-36 w-full rounded-xl" />
+        <Skeleton className="h-36 w-full rounded-xl" />
+      </div>
+      <Skeleton className="h-32 w-full rounded-xl" />
+      <Skeleton className="h-24 w-full rounded-xl" />
+      <span className="sr-only">{copy.progress.loadingAria}</span>
+    </div>
+  )
+}
+
+type ConceptActionsProps = {
+  concept: ConceptRecord | null
+  onOpenChange: (open: boolean) => void
+  onRevise: (concept: ConceptRecord) => void
+  onQuiz: (concept: ConceptRecord) => void
+}
+
+function ConceptActions({ concept, onOpenChange, onRevise, onQuiz }: ConceptActionsProps) {
+  const isMobile = useIsMobile()
+  const open = concept !== null
+  const statusLabel = concept ? copy.progress.masteryStatus[concept.status] : ''
+
+  const body = concept ? (
+    <div data-slot="concept-actions" className="flex min-w-0 flex-col gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <span
+          className={cn(
+            'inline-flex items-center rounded-full border border-foreground/70 px-2 py-0.5 font-hand text-xs font-bold',
+            STATUS_CLASS[concept.status],
+          )}
+        >
+          {statusLabel}
+        </span>
+        {concept.subject ? (
+          <span className="min-w-0 truncate font-hand text-xs text-muted-foreground">
+            {concept.subject}
+          </span>
+        ) : null}
+      </div>
+      <Button
+        type="button"
+        className="min-h-11 w-full justify-start gap-2"
+        onClick={() => onRevise(concept)}
+      >
+        <BookOpenIcon aria-hidden="true" />
+        {copy.progress.reviseAction}
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11 w-full justify-start gap-2"
+        onClick={() => onQuiz(concept)}
+      >
+        <ListChecksIcon aria-hidden="true" />
+        {copy.progress.quizAction}
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        className="min-h-11 w-full"
+        onClick={() => onOpenChange(false)}
+      >
+        {copy.common.close}
+      </Button>
+    </div>
+  ) : null
+
+  const title = concept
+    ? copy.progress.conceptActionsTitle.replace('{concept}', concept.name)
+    : ''
+
+  if (isMobile) {
+    return (
+      <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle swipeDirection="down">
+        <DrawerContent>
+          <DrawerHeader className="min-w-0 text-left">
+            <DrawerTitle className="min-w-0 font-display text-lg wrap-break-word">
+              {title}
+            </DrawerTitle>
+            <DrawerDescription className="font-hand text-xs">
+              {copy.progress.conceptActionsDescription}
+            </DrawerDescription>
+          </DrawerHeader>
+          <div className="min-h-0 overflow-y-auto px-4 pb-[max(env(safe-area-inset-bottom),1rem)]">
+            {body}
+          </div>
+        </DrawerContent>
+      </Drawer>
+    )
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader className="min-w-0 text-left">
+          <DialogTitle className="min-w-0 font-display text-lg wrap-break-word">
+            {title}
+          </DialogTitle>
+          <DialogDescription className="font-hand text-xs">
+            {copy.progress.conceptActionsDescription}
+          </DialogDescription>
+        </DialogHeader>
+        {body}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function groupConceptsBySubject(
+  concepts: readonly ConceptRecord[],
+): { subject: string; concepts: ConceptRecord[] }[] {
+  const groups = new Map<string, ConceptRecord[]>()
+  for (const concept of concepts) {
+    const subject = concept.subject?.trim() || copy.progress.masteryNoSubject
+    const list = groups.get(subject)
+    if (list) list.push(concept)
+    else groups.set(subject, [concept])
+  }
+  return [...groups.entries()]
+    .map(([subject, items]) => ({
+      subject,
+      concepts: [...items].sort(
+        (a, b) =>
+          STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.name.localeCompare(b.name),
+      ),
+    }))
+    .sort((a, b) => {
+      const aGeneral = a.subject === copy.progress.masteryNoSubject
+      const bGeneral = b.subject === copy.progress.masteryNoSubject
+      if (aGeneral !== bGeneral) return aGeneral ? 1 : -1
+      return a.subject.localeCompare(b.subject)
+    })
+}
+
+export default function ProgressRoute() {
+  const navigate = useNavigate()
+  const gamification = useSettings((state) => state.gamification)
+  const dailyGoal = useSettings((state) => state.dailyGoal)
+  const progress = useProgress()
+  const { events, loaded } = useProgressEventsState()
+  const concepts = useConcepts()
+  const quizzes = useQuizRecords()
+  const today = localDay()
+
+  const days = useMemo(() => recentDayStatuses(events, today, 7), [events, today])
+  const groups = useMemo(() => groupConceptsBySubject(concepts), [concepts])
+  const [brokenNotice, setBrokenNotice] = useState(false)
+  const [selectedConcept, setSelectedConcept] = useState<ConceptRecord | null>(null)
+  const [quizConcept, setQuizConcept] = useState<ConceptRecord | null>(null)
+  const quizLauncherRef = useRef<QuizLauncherHandle>(null)
+
+  // Streak-break notice: waits for IDB, syncs the snapshot, then consumes once.
+  useEffect(() => {
+    if (!gamification || !loaded) return
+    syncStreakSnapshot(events, today)
+    if (consumeStreakBrokenNotice()) setBrokenNotice(true)
+  }, [events, loaded, today, gamification])
+
+  // Fresh QuizLauncher per concept (initialTopic is read at mount).
+  useEffect(() => {
+    if (quizConcept) quizLauncherRef.current?.openConfig()
+  }, [quizConcept])
+
+  const startReviseChat = useCallback(
+    async (text: string, conceptName?: string) => {
+      try {
+        const settings = useSettings.getState()
+        const thread = await createThread({
+          title: conceptName
+            ? copy.progress.reviseThreadTitle.replace('{concept}', conceptName)
+            : copy.empty.loading.titlePending,
+          titleStatus: conceptName ? 'manual' : 'pending',
+          personaId: settings.defaultPersonaId,
+          tier: settings.defaultTier,
+        })
+        const message: NiniUIMessage = {
+          id: nanoid(),
+          role: 'user',
+          parts: [{ type: 'text', text }],
+          metadata: { createdAt: Date.now(), intent: 're-explain' },
+        }
+        await upsertMessage(thread.id, message)
+        await updateThread(thread.id, { updatedAt: Date.now() })
+        navigate(`/c/${thread.id}`)
+      } catch {
+        toast.error(copy.errors.generic)
+      }
+    },
+    [navigate],
+  )
+
+  const handleRevise = useCallback(
+    (concept: ConceptRecord) => {
+      setSelectedConcept(null)
+      const text = copy.progress.revisePrompt.replace('{concept}', concept.name)
+      void startReviseChat(text, concept.name)
+    },
+    [startReviseChat],
+  )
+
+  const handleQuiz = useCallback((concept: ConceptRecord) => {
+    setSelectedConcept(null)
+    setQuizConcept(concept)
+  }, [])
+
+  const ensureQuizThread = useCallback(async (conceptName: string): Promise<string | null> => {
+    try {
+      const settings = useSettings.getState()
+      const thread = await createThread({
+        title: copy.progress.quizThreadTitle.replace('{concept}', conceptName),
+        titleStatus: 'manual',
+        personaId: settings.defaultPersonaId,
+        tier: settings.defaultTier,
+      })
+      return thread.id
+    } catch {
+      return null
+    }
+  }, [])
+
+  const hasAnyActivity =
+    events.length > 0 || progress.totalPoints > 0 || concepts.length > 0 || quizzes.length > 0
+
+  return (
+    <PageShell
       title={copy.nav.progress}
-      sectionTitle={copy.placeholders.progressTitle}
-      description={copy.empty.progress}
-    />
+      back={<SidebarTrigger aria-label={copy.sidebar.toggle} className="size-11 shrink-0" />}
+    >
+      <div
+        data-slot="progress-route"
+        data-gamification={gamification ? 'on' : 'off'}
+        className="flex min-w-0 flex-col gap-6"
+      >
+        {!gamification ? (
+          <EmptyState
+            art="/assets/empty/progress.svg"
+            title={copy.progress.gamificationOffTitle}
+            description={copy.progress.gamificationOffBody}
+            actions={
+              <Link
+                to="/settings/goals"
+                className={buttonVariants({ className: 'min-h-11 px-4' })}
+              >
+                {copy.progress.gamificationOffCta}
+              </Link>
+            }
+          />
+        ) : !loaded ? (
+          <ProgressSkeleton />
+        ) : !hasAnyActivity ? (
+          <EmptyState
+            art="/assets/empty/progress.svg"
+            title={copy.progress.emptyTitle}
+            description={copy.empty.progress}
+            actions={
+              <Link to="/" className={buttonVariants({ className: 'min-h-11 px-4' })}>
+                {copy.progress.emptyCta}
+              </Link>
+            }
+          />
+        ) : (
+          <>
+            {brokenNotice ? <StreakBrokenNotice /> : null}
+
+            <PageSection
+              eyebrow={copy.progress.overviewEyebrow}
+              title={copy.progress.overviewTitle}
+              description={copy.progress.description}
+            >
+              <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+                <StreakCard streak={progress.streak} days={days} />
+                <DailyGoalCard points={progress.todayPoints} goal={dailyGoal} />
+              </div>
+              <RankCard totalPoints={progress.totalPoints} />
+            </PageSection>
+
+            <PageSection
+              eyebrow={copy.progress.masteryEyebrow}
+              title={copy.progress.masteryTitle}
+              description={copy.progress.masteryDescription}
+            >
+              <MasteryLegend />
+              {concepts.length === 0 ? (
+                <p className="min-w-0 rounded-lg border border-dashed border-border px-3 py-4 text-sm text-muted-foreground wrap-break-word">
+                  {copy.progress.masteryEmpty}
+                </p>
+              ) : (
+                <div className="flex min-w-0 flex-col gap-4">
+                  {groups.map((group) => (
+                    <div key={group.subject} className="flex min-w-0 flex-col gap-2">
+                      <h3 className="min-w-0 truncate font-hand text-sm font-bold text-muted-foreground">
+                        {group.subject}{' '}
+                        <span className="font-sans text-xs font-normal">
+                          ({group.concepts.length})
+                        </span>
+                      </h3>
+                      <ul
+                        aria-label={copy.progress.masterySubjectAria.replace(
+                          '{subject}',
+                          group.subject,
+                        )}
+                        className="flex min-w-0 flex-wrap gap-2"
+                      >
+                        {group.concepts.map((concept) => (
+                          <li key={concept.id} className="min-w-0 max-w-full">
+                            <ConceptPill concept={concept} onSelect={setSelectedConcept} />
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </PageSection>
+
+            <PageSection
+              eyebrow={copy.progress.quizHistoryEyebrow}
+              title={copy.progress.quizHistoryTitle}
+              description={copy.progress.quizHistoryDescription}
+            >
+              {quizzes.length === 0 ? (
+                <p className="min-w-0 rounded-lg border border-dashed border-border px-3 py-4 text-sm text-muted-foreground wrap-break-word">
+                  {copy.progress.quizHistoryEmpty}
+                </p>
+              ) : (
+                <ItemGroup className="gap-2">
+                  {quizzes.slice(0, 20).map((record) => (
+                    <QuizHistoryItem key={record.id} record={record} />
+                  ))}
+                </ItemGroup>
+              )}
+            </PageSection>
+          </>
+        )}
+      </div>
+
+      <ConceptActions
+        concept={selectedConcept}
+        onOpenChange={(open) => {
+          if (!open) setSelectedConcept(null)
+        }}
+        onRevise={handleRevise}
+        onQuiz={handleQuiz}
+      />
+
+      {quizConcept ? (
+        <QuizLauncher
+          key={quizConcept.id}
+          ref={quizLauncherRef}
+          showTrigger={false}
+          threadId={`progress:${quizConcept.id}`}
+          messages={EMPTY_MESSAGES}
+          initialTopic={quizConcept.name}
+          ensureThread={() => ensureQuizThread(quizConcept.name)}
+          onReExplain={(message) => {
+            const name = quizConcept.name
+            setQuizConcept(null)
+            void startReviseChat(message, name)
+          }}
+          onOpenChange={(open) => {
+            if (!open) setQuizConcept(null)
+          }}
+        />
+      ) : null}
+    </PageShell>
   )
 }

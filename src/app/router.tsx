@@ -10,6 +10,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { Spinner } from '@/components/ui/spinner'
 import { AppSidebar } from '@/features/shell/AppSidebar'
+import { RankBanner } from '@/features/progress/RankBanner'
 import { copy } from '@/copy'
 import { useMotionPrefs } from '@/lib/motion'
 
@@ -38,6 +39,7 @@ function ShellLayout() {
           </div>
         </ViewTransition>
       </AppFrame>
+      <RankBanner />
     </SidebarProvider>
   )
 }

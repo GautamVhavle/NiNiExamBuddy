@@ -4,11 +4,18 @@
 // question (one retry), hinted reveals the nudge and caps the question at 0.5.
 import { useCallback, useEffect, useMemo, useReducer } from 'react'
 import type { Quiz, QuizOption, QuizQuestion } from '@shared/types'
+import { announceProgress } from '@/features/progress/notify'
+import { recordProgress } from '@/features/progress/record'
 
 export const MAX_QUIZ_ATTEMPTS = 2
 export const FIRST_TRY_AWARD = 1
 export const NUDGED_AWARD = 0.5
 const ZERO_AWARD = 0
+
+// Progress dedupe across re-renders/re-mounts: one quiz-answer per answered
+// question and one quiz-complete per generated quiz id.
+const recordedQuizAnswers = new Set<string>()
+const recordedQuizCompletions = new Set<string>()
 
 export type QuizQuestionRun = {
   /** Wrong picks so far (0..2); a correct pick leaves it at the number of failed tries. */
@@ -236,6 +243,31 @@ export function useQuizRun(quiz: Quiz): QuizRun {
   const hint = useCallback(() => {
     dispatch({ type: 'hint' })
   }, [])
+
+  // Dimaag Points: each correctly answered question earns 10 (first try) or 5
+  // (after a hint/wrong try); finishing the quiz earns +20. Wrong twice earns
+  // no quiz-answer event. Dedupe keys keep re-renders/re-mounts idempotent.
+  useEffect(() => {
+    for (const question of state.quiz.questions) {
+      const questionRun = state.runs[question.id]
+      if (!questionRun || !questionRun.revealed || !questionRun.correct) continue
+      const key = `${state.quiz.id}:${question.id}`
+      if (recordedQuizAnswers.has(key)) continue
+      recordedQuizAnswers.add(key)
+      const correctness =
+        questionRun.awarded >= FIRST_TRY_AWARD ? 'first-try' : 'after-nudge'
+      void recordProgress({ type: 'quiz-answer', correctness })
+        .then(announceProgress)
+        .catch(() => undefined)
+    }
+    if (state.done && state.quiz.questions.length > 0) {
+      if (recordedQuizCompletions.has(state.quiz.id)) return
+      recordedQuizCompletions.add(state.quiz.id)
+      void recordProgress({ type: 'quiz-complete' })
+        .then(announceProgress)
+        .catch(() => undefined)
+    }
+  }, [state])
 
   return {
     index: state.index,
