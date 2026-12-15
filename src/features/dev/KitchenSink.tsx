@@ -70,6 +70,7 @@ import { FeedbackStamps } from '@/features/chat/FeedbackStamps'
 import { IdleNudgeBubble } from '@/features/chat/IdleNudge'
 import { Markdown } from '@/features/chat/Markdown'
 import { MemoryChip } from '@/features/chat/MemoryChip'
+import { MemoryManager } from '@/features/memory/MemoryManager'
 import { MessageList } from '@/features/chat/MessageList'
 import { pickNudge } from '@/features/chat/nudges'
 import { WorkTrace } from '@/features/chat/WorkTrace'
@@ -85,6 +86,9 @@ import { CharacterCard } from '@/features/personas/CharactersRoute'
 import { CharacterPreview } from '@/features/personas/CharacterPreview'
 import { personaToDraft } from '@/features/personas/character-card'
 import { TierPicker } from '@/features/tiers/TierPicker'
+import { ConfirmDialog } from '@/features/settings/ConfirmDialog'
+import { SavedIndicator, SavedNoticeProvider, useSavedNotice } from '@/features/settings/SavedNotice'
+import { ThemeCardGrid, type ThemeChoice } from '@/features/settings/ThemePreviewCard'
 import { OnboardingFlow } from '@/features/soul/OnboardingFlow'
 import { DocCard, DocCardSkeleton } from '@/features/study/DocCard'
 import { StashPicker } from '@/features/study/StashPicker'
@@ -1409,6 +1413,71 @@ function CharacterStudioSamples() {
   )
 }
 
+function SavedIndicatorSample() {
+  const { saved, flash } = useSavedNotice()
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-3">
+      <Button type="button" variant="outline" className="min-h-11" onClick={flash}>
+        {copy.kitchen.settingsSavedSample}
+      </Button>
+      <SavedIndicator visible={saved} />
+    </div>
+  )
+}
+
+function SettingsSamples() {
+  const [themeChoice, setThemeChoice] = useState<ThemeChoice>('rough-copy')
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  return (
+    <SavedNoticeProvider>
+      <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-2">
+          <h3 className="font-hand text-sm font-bold text-muted-foreground">
+            {copy.kitchen.settingsThemeLabel}
+          </h3>
+          <ThemeCardGrid value={themeChoice} onChange={setThemeChoice} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <h3 className="font-hand text-sm font-bold text-muted-foreground">
+            {copy.kitchen.settingsSavedLabel}
+          </h3>
+          <SavedIndicatorSample />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <h3 className="font-hand text-sm font-bold text-muted-foreground">
+            {copy.kitchen.settingsConfirmLabel}
+          </h3>
+          <Button
+            type="button"
+            variant="destructive"
+            className="min-h-11 w-fit"
+            onClick={() => setConfirmOpen(true)}
+          >
+            {copy.kitchen.settingsConfirmLabel}
+          </Button>
+          <ConfirmDialog
+            open={confirmOpen}
+            onOpenChange={setConfirmOpen}
+            title={copy.kitchen.settingsConfirmTitle}
+            description={copy.kitchen.settingsConfirmDescription}
+            confirmLabel={copy.kitchen.settingsConfirmAction}
+            onConfirm={() => {
+              setConfirmOpen(false)
+              toast(copy.kitchen.settingsConfirmToast)
+            }}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <h3 className="font-hand text-sm font-bold text-muted-foreground">
+            {copy.kitchen.settingsMemoryLabel}
+          </h3>
+          <MemoryManager />
+        </div>
+      </div>
+    </SavedNoticeProvider>
+  )
+}
+
 /**
  * Dev-only kitchen sink (docs/design-system.md §9): every variant, brand
  * skin, layout primitive and state, with theme / width / reduced-motion /
@@ -1757,6 +1826,14 @@ export function KitchenSink() {
                 description={copy.characters.kitchenDescription}
               >
                 <CharacterStudioSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Settings"
+                title={copy.kitchen.settingsTitle}
+                description={copy.kitchen.settingsDescription}
+              >
+                <SettingsSamples />
               </PageSection>
 
               <PageSection

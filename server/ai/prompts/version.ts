@@ -1,3 +1,5 @@
-// server/ai/prompts/version.ts — bump whenever any prompt text changes (docs/ai-engineering §9-10)
+// server/ai/prompts/version.ts — bump whenever any prompt text changes (docs/ai-engineering §9-10).
+// The constant lives in `shared/prompt-version.ts` so Settings › About can show
+// it read-only without importing server code.
 
-export const PROMPT_VERSION = '2026-12-15-c'
+export { PROMPT_VERSION } from '../../../shared/prompt-version.ts'

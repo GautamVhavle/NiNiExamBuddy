@@ -57,6 +57,18 @@ export async function deleteDoc(id: string): Promise<boolean> {
   }, false)
 }
 
+/** Deletes every study doc and its retrieval chunks (Settings › Data & privacy). */
+export async function deleteAllDocs(): Promise<number> {
+  return withStorage(async () => {
+    return db.transaction('rw', [db.docs, db.chunks], async (): Promise<number> => {
+      const count = await db.docs.count()
+      await db.chunks.clear()
+      await db.docs.clear()
+      return count
+    })
+  }, 0)
+}
+
 async function writeDocThread(docId: string, threadId: string): Promise<boolean> {
   return withStorage(async () => {
     return db.transaction('rw', [db.docs, db.chunks], async () => {

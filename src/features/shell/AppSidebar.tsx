@@ -1,5 +1,5 @@
 import { useCallback, useEffect, type ReactNode } from 'react'
-import { NavLink, useLocation } from 'react-router'
+import { NavLink, useLocation, useNavigate } from 'react-router'
 import {
   LibraryIcon,
   PlusIcon,
@@ -68,6 +68,7 @@ function SidebarNavLink({ to, label, icon, active, onNavigate }: SidebarNavLinkP
  */
 export function AppSidebar() {
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const { isMobile, state, setOpenMobile } = useSidebar()
   const collapsed = !isMobile && state === 'collapsed'
 
@@ -76,6 +77,20 @@ export function AppSidebar() {
   useEffect(() => {
     setOpenMobile(false)
   }, [pathname, setOpenMobile])
+
+  // ⌘, / Ctrl+, opens Settings from anywhere in the app (docs/design-system §7).
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat || event.altKey || event.shiftKey) return
+      if (!(event.metaKey || event.ctrlKey)) return
+      if (event.key !== ',' && event.code !== 'Comma') return
+      event.preventDefault()
+      setOpenMobile(false)
+      navigate('/settings')
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [navigate, setOpenMobile])
 
   const isActive = (to: string) =>
     to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`)
