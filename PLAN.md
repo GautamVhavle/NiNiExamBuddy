@@ -583,11 +583,11 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 ### Task 7.4: Long-term memory on the client
 **Files:** Create `src/features/memory/apply-ops.ts`, `src/features/chat/MemoryChip.tsx` · Modify `src/features/memory/select.ts`, `ChatView.tsx`, `build-request.ts`
 **Produces:** `selectSoulPayload` full implementation (ai-engineering §6.4) · `applyMemoryOps(ops: MemoryOps, threadId: string): Promise<{ added: MemoryItem[]; updated: MemoryItem[]; removed: MemoryItem[] }>` (caps + eviction §6.2) · `undoMemoryOps(result): Promise<void>`.
-- [ ] `wantMemoryOps` cadence per §6.3 using `thread.userTurns` and last feedback; never when `memoryEnabled=false`.
-- [ ] `data-memoryOps` → apply → `MemoryChip` under the reply ("🧠 Yaad rakh liya: …", *Bhool ja* undoes) (Review Focus 7).
-- [ ] `onFinish` sets `metadata.memoryIds` to the memory ids sent with the turn; `WorkTrace` shows the `MemoryLine` (ai-elements §4.4).
-- [ ] Verify: tell NiNi "mujhe exam se pehle bas short answers chahiye" in chat A; in a new chat B with a different character, a concept answer is shorter and the request's soul payload includes that memory; *Bhool ja* removes it.
-- [ ] Commit `feat(memory): add cross-chat long-term memory with transparency and undo`.
+- [x] `wantMemoryOps` cadence per §6.3 using `thread.userTurns` and last feedback; never when `memoryEnabled=false`.
+- [x] `data-memoryOps` → apply → `MemoryChip` under the reply ("🧠 Yaad rakh liya: …", *Bhool ja* undoes) (Review Focus 7).
+- [x] `onFinish` sets `metadata.memoryIds` to the memory ids sent with the turn; `WorkTrace` shows the `MemoryLine` (ai-elements §4.4).
+- [x] Verify: tell NiNi "mujhe exam se pehle bas short answers chahiye" in chat A; in a new chat B with a different character, a concept answer is shorter and the request's soul payload includes that memory; *Bhool ja* removes it.
+- [x] Commit `feat(memory): add cross-chat long-term memory with transparency and undo`.
 
 ### Task 7.5: Feedback stamps, idle nudges & mastery signals
 **Files:** Create `src/features/chat/{FeedbackStamps,IdleNudge}.tsx`, `src/features/chat/nudges.ts`
