@@ -199,13 +199,27 @@ const QuizDraftOptionSchema = z.object({
   whyWrong: z.string().max(OPTION_TEXT_MAX).optional(),
 })
 
-const QuizDraftQuestionSchema = z.object({
-  concept: z.string().min(1).max(LIMITS.soul.examGoal),
-  prompt: z.string().min(1).max(QUIZ_TEXT_MAX),
-  options: z.array(QuizDraftOptionSchema).length(4),
-  nudge: z.string().min(1).max(OPTION_TEXT_MAX),
-  explanation: z.string().min(1).max(QUIZ_TEXT_MAX),
-})
+// Review Focus 5: a malformed draft with 0 or 2+ correct options must fail validation so the
+// quiz route can regenerate once (Task 9.1). The refinement stays inside the object schema so
+// `withStructuredOutput`'s JSON-schema conversion still works.
+const QuizDraftQuestionSchema = z
+  .object({
+    concept: z.string().min(1).max(LIMITS.soul.examGoal),
+    prompt: z.string().min(1).max(QUIZ_TEXT_MAX),
+    options: z.array(QuizDraftOptionSchema).length(4),
+    nudge: z.string().min(1).max(OPTION_TEXT_MAX),
+    explanation: z.string().min(1).max(QUIZ_TEXT_MAX),
+  })
+  .superRefine((question, ctx) => {
+    const correctCount = question.options.filter((option) => option.correct).length
+    if (correctCount !== 1) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Exactly one option must be correct.',
+        path: ['options'],
+      })
+    }
+  })
 
 export const QuizDraftSchema = z.object({
   title: z.string().trim().min(1).max(TITLE_MAX),
