@@ -125,13 +125,13 @@ Set these in `.env.local` for local `vercel dev` and in Vercel project settings 
 | `OPENCODE_API_KEY` | Yes (server) | — | Provider key for OpenCode Go. Read lazily in `server/env.ts`; never logged or sent to the client. |
 | `OPENCODE_BASE_URL` | No | `https://opencode.ai/inference/go/openai/v1` | OpenAI-compatible base URL (OpenCode Go). Change it to swap providers. |
 | `APP_VERSION` | No | `0.1.0` | Version returned by `/api/health` and shown in Settings › About. |
-| `LANGSMITH_TRACING` | No | `false` | Set to `true` (together with an API key) to enable LangSmith tracing. |
+| `LANGSMITH_TRACING` | No | `false` | Set to `true` (together with an API key) to enable LangSmith tracing. Any of `LANGSMITH_TRACING`, `LANGSMITH_TRACING_V2`, `LANGCHAIN_TRACING` or `LANGCHAIN_TRACING_V2` being truthy enables it. |
 | `LANGSMITH_API_KEY` | No | — | LangSmith API key. |
 | `LANGSMITH_PROJECT` | No | `niniexambuddy` | LangSmith project name. |
 | `LANGSMITH_ENDPOINT` | No | LangSmith default | Passed through untouched for workspaces in another region. |
 | `LANGSMITH_HIDE_INPUTS` / `LANGSMITH_HIDE_OUTPUTS` | No | `true` | Hide message content from traces; only a literal `false` turns capture on (not recommended — chats can include minors and sensitive content). |
 
-Legacy `LANGCHAIN_TRACING_V2` / `LANGCHAIN_API_KEY` / `LANGCHAIN_PROJECT` aliases are also honoured by the tracing hook. Tracing details are in [Optional LangSmith tracing](#optional-langsmith-tracing).
+Legacy `LANGCHAIN_TRACING_V2` / `LANGCHAIN_TRACING` / `LANGCHAIN_API_KEY` / `LANGCHAIN_PROJECT` / `LANGCHAIN_HIDE_INPUTS` / `LANGCHAIN_HIDE_OUTPUTS` aliases are also honoured by the tracing hook — any of the four tracing flags works with either `LANGSMITH_API_KEY` or `LANGCHAIN_API_KEY`. Tracing details are in [Optional LangSmith tracing](#optional-langsmith-tracing).
 
 ## Deployment
 
@@ -340,9 +340,9 @@ LANGSMITH_API_KEY=ls__...
 LANGSMITH_PROJECT=niniexambuddy   # optional, this is the default
 ```
 
-`server/tracing.ts` checks `LANGSMITH_TRACING === 'true'` and a non-empty `LANGSMITH_API_KEY` lazily before the first model call, then wires the env vars LangChain JS / LangSmith read (`LANGSMITH_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT`, plus the legacy `LANGCHAIN_TRACING_V2` / `LANGCHAIN_API_KEY` / `LANGCHAIN_PROJECT` aliases). Every model run is tagged with `purpose`, `tier`, `personaId` and `PROMPT_VERSION` via `sessionCallOptions` in `server/ai/model.ts`. `LANGSMITH_ENDPOINT` is passed through untouched if your workspace is in another region.
+`server/tracing.ts` checks lazily before the first model call whether any of the four tracing flags (`LANGSMITH_TRACING`, `LANGSMITH_TRACING_V2`, `LANGCHAIN_TRACING`, `LANGCHAIN_TRACING_V2`) is truthy (`true` or `1`) together with a non-empty API key (`LANGSMITH_API_KEY`, or legacy `LANGCHAIN_API_KEY`). When enabled it wires the env vars LangChain JS / LangSmith read (`LANGSMITH_TRACING`, `LANGSMITH_TRACING_V2`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT`, plus the legacy `LANGCHAIN_TRACING`, `LANGCHAIN_TRACING_V2`, `LANGCHAIN_API_KEY` / `LANGCHAIN_PROJECT` aliases; `LANGSMITH_PROJECT` falls back to `LANGCHAIN_PROJECT`, then `niniexambuddy`). Every model run is tagged with `purpose`, `tier`, `personaId` and `PROMPT_VERSION` via `sessionCallOptions` in `server/ai/model.ts`. `LANGSMITH_ENDPOINT` is passed through untouched if your workspace is in another region.
 
-Privacy: when tracing is enabled, `server/tracing.ts` defaults `LANGSMITH_HIDE_INPUTS=true` and `LANGSMITH_HIDE_OUTPUTS=true` (also wired to the legacy `LANGCHAIN_*` aliases), so message text and image data URLs never leave the function — runs, timings, token usage and tags are still recorded. Payload capture only turns on if you explicitly set `LANGSMITH_HIDE_INPUTS=false` / `LANGSMITH_HIDE_OUTPUTS=false` (not recommended: chats can include minors and sensitive content). The key and trace payloads are never logged by app code.
+Privacy: whenever any tracing flag is active, `server/tracing.ts` forces `LANGSMITH_HIDE_INPUTS=true` and `LANGSMITH_HIDE_OUTPUTS=true` (also wired to the legacy `LANGCHAIN_HIDE_INPUTS` / `LANGCHAIN_HIDE_OUTPUTS` aliases), so message text and image data URLs never leave the function — runs, timings, token usage and tags are still recorded. Payload capture only turns on if you explicitly set `LANGSMITH_HIDE_INPUTS=false` / `LANGSMITH_HIDE_OUTPUTS=false` (or the matching legacy alias) — not recommended: chats can include minors and sensitive content. The key and trace payloads are never logged by app code.
 
 ## Repository layout
 
