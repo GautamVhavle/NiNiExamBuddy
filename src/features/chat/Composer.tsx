@@ -871,20 +871,30 @@ export function Composer({
           </InputGroupAddon>
         ) : null}
 
-        <InputGroupTextarea
-          ref={textareaRef}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder={placeholder}
-          aria-label={copy.chat.composerLabel}
-          aria-invalid={overLimit || undefined}
-          aria-describedby={describedBy}
-          disabled={disabled}
-          rows={1}
-          enterKeyHint={touchPrimary || !enterToSend ? 'enter' : 'send'}
-          className="field-sizing-fixed max-h-[40dvh] min-h-11 flex-none overflow-y-auto overscroll-contain px-3 py-2.5 text-base md:text-base"
-        />
+        <div className="relative min-h-11 w-full min-w-0">
+          <InputGroupTextarea
+            ref={textareaRef}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={placeholder}
+            aria-label={copy.chat.composerLabel}
+            aria-invalid={overLimit || undefined}
+            aria-describedby={describedBy}
+            disabled={disabled}
+            rows={1}
+            enterKeyHint={touchPrimary || !enterToSend ? 'enter' : 'send'}
+            className="field-sizing-fixed max-h-[40dvh] min-h-11 w-full flex-none overflow-y-auto overscroll-contain px-3 py-2.5 text-base placeholder:text-transparent md:text-base"
+          />
+          {!text ? (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 truncate px-3 py-2.5 text-base leading-6 text-muted-foreground"
+            >
+              {placeholder}
+            </span>
+          ) : null}
+        </div>
 
         <InputGroupAddon align="block-end" className="flex-wrap items-center gap-1.5">
           {afterPaint ? (
