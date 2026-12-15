@@ -681,9 +681,9 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 **Skills:** `web-design-guidelines`, `improve-animations`, `review-animations`, `mobile-native`, `vercel-react-best-practices`, `deploy-to-vercel`, `security-review` agent, `verification-before-completion`.
 
 ### Task 10.1: Performance & bundle
-- [ ] Route-level `lazy()` (Library, Characters, Settings, Progress, Welcome, Quiz), lazy mermaid/unpdf/mammoth; memoised completed turns; only the streaming message re-renders.
-- [ ] Verify: main chunk < 300 KB gzip (report sizes); 200-message thread scrolls smoothly at 4× CPU throttle; first chat paint < 1.5 s on "Fast 4G".
-- [ ] Commit `perf: lazy-load heavy features and memoize turns`.
+- [x] Route-level `lazy()` (Library, Characters, Settings, Progress, Welcome, Quiz), lazy mermaid/unpdf/mammoth; memoised completed turns; only the streaming message re-renders.
+- [x] Verify: main chunk < 300 KB gzip (report sizes); 200-message thread scrolls smoothly at 4× CPU throttle; first chat paint < 1.5 s on "Fast 4G".
+- [x] Commit `perf: lazy-load heavy features and memoize turns`.
 
 ### Task 10.2: Aesthetic consistency, accessibility, motion & mobile pass
 - [ ] Screenshot every route + kitchen sink in all 6 themes at 390 and 1440 px; fix any off-token colour, spacing, radius, shadow or type that drifts from design-system §2.
