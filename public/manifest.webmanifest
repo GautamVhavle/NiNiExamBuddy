@@ -1,0 +1,33 @@
+{
+  "name": "NiNiExamBuddy",
+  "short_name": "NiNi",
+  "description": "Hinglish study buddy — padhai, but make it a roast. Concepts desi analogies se samjho, yaad rakhne do aur quiz do.",
+  "lang": "hi-Latn",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F4F7FF",
+  "theme_color": "#F4F7FF",
+  "icons": [
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/assets/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

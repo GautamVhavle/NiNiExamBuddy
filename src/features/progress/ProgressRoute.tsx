@@ -241,7 +241,7 @@ export function StreakCard({
             {day.isToday ? (
               <span
                 aria-hidden="true"
-                className="font-hand text-[0.6rem] leading-none font-bold text-muted-foreground"
+                className="font-hand text-xs leading-none font-bold text-muted-foreground"
               >
                 {copy.progress.todayLabel}
               </span>
@@ -293,6 +293,8 @@ export function RankCard({
         <img
           src={`/assets/ranks/${rank.id}.svg`}
           alt={copy.progress.rankStampAlt.replace('{rank}', rank.label)}
+          width={64}
+          height={64}
           className="size-16 shrink-0 object-contain"
           loading="lazy"
         />
@@ -346,13 +348,13 @@ export function ConceptPill({
         .replace('{status}', statusLabel)}
       onClick={() => onSelect(concept)}
       className={cn(
-        'inline-flex min-h-11 max-w-full min-w-0 items-center gap-2 rounded-md border-2 border-foreground/70 px-3 py-2 font-hand text-sm font-bold shadow-ink transition-shadow outline-none hover:shadow-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
+        'inline-flex min-h-11 max-w-full min-w-0 items-center gap-2 rounded-md border-2 border-foreground/70 px-3 py-2 font-hand text-sm font-bold shadow-ink transition-shadow outline-none hover:shadow-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring',
         STATUS_CLASS[concept.status],
         className,
       )}
     >
       <span className="min-w-0 truncate">{concept.name}</span>
-      <span className="shrink-0 rounded-full border border-foreground/40 bg-background/70 px-1.5 py-0.5 font-sans text-[0.625rem] font-semibold text-foreground">
+      <span className="shrink-0 rounded-full border border-foreground/40 bg-background/70 px-1.5 py-0.5 font-sans text-xs font-semibold text-foreground">
         {statusLabel}
       </span>
     </button>
@@ -395,6 +397,8 @@ export function QuizHistoryItem({ record }: { record: QuizRecord }) {
           src={info.art}
           alt=""
           aria-hidden="true"
+          width={44}
+          height={44}
           className="size-full object-contain p-1"
           loading="lazy"
         />
@@ -553,7 +557,7 @@ function ConceptActions({ concept, onOpenChange, onRevise, onQuiz }: ConceptActi
               {copy.progress.conceptActionsDescription}
             </DrawerDescription>
           </DrawerHeader>
-          <div className="min-h-0 overflow-y-auto px-4 pb-[max(env(safe-area-inset-bottom),1rem)]">
+          <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-4">
             {body}
           </div>
         </DrawerContent>

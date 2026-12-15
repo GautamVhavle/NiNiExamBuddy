@@ -177,7 +177,7 @@ export function MemoryChip({
                 type="button"
                 aria-expanded={!collapsed}
                 onClick={() => setCollapsed((value) => !value)}
-                className="flex min-h-11 min-w-0 flex-1 items-center rounded-sm px-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="flex min-h-11 min-w-0 flex-1 items-center rounded-sm px-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
               >
                 <span
                   className={cn(

@@ -13,6 +13,7 @@ export const copy = {
     mascotAlt: 'NiNi — tera study buddy',
     logoLabel: 'NiNiExamBuddy',
     saved: 'Saved ✓',
+    skipToContent: 'Seedha content pe jao',
   },
   nav: {
     chat: 'Chat',
@@ -54,6 +55,11 @@ export const copy = {
     edit: 'Badal de',
     rewind: 'Yahan tak wapas chal',
     replyActions: 'Reply ke options',
+    /** Live-region announcements: completion only, never per streamed token. */
+    announcement: {
+      done: 'Jawab aa gaya',
+      stopped: 'Jawab ruk gaya. Phir se try kar sakta hai.',
+    },
     suggestionsAria: 'Aage ke suggestions',
     suggestionsHeader: ['Aage kya?', 'Ye bhi pooch sakta hai:'],
     idleNudges: [
@@ -774,6 +780,8 @@ export const copy = {
     notebooks: 'Copiyan',
     looseChats: 'Khule panne',
     toggle: 'Sidebar kholo ya band karo',
+    mobileTitle: 'Sidebar',
+    mobileDescription: 'Chats, notebooks aur settings ka menu.',
     searchShortcut: '⌘K',
     searchSoon: 'Search jald aa raha hai. Tab tak dimaag se dhoondh le.',
     notebooksPlaceholder: 'Copiyan yahan dikhengi.',

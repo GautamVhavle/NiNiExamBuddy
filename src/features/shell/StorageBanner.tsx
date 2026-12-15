@@ -82,14 +82,12 @@ export function StorageBanner({ health: forcedHealth, className }: StorageBanner
     <div
       data-slot="storage-banner"
       data-health={health}
-      role="status"
-      aria-live="polite"
       className={cn(
         'flex shrink-0 flex-col gap-2 border-b border-warning bg-warning/10 px-4 py-2.5 text-foreground sm:flex-row sm:items-center sm:gap-3 sm:px-6',
         className,
       )}
     >
-      <div className="flex min-w-0 flex-1 items-start gap-2">
+      <div role="status" aria-live="polite" className="flex min-w-0 flex-1 items-start gap-2">
         <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
         <div className="min-w-0">
           <p className="min-w-0 text-sm font-medium wrap-break-word">{copy.data.storageWarn}</p>

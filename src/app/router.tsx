@@ -68,9 +68,14 @@ function ShellLayout() {
         className="min-w-0 flex-1"
       >
         <ViewTransition default={reduced ? 'none' : undefined}>
-          <div data-slot="shell-outlet" className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <main
+            id="main-content"
+            tabIndex={-1}
+            data-slot="shell-outlet"
+            className="flex min-h-0 min-w-0 flex-1 flex-col outline-none"
+          >
             <Outlet />
-          </div>
+          </main>
         </ViewTransition>
       </AppFrame>
       {shellReady ? (
@@ -89,7 +94,7 @@ function RouteError() {
   return (
     <div
       data-slot="route-error"
-      className="flex min-h-dvh w-full min-w-0 flex-col items-center justify-center overflow-y-auto bg-background p-4 text-foreground sm:p-6"
+      className="flex min-h-dvh w-full min-w-0 flex-col items-center justify-center overflow-y-auto overscroll-contain bg-background p-4 text-foreground sm:p-6"
     >
       <Suspense
         fallback={

@@ -47,7 +47,7 @@ export function IdleNudgeBubble({
       >
         <BubbleContent
           render={<button type="button" onClick={onTap} />}
-          className="min-h-11 w-full min-w-0 rounded-[6px] text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="min-h-11 w-full min-w-0 rounded-[6px] text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
         >
           <span className="flex min-w-0 flex-col gap-0.5">
             <span className="min-w-0 font-hand text-xs leading-snug text-foreground/75">

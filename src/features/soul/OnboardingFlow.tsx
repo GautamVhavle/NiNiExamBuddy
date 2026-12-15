@@ -72,6 +72,8 @@ import type { ListKey, OnboardingDraft, OnboardingStep } from './onboarding-step
 export type OnboardingFlowProps = {
   /** Resume defaults (Settings › Tu "Intro dobara de"). */
   initial?: Soul
+  /** Focus the first field on mount (desktop keyboard-first). Off inside a Dialog so its focus trap owns initial focus. */
+  autoFocusFirst?: boolean
   onDone: (soul: Soul, personaId: string) => void | Promise<void>
   onSkip: () => void
 }
@@ -272,7 +274,12 @@ function echoForStep(step: OnboardingStep, draft: OnboardingDraft): string {
   }
 }
 
-export function OnboardingFlow({ initial, onDone, onSkip }: OnboardingFlowProps) {
+export function OnboardingFlow({
+  initial,
+  autoFocusFirst = true,
+  onDone,
+  onSkip,
+}: OnboardingFlowProps) {
   const { reduced } = useMotionPrefs()
   const [defaultPersonaId] = useState(() => {
     const saved = useSettings.getState().defaultPersonaId
@@ -398,6 +405,7 @@ export function OnboardingFlow({ initial, onDone, onSkip }: OnboardingFlowProps)
   // Keyboard-first desktop gets the name input focused on landing (touch
   // devices keep focus off inputs so the soft keyboard doesn't pop on load).
   useEffect(() => {
+    if (!autoFocusFirst) return
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
     if (!window.matchMedia('(pointer: fine)').matches) return
     const container = contentRef.current
@@ -405,7 +413,7 @@ export function OnboardingFlow({ initial, onDone, onSkip }: OnboardingFlowProps)
       'input:not([type="hidden"]):not([disabled]), button:not([disabled])',
     )
     target?.focus({ preventScroll: true })
-  }, [])
+  }, [autoFocusFirst])
 
   // Move keyboard focus into the new step and reset its scroll position.
   useEffect(() => {
@@ -766,7 +774,7 @@ export function OnboardingFlow({ initial, onDone, onSkip }: OnboardingFlowProps)
 
       case 'buddy':
         return (
-          <QuestionnaireChoices className="flex min-w-0 snap-x snap-mandatory gap-3 overflow-x-auto scroll-fade-x px-1 py-3">
+          <QuestionnaireChoices className="flex min-w-0 snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain scroll-fade-x px-1 py-3">
             {BUILT_IN_PERSONAS.map((persona, index) => (
               <PopIn
                 key={persona.id}
@@ -790,6 +798,8 @@ export function OnboardingFlow({ initial, onDone, onSkip }: OnboardingFlowProps)
                         src={personaAvatarSrc(persona.id)}
                         alt=""
                         aria-hidden="true"
+                        width={48}
+                        height={48}
                         loading="lazy"
                         decoding="async"
                         className="size-12 shrink-0 rounded-full border border-border bg-paper object-contain p-0.5"
@@ -807,7 +817,7 @@ export function OnboardingFlow({ initial, onDone, onSkip }: OnboardingFlowProps)
                       {persona.tagline}
                     </QuestionnaireChoiceDescription>
                     <span className="flex min-w-0 flex-col gap-0.5 rounded-md border border-border bg-paper px-2 py-1.5">
-                      <span className="font-hand text-[0.7rem] leading-none font-bold text-muted-foreground">
+                      <span className="font-hand text-xs leading-none font-bold text-muted-foreground">
                         {step.greetingLabel}
                       </span>
                       <span className="min-w-0 text-sm leading-snug wrap-break-word">
@@ -829,6 +839,8 @@ export function OnboardingFlow({ initial, onDone, onSkip }: OnboardingFlowProps)
         src="/assets/onboarding/hello.svg"
         alt=""
         aria-hidden="true"
+        width={40}
+        height={40}
         className="size-10 shrink-0 rounded-full border border-border bg-paper object-contain p-0.5"
       />
     ) : step.id === 'buddy' ? (
@@ -836,6 +848,8 @@ export function OnboardingFlow({ initial, onDone, onSkip }: OnboardingFlowProps)
         src="/assets/onboarding/done.svg"
         alt=""
         aria-hidden="true"
+        width={40}
+        height={40}
         className="size-10 shrink-0 rounded-full border border-border bg-paper object-contain p-0.5"
       />
     ) : (
@@ -849,9 +863,9 @@ export function OnboardingFlow({ initial, onDone, onSkip }: OnboardingFlowProps)
     >
       <div className="shrink-0 px-4 pt-3 pb-1 sm:px-6">
         <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-2">
-          <span className="min-w-0 font-hand text-base leading-tight font-bold text-foreground">
+          <h1 className="min-w-0 font-hand text-base leading-tight font-bold text-foreground">
             {copy.onboarding.eyebrow}
-          </span>
+          </h1>
           <span className="shrink-0 font-mono text-xs text-muted-foreground">{stepLabel}</span>
         </div>
       </div>
@@ -862,7 +876,7 @@ export function OnboardingFlow({ initial, onDone, onSkip }: OnboardingFlowProps)
             <div
               ref={echoRef}
               aria-label={copy.onboarding.echo.label}
-              className="flex min-w-0 shrink-0 gap-2 overflow-x-auto scroll-fade-x px-1 py-1.5"
+              className="flex min-w-0 shrink-0 gap-2 overflow-x-auto overscroll-x-contain scroll-fade-x px-1 py-1.5"
             >
               {echoes.map((note, index) => (
                 <Bubble

@@ -51,7 +51,7 @@ function ChatSkeleton() {
       data-slot="chat-loading"
       aria-busy="true"
       aria-label={copy.empty.loading.skeletonAria}
-      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4 sm:p-6"
+      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4 sm:p-6"
     >
       <div className="mx-auto flex w-full max-w-(--chat-width) min-w-0 flex-1 flex-col gap-4">
         <div className="flex justify-end">
@@ -191,7 +191,7 @@ export default function ChatRoute() {
     body = <ChatSkeleton />
   } else if (deleted || !loadedConversation.exists) {
     body = (
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4 sm:p-6">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4 sm:p-6">
         <EmptyState
           className="flex-1"
           mood="sleepy"

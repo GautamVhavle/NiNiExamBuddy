@@ -57,7 +57,7 @@ export function AppProviders({ children }: AppProvidersProps) {
   }, [reduced])
 
   return (
-    <MotionConfig reducedMotion={reduced ? 'always' : 'never'}>
+    <MotionConfig reducedMotion={reduced ? 'always' : 'user'}>
       {children}
       {toastReady ? (
         <Suspense fallback={null}>

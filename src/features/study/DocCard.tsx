@@ -110,7 +110,7 @@ export function DocCard({
           type="button"
           aria-pressed={selected}
           onClick={() => onToggleSelect?.(doc)}
-          className="flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
         >
           <span
             aria-hidden="true"
@@ -158,7 +158,7 @@ export function DocCard({
               type="button"
               title={doc.name}
               onClick={() => onOpen(doc)}
-              className="flex min-h-11 min-w-11 max-w-full items-center text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-0"
+              className="flex min-h-11 min-w-11 max-w-full items-center text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring sm:min-h-0"
             >
               <span className="min-w-0 truncate">{doc.name}</span>
             </button>

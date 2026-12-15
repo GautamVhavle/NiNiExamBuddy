@@ -142,6 +142,7 @@ export function AppSidebar() {
               <SidebarMenuButton
                 type="button"
                 size="lg"
+                data-search-trigger="true"
                 aria-label={copy.sidebar.search}
                 aria-keyshortcuts="Meta+K Control+K"
                 tooltip={isMobile ? undefined : copy.sidebar.search}

@@ -2089,7 +2089,7 @@ export function KitchenSink() {
           </div>
         </header>
 
-        <main className="w-full overflow-x-auto">
+        <main className="w-full overflow-x-auto overscroll-x-contain">
           <div
             data-slot="kitchen-sink-frame"
             style={{ width: `${frameWidth}px` }}

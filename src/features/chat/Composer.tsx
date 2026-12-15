@@ -866,7 +866,7 @@ export function Composer({
           disabled={disabled}
           rows={1}
           enterKeyHint={touchPrimary || !enterToSend ? 'enter' : 'send'}
-          className="field-sizing-fixed max-h-[40dvh] min-h-11 flex-none overflow-y-auto px-3 py-2.5 text-base md:text-base"
+          className="field-sizing-fixed max-h-[40dvh] min-h-11 flex-none overflow-y-auto overscroll-contain px-3 py-2.5 text-base md:text-base"
         />
 
         <InputGroupAddon align="block-end" className="flex-wrap items-center gap-1.5">

@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react'
 import type * as React from 'react'
 import { cn } from 'cn'
+import { copy } from '@/copy'
 import { useAfterRoutePaint } from '@/hooks/use-after-route-paint'
 
 // Storage health pulls Dexie + backup code; mount it after first paint instead
@@ -31,6 +32,12 @@ export function AppFrame({ sidebar, className, children, ...props }: AppFramePro
       )}
       {...props}
     >
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-toast focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-lg focus:border focus:border-ring focus:bg-primary focus:px-3 focus:text-sm focus:font-medium focus:text-primary-foreground"
+      >
+        {copy.common.skipToContent}
+      </a>
       {sidebar}
       <div
         data-slot="app-frame-main"

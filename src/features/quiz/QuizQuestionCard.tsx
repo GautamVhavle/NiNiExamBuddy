@@ -108,7 +108,7 @@ function OptionChoice({
       variants={presets.shake}
       initial="initial"
       animate={isWrongPick && !reduced ? 'animate' : 'initial'}
-      className="min-w-0"
+      className="min-w-0 touch-manipulation"
     >
       <QuestionnaireChoice
         value={option.id}
@@ -116,7 +116,7 @@ function OptionChoice({
         disabled={run.revealed}
         onChange={() => onPick(option.id)}
         className={cn(
-          'min-h-14 w-full items-center gap-2.5 rounded-md border-2 border-foreground/80 bg-background px-3 py-3 text-start text-base text-foreground shadow-ink transition-colors outline-none select-none',
+          'min-h-14 w-full touch-manipulation items-center gap-2.5 rounded-md border-2 border-foreground/80 bg-background px-3 py-3 text-start text-base text-foreground shadow-ink transition-colors outline-none select-none',
           'hover:bg-muted/40',
           isWrongPick && 'border-margin bg-hl-2 text-hl-ink hover:bg-hl-2',
           isCorrectRevealed && 'border-success bg-hl-3 text-hl-ink hover:bg-hl-3',
@@ -285,7 +285,7 @@ export function QuizQuestionCard({
       data-slot="quiz-question-card"
       data-question-id={question.id}
       onKeyDown={handleKeyDown}
-      className={cn('flex min-h-full min-w-0 flex-col', className)}
+      className={cn('flex min-h-full min-w-0 touch-manipulation flex-col', className)}
     >
       <Questionnaire
         item={question.id}
@@ -445,7 +445,7 @@ export function QuizQuestionCard({
             </CardContent>
           </QuestionnaireItem>
 
-          <CardFooter className="sticky bottom-0 z-header mt-auto flex shrink-0 flex-col gap-2 border-t-2 border-rule/80 bg-paper/95 px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:flex-row sm:items-center">
+          <CardFooter className="sticky bottom-0 z-header mt-auto flex shrink-0 flex-col gap-2 border-t-2 border-rule/80 bg-paper/95 px-4 py-3 sm:flex-row sm:items-center">
             <div className="flex min-w-0 flex-1 items-center">
               {!run.revealed && run.attempts === 0 && !run.hinted ? (
                 <Button

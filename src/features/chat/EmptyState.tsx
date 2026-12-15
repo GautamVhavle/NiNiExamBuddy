@@ -88,14 +88,14 @@ export function OnboardingIntroCard({ onStart, onDismiss, className }: Onboardin
           <button
             type="button"
             onClick={onStart}
-            className="flex min-h-11 min-w-0 flex-1 items-start rounded-md p-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="flex min-h-11 min-w-0 flex-1 items-start rounded-md p-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
           >
             {body}
           </button>
         ) : (
           <Link
             to="/welcome"
-            className="flex min-h-11 min-w-0 flex-1 items-start rounded-md p-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="flex min-h-11 min-w-0 flex-1 items-start rounded-md p-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
           >
             {body}
           </Link>
@@ -177,7 +177,7 @@ function ContinueCard({ thread }: { thread: Thread }) {
       <Link
         to={`/c/${thread.id}`}
         aria-label={copy.empty.continue.ariaLabel.replace('{title}', title)}
-        className="flex min-h-11 min-w-0 items-center gap-3 p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex min-h-11 min-w-0 items-center gap-3 p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
       >
         <span
           aria-hidden="true"

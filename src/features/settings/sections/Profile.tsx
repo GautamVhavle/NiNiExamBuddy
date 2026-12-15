@@ -13,6 +13,14 @@ import { PageSection } from '@/components/layout/PageSection'
 import { SettingRow } from '@/components/layout/SettingRow'
 import { Button } from '@/components/ui/button'
 import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
   Field,
   FieldDescription,
   FieldError,
@@ -161,6 +169,22 @@ export default function ProfileSection() {
   const draftRef = useRef<Soul | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
   const [introOpen, setIntroOpen] = useState(false)
+  const introReturnRef = useRef<HTMLElement | null>(null)
+
+  const openIntro = useCallback((trigger: HTMLElement | null) => {
+    introReturnRef.current =
+      trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
+    setIntroOpen(true)
+  }, [])
+
+  const closeIntro = useCallback(() => {
+    setIntroOpen(false)
+    const target = introReturnRef.current
+    introReturnRef.current = null
+    requestAnimationFrame(() => {
+      if (target && target.isConnected) target.focus({ preventScroll: true })
+    })
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -186,18 +210,6 @@ export default function ProfileSection() {
     setDraftState(liveSoul)
     setNameError(null)
   }, [liveSoul])
-
-  useEffect(() => {
-    if (!introOpen) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        setIntroOpen(false)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [introOpen])
 
   const setDraftLocal = (next: Soul) => {
     draftRef.current = next
@@ -271,44 +283,57 @@ export default function ProfileSection() {
       draftRef.current = toSave
       setDraftState(toSave)
       useSettings.getState().set({ defaultPersonaId: personaId, onboarding: 'done' })
-      setIntroOpen(false)
+      closeIntro()
       flash()
     },
-    [flash, section.saveFailed],
+    [closeIntro, flash, section.saveFailed],
   )
 
-  const introOverlay = introOpen ? (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={section.introOverlayLabel}
-      data-slot="settings-intro-overlay"
-      className="fixed inset-0 z-dialog flex min-h-0 flex-col bg-background text-foreground"
+  // Reuses the Base UI Dialog primitive (focus trap, inert background, Esc and
+  // focus return to the trigger) styled as a full-screen page on every size.
+  const introOverlay = (
+    <Dialog
+      open={introOpen}
+      onOpenChange={(open) => {
+        if (open) setIntroOpen(true)
+        else closeIntro()
+      }}
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2 pt-[max(env(safe-area-inset-top),0.5rem)]">
-        <p className="min-w-0 font-hand text-sm font-bold text-muted-foreground">
-          {section.introOverlayLabel}
-        </p>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-lg"
-          className="size-11 shrink-0"
-          aria-label={copy.common.close}
-          onClick={() => setIntroOpen(false)}
-        >
-          <XIcon aria-hidden="true" />
-        </Button>
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col">
-        <OnboardingFlow
-          initial={draft ?? undefined}
-          onDone={handleIntroDone}
-          onSkip={() => setIntroOpen(false)}
-        />
-      </div>
-    </div>
-  ) : null
+      <DialogContent
+        showCloseButton={false}
+        data-slot="settings-intro-overlay"
+        className="top-0 left-0 flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none bg-background p-0 ring-0 sm:max-w-none"
+      >
+        <DialogHeader className="flex shrink-0 flex-row items-center justify-between gap-2 space-y-0 border-b border-border px-4 py-2 pt-[max(env(safe-area-inset-top),0.5rem)]">
+          <DialogTitle className="min-w-0 font-hand text-sm font-bold text-muted-foreground wrap-break-word">
+            {section.introOverlayLabel}
+          </DialogTitle>
+          <DialogDescription className="sr-only">{section.introHelper}</DialogDescription>
+          <DialogClose
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-lg"
+                className="size-11 shrink-0"
+                aria-label={copy.common.close}
+              />
+            }
+          >
+            <XIcon aria-hidden="true" />
+          </DialogClose>
+        </DialogHeader>
+        <div className="flex min-h-0 flex-1 flex-col">
+          <OnboardingFlow
+            initial={draft ?? undefined}
+            autoFocusFirst={false}
+            onDone={handleIntroDone}
+            onSkip={closeIntro}
+          />
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
 
   if (!draft) {
     if (!checked) {
@@ -342,7 +367,7 @@ export default function ProfileSection() {
               <Button
                 type="button"
                 className="min-h-11"
-                onClick={() => setIntroOpen(true)}
+                onClick={(event) => openIntro(event.currentTarget)}
               >
                 <SparklesIcon data-icon="inline-start" aria-hidden="true" />
                 {section.noSoulCta}
@@ -564,7 +589,7 @@ export default function ProfileSection() {
               type="button"
               variant="outline"
               className="min-h-11"
-              onClick={() => setIntroOpen(true)}
+              onClick={(event) => openIntro(event.currentTarget)}
             >
               <SparklesIcon data-icon="inline-start" aria-hidden="true" />
               {section.introButton}

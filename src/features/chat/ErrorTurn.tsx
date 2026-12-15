@@ -210,7 +210,7 @@ export function ErrorTurn({
     <div
       data-slot="error-turn"
       data-error-code={resolved.code}
-      role={inline ? 'status' : 'alert'}
+      role={inline ? undefined : 'alert'}
       className={cn('flex min-w-0 flex-col gap-2.5', className)}
     >
       {inline ? null : (

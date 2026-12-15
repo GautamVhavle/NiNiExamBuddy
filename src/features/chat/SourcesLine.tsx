@@ -128,7 +128,7 @@ function SourcePreviewSheet({
                 {meta.locator ? `${copy.trace.sourceSheetDescription} · ${meta.locator}` : copy.trace.sourceSheetDescription}
               </SheetDescription>
             </SheetHeader>
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-2">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-2">
               <p className="min-w-0 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap wrap-break-word [overflow-wrap:anywhere]">
                 {meta.snippet || copy.trace.sourceSnippetMissing}
               </p>
@@ -194,7 +194,7 @@ export function SourcesLine({ sources, messageId, onOpenSource, className }: Sou
                       render={
                         <button
                           type="button"
-                          className="flex min-h-11 w-fit max-w-full min-w-0 items-center rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-0"
+                          className="flex min-h-11 w-fit max-w-full min-w-0 items-center rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring sm:min-h-0"
                           onClick={() => openSource(source)}
                         />
                       }

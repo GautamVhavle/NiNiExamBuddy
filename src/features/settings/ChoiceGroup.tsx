@@ -53,7 +53,7 @@ export function ChoiceGroup<T extends string>({
           key={option.value}
           value={option.value}
           className={cn(
-            'h-auto min-h-11 whitespace-normal border border-input bg-transparent text-left font-normal outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+            'h-auto min-h-11 whitespace-normal border border-input bg-transparent text-left font-normal outline-none focus-visible:ring-3 focus-visible:ring-ring',
             PRESSED_CLASS,
             isList && 'w-full flex-col items-stretch justify-start gap-1 rounded-lg px-3 py-3',
             isChips && 'items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium',

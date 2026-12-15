@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { cn } from 'cn'
 import { useNavigate } from 'react-router'
 import {
@@ -65,7 +65,6 @@ function SearchContent({ query, onQueryChange, onDone }: SearchContentProps) {
         onValueChange={onQueryChange}
         placeholder={copy.sidebar.search}
         aria-label={copy.sidebar.search}
-        autoFocus
       />
       <CommandList className="max-h-80">
         <CommandEmpty>{copy.empty.searchNoResults}</CommandEmpty>
@@ -161,33 +160,56 @@ export function CommandSearch() {
   const setOpen = useCommandSearch((state) => state.setOpen)
   const [query, setQuery] = useState('')
   const isMobile = useIsMobile()
+  const previousFocusRef = useRef<HTMLElement | null>(null)
 
-  // Base UI's dialog focus management can win over React's autoFocus; make sure
-  // the search input always owns focus once the palette (dialog or drawer) mounts.
+  // Base UI captures `activeElement` at open to restore focus; keep our own
+  // fallback for the lazy-mounted palette and the mobile sidebar that closes.
+  const restoreFocus = useCallback(() => {
+    const target = previousFocusRef.current
+    previousFocusRef.current = null
+    requestAnimationFrame(() => {
+      const isVisible = (el: HTMLElement | null): el is HTMLElement =>
+        el !== null && el.isConnected && el.getBoundingClientRect().width > 0
+      const candidates: (HTMLElement | null)[] = [
+        target,
+        document.querySelector<HTMLElement>('[data-search-trigger="true"]'),
+        document.querySelector<HTMLElement>('[data-sidebar="trigger"]'),
+      ]
+      candidates.find(isVisible)?.focus({ preventScroll: true })
+    })
+  }, [])
+
+  // Focus the search input once the palette (dialog or drawer) mounts, after
+  // Base UI's focus manager has recorded the element to return to.
   useEffect(() => {
     if (!open) {
       setQuery('')
       return
     }
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null
     const frame = requestAnimationFrame(() => {
       document.querySelector<HTMLInputElement>('[data-slot="command-input"]')?.focus()
     })
     return () => cancelAnimationFrame(frame)
   }, [open])
 
-  const handleOpenChange = (next: boolean) => {
-    setOpen(next)
-    if (!next) setQuery('')
-  }
+  const handleOpenChange = useCallback(
+    (next: boolean) => {
+      setOpen(next)
+      if (!next) {
+        setQuery('')
+        restoreFocus()
+      }
+    },
+    [setOpen, restoreFocus],
+  )
 
   const content = (
     <SearchContent
       query={query}
       onQueryChange={setQuery}
-      onDone={() => {
-        setOpen(false)
-        setQuery('')
-      }}
+      onDone={() => handleOpenChange(false)}
     />
   )
 
@@ -214,7 +236,7 @@ export function CommandSearch() {
               <XIcon aria-hidden="true" />
             </DrawerClose>
           </div>
-          <div className="min-h-0 flex-1 overflow-hidden px-2 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
+          <div className="min-h-0 flex-1 overflow-hidden px-2 pb-2">
             {content}
           </div>
         </DrawerContent>

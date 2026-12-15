@@ -476,6 +476,10 @@ export function ChatView({
   const [dragActive, setDragActive] = useState(false)
   const [quizHighlight, setQuizHighlight] = useState(false)
   const [composerHasDraft, setComposerHasDraft] = useState(false)
+  // Live-region text for reply completion/stop — updated once at finish, never
+  // per streamed token (docs/design-system.md §3, web-design-guidelines).
+  const [announcement, setAnnouncement] = useState('')
+  const announceTimerRef = useRef<number | null>(null)
   const [suggestions, setSuggestions] = useState<string[]>(() =>
     suggestionsInMessage(lastConversationMessage(initialMessages)),
   )
@@ -500,6 +504,17 @@ export function ChatView({
   const pendingThreadWriteRef = useRef<Promise<void>>(Promise.resolve())
   const latestPersonaRef = useRef(defaultPersonaId)
   const latestTierRef = useRef<TierId>(defaultTier)
+
+  // Clearing then setting after a tick makes consecutive identical replies
+  // ("Jawab aa gaya") announce again instead of being deduped by the live region.
+  const announce = useCallback((text: string) => {
+    setAnnouncement('')
+    if (announceTimerRef.current !== null) window.clearTimeout(announceTimerRef.current)
+    announceTimerRef.current = window.setTimeout(() => {
+      announceTimerRef.current = null
+      if (mountedRef.current) setAnnouncement(text)
+    }, 60)
+  }, [])
 
   // Captures the memories that actually went out in each request body.
   const handleRequestBuilt = useCallback((body: ChatRequestBody) => {
@@ -619,6 +634,13 @@ export function ChatView({
         }
       },
       onFinish: ({ message, messages: finishedMessages, isAbort, isError }) => {
+        // Announce completion once (or the stop copy on abort); errors render
+        // their own ErrorTurn. Never touch this per delta.
+        if (isAbort) {
+          announce(copy.chat.announcement.stopped)
+        } else if (!isError) {
+          announce(copy.chat.announcement.done)
+        }
         // Stop periodic checkpoints before the final snapshot is queued, so no
         // late tick can re-insert an interrupted placeholder after completion.
         inFlightRef.current = null
@@ -716,6 +738,13 @@ export function ChatView({
     setMessagesRef.current = setMessages
   }, [setMessages])
 
+  useEffect(
+    () => () => {
+      if (announceTimerRef.current !== null) window.clearTimeout(announceTimerRef.current)
+    },
+    [],
+  )
+
   useEffect(() => {
     messagesRef.current = messages
   }, [messages])
@@ -797,6 +826,8 @@ export function ChatView({
 
   const streaming = isBusyStatus(status)
   const busy = streaming || preparingThread
+  // The live region stays empty while deltas stream and only fills on finish.
+  const liveAnnouncement = streaming ? '' : announcement
 
   const personaId = liveThread?.personaId ?? draftPersonaId
   const tierId = liveThread?.tier ?? draftTier
@@ -1288,6 +1319,16 @@ export function ChatView({
       onDrop={handleDrop}
       onPaste={handlePaste}
     >
+      <div
+        data-slot="reply-announcer"
+        data-announcement={liveAnnouncement}
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+      >
+        {liveAnnouncement}
+      </div>
       <AppHeader
         title={title}
         titlePending={titlePending}

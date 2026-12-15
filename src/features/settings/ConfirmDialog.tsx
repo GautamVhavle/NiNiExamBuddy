@@ -106,7 +106,7 @@ export function ConfirmDialog({
             </DrawerDescription>
           </DrawerHeader>
           {children ? <div className="min-w-0 px-4 pb-2">{children}</div> : null}
-          <DrawerFooter className="pb-[max(env(safe-area-inset-bottom),0.75rem)]">
+          <DrawerFooter>
             {actions}
           </DrawerFooter>
         </DrawerContent>

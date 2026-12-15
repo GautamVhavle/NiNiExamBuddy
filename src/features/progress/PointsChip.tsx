@@ -90,8 +90,8 @@ export function PointsChip({
     .replace('{points}', String(totalPoints))
 
   const linkClassName = cn(
-    'flex min-h-11 w-full min-w-0 items-center justify-center rounded-lg border border-sidebar-border bg-sidebar-accent/45 px-2 py-1 font-hand font-bold text-sidebar-foreground transition-colors outline-none hover:bg-sidebar-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-sidebar-ring/50',
-    collapsed ? 'flex-col gap-0 text-[0.7rem] leading-tight' : 'gap-1.5 text-sm',
+    'flex min-h-11 min-w-11 w-full items-center justify-center rounded-lg border border-sidebar-border bg-sidebar-accent/45 px-2 py-1 font-hand font-bold text-sidebar-foreground transition-colors outline-none hover:bg-sidebar-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-sidebar-ring',
+    collapsed ? 'flex-col gap-0 text-xs leading-tight' : 'gap-1.5 text-sm',
     className,
   )
 

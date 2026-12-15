@@ -2,6 +2,7 @@
 // (docs/ai-elements.md §4.8, Context pattern: HoverCard + Progress).
 // `used` is the latest assistant reply's `metadata.usage.inputTokens`; `limit`
 // is the tier's input budgets (soul + thread memory + study context + history).
+import { useState } from 'react'
 import type { TierId } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
@@ -42,9 +43,11 @@ export function ContextMeter({ tier, usedTokens, className }: ContextMeterProps)
   const band = contextBand(percent)
   const bandLine = copy.chat.context[band]
   const progressValue = Math.max(0, Math.min(100, percent))
+  // Hover opens on desktop; a tap toggles on touch (no hover-only info).
+  const [open, setOpen] = useState(false)
 
   return (
-    <HoverCard>
+    <HoverCard open={open} onOpenChange={setOpen}>
       <HoverCardTrigger
         delay={10}
         closeDelay={100}
@@ -58,6 +61,9 @@ export function ContextMeter({ tier, usedTokens, className }: ContextMeterProps)
               className,
             )}
             aria-label={copy.chat.context.aria.replace('{percent}', String(percent))}
+            onPointerDown={(event) => {
+              if (event.pointerType === 'touch') setOpen((value) => !value)
+            }}
           />
         }
       >

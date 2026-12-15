@@ -84,7 +84,7 @@ function SettingsNav({ currentId }: { currentId: SettingsSectionId }) {
                 to={`/settings/${id}`}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50',
+                  'flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring',
                   active
                     ? 'bg-accent font-semibold text-accent-foreground'
                     : 'text-foreground hover:bg-muted',
@@ -125,7 +125,7 @@ function SettingsList() {
             <li key={id} className="min-w-0">
               <Link
                 to={`/settings/${id}`}
-                className="flex min-h-14 min-w-0 items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="flex min-h-14 min-w-0 items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring"
               >
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-primary">
                   <Icon className="size-5" aria-hidden="true" />

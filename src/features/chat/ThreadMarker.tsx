@@ -27,6 +27,8 @@ export type ThreadMarkerProps = {
   /** Optional Checkpoint restore action; hidden when not provided. */
   onRestore?: () => void
   restoreLabel?: string
+  /** Announce as a live status only for markers inserted in this session. */
+  announce?: boolean
   className?: string
 }
 
@@ -45,10 +47,15 @@ export function ThreadMarker({
   marker,
   onRestore,
   restoreLabel,
+  announce = true,
   className,
 }: ThreadMarkerProps) {
   return (
-    <Marker variant="separator" role="status" className={cn('not-typeset', className)}>
+    <Marker
+      variant="separator"
+      role={announce ? 'status' : undefined}
+      className={cn('not-typeset', className)}
+    >
       <MarkerIcon className="text-muted-foreground">{MARKER_ICONS[marker.kind]}</MarkerIcon>
       <MarkerContent className="inline-flex min-w-0 items-center gap-2 font-hand text-xs text-muted-foreground">
         <span className="min-w-0 wrap-break-word">{marker.text}</span>

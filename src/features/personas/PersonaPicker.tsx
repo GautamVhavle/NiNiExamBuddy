@@ -89,7 +89,7 @@ export function PersonaRadioItems({
             <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
               <span className="min-w-0 truncate font-medium">{persona.name}</span>
               {!persona.builtIn ? (
-                <Badge variant="secondary" className="shrink-0 px-1.5 text-[0.65rem]">
+                <Badge variant="secondary" className="shrink-0 px-1.5 text-xs">
                   {copy.composer.persona.customTag}
                 </Badge>
               ) : null}

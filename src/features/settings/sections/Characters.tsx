@@ -84,7 +84,7 @@ export default function CharactersSection() {
                       persona.name,
                     )}
                     onClick={() => choose(persona.id, persona.name)}
-                    className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
                   >
                     <PersonaAvatar persona={persona} size="default" />
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">

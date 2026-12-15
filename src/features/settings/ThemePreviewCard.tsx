@@ -3,6 +3,7 @@
 // swipe and a sticky note, all drawn with the theme's own tokens by putting
 // `data-theme` on the nested preview wrapper. Reused by Settings › Look & feel
 // and the kitchen sink.
+import type { KeyboardEvent } from 'react'
 import { cn } from 'cn'
 import type { ThemeId } from '@shared/types'
 import { THEMES } from '@/app/theme'
@@ -45,13 +46,13 @@ export function MiniRoughCopyPage({ theme, className }: MiniRoughCopyPageProps) 
       )}
     >
       <span className="pointer-events-none absolute inset-y-0 left-4 w-px bg-margin" />
-      <span className="relative z-10 ml-6 flex min-w-0 flex-1 flex-col gap-1.5">
+      <span className="relative ml-6 flex min-w-0 flex-1 flex-col gap-1.5">
         <span className="block h-1.5 w-4/5 rounded-full bg-foreground/70" />
         <span className="block h-1.5 w-3/5 rounded-full bg-foreground/40" />
         <span className="-ml-0.5 inline-block h-2.5 w-8 -rotate-1 rounded-[1px] bg-hl-1" />
         <span className="block h-1.5 w-2/3 rounded-full bg-foreground/30" />
       </span>
-      <span className="absolute right-1.5 bottom-1.5 z-10 size-4 rotate-3 rounded-[2px] border border-foreground/80 bg-sticky shadow-ink" />
+      <span className="absolute right-1.5 bottom-1.5 size-4 rotate-3 rounded-[2px] border border-foreground/80 bg-sticky shadow-ink" />
     </div>
   )
 }
@@ -88,9 +89,11 @@ export type ThemeCardProps = {
   theme: ThemeChoice
   selected: boolean
   onSelect: (theme: ThemeChoice) => void
+  /** Roving tabindex: only the selected radio is in the tab order. */
+  tabIndex?: number
 }
 
-export function ThemeCard({ theme, selected, onSelect }: ThemeCardProps) {
+export function ThemeCard({ theme, selected, onSelect, tabIndex }: ThemeCardProps) {
   const meta = theme === 'system' ? null : THEMES[theme]
   const name = theme === 'system' ? copy.settings.appearance.systemLabel : (meta?.label ?? theme)
 
@@ -100,9 +103,10 @@ export function ThemeCard({ theme, selected, onSelect }: ThemeCardProps) {
       role="radio"
       aria-checked={selected}
       aria-label={copy.settings.appearance.themeCardAria.replace('{name}', name)}
+      tabIndex={tabIndex}
       onClick={() => onSelect(theme)}
       className={cn(
-        'group relative flex min-h-11 min-w-0 flex-col gap-2 rounded-xl border-2 p-2 text-left transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+        'group relative flex min-h-11 min-w-0 flex-col gap-2 rounded-xl border-2 p-2 text-left transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring',
         selected
           ? 'border-primary bg-accent/50'
           : 'border-border bg-card hover:bg-muted/50',
@@ -145,10 +149,34 @@ export type ThemeCardGridProps = {
 }
 
 export function ThemeCardGrid({ value, onChange, className }: ThemeCardGridProps) {
+  // WAI-ARIA radio group: arrows move focus + selection, Home/End jump to ends.
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End']
+    if (!keys.includes(event.key)) return
+    const cards = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]'),
+    )
+    const current = cards.indexOf(document.activeElement as HTMLButtonElement)
+    if (current === -1) return
+    let next = current
+    if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = cards.length - 1
+    else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      next = (current + 1) % cards.length
+    } else {
+      next = (current - 1 + cards.length) % cards.length
+    }
+    event.preventDefault()
+    cards[next]?.focus()
+    const nextTheme = THEME_CHOICES[next]
+    if (nextTheme && nextTheme !== value) onChange(nextTheme)
+  }
+
   return (
     <div
       role="radiogroup"
       aria-label={copy.settings.appearance.themeAria}
+      onKeyDown={handleKeyDown}
       className={cn('grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3', className)}
     >
       {THEME_CHOICES.map((theme) => (
@@ -156,6 +184,7 @@ export function ThemeCardGrid({ value, onChange, className }: ThemeCardGridProps
           key={theme}
           theme={theme}
           selected={value === theme}
+          tabIndex={value === theme ? 0 : -1}
           onSelect={onChange}
         />
       ))}

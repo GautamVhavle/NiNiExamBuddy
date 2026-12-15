@@ -190,7 +190,7 @@ function PreviewSheet({
                 </p>
               ) : null}
             </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border px-4 py-3">
               <Button type="button" className="min-h-11 px-4" onClick={() => onChat(doc)}>
                 {copy.library.chatWithDoc}
               </Button>
@@ -271,7 +271,7 @@ function DeleteConfirm({
               {description}
             </DrawerDescription>
           </DrawerHeader>
-          <div className="px-4 pb-[max(env(safe-area-inset-bottom),1rem)]">{actions}</div>
+          <div className="px-4 pb-4">{actions}</div>
         </DrawerContent>
       </Drawer>
     )

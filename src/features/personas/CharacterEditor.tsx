@@ -723,7 +723,7 @@ function CharacterEditorInner({
                   aria-pressed={selected}
                   onClick={() => update({ avatar: selected ? undefined : src })}
                 >
-                  <img src={src} alt="" className="size-9 object-contain" />
+                  <img src={src} alt="" width={36} height={36} className="size-9 object-contain" />
                 </Button>
               )
             })}
@@ -1356,7 +1356,7 @@ function CharacterEditorInner({
                 {copy.characters.unsaved.description}
               </DrawerDescription>
             </DrawerHeader>
-            <div className="px-4 pt-3 pb-[max(env(safe-area-inset-bottom),1rem)]">
+            <div className="px-4 pt-3 pb-4">
               {guardActions}
             </div>
           </DrawerContent>

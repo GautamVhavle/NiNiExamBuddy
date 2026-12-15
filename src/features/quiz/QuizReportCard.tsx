@@ -10,7 +10,7 @@ import type { Quiz } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { copy, pickLine } from '@/copy'
 import { Markdown } from '@/features/chat/Markdown'
-import { ease, presets, useMotionPrefs } from '@/lib/motion'
+import { duration, ease, presets, useMotionPrefs } from '@/lib/motion'
 import type { QuizQuestionRun, QuizQuestionResult } from './useQuizRun'
 
 export type QuizRankBand = 'backbencher' | 'average' | 'topper' | 'sharma'
@@ -216,7 +216,7 @@ export function QuizReportCard({
                 strokeLinejoin="round"
                 initial={reduced ? false : { pathLength: 0, opacity: 0 }}
                 animate={{ pathLength: 1, opacity: 0.95 }}
-                transition={{ duration: 0.55, ease: ease.out }}
+                transition={{ duration: duration.slow, ease: ease.out }}
               />
               <motion.path
                 d="M96 102 C64 110 28 104 16 84 C6 66 20 46 44 36"
@@ -226,7 +226,7 @@ export function QuizReportCard({
                 strokeLinecap="round"
                 initial={reduced ? false : { pathLength: 0, opacity: 0 }}
                 animate={{ pathLength: 1, opacity: 0.7 }}
-                transition={{ duration: 0.45, ease: ease.out, delay: 0.12 }}
+                transition={{ duration: duration.base, ease: ease.out, delay: duration.instant }}
               />
             </svg>
             <div className="relative flex shrink-0 flex-col items-center">
@@ -250,6 +250,8 @@ export function QuizReportCard({
                 src={bandInfo.art}
                 alt=""
                 aria-hidden="true"
+                width={80}
+                height={80}
                 className="size-20 shrink-0 object-contain sm:size-24"
               />
               <span className="inline-block -rotate-3 rounded-full border-2 border-foreground/80 bg-hl-3 px-3 py-1 text-center font-hand text-sm font-bold text-hl-ink shadow-ink">
@@ -301,7 +303,7 @@ export function QuizReportCard({
                   <div className="flex min-w-0 items-center gap-2">
                     <span
                       className={cn(
-                        'shrink-0 rounded-md border-2 px-1.5 py-0.5 font-hand text-[0.7rem] font-bold',
+                        'shrink-0 rounded-md border-2 px-1.5 py-0.5 font-hand text-xs font-bold',
                         status.className,
                       )}
                     >

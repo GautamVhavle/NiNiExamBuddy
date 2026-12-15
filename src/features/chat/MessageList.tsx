@@ -178,14 +178,15 @@ const UserRow = memo(function UserRow({
 type MarkerRowProps = {
   id: string
   marker: NiniDataParts['marker']
+  announce: boolean
 }
 
 const MarkerRow = memo(
-  function MarkerRow({ id, marker }: MarkerRowProps) {
+  function MarkerRow({ id, marker, announce }: MarkerRowProps) {
     return (
       <MessageScrollerItem messageId={id} className="[content-visibility:visible]!">
         <Suspense fallback={null}>
-          <ThreadMarker marker={marker} />
+          <ThreadMarker marker={marker} announce={announce} />
         </Suspense>
       </MessageScrollerItem>
     )
@@ -193,7 +194,8 @@ const MarkerRow = memo(
   (previous, next) =>
     previous.id === next.id &&
     previous.marker.kind === next.marker.kind &&
-    previous.marker.text === next.marker.text,
+    previous.marker.text === next.marker.text &&
+    previous.announce === next.announce,
 )
 
 type AssistantGroupRowProps = {
@@ -344,7 +346,14 @@ export function MessageList({
               }
 
               if (row.kind === 'marker') {
-                return <MarkerRow key={row.id} id={row.id} marker={row.marker} />
+                return (
+                  <MarkerRow
+                    key={row.id}
+                    id={row.id}
+                    marker={row.marker}
+                    announce={!initialIds.has(row.id)}
+                  />
+                )
               }
 
               const latestInRow = row.messages[row.messages.length - 1]
@@ -389,7 +398,7 @@ export function MessageList({
         <MessageScrollerButton
           size="sm"
           variant="secondary"
-          className="min-h-11 px-3 font-hand text-sm shadow-soft"
+          className="h-auto min-h-11 px-3 font-hand text-sm shadow-soft"
         >
           {copy.chat.jumpToLatest}
         </MessageScrollerButton>

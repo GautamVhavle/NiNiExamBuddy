@@ -442,7 +442,7 @@ export default function CharactersRoute() {
             if (importError) setImportError(null)
           }}
           placeholder={copy.characters.importPlaceholder}
-          className="min-h-36 max-h-64 overflow-y-auto font-mono text-base"
+          className="min-h-36 max-h-64 overflow-y-auto overscroll-contain font-mono text-base"
           aria-invalid={importError ? true : undefined}
         />
         {importError ? (
@@ -567,7 +567,7 @@ export default function CharactersRoute() {
           <Link
             to="/characters/new"
             aria-label={copy.characters.ctaAria}
-            className="group/new-character min-w-0 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="group/new-character min-w-0 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring"
           >
             <Card className="flex h-full min-h-44 min-w-0 flex-col justify-center gap-3 border-2 border-dashed border-border bg-card/40 py-6 text-center transition-colors group-hover/new-character:border-primary group-hover/new-character:bg-muted/40">
               <span
@@ -629,7 +629,7 @@ export default function CharactersRoute() {
                 {copy.characters.importDescription}
               </DrawerDescription>
             </DrawerHeader>
-            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-3 pb-[max(env(safe-area-inset-bottom),1rem)]">
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 pt-3 pb-4">
               {importFields}
               {importActions}
             </div>
@@ -639,7 +639,7 @@ export default function CharactersRoute() {
         <Dialog open={importOpen} onOpenChange={closeImport}>
           <DialogContent
             showCloseButton={false}
-            className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg"
+            className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain sm:max-w-lg"
           >
             <div className="flex min-w-0 items-start justify-between gap-2">
               <DialogHeader className="min-w-0 flex-1 gap-1">
@@ -687,7 +687,7 @@ export default function CharactersRoute() {
                 {deleteDescription}
               </DrawerDescription>
             </DrawerHeader>
-            <div className="px-4 pt-3 pb-[max(env(safe-area-inset-bottom),1rem)]">
+            <div className="px-4 pt-3 pb-4">
               {deleteActions}
             </div>
           </DrawerContent>

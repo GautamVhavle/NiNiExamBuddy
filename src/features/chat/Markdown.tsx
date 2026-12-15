@@ -218,7 +218,7 @@ function CitationChip({ source, label }: { source: SourceDocumentPart; label: st
             aria-label={copy.markdown.citationAria
               .replace('{ref}', meta.ref)
               .replace('{title}', title)}
-            className="relative mx-0.5 inline-flex h-6 min-w-7 align-baseline font-mono text-[0.72em] font-semibold after:absolute after:-inset-2.5 after:content-[''] sm:after:hidden"
+            className="relative mx-0.5 inline-flex h-6 min-w-7 align-baseline font-mono text-xs font-semibold after:absolute after:-inset-2.5 after:content-[''] sm:after:hidden"
             onPointerDown={(event) => {
               if (event.pointerType === 'touch') setOpen((value) => !value)
             }}
@@ -257,7 +257,7 @@ function MarkdownLink({
     // Match only valid refs present in this message's sources; unknown refs stay literal.
     if (!source) {
       return (
-        <span data-citation-ref={ref} className="font-mono text-[0.85em]">
+        <span data-citation-ref={ref} className="font-mono text-xs">
           [{label}]
         </span>
       )
@@ -319,7 +319,7 @@ function MarkdownMermaid({ code }: { code: string }) {
   }
 
   return (
-    <div className="not-typeset max-w-full overflow-x-auto" data-slot="mermaid">
+    <div className="not-typeset max-w-full overflow-x-auto overscroll-x-contain" data-slot="mermaid">
       <DefaultCode data-block="true" className="language-mermaid">
         {code}
       </DefaultCode>

@@ -67,6 +67,10 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
 
+  /* Tailwind easing utilities mirror src/lib/motion.ts `ease` (strong curves). */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -84,9 +88,42 @@
   }
   body {
     @apply bg-background text-foreground;
+    overscroll-behavior: none;
   }
   html {
     @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
+  }
+  /* Tap delay: buttons/links never wait for double-tap zoom. */
+  button,
+  a,
+  [role='button'],
+  [role='tab'],
+  [role='radio'],
+  [role='switch'],
+  summary {
+    touch-action: manipulation;
+  }
+  /* Controls aren't copyable text; content (messages, code, inputs) stays selectable. */
+  button,
+  [role='button'],
+  [role='tab'],
+  [role='radio'] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+/* iOS Safari zooms the page when an input under 16 px gets focus; fix the
+   cause instead of disabling zoom (mobile-native skill). Unlayered so it
+   wins over utility `text-sm` on coarse-pointer devices. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
   }
 }
 
@@ -111,14 +148,28 @@
   }
 }
 
-/* Settings-driven reduced motion (AppProviders mirrors OS pref + settings.motion
-   onto <html data-motion>): stop CSS loops like shimmer, spinners and scroll-fade. */
+/* Reduced motion: settings.motion='reduced' mirrors onto <html data-motion>, and
+   the OS preference always applies too (design-system §3.3). CSS loops (shimmer,
+   spinners, scroll-fade) become static and transitions snap; Motion's
+   MotionConfig keeps fades only. */
 :root[data-motion='reduced'] *,
 :root[data-motion='reduced'] *::before,
 :root[data-motion='reduced'] *::after {
   animation-duration: 1ms !important;
   animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
   scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Route changes cross-fade (docs/design-system.md §3.7). Values mirror

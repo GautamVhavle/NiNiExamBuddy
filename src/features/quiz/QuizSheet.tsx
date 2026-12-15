@@ -224,7 +224,7 @@ function QuizRunner({
       />
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {run.done ? (
-          <div className="min-w-0 px-4 pt-4 pb-[max(env(safe-area-inset-bottom),1rem)]">
+          <div className="min-w-0 px-4 pt-4 pb-4">
             <QuizReportCard
               quiz={quiz}
               score={run.score}
@@ -428,7 +428,7 @@ export function QuizSheet({
         <SheetContent
           side="right"
           showCloseButton={false}
-          className="flex h-dvh w-full flex-col gap-0 p-0 data-[side=right]:sm:max-w-[480px]"
+          className="flex h-dvh w-full flex-col gap-0 p-0 pb-[env(safe-area-inset-bottom)] data-[side=right]:sm:max-w-[480px]"
         >
           <SheetHeader className="sr-only">
             <SheetTitle>{copy.quiz.launcherTitle}</SheetTitle>

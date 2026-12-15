@@ -205,7 +205,7 @@ export function StashPicker({
     )
 
   const footer = (
-    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
+    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border px-4 py-3">
       <Button
         type="button"
         variant="ghost"

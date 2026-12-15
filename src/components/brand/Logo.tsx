@@ -17,6 +17,8 @@ export function Logo({ className, showMark = true, showWordmark = true }: LogoPr
           src="/assets/nini/default.svg"
           alt=""
           aria-hidden="true"
+          width={32}
+          height={32}
           className="size-8 shrink-0 object-contain"
         />
       ) : null}

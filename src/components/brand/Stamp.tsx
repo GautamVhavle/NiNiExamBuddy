@@ -4,7 +4,10 @@ import { cn } from 'cn'
 import { motion, useAnimationControls } from 'motion/react'
 import { Button } from '@/components/ui/button'
 import { copy } from '@/copy'
-import { duration, ease, haptic, spring, useMotionPrefs } from '@/lib/motion'
+import { ease, haptic, presets, useMotionPrefs } from '@/lib/motion'
+
+/** Design-system §3: the ink-splat SVG fades out in 300 ms. */
+const SPLAT_FADE_MS = 300
 
 export type StampTone = 'ok' | 'redo' | 'fail'
 
@@ -36,7 +39,7 @@ export function Stamp({
 
   useEffect(() => {
     if (splatKey === 0) return
-    const timeout = window.setTimeout(() => setSplatKey(0), 340)
+    const timeout = window.setTimeout(() => setSplatKey(0), SPLAT_FADE_MS)
     return () => window.clearTimeout(timeout)
   }, [splatKey])
 
@@ -44,7 +47,11 @@ export function Stamp({
     <motion.div
       data-slot="stamp"
       data-tone={tone}
-      initial={{ rotate: -4, scale: 1, opacity: 1 }}
+      initial={{
+        rotate: presets.stampPress.animate.rotate,
+        scale: presets.stampPress.animate.scale,
+        opacity: presets.stampPress.animate.opacity,
+      }}
       animate={controls}
       className="relative inline-flex max-w-full"
     >
@@ -61,10 +68,12 @@ export function Stamp({
           haptic('success')
           setSplatKey((key) => key + 1)
           if (!reduced) {
+            // `presets.stampPress` (design-system §3): 1.12 → 1 from −4°, bouncy.
             void controls.start({
-              scale: [1.12, 1],
-              rotate: -4,
-              transition: spring.bouncy,
+              opacity: presets.stampPress.animate.opacity,
+              scale: [presets.stampPress.initial.scale, presets.stampPress.animate.scale],
+              rotate: presets.stampPress.initial.rotate,
+              transition: presets.stampPress.animate.transition,
             })
           }
         }}
@@ -80,7 +89,7 @@ export function Stamp({
           className="pointer-events-none absolute top-1/2 left-1/2 h-[150%] w-[130%] -translate-x-1/2 -translate-y-1/2 overflow-visible text-foreground/60"
           initial={{ opacity: 0.75 }}
           animate={{ opacity: 0 }}
-          transition={{ duration: duration.slow, ease: ease.out }}
+          transition={{ duration: SPLAT_FADE_MS / 1000, ease: ease.out }}
         >
           <path
             fill="currentColor"
