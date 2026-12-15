@@ -3,6 +3,7 @@
 import { AIMessage, HumanMessage, SystemMessage } from '@langchain/core/messages'
 import type { BaseMessage, ContentBlock } from '@langchain/core/messages'
 import { LIMITS } from '../../shared/limits.ts'
+import { isAllowedImageDataUrl, isAllowedImageMediaType } from '../../shared/schemas.ts'
 import { TIERS } from '../../shared/tiers.ts'
 import { estimateTokens } from '../../shared/tokens.ts'
 import type {
@@ -22,7 +23,9 @@ const DOC_NAME_MAX = 255
 const REF_MAX = 16
 const LOCATOR_MAX = LIMITS.memory.text
 const FILENAME_MAX = 120
+const ASSISTANT_TEXT_MAX = 64_000 // matches shared/schemas.ts assistant message cap
 const TRIM_PLACEHOLDER = '[Photo budget ke liye hata di]'
+const TRUNCATION_MARKER = '\n…[beech ka hissa kaat diya]…\n'
 // Turn-context hint (docs/ai-engineering §7 + study_material_rules): notes exist in this
 // thread's scope but nothing matched, so the model must own that before answering generally.
 const NO_NOTES_MATCH_HINT =
@@ -60,14 +63,30 @@ export type FitToBudgetResult = {
 const budgetPlans = new WeakMap<BaseMessage[], BudgetPlan>()
 
 export function isImageMediaType(mediaType: string): boolean {
-  const normalized = mediaType.trim().toLowerCase()
-  return normalized.startsWith('image/') || normalized === 'image'
+  return isAllowedImageMediaType(mediaType.trim().toLowerCase())
 }
 
 function isImageFilePart(part: NiniUIMessage['parts'][number]): boolean {
   if (part.type !== 'file') return false
   const mediaType = (part as { mediaType?: unknown }).mediaType
-  return typeof mediaType === 'string' && isImageMediaType(mediaType)
+  const url = (part as { url?: unknown }).url
+  return (
+    typeof mediaType === 'string' &&
+    isImageMediaType(mediaType) &&
+    typeof url === 'string' &&
+    isAllowedImageDataUrl(url)
+  )
+}
+
+/** Middle-truncates text to `maxChars` (defense in depth behind the request schema). */
+function capText(text: string, maxChars: number): string {
+  if (text.length <= maxChars) return text
+  const room = maxChars - TRUNCATION_MARKER.length
+  if (room <= 0) return text.slice(0, maxChars)
+  const headChars = Math.floor(room * 0.6)
+  const tailChars = Math.floor(room * 0.2)
+  if (headChars <= 0 || tailChars <= 0) return text.slice(0, maxChars)
+  return `${text.slice(0, headChars)}${TRUNCATION_MARKER}${text.slice(text.length - tailChars)}`
 }
 
 /** `hasImages` for model routing: any image/* file part in the last 2 user messages. */
@@ -140,7 +159,7 @@ function extractUserContent(
   for (const part of message.parts) {
     if (!isImageFilePart(part)) continue
     const url = (part as { url?: unknown }).url
-    if (typeof url !== 'string' || url.length === 0) continue
+    if (typeof url !== 'string' || !isAllowedImageDataUrl(url)) continue
 
     if (keepImages) {
       if (images.length < LIMITS.imagesPerMessage) images.push(url)
@@ -153,7 +172,7 @@ function extractUserContent(
     texts.push(filename ? `[Photo pehle bheji thi: ${filename}]` : '[Photo pehle bheji thi]')
   }
 
-  return { text: texts.join('\n'), images }
+  return { text: capText(texts.join('\n'), LIMITS.userTextChars), images }
 }
 
 function buildUserMessage(text: string, images: string[]): HumanMessage {
@@ -179,7 +198,7 @@ function buildHistoryItem(message: NiniUIMessage, keepImages: boolean, isLastUse
   }
 
   if (message.role === 'assistant') {
-    const text = textPartsOf(message).join('')
+    const text = capText(textPartsOf(message).join(''), ASSISTANT_TEXT_MAX)
     if (text.length === 0) return null
     return { role: 'assistant', text, images: [], isLastUser: false }
   }

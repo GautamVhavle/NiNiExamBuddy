@@ -26,6 +26,13 @@ const AVATAR_MAX_CHARS = Math.ceil(LIMITS.persona.avatarBytes / 3) * 4 + 64 // b
 const MAX_MESSAGE_PARTS = LIMITS.windowMaxMessages * 2
 const MAX_MESSAGES = LIMITS.windowMaxMessages * 10 // old clients may send more; server fitToBudget trims
 const CONTEXT_CHUNK_TEXT_MAX = LIMITS.chunkChars * 4 // merged adjacent chunks (§7)
+// Assistant replies can be long, but still bounded; user text uses LIMITS.userTextChars.
+const ASSISTANT_TEXT_MAX = 64_000
+const IMAGE_DATA_URL_MAX_CHARS = Math.ceil(LIMITS.imageMaxBytes * 1.4) + 1024 // base64 expansion
+const ALLOWED_IMAGE_MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const
+const IMAGE_DATA_URL_PATTERN = /^data:image\/(?:jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/
+const OTHER_PART_MAX_CHARS = ASSISTANT_TEXT_MAX
+const MESSAGE_ROLES = ['user', 'assistant', 'system'] as const
 // One built-in catchphrase (NiNi, §10.3) is 65 chars, so the cap must accept the built-ins verbatim.
 const CATCHPHRASE_MAX = Math.max(
   LIMITS.persona.catchphrase,
@@ -149,17 +156,97 @@ export const ContextChunkSchema = z.object({
   text: z.string().min(1).max(CONTEXT_CHUNK_TEXT_MAX),
 })
 
-// Messages are validated loosely: AI SDK UIMessage shapes carry metadata and data-* parts we
-// never need to re-validate here. `parts` is capped; each part only needs a non-empty `type`.
-const MessagePartSchema = z.looseObject({
-  type: z.string().min(1).max(PART_TYPE_MAX),
+/** True when an image part's mediaType is one of the vision-safe types accepted at the boundary. */
+export function isAllowedImageMediaType(mediaType: string): boolean {
+  return (ALLOWED_IMAGE_MEDIA_TYPES as readonly string[]).includes(mediaType)
+}
+
+/** True when a file URL is a bounded inline base64 image data URL (never http/file/blob URLs). */
+export function isAllowedImageDataUrl(url: string): boolean {
+  return url.length <= IMAGE_DATA_URL_MAX_CHARS && IMAGE_DATA_URL_PATTERN.test(url)
+}
+
+// Consumed part types (text, file) are validated strictly: caps on text, inline image data URLs
+// only, bounded file parts. Other AI SDK part types (reasoning, step-start, source-document,
+// data-*, dynamic-tool…) stay loosely accepted with bounded serialized size.
+const TextPartSchema = z.looseObject({
+  type: z.literal('text'),
+  text: z.string().max(ASSISTANT_TEXT_MAX),
 })
+
+const FilePartSchema = z.looseObject({
+  type: z.literal('file'),
+  mediaType: z.enum(ALLOWED_IMAGE_MEDIA_TYPES),
+  url: z
+    .string()
+    .min(1)
+    .max(IMAGE_DATA_URL_MAX_CHARS)
+    .regex(IMAGE_DATA_URL_PATTERN, 'Image url must be an inline base64 image data URL.'),
+  filename: z.string().max(DOC_NAME_MAX).optional(),
+})
+
+function serializedLength(value: unknown): number {
+  try {
+    return JSON.stringify(value)?.length ?? 0
+  } catch {
+    return Number.POSITIVE_INFINITY
+  }
+}
+
+const OtherPartSchema = z
+  .looseObject({
+    type: z.string().min(1).max(PART_TYPE_MAX),
+  })
+  .refine((part) => part.type !== 'text' && part.type !== 'file', {
+    message: 'Text and file parts must match their validated shape.',
+  })
+  .refine((part) => serializedLength(part) <= OTHER_PART_MAX_CHARS, {
+    message: `Message part exceeds ${OTHER_PART_MAX_CHARS} characters.`,
+  })
+
+const MessagePartSchema = z.union([TextPartSchema, FilePartSchema, OtherPartSchema])
+
+function partTextLength(part: unknown): number {
+  if (typeof part !== 'object' || part === null) return 0
+  const record = part as { type?: unknown; text?: unknown }
+  if (record.type !== 'text' || typeof record.text !== 'string') return 0
+  return record.text.length
+}
+
+function imageFilePartCount(parts: readonly unknown[]): number {
+  let count = 0
+  for (const part of parts) {
+    if (typeof part === 'object' && part !== null && (part as { type?: unknown }).type === 'file') {
+      count += 1
+    }
+  }
+  return count
+}
 
 const ChatMessageSchema = z
   .looseObject({
     id: z.string().min(1).max(ID_MAX),
-    role: z.enum(['user', 'assistant', 'system']),
+    role: z.enum(MESSAGE_ROLES),
     parts: z.array(MessagePartSchema).max(MAX_MESSAGE_PARTS),
+  })
+  .superRefine((message, ctx) => {
+    const maxText = message.role === 'assistant' ? ASSISTANT_TEXT_MAX : LIMITS.userTextChars
+    let totalText = 0
+    for (const part of message.parts) totalText += partTextLength(part)
+    if (totalText > maxText) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['parts'],
+        message: `Message text exceeds ${maxText} characters.`,
+      })
+    }
+    if (imageFilePartCount(message.parts) > LIMITS.imagesPerMessage) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['parts'],
+        message: `At most ${LIMITS.imagesPerMessage} image parts are allowed per message.`,
+      })
+    }
   })
   .transform((message): NiniUIMessage => message as unknown as NiniUIMessage)
 
