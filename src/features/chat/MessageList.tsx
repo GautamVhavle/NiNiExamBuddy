@@ -27,6 +27,8 @@ const MotionMessageScrollerItem = motion.create(MessageScrollerItem)
 export type MessageListProps = {
   messages: NiniUIMessage[]
   busy?: boolean
+  /** Live stream error mapped into the interrupted last turn's inline ErrorTurn. */
+  error?: unknown
   onRegenerate?: (messageId: string) => void
   onEditMessage?: (message: NiniUIMessage) => void
   /** Space reserved above the aligned edge (e.g. a sticky header height). */
@@ -89,6 +91,7 @@ function buildRows(messages: NiniUIMessage[]): Row[] {
 export function MessageList({
   messages,
   busy = false,
+  error,
   onRegenerate,
   onEditMessage,
   scrollMargin = 0,
@@ -189,6 +192,12 @@ export function MessageList({
                         streaming={busy && message.id === lastMessageId}
                         showAvatar={index === row.messages.length - 1}
                         onRegenerate={onRegenerate}
+                        error={
+                          message.id === lastMessageId &&
+                          message.metadata?.interrupted === true
+                            ? error
+                            : undefined
+                        }
                       />
                     ))}
                   </MessageGroup>

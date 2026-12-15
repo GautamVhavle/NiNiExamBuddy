@@ -32,6 +32,8 @@ export type AssistantTurnProps = {
   persona?: PersonaConfig
   /** False for earlier turns in a consecutive same-character MessageGroup. */
   showAvatar?: boolean
+  /** Live stream error for an interrupted last turn; maps to user-safe copy. */
+  error?: unknown
   onRegenerate?: (messageId: string) => void
   onOpenSource?: (part: SourceDocumentPart) => void
   onOpenMemory?: (memoryId: string) => void
@@ -124,6 +126,7 @@ function AssistantTurnImpl({
   streaming = false,
   persona,
   showAvatar = true,
+  error,
   onRegenerate,
   onOpenSource,
   onOpenMemory,
@@ -237,7 +240,8 @@ function AssistantTurnImpl({
         {interrupted ? (
           <ErrorTurn
             inline
-            message={copy.chat.interrupted}
+            error={error}
+            message={error === undefined ? copy.chat.interrupted : undefined}
             onRetry={
               onRegenerate && !streaming ? () => onRegenerate(message.id) : undefined
             }

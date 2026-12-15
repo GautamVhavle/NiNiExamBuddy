@@ -397,10 +397,19 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
           isAbort,
           isError,
         })
-        messagesRef.current = finalMessages
-        // Stamp interrupted in live state too, so Stop/stream errors render the
-        // inline ErrorTurn + *Phir se try kar* without needing a reload.
-        if (isAbort || isError) setMessagesRef.current?.(finalMessages)
+        // Mirror interrupted markup into live state only when there is an
+        // assistant turn to mark. A pre-start failure (HTTP error, network
+        // abort) has no assistant in `finishedMessages`: keep live state on
+        // the user message so `trailingError` renders ErrorTurn with the
+        // mapped `error` copy, while persistence still stores the interrupted
+        // placeholder row from `finalizeTurnMessages`.
+        const hasAssistant =
+          message.parts.length > 0 ||
+          finishedMessages.some((item) => item.id === message.id)
+        const mirrorLive = isAbort || (isError && hasAssistant)
+        const liveMessages = mirrorLive ? finalMessages : finishedMessages
+        messagesRef.current = liveMessages
+        if (mirrorLive) setMessagesRef.current?.(liveMessages)
         void enqueuePersist(() =>
           persistTurnFinish({
             threadId,
@@ -560,13 +569,17 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
       startCheckpointTimer()
       messagesRef.current = trimmed
       clearError()
-      void regenerate({ messageId })
+      void regenerate({ messageId }).catch(() => {
+        inFlightRef.current = null
+        stopCheckpointTimer()
+        statusRef.current = 'ready'
+      })
       statusRef.current = 'submitted'
       void enqueuePersist(() =>
         persistTurnStart({ threadId, messages: trimmed, assistant: placeholder }),
       )
     },
-    [clearError, enqueuePersist, regenerate, startCheckpointTimer, threadId],
+    [clearError, enqueuePersist, regenerate, startCheckpointTimer, stopCheckpointTimer, threadId],
   )
 
   const handleRetryError = useCallback(() => {
@@ -598,6 +611,7 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
       <MessageList
         messages={messages}
         busy={streaming}
+        error={error}
         onRegenerate={handleRegenerate}
         onEditMessage={handleEditMessage}
         empty={
