@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { toast } from 'sonner'
-import { DEFAULT_PERSONA_ID } from '@shared/personas'
+import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import type {
   AppliedMemoryOps,
   Feedback,
@@ -81,6 +81,9 @@ import {
   MobileCharacterTierPicker,
   PersonaPicker,
 } from '@/features/personas/PersonaPicker'
+import { CharacterCard } from '@/features/personas/CharactersRoute'
+import { CharacterPreview } from '@/features/personas/CharacterPreview'
+import { personaToDraft } from '@/features/personas/character-card'
 import { TierPicker } from '@/features/tiers/TierPicker'
 import { OnboardingFlow } from '@/features/soul/OnboardingFlow'
 import { DocCard, DocCardSkeleton } from '@/features/study/DocCard'
@@ -1370,6 +1373,42 @@ function IdleNudgeSample() {
   )
 }
 
+function CharacterStudioSamples() {
+  const builtIn =
+    BUILT_IN_PERSONAS.find((persona) => persona.id === 'jugaadu-senior') ??
+    BUILT_IN_PERSONAS[0]
+  const [draft, setDraft] = useState(() => personaToDraft(builtIn))
+  const customSample = {
+    ...builtIn,
+    id: 'ks-custom-character',
+    name: 'Mess Menu Senior',
+    emoji: '🍛',
+    builtIn: false,
+    accent: 1 as const,
+    tagline: 'Har formula ko mess ke menu se samjhata hai.',
+  }
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+        <CharacterCard
+          persona={BUILT_IN_PERSONAS[0]}
+          isDefault
+        />
+        <CharacterCard persona={customSample} />
+      </div>
+      <textarea
+        aria-label="Kitchen sink preview draft soul"
+        value={draft.soul}
+        onChange={(event) =>
+          setDraft((previous) => ({ ...previous, soul: event.target.value }))
+        }
+        className="min-h-20 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-2 text-base"
+      />
+      <CharacterPreview draft={draft} />
+    </div>
+  )
+}
+
 /**
  * Dev-only kitchen sink (docs/design-system.md §9): every variant, brand
  * skin, layout primitive and state, with theme / width / reduced-motion /
@@ -1710,6 +1749,14 @@ export function KitchenSink() {
                 description={copy.kitchen.pickersDescription}
               >
                 <PickerSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Characters"
+                title={copy.characters.kitchenTitle}
+                description={copy.characters.kitchenDescription}
+              >
+                <CharacterStudioSamples />
               </PageSection>
 
               <PageSection

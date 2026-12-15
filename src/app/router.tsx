@@ -121,8 +121,13 @@ const shellRoutes: RouteObject[] = [
     ErrorBoundary: RouteError,
   },
   {
+    path: 'characters/new',
+    lazy: lazyPage(() => import('@/features/personas/CharacterEditor')),
+    ErrorBoundary: RouteError,
+  },
+  {
     path: 'characters/:id',
-    lazy: lazyPage(() => import('@/features/personas/CharactersRoute')),
+    lazy: lazyPage(() => import('@/features/personas/CharacterEditor')),
     ErrorBoundary: RouteError,
   },
   {

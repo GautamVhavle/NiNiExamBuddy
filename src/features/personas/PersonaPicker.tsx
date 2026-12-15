@@ -71,7 +71,7 @@ export function PersonaAvatar({
 }
 
 /** 0–5 dot roast meter (sarcasm level) — target of the roast, never the learner. */
-function RoastMeter({ level }: { level: PersonaConfig['sarcasm'] }) {
+export function RoastMeter({ level }: { level: PersonaConfig['sarcasm'] }) {
   return (
     <span
       role="img"
