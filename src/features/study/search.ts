@@ -24,6 +24,12 @@ export type SearchStudyMaterialInput = {
   query: string
   /** Docs attached in the last 3 turns (boosted ×2, also pulled into scope). */
   pinnedDocIds: string[]
+  /**
+   * Docs attached on the latest user turn. When the query has no content tokens
+   * (doc-only send, all-stopword question), retrieval seeds from these docs
+   * instead of keyword search.
+   */
+  seedDocIds?: string[]
   tokenBudget: number
 }
 
@@ -196,7 +202,18 @@ const STOPWORDS = new Set([
   'bare',
   'likha',
   'padha',
+  'padh',
+  'padhke',
   'padhna',
+  'padho',
+  'isme',
+  'ismein',
+  'usme',
+  'usmein',
+  'inme',
+  'inmein',
+  'unme',
+  'unmein',
   'tha',
   'thi',
   'ya',
@@ -421,6 +438,106 @@ function mergeAdjacent(picked: readonly Picked[]): MergedChunk[] {
   return merged.sort((a, b) => a.rank - b.rank)
 }
 
+/** Deterministic seed docs: latest attachments in order, else all scope docs oldest-first. */
+function resolveSeedDocs(docs: readonly StudyDoc[], seedDocIds: readonly string[]): StudyDoc[] {
+  if (seedDocIds.length > 0) {
+    const byId = new Map(docs.map((doc) => [doc.id, doc]))
+    const seeded: StudyDoc[] = []
+    const seen = new Set<string>()
+    for (const id of seedDocIds) {
+      if (seen.has(id)) continue
+      const doc = byId.get(id)
+      if (!doc) continue
+      seen.add(id)
+      seeded.push(doc)
+    }
+    if (seeded.length > 0) return seeded
+  }
+  return [...docs].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
+}
+
+/**
+ * Tokenless / doc-only turns: return leading chunks of the attached docs (or every
+ * in-scope doc round-robin), bounded by the token budget, merged as usual.
+ */
+async function seedFromDocs(
+  docs: readonly StudyDoc[],
+  seedDocIds: readonly string[],
+  budget: number,
+): Promise<ContextChunk[]> {
+  const seedDocs = resolveSeedDocs(docs, seedDocIds)
+  if (seedDocs.length === 0) return []
+
+  const chunks = await db.chunks
+    .where('docId')
+    .anyOf(seedDocs.map((doc) => doc.id))
+    .toArray()
+  const docById = new Map(seedDocs.map((doc) => [doc.id, doc]))
+  const perDoc = new Map<string, IndexedChunk[]>()
+  for (const doc of seedDocs) perDoc.set(doc.id, [])
+  for (const chunk of chunks) {
+    if (chunk.text.trim().length === 0) continue
+    const doc = docById.get(chunk.docId)
+    if (!doc) continue
+    const item: IndexedChunk = {
+      id: chunk.id,
+      docId: chunk.docId,
+      ref: chunk.ref,
+      text: chunk.text,
+      docName: doc.name,
+    }
+    if (chunk.locator !== undefined) item.locator = chunk.locator
+    perDoc.get(doc.id)?.push(item)
+  }
+
+  let maxChunks = 0
+  for (const list of perDoc.values()) {
+    list.sort((a, b) => a.ref - b.ref)
+    if (list.length > maxChunks) maxChunks = list.length
+  }
+
+  const picked: Picked[] = []
+  let used = 0
+  let rank = 0
+  outer: for (let index = 0; index < maxChunks; index += 1) {
+    for (const doc of seedDocs) {
+      const chunk = perDoc.get(doc.id)?.[index]
+      if (!chunk) continue
+      const remaining = budget - used
+      if (remaining < MIN_PARTIAL_CHUNK_TOKENS) break outer
+      const fullCost = chunkCost(REF_PLACEHOLDER, chunk.docName, chunk.locator, chunk.text)
+      if (fullCost <= remaining) {
+        picked.push({ chunk, text: chunk.text, rank })
+        used += fullCost
+        rank += 1
+        continue
+      }
+      const trimmed = truncateTextForBudget(
+        REF_PLACEHOLDER,
+        chunk.docName,
+        chunk.locator,
+        chunk.text,
+        remaining,
+      )
+      if (!trimmed) break outer
+      const cost = chunkCost(REF_PLACEHOLDER, chunk.docName, chunk.locator, trimmed)
+      if (cost > remaining) break outer
+      picked.push({ chunk, text: trimmed, rank })
+      used += cost
+      rank += 1
+      break outer
+    }
+  }
+
+  if (picked.length === 0) return []
+  return toContextChunks(mergeAdjacent(picked), budget)
+}
+
+/** True when the query has at least one content token after stopword filtering. */
+export function hasSearchTokens(query: string): boolean {
+  return tokenizeQuery(query).length > 0
+}
+
 function toContextChunks(merged: readonly MergedChunk[], budget: number): ContextChunk[] {
   const chunks: ContextChunk[] = []
   let used = 0
@@ -454,11 +571,16 @@ export async function searchStudyMaterial(
   input: SearchStudyMaterialInput,
 ): Promise<ContextChunk[]> {
   const budget = Math.floor(input.tokenBudget)
-  if (budget <= 0 || input.query.trim().length === 0) return []
+  if (budget <= 0) return []
   const tokens = tokenizeQuery(input.query)
-  if (tokens.length === 0) return []
 
   try {
+    if (tokens.length === 0) {
+      const docs = await loadScopeDocs(input.threadId, input.notebookId, input.pinnedDocIds)
+      if (docs.length === 0) return []
+      return await seedFromDocs(docs, input.seedDocIds ?? [], budget)
+    }
+
     const scope = await loadScopeIndex(input.threadId, input.notebookId, input.pinnedDocIds)
     if (!scope) return []
 

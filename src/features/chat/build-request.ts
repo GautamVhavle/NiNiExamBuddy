@@ -15,7 +15,11 @@ import type {
 } from '@shared/types'
 import { copy } from '@/copy'
 import { selectSoulPayload } from '@/features/memory/select'
-import { hasStudyDocsInScope, searchStudyMaterial } from '@/features/study/search'
+import {
+  hasSearchTokens,
+  hasStudyDocsInScope,
+  searchStudyMaterial,
+} from '@/features/study/search'
 import { getPersona } from '@/lib/repos/personas'
 import { getThread } from '@/lib/repos/threads'
 import type { Thread } from '@/lib/repos/threads'
@@ -218,12 +222,30 @@ function latestUserText(messages: NiniUIMessage[]): string {
   return ''
 }
 
+function latestUserMessage(messages: NiniUIMessage[]): NiniUIMessage | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    if (messages[index].role === 'user') return messages[index]
+  }
+  return null
+}
+
 function userMessageText(message: NiniUIMessage): string {
   const texts: string[] = []
   for (const part of message.parts) {
     if (part.type === 'text') texts.push(part.text)
   }
   return texts.join('\n').trim()
+}
+
+function attachmentDocIds(message: NiniUIMessage): string[] {
+  const ids: string[] = []
+  const seen = new Set<string>()
+  for (const attachment of message.metadata?.attachments ?? []) {
+    if (seen.has(attachment.docId)) continue
+    seen.add(attachment.docId)
+    ids.push(attachment.docId)
+  }
+  return ids
 }
 
 /** Last `concept` name emitted by the digest side-call (`data-concept` part), if any. */
@@ -357,18 +379,36 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
   // Step 7: study-material retrieval within the tier's study budget (docs/ai-engineering §7).
   const notebookId = thread?.notebookId ?? null
   const pinnedDocIds = collectPinnedDocIds(input.messages)
-  const context = await searchStudyMaterial({
-    threadId: input.threadId,
-    notebookId,
-    query: buildStudyQuery(input.messages),
-    pinnedDocIds,
-    tokenBudget: TIERS[tier].budgets.contextTokens,
-  })
-  // No chunk matched, but docs are attached → L5 hint so the reply owns
-  // "Tere notes mein ye nahi hai" before answering from general knowledge.
-  const notesInScope =
-    context.length === 0 &&
-    (await hasStudyDocsInScope({ threadId: input.threadId, notebookId, pinnedDocIds }))
+  const latestUser = latestUserMessage(input.messages)
+  const latestText = latestUser ? userMessageText(latestUser) : ''
+  const latestDocIds = latestUser ? attachmentDocIds(latestUser) : []
+  // Doc-only sends inject `docOnlyPrompt`; image-only turns carry no question at all.
+  const docOnlyTurn = latestText.length > 0 && latestText === copy.attachments.docOnlyPrompt
+  const noQuestionTurn = latestUser !== null && latestText.length === 0 && latestDocIds.length === 0
+
+  let context: ChatRequestBody['context'] = []
+  let notesInScope = false
+  if (!noQuestionTurn) {
+    const query = docOnlyTurn ? '' : buildStudyQuery(input.messages)
+    context = await searchStudyMaterial({
+      threadId: input.threadId,
+      notebookId,
+      query,
+      pinnedDocIds,
+      seedDocIds: latestDocIds,
+      tokenBudget: TIERS[tier].budgets.contextTokens,
+    })
+    // Only a real keyword search (≥1 content token) may trigger the L5
+    // "Tere notes mein ye nahi hai" hint; tokenless/doc-only/image-only turns
+    // either seed from the docs or carry no question to answer from notes.
+    if (context.length === 0 && !docOnlyTurn && hasSearchTokens(query)) {
+      notesInScope = await hasStudyDocsInScope({
+        threadId: input.threadId,
+        notebookId,
+        pinnedDocIds,
+      })
+    }
+  }
 
   // Step 5 seam (Task 7.2): compute `compact` from overflow outside the window and
   // attach it only when the threshold is crossed.
