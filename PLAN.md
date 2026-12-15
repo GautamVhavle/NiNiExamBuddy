@@ -819,3 +819,14 @@ Placeholders are created in Task 2.2 at these paths (under `public/assets/`); re
 - Phase 7 · `server/ai/side-calls.ts` — one timeout covers both functionCalling and jsonMode attempts, so retry may be unreachable if first consumes budget; per-attempt timeout or remaining budget.
 - Phase 7 · `src/features/chat/FeedbackStamps.tsx` — stamps mount `initial='hidden'` so they pop-stagger on initial load for historical replies too; gate animation on newest/streaming turn.
 - Phase 7 · `src/features/chat/ThreadMarker.tsx` — `role="status"` on every marker row re-announces historical markers on load; scope live region to newly inserted markers.
+- Phase 8 · `src/features/settings/sections/Profile.tsx` — *Intro dobara de* success path doesn't clear a stale `nameError`; edits made while name is blank update local state but persist only after a name is typed (add "not saved" hint or validate first).
+- Phase 8 · `src/lib/db.ts` — `isSoul` only checks `isString(name)`; imported backups can re-create an invalid soul (`name: ''`/over-limit) and break chat with 400s; validate imports with `SoulSchema` and cap other tables.
+- Phase 8 · `Profile.tsx` + `OnboardingFlow.tsx` — re-run intro starts buddy step from built-in default only; a custom default persona is silently replaced by a built-in on finish; preserve custom default or include customs in carousel.
+- Phase 8 · `Profile.tsx` intro overlay — hand-rolled `fixed inset-0 role="dialog"` without focus trap/inert background; use Dialog/Drawer or trap focus.
+- Phase 8 · `src/features/personas/CharactersRoute.tsx` — `.json` import reads `file.text()` before size check; check `file.size` first.
+- Phase 8 · `src/features/personas/character-card.ts` — `importCharacter` accepts catchphrases up to 65 chars (schema cap) while editor enforces 60; clamp/trim on import like Remix.
+- Phase 8 · `src/features/settings/ThemePreviewCard.tsx` — raw `z-10` instead of z-index token; radio cards lack roving arrow-key focus.
+- Phase 8 · `Data.tsx`/`MemoryManager.tsx` + repo delete-all helpers — failures swallowed (`withStorage(..., 0)`, `wipeAll` ignores `persist()` boolean) but success toast always shown; check return values.
+- Phase 8 · export/wipe/import — `exportAll` snapshots only Dexie tables (not settings), so wiping then importing doesn't restore theme/default persona/default tier/motion; include settings in backup or preserve them across wipe.
+- Phase 8 · `ChatView.tsx:657-661` — pickers briefly show settings defaults while `useThread` resolves for `/c/:id`; gate on `liveThread`.
+- Phase 8 · `CharacterPreview.tsx` — `selectSoulPayload` touches `lastUsedAt` during preview; consider a skip-touch flag.
