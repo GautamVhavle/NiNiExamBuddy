@@ -503,10 +503,10 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 **Files:** Create `src/features/chat/{Composer,EmptyState,ErrorTurn}.tsx`
 **Read first:** ai-elements §4.5 and vendored `ai-elements/{prompt-input,model-selector}.md`, `components/{input-group,attachment,empty}.md`.
 **Produces:** `<Composer onSend(text, files) status onStop disabledReason? personaSlot tierSlot />` built exactly as ai-elements §4.5 (autosize ≤ 40 vh; Enter sends when `enterToSend` on desktop, newline on touch; send ↔ stop icon morph; counter after 80% of `LIMITS.userTextChars`; attach `DropdownMenu` items stubbed until 6.1; phone collapses the two menus into one chip). Placeholder rotates via `pickLine(copy.composer.placeholders, threadId)`.
-- [ ] `EmptyState` (shadcn `Empty`) per design-system §7 Chat: mascot, rotating headline, 4 starter `StickyNote` buttons (personalised from soul stage / scary subject, else defaults), "Continue" card for the last thread. Notes stagger in.
-- [ ] `ErrorTurn`: assistant-style turn with the Hinglish error from `ApiErrorBody` / stream error + *Phir se try kar*.
-- [ ] Verify empty / streaming / error (remove key) / interrupted on phone + desktop; on-screen keyboard keeps the composer visible; no input zoom.
-- [ ] Commit `feat(chat): add Prompt Input composer, empty state and error recovery`.
+- [x] `EmptyState` (shadcn `Empty`) per design-system §7 Chat: mascot, rotating headline, 4 starter `StickyNote` buttons (personalised from soul stage / scary subject, else defaults), "Continue" card for the last thread. Notes stagger in.
+- [x] `ErrorTurn`: assistant-style turn with the Hinglish error from `ApiErrorBody` / stream error + *Phir se try kar*.
+- [x] Verify empty / streaming / error (remove key) / interrupted on phone + desktop; on-screen keyboard keeps the composer visible; no input zoom.
+- [x] Commit `feat(chat): add Prompt Input composer, empty state and error recovery`.
 
 ---
 
