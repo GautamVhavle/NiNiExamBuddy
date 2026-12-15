@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { cn } from 'cn'
-import type { NiniDataParts, NiniUIMessage } from '@shared/types'
+import type { Feedback, NiniDataParts, NiniUIMessage } from '@shared/types'
 import { MessageGroup } from '@/components/ui/message'
 import {
   MessageScroller,
@@ -30,6 +30,8 @@ export type MessageListProps = {
   /** Live stream error mapped into the interrupted last turn's inline ErrorTurn. */
   error?: unknown
   onRegenerate?: (messageId: string) => void
+  /** Teacher-stamp feedback on a completed reply. */
+  onFeedback?: (messageId: string, feedback: Feedback) => void
   onEditMessage?: (message: NiniUIMessage) => void
   /** Rewind to an assistant turn (only offered when later messages exist). */
   onRewind?: (messageId: string) => void
@@ -103,6 +105,7 @@ export function MessageList({
   busy = false,
   error,
   onRegenerate,
+  onFeedback,
   onEditMessage,
   onRewind,
   onMemoryForgotten,
@@ -208,6 +211,8 @@ export function MessageList({
                           streaming={busy && message.id === lastMessageId}
                           showAvatar={index === row.messages.length - 1}
                           onRegenerate={onRegenerate}
+                          onFeedback={onFeedback}
+                          feedbackDisabled={busy}
                           onRewind={canRewind ? onRewind : undefined}
                           onMemoryForgotten={onMemoryForgotten}
                           error={

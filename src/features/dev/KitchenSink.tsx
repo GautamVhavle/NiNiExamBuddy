@@ -15,6 +15,7 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { toast } from 'sonner'
 import type {
   AppliedMemoryOps,
+  Feedback,
   MemoryItem,
   NiniUIMessage,
   Soul,
@@ -63,9 +64,12 @@ import { Composer } from '@/features/chat/Composer'
 import { ContextMeter } from '@/features/chat/ContextMeter'
 import { ChatEmptyState, OnboardingIntroCard } from '@/features/chat/EmptyState'
 import { ErrorTurn } from '@/features/chat/ErrorTurn'
+import { FeedbackStamps } from '@/features/chat/FeedbackStamps'
+import { IdleNudgeBubble } from '@/features/chat/IdleNudge'
 import { Markdown } from '@/features/chat/Markdown'
 import { MemoryChip } from '@/features/chat/MemoryChip'
 import { MessageList } from '@/features/chat/MessageList'
+import { pickNudge } from '@/features/chat/nudges'
 import { WorkTrace } from '@/features/chat/WorkTrace'
 import { SourcesLine } from '@/features/chat/SourcesLine'
 import type { SourceDocumentPart } from '@/features/chat/SourcesLine'
@@ -1263,6 +1267,68 @@ function FollowupSamples() {
   )
 }
 
+function FeedbackStampSamples() {
+  const [feedback, setFeedback] = useState<Feedback | undefined>(undefined)
+
+  const handleChange = (next: Feedback) => {
+    setFeedback(next)
+    const pool =
+      next === 'got-it'
+        ? copy.stamps.toasts.gotIt
+        : next === 'simpler'
+          ? copy.stamps.toasts.simpler
+          : copy.stamps.toasts.lost
+    toast(pickLine(pool, `ks-feedback:${next}`))
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-paper p-3">
+      <span className="font-hand text-xs font-bold text-muted-foreground">
+        {copy.kitchen.feedbackInteractiveLabel}
+      </span>
+      <FeedbackStamps
+        messageId="ks-feedback"
+        value={feedback}
+        onChange={handleChange}
+      />
+      <span className="font-hand text-xs font-bold text-muted-foreground">
+        {copy.kitchen.feedbackPressedLabel}
+      </span>
+      <FeedbackStamps
+        messageId="ks-feedback-pressed"
+        value="got-it"
+        onChange={() => undefined}
+      />
+    </div>
+  )
+}
+
+function IdleNudgeSample() {
+  const text =
+    pickNudge({
+      personaId: 'nini',
+      soul: DEMO_SOUL,
+      seen: new Set<string>(),
+    }) ?? copy.kitchen.nudgeSampleLabel
+  const header = pickLine(copy.chat.idleNudges, `ks-nudge:${text}`, {
+    name: DEMO_SOUL.name,
+  })
+
+  return (
+    <div className="flex min-w-0 flex-col gap-2 overflow-hidden rounded-xl border border-border bg-background p-3 pb-8">
+      <span className="font-hand text-xs font-bold text-muted-foreground">
+        {copy.kitchen.nudgeSampleLabel}
+      </span>
+      <IdleNudgeBubble
+        text={text}
+        header={header}
+        onTap={() => toast(copy.kitchen.nudgeSampleToast.replace('{text}', text))}
+        onDismiss={() => toast(copy.kitchen.nudgeDismissToast)}
+      />
+    </div>
+  )
+}
+
 /**
  * Dev-only kitchen sink (docs/design-system.md §9): every variant, brand
  * skin, layout primitive and state, with theme / width / reduced-motion /
@@ -1579,6 +1645,22 @@ export function KitchenSink() {
                 description={copy.kitchen.followupsDescription}
               >
                 <FollowupSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Learning loop"
+                title={copy.kitchen.feedbackTitle}
+                description={copy.kitchen.feedbackDescription}
+              >
+                <FeedbackStampSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Learning loop"
+                title={copy.kitchen.nudgeTitle}
+                description={copy.kitchen.nudgeDescription}
+              >
+                <IdleNudgeSample />
               </PageSection>
 
               <PageSection

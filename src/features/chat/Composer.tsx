@@ -154,6 +154,8 @@ export type ComposerHandle = {
 
 export type ComposerProps = {
   onSend: (text: string, files: FileUIPart[], docs?: AttachmentRef[]) => void | Promise<void>
+  /** Reports whether the composer has text or pending attachments (IdleNudge). */
+  onDraftChange?: (hasDraft: boolean) => void
   status: ChatStatus
   onStop: () => void
   /** Notebook scope for study docs saved from this composer (`null` = loose chat). */
@@ -180,6 +182,7 @@ export type ComposerProps = {
 
 export function Composer({
   onSend,
+  onDraftChange,
   status,
   onStop,
   notebookId = null,
@@ -236,6 +239,7 @@ export function Composer({
       (attachment.kind === 'document' && attachment.converting === true),
   )
   const hasSendable = text.trim().length > 0 || readyFiles.length > 0 || readyDocs.length > 0
+  const hasDraft = text.trim().length > 0 || attachments.length > 0
   const canSend = !disabled && !overLimit && !pending && !processing && hasSendable
   const overLimitText = copy.composer.overLimit.replace('{max}', NUMBER_FORMAT.format(limit))
   const counterText = `${NUMBER_FORMAT.format(length)} / ${NUMBER_FORMAT.format(limit)}`
@@ -247,6 +251,10 @@ export function Composer({
   useLayoutEffect(() => {
     resize()
   }, [text, resize])
+
+  useEffect(() => {
+    onDraftChange?.(hasDraft)
+  }, [hasDraft, onDraftChange])
 
   useEffect(() => {
     const onResize = () => resize()

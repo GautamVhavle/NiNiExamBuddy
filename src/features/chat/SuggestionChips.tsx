@@ -1,8 +1,10 @@
 // SuggestionChips — one-tap follow-up prompts under the latest reply
 // (docs/ai-elements.md §4.7, Suggestion pattern: scroll-fade-x row of Button
 // chips). The trailing *Quiz le mera* chip is a clean seam for Task 9.2.
+import { motion } from 'motion/react'
 import { Button } from '@/components/ui/button'
 import { copy, pickLine } from '@/copy'
+import { spring, useMotionPrefs } from '@/lib/motion'
 import { cn } from 'cn'
 
 export type SuggestionChipsProps = {
@@ -11,6 +13,8 @@ export type SuggestionChipsProps = {
   onSelect: (suggestion: string) => void
   /** Task 9.2 seam: renders the trailing Quiz le mera chip when provided. */
   onQuiz?: () => void
+  /** Got-it stamp highlights the Quiz le mera chip until the next send. */
+  quizHighlight?: boolean
   disabled?: boolean
   /** Deterministic key for the rotating header line. */
   headerKey?: string
@@ -22,11 +26,13 @@ export function SuggestionChips({
   suggestions,
   onSelect,
   onQuiz,
+  quizHighlight = false,
   disabled = false,
   headerKey = 'suggestions',
   showHeader = true,
   className,
 }: SuggestionChipsProps) {
+  const { reduced } = useMotionPrefs()
   const items = suggestions.filter((item) => item.trim().length > 0)
   if (items.length === 0 && !onQuiz) return null
 
@@ -59,16 +65,27 @@ export function SuggestionChips({
           </Button>
         ))}
         {onQuiz ? (
-          <Button
-            type="button"
-            variant="default"
-            size="sm"
-            className="min-h-11 shrink-0"
-            disabled={disabled}
-            onClick={onQuiz}
+          <motion.div
+            className="shrink-0"
+            animate={quizHighlight && !reduced ? { scale: [1, 1.08, 1] } : { scale: 1 }}
+            transition={spring.bouncy}
           >
-            {copy.quiz.launcherTitle}
-          </Button>
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              data-quiz-highlighted={quizHighlight ? 'true' : undefined}
+              className={cn(
+                'min-h-11 shrink-0',
+                quizHighlight &&
+                  'ring-2 ring-hl-1 ring-offset-2 ring-offset-background',
+              )}
+              disabled={disabled}
+              onClick={onQuiz}
+            >
+              {copy.quiz.launcherTitle}
+            </Button>
+          </motion.div>
         ) : null}
       </div>
     </div>

@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { CheckIcon, CopyIcon, RefreshCcwIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
-import type { NiniUIMessage, PersonaConfig } from '@shared/types'
+import type { Feedback, NiniUIMessage, PersonaConfig } from '@shared/types'
 import { Mascot } from '@/components/brand/Mascot'
 import { RuledSheet } from '@/components/brand/RuledSheet'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -22,6 +22,7 @@ import { copy } from '@/copy'
 import { hasMemoryChanges } from '@/features/memory/apply-ops'
 import { useSettings } from '@/stores/settings'
 import { ErrorTurn } from './ErrorTurn'
+import { FeedbackStamps } from './FeedbackStamps'
 import { Markdown } from './Markdown'
 import { MemoryChip } from './MemoryChip'
 import { NoticeBadge } from './NoticeBadge'
@@ -39,6 +40,10 @@ export type AssistantTurnProps = {
   /** Live stream error for an interrupted last turn; maps to user-safe copy. */
   error?: unknown
   onRegenerate?: (messageId: string) => void
+  /** Teacher-stamp feedback on a completed reply (got-it / simpler / lost). */
+  onFeedback?: (messageId: string, feedback: Feedback) => void
+  /** True while another turn is streaming — stamps are disabled, not pressable. */
+  feedbackDisabled?: boolean
   /** Rewind to this assistant turn (offered only when later messages exist). */
   onRewind?: (messageId: string) => void
   onOpenSource?: (part: SourceDocumentPart) => void
@@ -140,6 +145,8 @@ function AssistantTurnImpl({
   showAvatar = true,
   error,
   onRegenerate,
+  onFeedback,
+  feedbackDisabled = false,
   onRewind,
   onOpenSource,
   onOpenMemory,
@@ -176,6 +183,7 @@ function AssistantTurnImpl({
   const hasSources = sources.length > 0
   const hasMemory = (message.metadata?.memoryIds?.length ?? 0) > 0
   const interrupted = message.metadata?.interrupted === true
+  const completedReply = !streaming && !interrupted && replyText.length > 0
 
   const hasVisibleContent =
     replyText.length > 0 ||
@@ -283,6 +291,15 @@ function AssistantTurnImpl({
 
         {replyText || interrupted ? (
           <MessageFooter className="flex flex-wrap items-center gap-2">
+            {completedReply && onFeedback ? (
+              <FeedbackStamps
+                messageId={message.id}
+                value={message.metadata?.feedback}
+                onChange={(feedback) => onFeedback(message.id, feedback)}
+                disabled={feedbackDisabled || streaming}
+                className="mr-auto"
+              />
+            ) : null}
             <ActionButton
               label={copied ? copy.chat.copied : copy.chat.copyReply}
               onClick={handleCopy}

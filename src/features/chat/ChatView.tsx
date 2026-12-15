@@ -17,6 +17,7 @@ import type {
   AttachmentRef,
   ChatIntent,
   ChatRequestBody,
+  Feedback,
   MemoryOps,
   NiniDataParts,
   NiniMetadata,
@@ -35,13 +36,19 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { InputGroupButton } from '@/components/ui/input-group'
-import { copy } from '@/copy'
+import { copy, pickLine } from '@/copy'
 import { applyMemoryOps, hasMemoryChanges } from '@/features/memory/apply-ops'
 import { isDocumentFile } from '@/features/study/extract'
 import { isImageFile } from '@/features/study/image'
 import { upsertConcept } from '@/lib/repos/concepts'
 import { linkLooseDocToThread } from '@/lib/repos/docs'
-import { putMessageSync, saveMessages, upsertMessage } from '@/lib/repos/messages'
+import {
+  putMessageSync,
+  saveMessages,
+  setFeedback,
+  upsertMessage,
+} from '@/lib/repos/messages'
+import { useSoul } from '@/lib/repos/soul'
 import { getThread, updateThread, useThread } from '@/lib/repos/threads'
 import type { Thread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
@@ -50,6 +57,7 @@ import { Composer } from './Composer'
 import type { ComposerHandle } from './Composer'
 import { ChatEmptyState } from './EmptyState'
 import { ErrorTurn } from './ErrorTurn'
+import { IdleNudge } from './IdleNudge'
 import { MessageList } from './MessageList'
 import {
   buildInterruptedCheckpoint,
@@ -83,6 +91,54 @@ type SuggestionsPart = Extract<
   NiniUIMessage['parts'][number],
   { type: 'data-suggestions' }
 >
+
+type ConceptPart = Extract<NiniUIMessage['parts'][number], { type: 'data-concept' }>
+
+// Concept mastery deltas per feedback stamp (docs/ai-engineering.md §8).
+const FEEDBACK_CONCEPT_DELTA: Record<Feedback, number> = {
+  'got-it': 1,
+  simpler: -1,
+  lost: -2,
+}
+
+/** Copy of a reply with `metadata.feedback` set (live UI + persistence). */
+function withFeedback(message: NiniUIMessage, feedback: Feedback): NiniUIMessage {
+  const metadata: NiniMetadata = {
+    ...(message.metadata ?? { createdAt: Date.now() }),
+    feedback,
+  }
+  return { ...message, metadata }
+}
+
+/** The `data-concept` part of one reply, if the digest side-call persisted one. */
+function conceptInMessage(
+  message: NiniUIMessage,
+): { name: string; subject?: string } | null {
+  for (let index = message.parts.length - 1; index >= 0; index -= 1) {
+    const part = message.parts[index]
+    if (part?.type !== 'data-concept') continue
+    const concept = part as ConceptPart
+    const name = concept.data.name.trim()
+    if (!name) continue
+    return concept.data.subject
+      ? { name, subject: concept.data.subject }
+      : { name }
+  }
+  return null
+}
+
+/** Latest `data-concept` in the transcript — the thread's current concept. */
+function latestConceptInTranscript(
+  messages: NiniUIMessage[],
+): { name: string; subject?: string } | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (!message || message.role !== 'assistant') continue
+    const concept = conceptInMessage(message)
+    if (concept) return concept
+  }
+  return null
+}
 
 function isMarkerOnlyMessage(message: NiniUIMessage): boolean {
   return (
@@ -489,10 +545,14 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
   const defaultPersonaId = useSettings((state) => state.defaultPersonaId)
   const defaultTier = useSettings((state) => state.defaultTier)
   const suggestionsEnabled = useSettings((state) => state.suggestions)
+  const idleNudgesEnabled = useSettings((state) => state.idleNudges)
+  const soul = useSoul()
 
   const [editPrefill, setEditPrefill] = useState<{ text: string; nonce: number } | null>(null)
   const [preparingThread, setPreparingThread] = useState(false)
   const [dragActive, setDragActive] = useState(false)
+  const [quizHighlight, setQuizHighlight] = useState(false)
+  const [composerHasDraft, setComposerHasDraft] = useState(false)
   const [suggestions, setSuggestions] = useState<string[]>(() =>
     suggestionsInMessage(lastConversationMessage(initialMessages)),
   )
@@ -815,7 +875,12 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
   )
 
   const handleSend = useCallback(
-    async (rawText: string, files: FileUIPart[] = [], docs: AttachmentRef[] = []): Promise<void> => {
+    async (
+      rawText: string,
+      files: FileUIPart[] = [],
+      docs: AttachmentRef[] = [],
+      intent: ChatIntent = 'chat',
+    ): Promise<void> => {
       const text = rawText.trim()
       if (
         (!text && files.length === 0 && docs.length === 0) ||
@@ -829,8 +894,8 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
       // must be dropped here, not re-checked after the await.
       sendInFlightRef.current = true
       setSuggestions([])
+      setQuizHighlight(false)
 
-      const intent: ChatIntent = 'chat'
       const parts: NiniUIMessage['parts'] = [...files]
       if (text) parts.push({ type: 'text', text })
       else if (files.length === 0 && docs.length > 0) {
@@ -896,11 +961,64 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
     [enqueuePersist, onEnsureThread, sendMessage, startCheckpointTimer, threadId],
   )
 
-  const handleStarter = useCallback(
+  const handleQuickSend = useCallback(
     (text: string) => {
       void handleSend(text).catch(() => undefined)
     },
     [handleSend],
+  )
+
+  const threadMemory = liveThread?.memory
+
+  /**
+   * Teacher-stamp feedback on a completed reply (Task 7.5):
+   * got-it → concept +1 + Quiz chip highlight; simpler → "Thoda simple karo 🥲"
+   * with intent 're-explain' and concept −1; lost → "Bouncer gaya 💀 — ekdum
+   * shuru se samjhao" with intent 'eli5' and concept −2. Switching stamps
+   * applies only the delta between the old and new stamp; re-pressing the
+   * selected stamp is a no-op.
+   */
+  const handleFeedback = useCallback(
+    (messageId: string, feedback: Feedback) => {
+      if (sendInFlightRef.current || isBusyStatus(statusRef.current)) return
+      const current = messagesRef.current
+      const target = current.find((message) => message.id === messageId)
+      if (!target || target.role !== 'assistant' || isMarkerOnlyMessage(target)) return
+      const previous = target.metadata?.feedback
+      if (previous === feedback) return
+
+      const updated = withFeedback(target, feedback)
+      const next = current.map((message) => (message.id === messageId ? updated : message))
+      messagesRef.current = next
+      setMessagesRef.current?.(next)
+      void setFeedback(messageId, feedback)
+
+      const delta = FEEDBACK_CONCEPT_DELTA[feedback] - (previous ? FEEDBACK_CONCEPT_DELTA[previous] : 0)
+      const memoryConcept = threadMemory?.concepts.at(-1)
+      const concept =
+        conceptInMessage(target) ??
+        latestConceptInTranscript(current) ??
+        (memoryConcept ? { name: memoryConcept } : null)
+      if (concept && delta !== 0) {
+        void upsertConcept(concept.name, concept.subject, delta, threadId)
+      }
+
+      if (feedback === 'got-it') {
+        setQuizHighlight(true)
+        toast(pickLine(copy.stamps.toasts.gotIt, `${messageId}:got-it`))
+      } else if (feedback === 'simpler') {
+        setQuizHighlight(false)
+        toast(pickLine(copy.stamps.toasts.simpler, `${messageId}:simpler`))
+        void handleSend(copy.stamps.followUps.simpler, [], [], 're-explain').catch(
+          () => undefined,
+        )
+      } else {
+        setQuizHighlight(false)
+        toast(pickLine(copy.stamps.toasts.lost, `${messageId}:lost`))
+        void handleSend(copy.stamps.followUps.lost, [], [], 'eli5').catch(() => undefined)
+      }
+    },
+    [handleSend, threadMemory, threadId],
   )
 
   const handleDragEnter = useCallback((event: ReactDragEvent<HTMLDivElement>) => {
@@ -1046,6 +1164,7 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
       messagesRef.current = nextMessages
       setMessagesRef.current?.(nextMessages)
       setSuggestions([])
+      setQuizHighlight(false)
       setEditPrefill(null)
 
       void enqueuePersist(async () => {
@@ -1093,9 +1212,9 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
   )
   const canShowSuggestions =
     suggestionsEnabled &&
-    suggestions.length > 0 &&
     lastConversation?.role === 'assistant' &&
-    lastConversation.metadata?.interrupted !== true
+    lastConversation.metadata?.interrupted !== true &&
+    (suggestions.length > 0 || quizHighlight)
 
   const lastMessage = messages.at(-1)
   const hasInterruptedTurn =
@@ -1120,6 +1239,7 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
         busy={streaming}
         error={error}
         onRegenerate={handleRegenerate}
+        onFeedback={handleFeedback}
         onEditMessage={handleEditMessage}
         onRewind={handleRewind}
         onMemoryForgotten={handleMemoryForgotten}
@@ -1131,6 +1251,7 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
                 void handleSend(text)
               }}
               onQuiz={handleQuiz}
+              quizHighlight={quizHighlight}
               disabled={busy}
               headerKey={`${threadId}:${lastConversation?.id ?? 'suggestions'}`}
             />
@@ -1141,7 +1262,7 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
             className="flex-1 justify-center-safe"
             stateKey={threadId}
             currentThreadId={threadId}
-            onStarter={handleStarter}
+            onStarter={handleQuickSend}
             startersDisabled={busy}
           />
         }
@@ -1153,10 +1274,27 @@ export function ChatView({ threadId, initialMessages, onEnsureThread }: ChatView
         data-slot="chat-composer"
         className="relative z-composer shrink-0 border-t border-border px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:px-6"
       >
+        <IdleNudge
+          threadId={threadId}
+          enabled={idleNudgesEnabled}
+          busy={busy}
+          composerEmpty={!composerHasDraft}
+          isEmptyThread={lastConversation === undefined}
+          ready={
+            lastConversation === undefined ||
+            (lastConversation.role === 'assistant' &&
+              lastConversation.metadata?.interrupted !== true)
+          }
+          suggestions={suggestions}
+          personaId={personaId}
+          soul={soul ?? null}
+          onSend={handleQuickSend}
+        />
         <Composer
           ref={composerRef}
           className="mx-auto w-full max-w-(--chat-width)"
           onSend={handleSend}
+          onDraftChange={setComposerHasDraft}
           notebookId={liveThread?.notebookId ?? null}
           status={status}
           submitting={preparingThread}
