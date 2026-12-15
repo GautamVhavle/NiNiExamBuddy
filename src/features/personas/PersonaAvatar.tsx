@@ -4,23 +4,36 @@ import { cn } from 'cn'
 import { DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { PersonaConfig } from '@shared/types'
 import { Mascot } from '@/components/brand/Mascot'
+import { PixelBuddy } from '@/components/brand/PixelBuddy'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { copy } from '@/copy'
+import { personaPixelCharacter } from '@/lib/pixel-buddies/avatar'
 
 export type PersonaAvatarProps = {
   persona: PersonaConfig
   size?: 'sm' | 'default' | 'lg'
   thinking?: boolean
+  /** Taps poke the character (only pixel avatars respond). */
+  interactive?: boolean
   className?: string
 }
 
+const PIXEL_SIZE: Record<NonNullable<PersonaAvatarProps['size']>, string> = {
+  sm: 'size-8',
+  default: 'size-11',
+  lg: 'size-12',
+}
+
 /**
- * Character art: NiNi is the mascot; built-ins use `/assets/personas/<id>.svg`;
- * customs use `avatar` (uploaded data URL or preset path) with an emoji fallback.
+ * Character art: NiNi is the mascot; the five teaching personas and custom
+ * `pixel:<buddy>` avatars animate with the pixel engine; other customs use
+ * `avatar` (uploaded data URL or legacy preset path) with an emoji fallback.
  */
 export function PersonaAvatar({
   persona,
   size = 'default',
   thinking = false,
+  interactive = false,
   className,
 }: PersonaAvatarProps) {
   if (persona.id === DEFAULT_PERSONA_ID) {
@@ -30,6 +43,36 @@ export function PersonaAvatar({
         size={size}
         className={className}
       />
+    )
+  }
+
+  const pixelCharacter = personaPixelCharacter(persona)
+  if (pixelCharacter) {
+    return (
+      <span
+        data-slot="persona-avatar"
+        data-pixel={pixelCharacter}
+        className={cn(
+          'relative inline-flex shrink-0 items-center justify-center rounded-full bg-paper after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:border after:border-foreground/30',
+          PIXEL_SIZE[size],
+          className,
+        )}
+      >
+        <PixelBuddy
+          body={pixelCharacter}
+          mood={thinking ? 'thinking' : 'idle'}
+          fluid
+          track
+          tappable={interactive}
+          decorative={!interactive}
+          label={
+            interactive
+              ? copy.pixelBuddies.pokeLabel.replace('{name}', persona.name)
+              : undefined
+          }
+          className="size-full"
+        />
+      </span>
     )
   }
 

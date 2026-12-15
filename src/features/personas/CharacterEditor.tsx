@@ -74,7 +74,10 @@ import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { PixelBuddy } from '@/components/brand/PixelBuddy'
 import { copy } from '@/copy'
+import { isPixelPersonaId } from '@/lib/pixel-buddies/buddies'
+import { pixelAvatarValue, pixelCharacterIdFromAvatar } from '@/lib/pixel-buddies/avatar'
 import { useIsMobile } from '@/hooks/use-mobile'
 import {
   getPersona,
@@ -265,12 +268,16 @@ function CharacterEditorInner({
     greeting: `${baseId}-greeting`,
   }
 
-  const [draft, setDraft] = useState<PersonaDraft>(() =>
-    base ? personaToDraft(base) : createBlankPersonaDraft(),
-  )
-  const [initialSnapshot] = useState(() =>
-    JSON.stringify(base ? personaToDraft(base) : createBlankPersonaDraft()),
-  )
+  const initialDraft = (): PersonaDraft => {
+    if (!base) return createBlankPersonaDraft()
+    const next = personaToDraft(base)
+    if (next.avatar === undefined && isPixelPersonaId(base.id)) {
+      next.avatar = pixelAvatarValue(base.id)
+    }
+    return next
+  }
+  const [draft, setDraft] = useState<PersonaDraft>(initialDraft)
+  const [initialSnapshot] = useState(() => JSON.stringify(initialDraft()))
   const [section, setSection] = useState<SectionId>('basics')
   const [view, setView] = useState<ViewId>('build')
   const [saving, setSaving] = useState(false)
@@ -709,21 +716,35 @@ function CharacterEditorInner({
           >
             {PERSONA_AVATAR_PRESETS.map((src, index) => {
               const selected = draft.avatar === src
+              const buddy = pixelCharacterIdFromAvatar(src)
+              const label = buddy
+                ? copy.characters.editor.avatarPresetBuddyAria.replace(
+                    '{name}',
+                    copy.pixelBuddies.names[buddy],
+                  )
+                : copy.characters.editor.avatarPresetAria.replace('{n}', String(index + 1))
               return (
                 <Button
                   key={src}
                   type="button"
                   variant={selected ? 'tab' : 'outline'}
                   size="icon-lg"
-                  className={cn('size-11 p-0', selected && 'ring-2 ring-primary')}
-                  aria-label={copy.characters.editor.avatarPresetAria.replace(
-                    '{n}',
-                    String(index + 1),
-                  )}
+                  className={cn('size-12 p-0', selected && 'ring-2 ring-primary')}
+                  aria-label={label}
                   aria-pressed={selected}
                   onClick={() => update({ avatar: selected ? undefined : src })}
                 >
-                  <img src={src} alt="" width={36} height={36} className="size-9 object-contain" />
+                  {buddy ? (
+                    <PixelBuddy
+                      body={buddy}
+                      size={48}
+                      track={false}
+                      decorative
+                      className="pointer-events-none"
+                    />
+                  ) : (
+                    <img src={src} alt="" width={36} height={36} className="size-9 object-contain" />
+                  )}
                 </Button>
               )
             })}

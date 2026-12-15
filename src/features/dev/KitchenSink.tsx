@@ -64,6 +64,8 @@ import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { copy, pickLine } from '@/copy'
+import { PersonaPixelShowcase } from '@/features/dev/PersonaPixelShowcase'
+import { PixelBuddyShowcase } from '@/features/dev/PixelBuddyShowcase'
 import { AppHeader } from '@/features/shell/AppHeader'
 import { AssistantTurn } from '@/features/chat/AssistantTurn'
 import { AttachmentChips, DropOverlay } from '@/features/chat/AttachmentChips'
@@ -88,6 +90,7 @@ import {
   MobileCharacterTierPicker,
   PersonaPicker,
 } from '@/features/personas/PersonaPicker'
+import { PersonaCrew } from '@/features/personas/PersonaCrew'
 import { CharacterCard } from '@/features/personas/CharactersRoute'
 import { CharacterPreview } from '@/features/personas/CharacterPreview'
 import { personaToDraft } from '@/features/personas/character-card'
@@ -813,6 +816,7 @@ function ComposerSamples() {
   }
 
   const slots = {
+    crewSlot: <PersonaCrew value={personaId} onChange={setPersonaId} />,
     personaSlot: <PersonaPicker value={personaId} onChange={setPersonaId} />,
     tierSlot: <TierPicker value={tier} onChange={setTier} />,
     mobilePickerSlot: (
@@ -2115,6 +2119,22 @@ export function KitchenSink() {
                     <Mascot mood="smug" size="xl" />
                   </div>
                 </div>
+              </PageSection>
+
+              <PageSection
+                eyebrow="Brand"
+                title={copy.kitchen.pixelBuddiesTitle}
+                description={copy.kitchen.pixelBuddiesDescription}
+              >
+                <PixelBuddyShowcase />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Brand"
+                title={copy.kitchen.pixelPersonasTitle}
+                description={copy.kitchen.pixelPersonasDescription}
+              >
+                <PersonaPixelShowcase />
               </PageSection>
 
               <PageSection

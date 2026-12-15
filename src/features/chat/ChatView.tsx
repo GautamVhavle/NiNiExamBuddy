@@ -30,6 +30,7 @@ import { copy, pickLine } from '@/copy'
 import { useAfterPaint } from '@/hooks/use-after-paint'
 import { showToast } from '@/lib/toast'
 import { applyMemoryOps, hasMemoryChanges } from '@/features/memory/apply-ops'
+import { PersonaCrew } from '@/features/personas/PersonaCrew'
 import { usePersonas } from '@/features/personas/usePersonas'
 import { QuizLauncher } from '@/features/quiz/QuizLauncher'
 import type { QuizLauncherHandle } from '@/features/quiz/QuizLauncher'
@@ -1496,6 +1497,13 @@ export function ChatView({
           status={status}
           submitting={preparingThread}
           onStop={handleStop}
+          crewSlot={
+            <PersonaCrew
+              value={personaId}
+              onChange={handlePersonaChange}
+              disabled={busy}
+            />
+          }
           personaSlot={
             afterPaint ? (
               <Suspense fallback={personaFallback}>

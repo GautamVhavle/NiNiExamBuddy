@@ -188,7 +188,7 @@ export function CharacterCard({
       />
       <CardHeader className="min-w-0 gap-2 px-4 pt-4">
         <div className="flex min-w-0 items-start gap-3">
-          <PersonaAvatar persona={persona} size="lg" className="size-12 shrink-0" />
+          <PersonaAvatar persona={persona} size="lg" interactive className="size-12 shrink-0" />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <CardTitle className="min-w-0 font-display text-lg leading-tight wrap-break-word">

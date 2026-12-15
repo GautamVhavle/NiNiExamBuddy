@@ -120,7 +120,7 @@ function CharacterAvatar({
         exit="exit"
         className="inline-flex shrink-0"
       >
-        <PersonaAvatar persona={persona} thinking={thinking} />
+        <PersonaAvatar persona={persona} thinking={thinking} interactive />
       </motion.span>
     </AnimatePresence>
   )

@@ -93,7 +93,7 @@ function PendingTurn({ persona }: { persona: PersonaConfig }) {
       data-pending="true"
     >
       <MessageAvatar className="mt-4 self-start translate-y-0!">
-        <PersonaAvatar persona={persona} thinking />
+        <PersonaAvatar persona={persona} thinking interactive />
       </MessageAvatar>
       <RuledSheet className="min-w-0 gap-2">
         <MessageHeader className="flex min-w-0 items-center gap-2">

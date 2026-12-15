@@ -98,6 +98,7 @@ One `Trace` per assistant turn. While streaming it shows live lines; when done i
 ### 4.5 Composer (Prompt Input + Model Selector)
 ```
 <form> InputGroup
+  ├─ InputGroupAddon align="block-start" data-slot="composer-crew" → PersonaCrew shelf: every persona/NiNi/custom as a selectable tile, pixel characters roam (`PixelBuddy roam`), tap selects, tap again pokes, trailing Naya link → /characters
   ├─ InputGroupAddon align="block-start" → Attachment size="sm" chips (state: uploading|processing|error|done → shimmer for free)
   ├─ InputGroupTextarea (autosize ≤ 40vh, aria-label, placeholder rotates from copy deck)
   └─ InputGroupAddon align="block-end"

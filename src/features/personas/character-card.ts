@@ -15,6 +15,8 @@ import { LIMITS } from '@shared/limits'
 import { PersonaConfigSchema } from '@shared/schemas'
 import type { PersonaConfig, TeachingStyle } from '@shared/types'
 import { copy } from '@/copy'
+import { pixelAvatarValue, pixelCharacterIdFromAvatar } from '@/lib/pixel-buddies/avatar'
+import { BUDDY_IDS } from '@/lib/pixel-buddies/types'
 
 export const CHARACTER_CARD_KIND = 'nini-character'
 export const CHARACTER_CARD_VERSION = 1
@@ -63,14 +65,8 @@ export type PersonaDraftErrors = Partial<
   >
 >
 
-export const PERSONA_AVATAR_PRESETS = [
-  '/assets/personas/custom-1.svg',
-  '/assets/personas/custom-2.svg',
-  '/assets/personas/custom-3.svg',
-  '/assets/personas/custom-4.svg',
-  '/assets/personas/custom-5.svg',
-  '/assets/personas/custom-6.svg',
-] as const
+/** The 8 original pixel study buddies, selectable as custom persona avatars. */
+export const PERSONA_AVATAR_PRESETS = BUDDY_IDS.map((id) => pixelAvatarValue(id))
 
 export const PERSONA_EMOJI_CHOICES = [
   '🦉',
@@ -121,11 +117,15 @@ export function avatarByteLength(avatar: string): number {
 }
 
 /**
- * Avatar rules: either one of the bundled `/assets/personas/*` presets or an
- * uploaded base64 image data URL within `LIMITS.persona.avatarBytes`.
+ * Avatar rules: one of the original pixel buddies (`pixel:<buddyId>`), a legacy
+ * `/assets/personas/*` preset, or an uploaded base64 image data URL within
+ * `LIMITS.persona.avatarBytes`.
  */
 export function validateAvatar(avatar: string | undefined): string | null {
   if (avatar === undefined || avatar.length === 0) return null
+  if (avatar.startsWith('pixel:')) {
+    return pixelCharacterIdFromAvatar(avatar) ? null : copy.characters.editor.avatarUnknownPixel
+  }
   if (avatar.startsWith('data:')) {
     if (!AVATAR_DATA_URL.test(avatar)) return copy.characters.editor.avatarNotImage
     if (avatarByteLength(avatar) > LIMITS.persona.avatarBytes) {

@@ -339,7 +339,7 @@ export function CharacterPreview({ draft, className }: CharacterPreviewProps) {
           {reply !== null || streaming ? (
             <Message className="min-w-0 max-sm:flex-col" data-role="assistant">
               <MessageAvatar className="mt-4 self-start translate-y-0!">
-                <PersonaAvatar persona={activePersona} thinking={streaming} />
+                <PersonaAvatar persona={activePersona} thinking={streaming} interactive />
               </MessageAvatar>
               <RuledSheet className="min-w-0 gap-2">
                 <MessageHeader className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">

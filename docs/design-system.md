@@ -73,7 +73,7 @@ Rules:
 | `PageShell` | Every non-chat route: sticky header (back button on phones, title, actions) + scroll body + centred max-width content. Settings, Library, Characters, Progress all use it — never a bespoke page layout. |
 | `PageSection` | Heading (Kalam eyebrow + Figtree title) + description + body; consistent vertical rhythm (`space-y-6` between sections) |
 | `SettingRow` | Label + Hinglish helper text left, control right; stacks on phones; whole row is the hit target for toggles |
-| `RuledSheet`, `StickyNote`, `Stamp`, `Highlight`, `Mascot`, `Logo` | Brand objects (Phase 2) |
+| `RuledSheet`, `StickyNote`, `Stamp`, `Highlight`, `Mascot`, `Logo`, `PixelBuddy`, `PersonaCrew` | Brand objects (Phase 2). `PixelBuddy` is the interactive 60 fps pixel-character component (`src/lib/pixel-buddies/`): `body` (8 original study buddies + 5 built-in pixel personas), `mood` (`idle`/`curious`/`thinking`/`working`/`celebrating`/`sleeping`/`sad`), `track`, `roam`, `fluid`, `tappable`, and a `react(kind)` ref handle. `PersonaAvatar` renders built-in personas and custom `pixel:<buddyId>` avatars with the same engine and optional tap-to-poke; `PersonaCrew` is the chatbox crew shelf (characters roam, tap to select, tap again to poke, trailing tile opens the Characters studio). Demoed in `/dev/kitchen-sink`; respects reduced motion. |
 | `EmptyState` | Illustration + headline + one primary action. Every list/route has one. |
 | `ErrorState` | What happened + what to do + retry. Used by route error boundaries. |
 
@@ -127,7 +127,7 @@ Rules:
 - Header: sidebar trigger · title (tap to rename) · character avatar chip (opens picker) · **Quiz le mera** · `⋯` (rename, move to notebook, export as Markdown, delete).
 - Body: `RuledSheet` column; user turns are sticky notes on the right; assistant turns on the ruled page with the character's avatar in the red margin (phone: avatar above the turn, margin line stays).
 - Below the latest reply: feedback stamps → memory chip (if any) → suggestion chips (horizontal scroll on phones).
-- Composer: attach (+) · textarea · desktop shows character + level chips inline; phones collapse them into one chip "🦉 NiNi · M" · send ↔ stop.
+- Composer: crew shelf on top (pixel characters roam in their lanes, tap to select, tap the selected one to poke; trailing *Naya* tile opens the studio) · attach (+) · textarea · desktop shows character + level chips inline; phones collapse them into one chip "🦉 NiNi · M" · send ↔ stop.
 - Empty state: mascot, display headline, 4 starter sticky notes personalised from the soul (stage + scary subjects), and a "Kal ka chapter continue kar" card for the last thread.
 
 ### First run — "Pehle intro" (`/welcome`, shown when no soul exists)
@@ -143,7 +143,8 @@ Rules:
 
 ### Characters studio (`/characters`, `/characters/:id`)
 - Grid of character cards (avatar, name, tagline, roast meter, accent band). First card: **Apna character bana**.
-- Editor: desktop two-pane (form left, live preview chat right); phone tabs *Banao* / *Test kar*. Sections: Basics · Soul · Teaching · Signature. Unsaved-changes guard.
+- Built-in personas (Sharma Ji Ka Beta, Kota Wale Bhaiya, Dadi Maa, Jugaadu Senior, Filmy Director) use original pixel sprites; NiNi stays on the mascot until her special pixel avatar is made. Chat-message avatars are tappable and poke the character.
+- Editor: desktop two-pane (form left, live preview chat right); phone tabs *Banao* / *Test kar*. Sections: Basics · Soul · Teaching · Signature. Unsaved-changes guard. Custom avatar presets are the 8 original pixel study buddies (`pixel:<buddyId>`); uploaded images and legacy `/assets/personas/*` still work.
 
 ### Progress (`/progress`)
 - Top: streak flame + days, today's points ring vs daily goal, current rank stamp + bar to next rank.

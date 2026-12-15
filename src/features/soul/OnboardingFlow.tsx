@@ -13,6 +13,7 @@ import { LIMITS } from '@shared/limits'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { Soul } from '@shared/types'
 import { RuledSheet } from '@/components/brand/RuledSheet'
+import { PersonaAvatar } from '@/features/personas/PersonaAvatar'
 import { Mascot } from '@/components/brand/Mascot'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
@@ -123,9 +124,6 @@ function fireFinishConfetti(): void {
   }
 }
 
-function personaAvatarSrc(id: string): string {
-  return id === DEFAULT_PERSONA_ID ? '/assets/nini/default.svg' : `/assets/personas/${id}.svg`
-}
 
 function customInputTooLong(): string {
   return copy.onboarding.errors.customTooLong.replace(
@@ -794,15 +792,10 @@ export function OnboardingFlow({
                 >
                   <span className="flex min-w-0 flex-col gap-2">
                     <span className="flex min-w-0 items-center gap-2">
-                      <img
-                        src={personaAvatarSrc(persona.id)}
-                        alt=""
-                        aria-hidden="true"
-                        width={48}
-                        height={48}
-                        loading="lazy"
-                        decoding="async"
-                        className="size-12 shrink-0 rounded-full border border-border bg-paper object-contain p-0.5"
+                      <PersonaAvatar
+                        persona={persona}
+                        size="lg"
+                        className="size-12 shrink-0"
                       />
                       <span className="flex min-w-0 flex-col">
                         <span className="min-w-0 font-display text-base leading-tight wrap-break-word">
