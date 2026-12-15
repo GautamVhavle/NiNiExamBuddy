@@ -19,8 +19,9 @@ NiNiExamBuddy is a **Hinglish, sarcastic-but-kind study buddy for Gen Z students
 
 ## Current phase
 
-- The product plan lives in [`PLAN.md`](../PLAN.md) (10 phases, checkboxes track progress). Execute it with the **NiNi Orchestrator** agent (`.github/agents/`). Do not invent large features outside it.
-- **Testing is intentionally deferred.** Do NOT write, add, or configure tests or test frameworks unless the user explicitly asks. Tests will be added at the very end of the project.
+- **Launched — all 10 phases of [`PLAN.md`](../PLAN.md) are implemented and live** at `https://niniexambuddy.vercel.app` (phases 1–10 ticked). `PLAN.md` remains the source of truth for what shipped: product spec (§0), constraints (§1), design direction (§3), architecture (§4) and asset prompts (Appendix A).
+- **Follow-ups:** the `Follow-ups` list at the end of `PLAN.md` tracks optional polish and known nits. Start new work from that list or from new user/issue requests — do not invent new features or expand scope on your own.
+- **Testing is intentionally deferred.** Do NOT write, add, or configure tests or test frameworks unless the user explicitly asks. Verification stays `npm run typecheck && npm run lint && npm run build`, the manual prompt smoke check (`scripts/smoke-chat.ts`, not a test suite) and screen checks under `vercel dev`.
 
 ## Tech stack
 
