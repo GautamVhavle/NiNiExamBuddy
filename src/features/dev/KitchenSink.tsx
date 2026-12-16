@@ -68,6 +68,7 @@ import { NiniCatShowcase } from '@/features/dev/NiniCatShowcase'
 import { PersonaPixelShowcase } from '@/features/dev/PersonaPixelShowcase'
 import { PixelBuddyShowcase } from '@/features/dev/PixelBuddyShowcase'
 import { AppHeader } from '@/features/shell/AppHeader'
+import { ShortcutsDialog } from '@/features/shell/ShortcutsDialog'
 import { AssistantTurn } from '@/features/chat/AssistantTurn'
 import { AttachmentChips, DropOverlay } from '@/features/chat/AttachmentChips'
 import type { AttachmentDraft, DocumentAttachmentDraft } from '@/features/chat/AttachmentChips'
@@ -95,7 +96,6 @@ import {
   MobileCharacterTierPicker,
   PersonaPicker,
 } from '@/features/personas/PersonaPicker'
-import { PersonaCrew } from '@/features/personas/PersonaCrew'
 import { CharacterCard } from '@/features/personas/CharactersRoute'
 import { CharacterPreview } from '@/features/personas/CharacterPreview'
 import { personaToDraft } from '@/features/personas/character-card'
@@ -904,7 +904,6 @@ function ComposerSamples() {
   }
 
   const slots = {
-    crewSlot: <PersonaCrew value={personaId} onChange={setPersonaId} />,
     personaSlot: <PersonaPicker value={personaId} onChange={setPersonaId} />,
     tierSlot: <TierPicker value={tier} onChange={setTier} />,
     mobilePickerSlot: (
@@ -2630,6 +2629,7 @@ export function KitchenSink() {
                     />
                   </SidebarProvider>
                 </div>
+                <ShortcutsDialog />
               </PageSection>
 
               <PageSection

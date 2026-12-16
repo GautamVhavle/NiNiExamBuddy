@@ -4,8 +4,6 @@ import { PixelBuddy, type PixelBuddyHandle } from '@/components/brand/PixelBuddy
 import { Button } from '@/components/ui/button'
 import { copy } from '@/copy'
 import { PersonaAvatar } from '@/features/personas/PersonaAvatar'
-import { PersonaCrew } from '@/features/personas/PersonaCrew'
-import { usePersonas } from '@/features/personas/usePersonas'
 import {
   BUDDY_MOODS,
   BUDDY_REACTIONS,
@@ -21,19 +19,15 @@ const PIXEL_PERSONAS = PIXEL_PERSONA_IDS.map((id) =>
 
 /**
  * Kitchen-sink showcase for the five built-in personas reimagined as original
- * pixel characters, plus the chatbox crew shelf and chat-message avatars.
+ * pixel characters, plus their large gaze-tracking showcase and chat-message avatars.
  */
 export function PersonaPixelShowcase() {
   const [mood, setMood] = useState<BuddyMood>('idle')
-  const [crewPersona, setCrewPersona] = useState<string>(PIXEL_PERSONA_IDS[0])
-  const { get } = usePersonas()
   const handles = useRef<Partial<Record<PixelPersonaId, PixelBuddyHandle | null>>>({})
 
   const reactAll = (kind: BuddyReaction): void => {
     for (const id of PIXEL_PERSONA_IDS) handles.current[id]?.react(kind)
   }
-
-  const selectedCrewPersona = get(crewPersona)
 
   return (
     <div className="@container flex min-w-0 max-w-4xl flex-col gap-5">
@@ -105,27 +99,6 @@ export function PersonaPixelShowcase() {
           </li>
         ))}
       </ul>
-
-      <div className="flex min-w-0 flex-col gap-2">
-        <h3 className="font-sans text-sm font-semibold text-foreground">
-          {copy.kitchen.pixelPersonasCrewTitle}
-        </h3>
-        <p className="min-w-0 text-sm text-muted-foreground wrap-break-word">
-          {copy.kitchen.pixelPersonasCrewDescription}
-        </p>
-        <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-input bg-background p-2">
-          <PersonaCrew value={crewPersona} onChange={setCrewPersona} />
-          <p
-            role="status"
-            className="px-1 font-hand text-xs font-bold text-muted-foreground"
-          >
-            {copy.kitchen.pixelPersonasCrewSelected.replace(
-              '{name}',
-              selectedCrewPersona.name,
-            )}
-          </p>
-        </div>
-      </div>
 
       <div className="flex min-w-0 flex-col gap-2">
         <h3 className="font-sans text-sm font-semibold text-foreground">

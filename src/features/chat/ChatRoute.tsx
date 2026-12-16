@@ -166,8 +166,8 @@ export default function ChatRoute() {
   const meterTier = liveThread?.tier ?? defaultTier
 
   let body: ReactNode
-  // ChatView renders its own AppHeader (with the character picker) when it is
-  // mounted; the route header covers the skeleton / not-found states only.
+  // ChatView renders its own AppHeader (with shortcuts, quiz and meter) when it
+  // is mounted; the route header covers the skeleton / not-found states only.
   let showRouteHeader = true
   if (routeThreadId === undefined) {
     body = (

@@ -228,13 +228,6 @@ export const copy = {
       textOnly: 'Photo nahi (sirf text)',
     },
     mobilePickerAria: 'Character aur level: {persona}, {tier}',
-    crew: {
-      label: 'Character crew',
-      selectAria: '{name} ko character bana',
-      selectedAria: '{name} selected hai, poke karne ke liye tap kar',
-      newCharacter: 'Naya',
-      newCharacterAria: 'Naya character bana, Characters studio khol',
-    },
   },
   thinking: {
     labels: {
@@ -819,10 +812,6 @@ export const copy = {
     pixelPersonasDescription:
       'Paanch built-in teachers ab original pixel characters mein, wahi 60 fps engine, expressions aur tap reactions. NiNi ka apna hero pixel cat upar wale section mein hai.',
     pixelPersonasGridLabel: 'Sabhi pixel personas',
-    pixelPersonasCrewTitle: 'Chatbox crew shelf',
-    pixelPersonasCrewDescription:
-      'Ye strip chatbox ke upar baithti hai. Characters apni lane mein randomly ghoomte hain, kisi pe tap karke character select karo, selected ko phir tap karo toh poke hota hai.',
-    pixelPersonasCrewSelected: 'Selected: {name}',
     pixelPersonasAvatarsTitle: 'Chat message avatars, tap to poke',
     niniCatTitle: 'NiNi, the hero pixel cat',
     niniCatDescription:
@@ -1090,6 +1079,49 @@ export const copy = {
     notebooksGroup: 'Folders',
     threadsGroup: 'Chats',
     startChatInNotebook: 'Naya chat',
+  },
+  shortcuts: {
+    trigger: 'Shortcuts',
+    triggerAria: 'Keyboard shortcuts khol',
+    title: 'Keyboard shortcuts',
+    description: 'Desktop pe in keys se poori app mein ghoom le. Mac aur Windows, dono ke liye.',
+    legend: 'Mac pe ⌘ aur Windows pe Ctrl. Jahan dono OS ki keys same hain, wahan ek hi combo dikhta hai.',
+    macLabel: 'Mac',
+    winLabel: 'Win',
+    groups: [
+      {
+        label: 'Kahin bhi',
+        items: [
+          { label: 'Search aur command palette', mac: ['⌘', 'K'], win: ['Ctrl', 'K'] },
+          { label: 'Sidebar khol ya band kar', mac: ['⌘', 'B'], win: ['Ctrl', 'B'] },
+          { label: 'Settings khol', mac: ['⌘', ','], win: ['Ctrl', ','] },
+          { label: 'Shortcuts panel khol ya band kar', mac: ['?'], win: ['?'] },
+        ],
+      },
+      {
+        label: 'Search palette',
+        items: [
+          { label: 'Results mein upar-neeche ghoom', mac: ['↑', '↓'], win: ['↑', '↓'] },
+          { label: 'Result khol', mac: ['Enter'], win: ['Enter'] },
+        ],
+      },
+      {
+        label: 'Chat',
+        items: [
+          { label: 'Message bhej', mac: ['Enter'], win: ['Enter'] },
+          { label: 'Nayi line', mac: ['Shift', 'Enter'], win: ['Shift', 'Enter'] },
+          { label: 'Menu ya dialog band kar', mac: ['Esc'], win: ['Esc'] },
+        ],
+      },
+      {
+        label: 'Quiz',
+        items: [
+          { label: 'Option chuno', mac: ['1', '2', '3', '4'], win: ['1', '2', '3', '4'] },
+          { label: 'Hint lo', mac: ['H'], win: ['H'] },
+          { label: 'Agla sawaal', mac: ['Enter'], win: ['Enter'] },
+        ],
+      },
+    ],
   },
   quiz: {
     launcherTitle: 'Quiz le mera',
@@ -1648,14 +1680,9 @@ export const copy = {
     navAria: 'Settings ke sections',
     confirmCancel: 'Rehne de',
     shortcutHint: 'Settings kahin se bhi khul jaate hain:',
-    shortcutsLabel: 'Shortcuts',
-    shortcutSettings: 'Settings khol',
-    shortcutSearch: 'Chat dhoondh',
     keys: {
       metaComma: '⌘,',
       ctrlComma: 'Ctrl ,',
-      metaK: '⌘K',
-      ctrlK: 'Ctrl K',
     },
     sections: {
       profile: { label: 'Tu', description: 'Naam, stage, subjects aur padhne ka tarika.' },
@@ -2059,9 +2086,6 @@ export const copy = {
         progress: 'Progress',
         home: 'Chat khol',
       },
-      shortcutsTitle: 'Keyboard shortcuts',
-      shortcutSearch: 'Search / command palette',
-      shortcutSettings: 'Settings khol',
     },
   },
   errors: {

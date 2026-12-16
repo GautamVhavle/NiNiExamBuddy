@@ -23,7 +23,7 @@ export type PixelBuddyProps = {
   size?: number
   /** Follow a fine pointer with its eyes and lean in when curious. */
   track?: boolean
-  /** Wander left/right in a small lane (chatbox crew shelf). */
+  /** Wander left/right in a small lane (kitchen-sink showcase). */
   roam?: boolean
   /** Issue one random reaction on mount (celebrating personalities, welcome). */
   fluid?: boolean

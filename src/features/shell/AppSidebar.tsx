@@ -32,11 +32,15 @@ import { copy } from '@/copy'
 import { duration, ease, useMotionPrefs } from '@/lib/motion'
 import { PointsChip } from '@/features/progress/PointsChip'
 import { openCommandSearch, useCommandSearch } from '@/stores/command-search'
+import { useShortcuts } from '@/stores/shortcuts'
 import { ThreadList } from './ThreadList'
 
 // cmdk + dialog/drawer only load once the palette is opened for the first time.
 const CommandSearch = lazy(() =>
   import('./CommandSearch').then((module) => ({ default: module.CommandSearch })),
+)
+const ShortcutsDialog = lazy(() =>
+  import('./ShortcutsDialog').then((module) => ({ default: module.ShortcutsDialog })),
 )
 
 /** 44 px touch targets; the icon rail is widened to 60 px in `router.tsx` to fit them. */
@@ -100,6 +104,8 @@ export function AppSidebar() {
   const [searchRequested, setSearchRequested] = useState(false)
   const [moreOpen, setMoreOpen] = useState(() => pathname.startsWith('/visualisations'))
   const { reduced } = useMotionPrefs()
+  const shortcutsOpen = useShortcuts((state) => state.open)
+  const [shortcutsRequested, setShortcutsRequested] = useState(false)
 
   const closeSheet = useCallback(() => setOpenMobile(false), [setOpenMobile])
 
@@ -110,6 +116,41 @@ export function AppSidebar() {
   useEffect(() => {
     if (searchOpen) setSearchRequested(true)
   }, [searchOpen])
+
+  useEffect(() => {
+    if (shortcutsOpen) setShortcutsRequested(true)
+  }, [shortcutsOpen])
+
+  // `?` toggles the shortcuts cheat sheet from anywhere (ignored while typing).
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat) return
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.key !== '?') return
+      const target = event.target
+      if (target instanceof HTMLElement) {
+        if (target.isContentEditable) return
+        if (target.closest('input, textarea, select, [contenteditable="true"]')) return
+      }
+      if (useCommandSearch.getState().open) return
+      const shortcutsOpen = useShortcuts.getState().open
+      if (!shortcutsOpen) {
+        const overlay = document.querySelector(
+          [
+            '[role="menu"]:not([data-closed]):not([data-ending-style])',
+            '[role="dialog"]:not([data-closed]):not([data-ending-style])',
+            '[data-slot="drawer-popup"]:not([data-closed]):not([data-ending-style])',
+            '[data-slot="dialog-content"]:not([data-closed]):not([data-ending-style])',
+          ].join(', '),
+        )
+        if (overlay) return
+      }
+      event.preventDefault()
+      useShortcuts.getState().toggle()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   // ⌘K / Ctrl+K toggles the palette from anywhere without mounting cmdk early.
   useEffect(() => {
@@ -291,6 +332,11 @@ export function AppSidebar() {
       {searchRequested ? (
         <Suspense fallback={null}>
           <CommandSearch />
+        </Suspense>
+      ) : null}
+      {shortcutsRequested ? (
+        <Suspense fallback={null}>
+          <ShortcutsDialog />
         </Suspense>
       ) : null}
     </>

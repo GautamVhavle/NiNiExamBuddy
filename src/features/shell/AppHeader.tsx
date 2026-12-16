@@ -3,13 +3,12 @@ import { cn } from 'cn'
 import { SidebarTrigger } from '@/components/ui/sidebar-core'
 import { copy } from '@/copy'
 import { useMotionPrefs } from '@/lib/motion'
+import { ShortcutsButton } from './ShortcutsButton'
 
 export type AppHeaderProps = {
   title: React.ReactNode
   /** Chat header actions slot (Dimaag meter, ⋯). */
   actions?: React.ReactNode
-  /** Character picker chip (docs/design-system.md §7 Chat header). */
-  personaPicker?: React.ReactNode
   /** Quiz launcher trigger ([Quiz] in the chat header). */
   quiz?: React.ReactNode
   /** Pending auto-title: shimmer until `data-title` fills the title in. */
@@ -18,14 +17,14 @@ export type AppHeaderProps = {
 }
 
 /**
- * Chat header: sidebar trigger, title and actions slot. Sticky at `z-header`.
- * Top safe-area padding is owned by `AppFrame` (`pt-[env(safe-area-inset-top)]`)
- * so the header never double-pads on notched devices.
+ * Chat header: sidebar trigger, title, desktop shortcuts button and actions
+ * slot. Sticky at `z-header`. Top safe-area padding is owned by `AppFrame`
+ * (`pt-[env(safe-area-inset-top)]`) so the header never double-pads on notched
+ * devices. Character selection lives in the chatbox picker, not here.
  */
 export function AppHeader({
   title,
   actions,
-  personaPicker,
   quiz,
   titlePending = false,
   className,
@@ -60,13 +59,11 @@ export function AppHeader({
           {title}
         </h1>
       </div>
-      {personaPicker || quiz || actions ? (
-        <div className="flex shrink-0 items-center gap-1.5">
-          {personaPicker}
-          {quiz ? <div className="flex shrink-0 items-center">{quiz}</div> : null}
-          {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
-        </div>
-      ) : null}
+      <div className="flex shrink-0 items-center gap-1.5">
+        <ShortcutsButton />
+        {quiz ? <div className="flex shrink-0 items-center">{quiz}</div> : null}
+        {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+      </div>
     </header>
   )
 }

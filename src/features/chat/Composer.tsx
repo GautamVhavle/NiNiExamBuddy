@@ -141,8 +141,6 @@ export type ComposerProps = {
   submitting?: boolean
   /** Reason shown above the field; disables typing, attach and send. */
   disabledReason?: string
-  /** Character crew shelf sitting at the top of the chatbox. */
-  crewSlot?: ReactNode
   /** Desktop Model Selector menu 1 (character). Hidden on phones. */
   personaSlot?: ReactNode
   /** Desktop Model Selector menu 2 (level). Hidden on phones. */
@@ -173,7 +171,6 @@ export function Composer({
   notebookId = null,
   submitting = false,
   disabledReason,
-  crewSlot,
   personaSlot,
   tierSlot,
   mobilePickerSlot,
@@ -878,16 +875,6 @@ export function Composer({
       />
 
       <InputGroup>
-        {crewSlot ? (
-          <InputGroupAddon
-            align="block-start"
-            data-slot="composer-crew"
-            className="cursor-default flex-col items-stretch gap-0 border-b px-2 pt-1.5 pb-1.5"
-          >
-            {crewSlot}
-          </InputGroupAddon>
-        ) : null}
-
         {attachments.length > 0 ? (
           <InputGroupAddon align="block-start" className="flex-wrap gap-2 border-b">
             <AttachmentChips

@@ -33,7 +33,7 @@ export type PixelBuddyOptions = {
   canvas: HTMLCanvasElement
   mood?: BuddyMood
   track?: boolean
-  /** Wander left/right in its lane with a little trot (chatbox crew shelf). */
+  /** Wander left/right in its lane with a little trot (kitchen-sink showcase). */
   roam?: boolean
   reduced?: boolean
 }
@@ -507,10 +507,9 @@ export function createPixelBuddy(options: PixelBuddyOptions): PixelBuddyControll
         const dx = pointerX - (rect.left + rect.width / 2)
         const dy = pointerY - (rect.top + rect.height / 2)
         const reach = Math.max(170, rect.width * 2.3)
-        if (Math.hypot(dx, dy) < reach) {
-          targetX = clamp(dx / reach, -1, 1)
-          targetY = clamp(dy / reach, -1, 1)
-        }
+        // Always face the pointer, even far away, so every avatar tracks on desktop.
+        targetX = clamp(dx / reach, -1, 1)
+        targetY = clamp(dy / reach, -1, 1)
       }
     }
     const k = 1 - Math.exp(-dt * 10)
@@ -736,7 +735,7 @@ export function createPixelBuddy(options: PixelBuddyOptions): PixelBuddyControll
       squashSpring.vel += Math.min(4, Math.abs(hopSpring.vel) * 0.055)
     }
 
-    // gentle random wandering inside the lane (chatbox crew shelf)
+    // gentle random wandering inside the lane
     let roamLift = 0
     if (roam && (mood === 'idle' || mood === 'curious')) {
       if (roamMoving) {

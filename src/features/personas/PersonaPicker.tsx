@@ -82,9 +82,9 @@ export function PersonaRadioItems({
           key={persona.id}
           value={persona.id}
           closeOnClick
-          className={cn('min-h-11 items-start gap-2 py-2', className)}
+          className={cn('min-h-14 items-center gap-3 py-2.5', className)}
         >
-          <PersonaAvatar persona={persona} size="sm" className="mt-0.5" />
+          <PersonaAvatar persona={persona} size="default" className="size-11" />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
               <span className="min-w-0 truncate font-medium">{persona.name}</span>

@@ -12,7 +12,7 @@ pixel data.
 | Family | Grid | Files | Used for |
 | --- | --- | --- | --- |
 | **Hero character — NiNi the cat** | 40×40 logical, 26×26 face box at `(7, 7)` | `src/lib/nini-cat/` | App logo, chat avatars, empty states, quiz loading (`creating`), onboarding, nudge, error states, favicon/app icons |
-| **Study buddies & personas** | 32×32 | `src/lib/pixel-buddies/` | Chatbox `PersonaCrew` shelf, persona avatars, custom `pixel:<buddyId>` presets |
+| **Study buddies & personas** | 32×32 | `src/lib/pixel-buddies/` | Chatbox character picker dropdown, persona avatars, custom `pixel:<buddyId>` presets |
 
 Both render on `<canvas>` with `image-rendering: pixelated`, a single shared
 `requestAnimationFrame` ticker, the Web Animations spring models in
@@ -87,9 +87,12 @@ All of it lives in `src/lib/nini-cat/engine.ts` (`createNiniCat`), wrapped by
   slow look-around when the pointer is idle.
 - **Cursor tracking:** one shared `pointermove` listener (fine pointers only)
   maps the pointer into each canvas rect, reaches `max(230 px, 1.2 × width)`
-  and clamps gaze to `±2 / ±1` cells with exponential smoothing; the head
-  shears by ±1 row at the top, shifted by an integer `xShift` so columns never
-  tear.
+  and clamps gaze to `±2 / ±1` cells with exponential smoothing — everywhere
+  on screen, never gated by distance; the head shears by ±1 row at the top,
+  shifted by an integer `xShift` so columns never tear. Pixel buddies use the
+  same always-track rule (`lookFromGaze` ±1 px) and `compactEyes` sprites
+  (Sharma Ji Ka Beta, Dadi Maa) slide their 2×2 pupils inside the 3×3
+  glasses lenses on both axes so every built-in character follows the pointer.
 - **Moods** (`CAT_MOODS`) are data: a base face (eyes, mouth, brows), a pose
   (shear, shift, ear twitch), ambient behaviour (thinking/creating bubbles,
   creating pencil scribble, sleepy `z`, sad tear, smug sparks, shocked
@@ -162,9 +165,10 @@ at 16, 32, 48 and 64 px downscaled from the vector — not just full size.
 
 - `/dev/kitchen-sink` → **Brand** shows the big tappable NiNi, all mood buttons,
   all trick buttons, the logo, and the avatar size row.
-- Real surfaces: sidebar logo + collapsed logo, chat header avatar, empty state,
-  assistant turn avatar while thinking, onboarding, quiz loading (`creating`),
-  quiz error (`shocked`), IdleNudge (`peek`), Characters studio cards/preview.
+- Real surfaces: sidebar logo + collapsed logo, chatbox character picker rows
+  and chip, empty state, assistant turn avatar while thinking, onboarding, quiz
+  loading (`creating`), quiz error (`shocked`), IdleNudge (`peek`), Characters
+  studio cards/preview.
 - Test in **light and dark** themes (Rough Copy, Bubblegum, Mango Lassi, Raat 2
   Baje, Chalk Duster, Diwali Dhamaka): palette flips, whiskers and bubbles stay
   visible, no muddy outline.

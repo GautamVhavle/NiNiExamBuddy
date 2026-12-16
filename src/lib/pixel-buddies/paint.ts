@@ -69,15 +69,15 @@ function paintFace(sink: PixelSink, def: BuddyDef, expr: BuddyExpression): void 
     sink.set(ART_X + x, ART_Y + y, color, alpha)
   }
   const rawLook = expr.look ?? { x: 0, y: 0 }
-  const shiftX = def.compactEyes ? 0 : clampLook(rawLook.x)
-  const shiftY = def.compactEyes ? 0 : clampLook(rawLook.y)
+  const shiftX = clampLook(rawLook.x)
+  const shiftY = clampLook(rawLook.y)
   const eyes = [def.eyeLX, def.eyeRX]
   const ey = def.eyeY
   const mx = def.mouthX
   const my = def.mouthY
 
   if (def.compactEyes) {
-    paintCompactEyes(put, expr.eyes, def.eyeLX - 1, def.eyeRX, ey, ink, white)
+    paintCompactEyes(put, expr.eyes, def.eyeLX - 1, def.eyeRX, ey, shiftX, shiftY, ink, white)
   } else {
     paintEyes(put, expr.eyes, eyes, ey, shiftX, shiftY, ink, white)
   }
@@ -204,10 +204,14 @@ function paintEyes(
   }
 }
 
+const clampInBox = (value: number): number => (value < 0 ? 0 : value > 1 ? 1 : value)
+
 /**
  * Eyes drawn inside 3×3 glasses lens interiors. `leftBox` and `rightBox` are
- * the left columns of each lens interior; open eyes sit on the inner two
- * columns so the pair stays symmetric about the face centre.
+ * the left columns of each lens interior. At rest the pupils hug the nose
+ * (left lens right-aligned, right lens left-aligned); gaze slides each 2×2
+ * pupil inside its lens so Sharma Ji Ka Beta and Dadi Maa track the pointer
+ * like every other character.
  */
 function paintCompactEyes(
   put: PutFn,
@@ -215,22 +219,28 @@ function paintCompactEyes(
   leftBox: number,
   rightBox: number,
   ey: number,
+  lookX: number,
+  lookY: number,
   ink: string,
   white: string,
 ): void {
+  const left = leftBox + clampInBox(1 + lookX)
+  const right = rightBox + clampInBox(lookX)
   const eyeColumns: [number, number][] = [
-    [leftBox + 1, leftBox + 2],
-    [rightBox, rightBox + 1],
+    [left, left + 1],
+    [right, right + 1],
   ]
   const boxes = [leftBox, rightBox]
+  const openTop = lookY > 0 ? ey + 1 : ey
+  const focusTop = lookY < 0 ? ey : ey + 1
 
   switch (eyes) {
     case 'open': {
       for (const cols of eyeColumns) {
-        for (let dy = 0; dy < 3; dy += 1) {
-          for (const x of cols) put(x, ey + dy, ink)
+        for (let dy = 0; dy < 2; dy += 1) {
+          for (const x of cols) put(x, openTop + dy, ink)
         }
-        put(cols[0], ey, white)
+        put(cols[0], openTop, white)
       }
       break
     }
@@ -262,8 +272,8 @@ function paintCompactEyes(
     case 'focus':
     case 'sad': {
       for (const cols of eyeColumns) {
-        for (let dy = 1; dy < 3; dy += 1) {
-          for (const x of cols) put(x, ey + dy, ink)
+        for (let dy = 0; dy < 2; dy += 1) {
+          for (const x of cols) put(x, focusTop + dy, ink)
         }
       }
       break

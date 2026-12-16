@@ -98,17 +98,18 @@ One `Trace` per assistant turn. While streaming it shows live lines; when done i
 ### 4.5 Composer (Prompt Input + Model Selector)
 ```
 <form> InputGroup
-  ├─ InputGroupAddon align="block-start" data-slot="composer-crew" → PersonaCrew shelf: every persona/NiNi/custom as a selectable tile, pixel characters roam (`PixelBuddy roam`), tap selects, tap again pokes, trailing Naya link → /characters
   ├─ InputGroupAddon align="block-start" → Attachment size="sm" chips (state: uploading|processing|error|done → shimmer for free)
   ├─ InputGroupTextarea (autosize ≤ 40vh, aria-label, placeholder rotates from copy deck)
   └─ InputGroupAddon align="block-end"
        ├─ attach: DropdownMenu trigger = InputGroupButton size="icon-sm" variant="outline" rounded-full (+)
        │    items: Photo khinch · Gallery se · Document · Stash se
-       ├─ PersonaPicker  (Model Selector menu 1, `ml-auto`)  → avatar + name
+       ├─ PersonaPicker  (Model Selector menu 1, `ml-auto`)  → avatar + name; menu rows show every character with a live 44 px animated, cursor-tracking avatar + Naya character link
        ├─ TierPicker     (Model Selector menu 2)             → size badge S/M/L/XL/XXL + label
        └─ send/stop: InputGroupButton size="icon-sm" variant="default" rounded-full (ArrowUp ↔ Square)
 ```
 Phones (< 640 px): the two menus collapse into one `DropdownMenu` chip "🦉 NiNi · M" with two `DropdownMenuRadioGroup`s. Drag-drop overlay and paste handled on the chat region. Enter/Shift+Enter per the Prompt Input keyboard section (Enter = newline on touch).
+
+Chat header (`AppHeader`): sidebar trigger · title · `ShortcutsButton` (desktop only, opens `ShortcutsDialog` with Mac + Windows keys) · Quiz launcher · Dimaag meter. `ShortcutsDialog` is mounted once by `AppSidebar` and toggles with `?`; the same `ShortcutsList` renders in Settings › About.
 
 ### 4.6 Markdown
 ```tsx

@@ -78,7 +78,7 @@ export type BuddyDef = {
   /**
    * Eyes drawn inside 3×3 glasses lens interiors (Sharma Ji Ka Beta, Dadi);
    * `eyeLX` is the centre column of the left lens and `eyeRX` the left column
-   * of the right lens interior. Gaze shift is disabled for these sprites.
+   * of the right lens interior. Pupils slide within each lens to follow gaze.
    */
   compactEyes?: boolean
   mask: readonly string[]

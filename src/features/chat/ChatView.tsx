@@ -30,7 +30,6 @@ import { copy, pickLine } from '@/copy'
 import { useAfterPaint } from '@/hooks/use-after-paint'
 import { showToast } from '@/lib/toast'
 import { applyMemoryOps, hasMemoryChanges } from '@/features/memory/apply-ops'
-import { PersonaCrew } from '@/features/personas/PersonaCrew'
 import { usePersonas } from '@/features/personas/usePersonas'
 import { QuizLauncher } from '@/features/quiz/QuizLauncher'
 import type { QuizLauncherHandle } from '@/features/quiz/QuizLauncher'
@@ -1399,34 +1398,6 @@ export function ChatView({
       <AppHeader
         title={title}
         titlePending={titlePending}
-        personaPicker={
-          afterPaint ? (
-            <Suspense
-              fallback={
-                <PickerFallback
-                  emoji={currentPersona.emoji}
-                  name={currentPersona.name}
-                  compactOnMobile
-                />
-              }
-            >
-              <PersonaPicker
-                value={personaId}
-                onChange={handlePersonaChange}
-                disabled={busy}
-                compactOnMobile
-                side="bottom"
-                align="end"
-              />
-            </Suspense>
-          ) : (
-            <PickerFallback
-              emoji={currentPersona.emoji}
-              name={currentPersona.name}
-              compactOnMobile
-            />
-          )
-        }
         quiz={
           <QuizLauncher
             variant="general"
@@ -1528,13 +1499,6 @@ export function ChatView({
           status={status}
           submitting={preparingThread}
           onStop={handleStop}
-          crewSlot={
-            <PersonaCrew
-              value={personaId}
-              onChange={handlePersonaChange}
-              disabled={busy}
-            />
-          }
           personaSlot={
             afterPaint ? (
               <Suspense fallback={personaFallback}>

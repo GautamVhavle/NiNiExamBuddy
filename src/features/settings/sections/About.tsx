@@ -15,9 +15,9 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { ItemGroup } from '@/components/ui/item'
-import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import { Spinner } from '@/components/ui/spinner'
 import { copy } from '@/copy'
+import { ShortcutsList } from '@/features/shell/ShortcutsList'
 
 /** Matches `DEFAULT_APP_VERSION` in `server/env.ts` when `/api/health` is unreachable. */
 const APP_VERSION_FALLBACK = '0.1.0'
@@ -128,27 +128,12 @@ export default function AboutSection() {
         </Card>
       </PageSection>
 
-      <PageSection title={section.shortcutsTitle} className="gap-5">
-        <ItemGroup className="gap-2.5">
-          <SettingRow
-            title={section.shortcutSearch}
-            actions={
-              <KbdGroup>
-                <Kbd>{copy.settings.keys.metaK}</Kbd>
-                <Kbd>{copy.settings.keys.ctrlK}</Kbd>
-              </KbdGroup>
-            }
-          />
-          <SettingRow
-            title={section.shortcutSettings}
-            actions={
-              <KbdGroup>
-                <Kbd>{copy.settings.keys.metaComma}</Kbd>
-                <Kbd>{copy.settings.keys.ctrlComma}</Kbd>
-              </KbdGroup>
-            }
-          />
-        </ItemGroup>
+      <PageSection
+        title={copy.shortcuts.title}
+        description={copy.shortcuts.description}
+        className="gap-5"
+      >
+        <ShortcutsList />
       </PageSection>
 
       <PageSection title={section.linksTitle} className="gap-5">
