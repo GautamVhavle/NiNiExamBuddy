@@ -97,6 +97,7 @@ Legacy `LANGCHAIN_TRACING_V2`, `LANGCHAIN_TRACING`, `LANGCHAIN_API_KEY`, `LANGCH
   ```
 
   `vercel env ls` lists variable names and their environments, not values. Add optional variables (`OPENCODE_BASE_URL`, `LANGSMITH_*`, `APP_VERSION`) the same way.
+- **Vercel Web Analytics:** enabled on the project (project feature `webAnalytics` and `POST /web/insights/toggle` with `value: true`), with `<Analytics />` rendered by `src/App.tsx` in production builds through `@vercel/analytics`. Its same-origin `/_vercel/insights/*` script and beacons fit the existing CSP (`script-src 'self'` and `connect-src 'self'`); it collects cookieless page views, not chat content. After toggling it on, redeploy so the `/_vercel/insights/*` routes exist.
 - Health check (needs no provider key):
 
   ```bash

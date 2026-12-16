@@ -552,7 +552,7 @@ const ksChat = createChat<NiniUIMessage>({
     files: [
       {
         mediaType: 'image/svg+xml',
-        url: '/assets/onboarding/hello.svg',
+        url: '/assets/personas/dadi.svg',
         filename: 'bio-photo.svg',
       },
     ],

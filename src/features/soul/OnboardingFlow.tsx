@@ -836,29 +836,7 @@ export function OnboardingFlow({
     }
   }
 
-  const niNiMedia =
-    step.id === 'name' ? (
-      <img
-        src="/assets/onboarding/hello.svg"
-        alt=""
-        aria-hidden="true"
-        width={40}
-        height={40}
-        className="size-10 shrink-0 rounded-full border border-border bg-paper object-contain p-0.5"
-      />
-    ) : step.id === 'buddy' ? (
-      <img
-        src="/assets/onboarding/done.svg"
-        alt=""
-        aria-hidden="true"
-        width={40}
-        height={40}
-        className="size-10 shrink-0 rounded-full border border-border bg-paper object-contain p-0.5"
-      />
-    ) : (
-      <Mascot size="default" interactive />
-    )
-
+  const niNiMedia = <Mascot size="default" interactive />
   return (
     <div
       data-slot="onboarding-flow"

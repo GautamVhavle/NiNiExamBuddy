@@ -86,7 +86,7 @@ The live link opens on the public landing page at `/`, with an interactive produ
 | **Progress that celebrates** | Optional gamification with streaks, Dimaag Points, five ranks (Backbencher, Class Monitor, Topper, Sharma Ji Ka Beta Level, Aryabhatta Mode), a daily goal ring, a concept mastery map and quiz history. Gamification is off by default. |
 | **Look, feel and themes** | Six themes: Rough Copy, Raat 2 Baje, Chalk & Duster, Bubblegum Backbencher, Mango Lassi and Diwali Dhamaka. Font size, density, chat width, ruled or plain paper, highlighter toggle, motion (respects reduced motion), haptics and copy tone (Masti or Seedha). |
 | **Phones first and keyboard friendly** | 44 px touch targets, safe areas and responsive layouts down to 360 px. Desktop gets a Mac and Windows shortcuts sheet (`?`), a `⌘K` / `Ctrl K` command palette, `⌘B` / `Ctrl B` sidebar toggle, `⌘,` / `Ctrl ,` settings and quiz keys `1` to `4`, `H` and `Enter`. |
-| **Privacy and backup** | IndexedDB is the only store. Export JSON backup, validated merge import, delete chats, docs or memories, and a typed-confirmation wipe. If storage fills or is blocked, the app keeps working in memory and shows a banner with an export shortcut. |
+| **Privacy and backup** | IndexedDB is the only store; Vercel Web Analytics collects only cookieless page views, never chat or study content. Export JSON backup, validated merge import, delete chats, docs or memories, and a typed-confirmation wipe. If storage fills or is blocked, the app keeps working in memory and shows a banner with an export shortcut. |
 
 <p align="center">
   <picture>
