@@ -131,12 +131,12 @@ Rules:
 - Body: `RuledSheet` column; user turns are sticky notes on the right; assistant turns on the ruled page with the character's avatar in the red margin (phone: avatar above the turn, margin line stays).
 - Below the latest reply: feedback stamps → memory chip (if any) → suggestion chips (horizontal scroll on phones).
 - Composer: attach (+) · textarea · desktop shows character + level chips inline; the character chip opens a dropdown of every character with a live animated avatar (breathing, blinking, cursor-tracking eyes) plus *Naya character bana*; phones collapse both pickers into one chip "🦉 NiNi · M" · send ↔ stop.
-- Empty state: mascot, display headline, 4 starter sticky notes personalised from the soul (stage + scary subjects), and a "Kal ka chapter continue kar" card for the last thread.
+- Empty state: mascot, deterministic welcome headline and description personalised from the soul (name, stage, goal/focus, scary/strong subject, interest) with profile chips, a "Pichli chat continue kar" card for the last thread, and no starter suggestion cards. Follow-up suggestions only appear under an actual assistant reply.
 
 ### First run — "Pehle intro" (`/welcome`, shown when no soul exists)
 - Feels like a chat, not a form: NiNi's lines appear as assistant turns, each question is a paper `Questionnaire` card in the thread; answers become sticky notes.
 - One question per step, big tappable chips (≥ 44 px), progress dots, **Baad mein** (skip) always visible, Back allowed. Finish in < 60 s.
-- Ends with a character carousel ("Tera study buddy chun") → personalised welcome reply streams in a new thread "Pehli mulaqat 👋".
+- Ends with a character carousel ("Tera study buddy chun") → personalised welcome reply streams in a new thread "{name} ki pehli mulaqat 👋". Stages cover school, college, exam prep (including a broad other-exam option), working professionals and a general no-focus option with optional subjects.
 - Privacy line on the first card: "Sab kuch sirf tere device pe save hota hai. Koi signup nahi."
 
 ### Settings (`/settings/:section?`)

@@ -404,7 +404,7 @@ const KS_GAME_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"
 const COPY_SAMPLES: readonly CopySample[] = [
   {
     label: 'Composer placeholder',
-    pool: copy.composer.placeholders,
+    pool: [copy.composer.placeholders.default, copy.composer.placeholders.subject],
     key: 'ks-composer',
     vars: { subject: 'Physics' },
   },
@@ -419,10 +419,14 @@ const COPY_SAMPLES: readonly CopySample[] = [
   { label: 'Quiz correct', pool: copy.quiz.correct, key: 'ks-quiz-correct' },
   { label: 'Quiz wrong (first try)', pool: copy.quiz.wrongFirstTry, key: 'ks-quiz-wrong' },
   {
-    label: 'New chat headline',
-    pool: copy.empty.newChatHeadline,
+    label: 'Welcome headline',
+    pool: [
+      copy.empty.welcome.namedHeadline,
+      copy.empty.welcome.generalHeadline,
+      copy.empty.welcome.goalHeadline,
+    ],
     key: 'ks-empty-headline',
-    vars: { name: SAMPLE_NAME },
+    vars: { name: SAMPLE_NAME, goal: 'NEET 2027' },
   },
   { label: 'Settings · Motion', pool: copy.settings.helpers.motion, key: 'ks-settings-motion' },
   { label: 'Stamps · got it toast', pool: copy.stamps.toasts.gotIt, key: 'ks-got-it' },
@@ -1112,17 +1116,12 @@ function EmptyStateSamples() {
   return (
     <div className="grid min-w-0 gap-4 lg:grid-cols-2">
       <div className="flex min-w-0 flex-col rounded-xl border border-border bg-background p-2">
-        <ChatEmptyState
-          stateKey="ks-empty-default"
-          onStarter={(text) => toast(text)}
-        />
+        <ChatEmptyState />
       </div>
       <div className="flex min-w-0 flex-col rounded-xl border border-border bg-background p-2">
         <ChatEmptyState
-          stateKey="ks-empty-personal"
           soul={DEMO_SOUL}
           lastThread={DEMO_THREADS[0] ?? null}
-          onStarter={(text) => toast(text)}
         />
       </div>
     </div>
@@ -2305,7 +2304,7 @@ export function KitchenSink() {
 
                 <div className="flex min-w-0 flex-col gap-2">
                   <StickyNote key={slapKey} tilt="right" className="max-w-md">
-                    {pickLine(copy.composer.placeholders, 'ks-sticky', { subject: 'Physics' })}
+                    {copy.composer.placeholders.subject.replace('{subject}', 'Physics')}
                   </StickyNote>
                   <div>
                     <Button
@@ -2729,9 +2728,7 @@ export function KitchenSink() {
                 <div className="grid min-w-0 gap-4 lg:grid-cols-2">
                   <EmptyState
                     art="/assets/empty/desk.svg"
-                    title={pickLine(copy.empty.newChatHeadline, 'ks-empty-a', {
-                      name: SAMPLE_NAME,
-                    })}
+                    title={copy.empty.welcome.namedHeadline.replace('{name}', SAMPLE_NAME)}
                     description={copy.memory.empty}
                     actions={
                       <Button className="min-h-11">{copy.sidebar.newChat}</Button>

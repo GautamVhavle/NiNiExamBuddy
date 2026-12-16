@@ -227,16 +227,38 @@ export const SUBJECTS_BY_STAGE: Record<StudyStage, readonly string[]> = {
     'Geography',
     'Economics',
   ],
-  curious: [
-    'Physics',
-    'Chemistry',
-    'Biology',
+  'other-exam': [
+    'Quantitative Aptitude',
+    'Logical Reasoning',
+    'Data Interpretation',
+    'Verbal Ability',
+    'General Awareness',
+    'Current Affairs',
     'Maths',
+    'English',
+  ],
+  working: [
+    'DSA',
+    'System Design',
+    'Maths',
+    'Statistics',
+    'SQL',
+    'AI/ML',
+    'Excel',
+    'Communication',
+    'Finance',
+    'Management',
+  ],
+  curious: [
+    'Maths',
+    'Science',
     'History',
     'Geography',
-    'Computer Science',
     'Economics',
+    'Computer Science',
     'Psychology',
+    'Finance',
+    'AI/ML',
     'Philosophy',
   ],
 }
@@ -251,6 +273,8 @@ const STAGE_ORDER: readonly StudyStage[] = [
   'neet',
   'college',
   'govt-exams',
+  'other-exam',
+  'working',
   'curious',
 ]
 
@@ -377,7 +401,8 @@ export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
     addLabel: copy.onboarding.customAdd,
     required: true,
     validate: (draft) =>
-      draft.scarySubjects.length > 0 && draft.strongSubjects.length > 0
+      draft.stage === 'curious' ||
+      (draft.scarySubjects.length > 0 && draft.strongSubjects.length > 0)
         ? null
         : copy.onboarding.errors.subjects,
   },

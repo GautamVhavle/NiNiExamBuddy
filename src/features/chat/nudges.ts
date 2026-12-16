@@ -14,7 +14,6 @@ export type PickNudgeInput = {
 
 /** IdleNudge timings and per-thread session cap (design-system §3). */
 export const NUDGE_TIMING = {
-  emptyThreadMs: 8_000,
   afterReplyMs: 25_000,
   maxPerThread: 2,
 } as const

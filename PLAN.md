@@ -205,7 +205,7 @@ export type PersonaConfig = {
 }
 
 export type StudyStage = 'class-6-8' | 'class-9-10' | 'class-11-12-science' | 'class-11-12-commerce' | 'class-11-12-arts'
-  | 'jee' | 'neet' | 'college' | 'govt-exams' | 'curious'
+  | 'jee' | 'neet' | 'college' | 'govt-exams' | 'other-exam' | 'working' | 'curious'
 export type Soul = {
   name: string; addressAs: 'bhai' | 'behen' | 'dost' | 'naam'; stage: StudyStage
   examGoal?: string; examDate?: string; strongSubjects: string[]; scarySubjects: string[]; interests: string[]
@@ -510,7 +510,7 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 **Files:** Create `src/features/chat/{Composer,EmptyState,ErrorTurn}.tsx`
 **Read first:** ai-elements §4.5 and vendored `ai-elements/{prompt-input,model-selector}.md`, `components/{input-group,attachment,empty}.md`.
 **Produces:** `<Composer onSend(text, files) status onStop disabledReason? personaSlot tierSlot />` built exactly as ai-elements §4.5 (autosize ≤ 40 vh; Enter sends when `enterToSend` on desktop, newline on touch; send ↔ stop icon morph; counter after 80% of `LIMITS.userTextChars`; attach `DropdownMenu` items stubbed until 6.1; phone collapses the two menus into one chip). Placeholder rotates via `pickLine(copy.composer.placeholders, threadId)`.
-- [x] `EmptyState` (shadcn `Empty`) per design-system §7 Chat: mascot, rotating headline, 4 starter `StickyNote` buttons (personalised from soul stage / scary subject, else defaults), "Continue" card for the last thread. Notes stagger in.
+- [x] `EmptyState` (shadcn `Empty`) per design-system §7 Chat: mascot, deterministic personalised welcome headline, description and soul profile chips, "Continue" card for the last thread. No starter suggestions in an empty chat; follow-up suggestions only appear under an assistant reply.
 - [x] `ErrorTurn`: assistant-style turn with the Hinglish error from `ApiErrorBody` / stream error + *Phir se try kar*.
 - [x] Verify empty / streaming / error (remove key) / interrupted on phone + desktop; on-screen keyboard keeps the composer visible; no input zoom.
 - [x] Commit `feat(chat): add Prompt Input composer, empty state and error recovery`.
@@ -574,14 +574,14 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 - [x] Steps (one per screen, chips ≥ 44 px, Back + *Baad mein* always visible, progress dots, NiNi's line above each card as a chat turn, answers echo as sticky notes):
   1. "Tera naam kya hai? Ya koi cool nickname?" (text ≤ 30)
   2. "Tujhe kaise bulaun?" bhai / behen / dost / bas naam se (explains it's for Hinglish grammar)
-  3. "Abhi life ke kis level pe hai?" → `StudyStage` chips
-  4. "Kaunse subjects se darr lagta hai?" + "Kisme tu boss hai?" (multi chips from a stage-specific list + custom)
+  3. "Tera scene kya hai aajkal?" → `StudyStage` chips covering school, college, JEE/NEET/Govt exams, a broad "Koi aur exam (CAT, GATE…)" option, Working professional, and "General, koi focus nahi"
+  4. "Kaunse subjects ya topics se darr lagta hai?" + "Aur kisme tu already boss hai?" (multi chips from a stage-specific list + custom; optional and skippable in General mode)
   5. "Analogies kis duniya se chahiye?" interests multi (Cricket, Bollywood, Anime, Gaming, Music, K-drama, Food, Memes, Football, Tech, Fashion, Travel + custom)
   6. "Kaise samajh aata hai best?" `TeachingStyle` cards with a one-line demo each
   7. "Hinglish ka mix?" 3 cards with sample sentences · "Roast kitna sahega?" slider 0–5 with live sample line per level
-  8. Optional: exam goal + month (skippable)
+  8. Optional: goal ya focus (exam, skill, kaam, project) + deadline/month (skippable)
   9. "Tera study buddy chun" — character carousel (built-ins, greeting preview)
-- [x] Done → `saveSoul`, seed memories (`source: 'onboarding'`: interests, scary subjects as struggles, goal), set `defaultPersonaId`, `settings.onboarding = 'done'`, create thread "Pehli mulaqat 👋", send a user message "Hi! Main aa gaya/gayi/aa gaye 👋" (grammar from `addressAs`) with `intent: 'welcome'` → personalised welcome streams in. Skip → `onboarding = 'skipped'`, normal empty chat with a dismissible "Intro de de, better samjhaunga" card.
+- [x] Done → `saveSoul`, seed memories (`source: 'onboarding'`: interests, scary subjects as struggles, goal), set `defaultPersonaId`, `settings.onboarding = 'done'`, create thread "{name} ki pehli mulaqat 👋", send a user message "Hi! Main aa gaya/gayi/aa gaye 👋" (grammar from `addressAs`) with `intent: 'welcome'` → personalised welcome streams in. Skip → `onboarding = 'skipped'`, normal empty chat with a dismissible "Intro de de, better samjhaunga" card.
 - [x] Privacy line on step 1 (design-system §7). Transitions: `fadeSwap` between steps, chips `pop`, finish confetti (small).
 - [x] Verify the full flow in < 60 s on a 360 px phone; keyboard-only; reload mid-flow resumes at step 1 without errors; welcome reply uses name, interests and correct verb gender.
 - [x] Commit `feat(soul): add Pehle intro onboarding and personalised welcome`.
@@ -599,7 +599,7 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 **Files:** Create `src/features/chat/{FeedbackStamps,IdleNudge}.tsx`, `src/features/chat/nudges.ts`
 **Produces:** `<FeedbackStamps messageId value onChange />` · `pickNudge(input: { suggestions?: string[]; personaId: string; soul: Soul | null; seen: Set<string> }): string | null` (suggestions first, else ≥ 8 canned sarcastic prompts per character in `src/copy/`, personalised with scary subjects).
 - [x] `FeedbackStamps` = three `<Stamp>`s in the `MessageFooter` (labels + toasts from the deck's Feedback stamps section). Stamps on every completed reply (`pop` stagger): `got-it` → save, concept +1, *Quiz le mera* chip highlight; `simpler` → user message "Thoda simple karo 🥲" with `intent: 're-explain'`, concept −1; `lost` → "Bouncer gaya 💀 — ekdum shuru se samjhao" with `intent: 'eli5'`, concept −2. `aria-pressed`; persisted via `setFeedback`.
-- [x] `IdleNudge` per design-system §3: after the latest reply, composer empty, not streaming, 25 s idle (8 s on an empty thread) → mascot peeks + sticky-note suggestion; tap sends, × dismisses; ≤ 2 per thread per session; off when tab hidden or `idleNudges=false`.
+- [x] `IdleNudge` per design-system §3: after the latest reply, composer empty, not streaming, 25 s idle → mascot peeks + sticky-note suggestion; tap sends, × dismisses; ≤ 2 per thread per session; off on a brand-new empty thread, when tab hidden or `idleNudges=false`.
 - [x] Verify the three stamps produce visibly different follow-ups and concept scores change in Dexie; nudge timing/dismissal on phone.
 - [x] Commit `feat(chat): add feedback stamps, idle nudges and mastery signals`.
 

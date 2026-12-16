@@ -38,6 +38,8 @@ export type StudyStage =
   | 'neet'
   | 'college'
   | 'govt-exams'
+  | 'other-exam'
+  | 'working'
   | 'curious'
 
 export type Soul = {

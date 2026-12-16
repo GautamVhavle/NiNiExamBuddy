@@ -1455,10 +1455,7 @@ export function ChatView({
         empty={
           <ChatEmptyState
             className="flex-1 justify-center-safe"
-            stateKey={threadId}
             currentThreadId={threadId}
-            onStarter={handleQuickSend}
-            startersDisabled={busy}
           />
         }
         trailing={trailingError}
@@ -1475,11 +1472,10 @@ export function ChatView({
           enabled={idleNudgesEnabled}
           busy={busy}
           composerEmpty={!composerHasDraft}
-          isEmptyThread={lastConversation === undefined}
           ready={
-            lastConversation === undefined ||
-            (lastConversation.role === 'assistant' &&
-              lastConversation.metadata?.interrupted !== true)
+            lastConversation !== undefined &&
+            lastConversation.role === 'assistant' &&
+            lastConversation.metadata?.interrupted !== true
           }
           suggestions={suggestions}
           personaId={personaId}

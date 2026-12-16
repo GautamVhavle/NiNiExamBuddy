@@ -6,7 +6,7 @@ The app's jokes are designed, not improvised. This deck seeds `src/copy/` and se
 
 1. **Clarity first, joke second.** Button labels say exactly what happens (`Chat uda de`, `Quiz le mera`). The joke lives in the helper line, placeholder, toast, empty state, loading line or tooltip — never in a way that hides what a control does.
 2. **One joke per view region.** A card can have a funny title *or* a funny description, not both. Silence makes the jokes land.
-3. **Rotate, don't repeat.** Anything shown often (placeholders, loading lines, thinking labels, nudges, toasts) is a pool. `pickLine(pool, key)` returns a line not shown in the last N picks for that key (session memory), deterministic per message id when re-rendered.
+3. **Rotate, don't repeat.** Frequently varied lines (loading lines, thinking labels, nudges, toasts) are a pool. `pickLine(pool, key)` returns a line not shown in the last N picks for that key (session memory), deterministic per message id when re-rendered. Welcome, empty-state and composer copy stay deterministic and soul-aware instead of rotating.
 4. **Personalise.** Lines can use `{name}`, `{subject}` (a scary subject), `{character}`, `{streak}`. Missing value → use a variant without the token. Verb gender follows `addressAs` via `g('samjha', 'samjhi', 'samajh aaya')` helper; default neutral.
 5. **Roast the situation, never the person.** Allowed targets: syllabus, exams, textbooks, Monday, physics, the app itself, procrastination, the time of night, NiNi's own ego. Never: intelligence, looks, body, money, family, identity, mental health.
 6. **Serious moments stay serious.** Destructive confirms are clear (a light line in the description is fine); errors explain what to do; anything about stress or wellbeing has no jokes.
@@ -26,13 +26,9 @@ Pools are `readonly string[]` with the plain line first.
 
 ## 3. The deck (seed lines — extend in the same voice)
 
-### Composer placeholders (rotate per new chat)
-- Apna doubt likh…
-- Doubt pooch, photo bhej, ya PDF phenk…
-- Kaunsa chapter aaj villain bana hua hai?
-- {subject} se darr lagta hai? Yahin likh, saath mein nipatenge.
-- Question ki photo bhi chalegi. Haan, tedhi wali bhi.
-- Type kar, judge nahi karunga. Zyada nahi.
+### Composer placeholder (deterministic, soul-aware)
+- Default: Apna doubt likh…
+- With a scary subject: {subject} se darr lagta hai? Yahin likh, saath mein nipatenge.
 
 ### Thinking labels (per character; while reasoning streams)
 - NiNi 🦉: Dimaag chal raha hai… · Ullu mode on… · Notes palat rahi hoon…
@@ -49,8 +45,9 @@ Pools are `readonly string[]` with the plain line first.
 - Toast after *Bouncer gaya*: Koi na, ab ekdum shuru se. · Galti concept ki hai, teri nahi. · Rewind kar raha hoon…
 
 ### Suggestions header & idle nudges
+- Suggestions appear only under an assistant reply, never in a brand-new empty chat.
 - Header: Aage kya? · Ye bhi pooch sakta hai:
-- Idle nudges: Kya hua, dimaag ka WiFi disconnect? Ye pooch: · Chup kyun ho gaye? Exam bhi aise hi chup ho jaayega kya? · Scroll karne aaye the, padhne lag gaye. Proud. Ab ye try kar: · {name}, ek aur sawaal aur phir chai break. Deal?
+- Idle nudges (after a reply, 25 s idle): Kya hua, dimaag ka WiFi disconnect? Ye pooch: · Chup kyun ho gaye? Exam bhi aise hi chup ho jaayega kya? · Scroll karne aaye the, padhne lag gaye. Proud. Ab ye try kar: · {name}, ek aur sawaal aur phir chai break. Deal?
 
 ### Memory
 - Saved chip: 🧠 Yaad rakh liya: {text}
@@ -81,7 +78,8 @@ Pools are `readonly string[]` with the plain line first.
 - Corner labels: Dil ke kareeb · Folders · Chats · Aaj · Kal · Is hafte · Pehle
 
 ### Empty states
-- New chat headline (rotate): Kya padhna hai aaj, ya bas scroll karna hai? · {name}, aaj kis chapter ki band bajayein? · Syllabus bada hai, par tu bhi kam nahi.
+- New chat welcome (personalised from the soul, never random): {name}, aaj kya clear karte hain? · {name}, {goal} ka scene kya hai? · {name}, aaj kya explore karein? · {name}, kaam ke beech 5 minute nikale?
+- Empty chat helper: Neeche apna doubt ya topic likh, ya Stash se file bhej. Profile chips show stage, focus, darr/boss and analogies. No starter suggestion cards in an empty chat.
 - Library: Stash khaali hai. PDF daal, main padh lunga — tu chill kar. 📄
 - Characters (no customs): Apna khud ka teacher bana. Gussa kam, mazaa zyada.
 - Progress (new): Abhi toh paudha hai. Roz thoda paani (padhai) daal. 🌱
@@ -116,8 +114,9 @@ Pools are `readonly string[]` with the plain line first.
 - Privacy line: Sab kuch sirf tere device pe save hota hai. Koi signup nahi, koi drama nahi.
 - Name: Tera naam kya hai? Ya koi cool nickname?
 - Address: Tujhe kaise bulaun? (Hinglish grammar ke liye zaroori hai, warna main confuse ho jaata hoon)
-- Stage: Abhi life ke kis level pe hai?
-- Scary: Kaunse subjects raat ko sapne mein aate hain? 😱 · Strong: Aur kisme tu boss hai?
+- Stage: Tera scene kya hai aajkal? Options: Class 6-8 · Class 9-10 · Class 11-12 Science / Commerce / Arts · JEE prep · NEET prep · College / University · Govt exams · Koi aur exam (CAT, GATE…) · Working professional · General, koi focus nahi.
+- Scary: Kaunse subjects ya topics se darr lagta hai? 😱 · Strong: Aur kisme tu already boss hai?
+- General mode: subjects optional hain, seedha Aage dab sakte ho. Goal step is broad and optional: Goal ya focus (exam, skill, kaam, project).
 - Interests: Analogies kis duniya se chahiye?
 - Roast slider labels 0–5: Bilkul seedha 😇 · Halki si chutki · Thoda teasing · Normal roast · Tez roast 🌶️ · Full roast, dil se pyaar 🔥
 - Skip: Baad mein · Done: Intro ho gaya! Ab asli padhai shuru. 🎉

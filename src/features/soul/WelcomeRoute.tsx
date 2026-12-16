@@ -83,7 +83,10 @@ export default function WelcomeRoute() {
       settings.set({ defaultPersonaId: personaId, onboarding: 'done' })
 
       const thread = await createThread({
-        title: copy.onboarding.welcomeThreadTitle,
+        title: copy.onboarding.welcomeThreadTitle.replace(
+          '{name}',
+          soul.name.trim() || 'Teri',
+        ),
         titleStatus: 'manual',
         personaId,
         tier: settings.defaultTier,

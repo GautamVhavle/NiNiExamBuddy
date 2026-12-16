@@ -16,16 +16,18 @@ const THREAD_MEMORY_ITEM_MAX = 80 // §5, each list item ≤ 80 chars
 const THREAD_MEMORY_LIST_MAX = 8 // §5, each list ≤ 8 items
 
 const STAGE_LABELS: Record<StudyStage, string> = {
-  'class-6-8': 'Class 6–8',
-  'class-9-10': 'Class 9–10',
-  'class-11-12-science': 'Class 11–12 Science',
-  'class-11-12-commerce': 'Class 11–12 Commerce',
-  'class-11-12-arts': 'Class 11–12 Arts',
+  'class-6-8': 'Class 6-8',
+  'class-9-10': 'Class 9-10',
+  'class-11-12-science': 'Class 11-12 Science',
+  'class-11-12-commerce': 'Class 11-12 Commerce',
+  'class-11-12-arts': 'Class 11-12 Arts',
   jee: 'JEE prep',
   neet: 'NEET prep',
-  college: 'College',
+  college: 'College / University',
   'govt-exams': 'Govt exams prep',
-  curious: 'Just curious',
+  'other-exam': 'Other competitive exam prep',
+  working: 'Working professional',
+  curious: 'General learner, no fixed focus',
 }
 
 const LEARN_STYLE_LABELS: Record<TeachingStyle, string> = {

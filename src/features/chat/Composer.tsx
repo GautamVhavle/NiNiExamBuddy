@@ -38,7 +38,7 @@ import {
   InputGroupButton,
   InputGroupTextarea,
 } from '@/components/ui/input-group'
-import { copy, pickLine } from '@/copy'
+import { copy } from '@/copy'
 import { useAfterPaint } from '@/hooks/use-after-paint'
 import { chunkDocument } from '@/features/study/chunk'
 import {
@@ -772,8 +772,10 @@ export function Composer({
     void submit()
   }
 
-  const subject = soul?.scarySubjects[0]
-  const placeholder = pickLine(copy.composer.placeholders, threadId ?? 'new-chat', { subject })
+  const subject = soul?.scarySubjects[0]?.trim()
+  const placeholder = subject
+    ? copy.composer.placeholders.subject.replace('{subject}', subject)
+    : copy.composer.placeholders.default
 
   const describedBy =
     [overLimit ? overLimitHintId : null, disabled ? disabledHintId : null]

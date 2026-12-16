@@ -543,9 +543,16 @@ export function OnboardingFlow({
         )
         return (
           <div className="flex min-w-0 flex-col gap-4">
-            <p className="min-w-0 text-xs leading-relaxed text-muted-foreground">
-              {step.helper}
-            </p>
+            <div className="flex min-w-0 flex-col gap-2">
+              <p className="min-w-0 text-xs leading-relaxed text-muted-foreground">
+                {step.helper}
+              </p>
+              {draft.stage === 'curious' ? (
+                <p className="min-w-0 rounded-md border border-dashed border-primary/50 bg-hl-1/30 px-3 py-2 text-xs leading-relaxed font-medium text-foreground wrap-break-word">
+                  {copy.onboarding.helper.subjectsGeneral}
+                </p>
+              ) : null}
+            </div>
             <div className="flex min-w-0 flex-col gap-2">
               <QuestionnaireChoices className="flex flex-wrap gap-2">
                 {scaryOptions.map((subject, index) => (

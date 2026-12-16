@@ -1,7 +1,8 @@
 // src/features/chat/EmptyState.tsx, chat empty state for `/` drafts and empty
-// threads (docs/design-system.md §7 Chat): mascot desk art, rotating headline,
-// four starter sticky-note buttons personalised from soul stage / scary subject,
-// and a "Kal ka chapter continue kar" card for the last thread.
+// threads (docs/design-system.md §7 Chat): mascot desk art, deterministic
+// welcome copy and profile chips built from the learner's soul, and a
+// "Pichli chat continue kar" card for the last thread. No suggestion chips here:
+// follow-up suggestions only appear under an actual assistant reply.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'
@@ -11,7 +12,6 @@ import { stripEmDashes } from '@shared/text'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { Soul } from '@shared/types'
 import { Mascot } from '@/components/brand/Mascot'
-import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import {
@@ -22,7 +22,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
-import { copy, pickLine } from '@/copy'
+import { copy } from '@/copy'
 import type { Thread } from '@/lib/db'
 import { presets, useMotionPrefs } from '@/lib/motion'
 import { useSoul } from '@/lib/repos/soul'
@@ -119,11 +119,6 @@ export function OnboardingIntroCard({ onStart, onDismiss, className }: Onboardin
 }
 
 export type ChatEmptyStateProps = {
-  /** Receives the starter text; send it as the first message of the thread. */
-  onStarter?: (text: string) => void
-  startersDisabled?: boolean
-  /** Deterministic key for the rotating headline (usually the thread id). */
-  stateKey?: string
   /** Current thread id, excluded from the continue card when the thread is empty. */
   currentThreadId?: string
   /** Kitchen-sink override. `undefined` reads the live soul. */
@@ -133,26 +128,46 @@ export type ChatEmptyStateProps = {
   className?: string
 }
 
-const LIST_VARIANTS = {
-  hidden: {},
-  visible: { transition: { staggerChildren: 0.04 } },
-} as const
+type WelcomeCopy = {
+  headline: string
+  description: string
+  chips: string[]
+}
 
-function buildStarters(soul: Soul | null | undefined): string[] {
-  const picks: string[] = []
-  const scary = soul?.scarySubjects[0]?.trim()
-  if (scary) {
-    picks.push(copy.empty.starters.scary.replace('{subject}', scary))
+/** Deterministic welcome copy built from the learner's soul (never random). */
+function buildWelcomeCopy(soul: Soul | null | undefined): WelcomeCopy {
+  const w = copy.empty.welcome
+  if (!soul) {
+    return { headline: w.guestHeadline, description: w.guestDescription, chips: [] }
   }
-  if (soul) {
-    const stageLine = copy.empty.starters.stage[soul.stage]
-    if (stageLine && !picks.includes(stageLine)) picks.push(stageLine)
+  const name = soul.name.trim()
+  const goal = soul.examGoal?.trim() ?? ''
+  const scary = soul.scarySubjects[0]?.trim() ?? ''
+  const strong = soul.strongSubjects[0]?.trim() ?? ''
+  const interest = soul.interests[0]?.trim() ?? ''
+  let headline: string = w.guestHeadline
+  if (name) {
+    if (goal) headline = w.goalHeadline.replace('{name}', name).replace('{goal}', goal)
+    else if (soul.stage === 'curious') headline = w.generalHeadline.replace('{name}', name)
+    else if (soul.stage === 'working') headline = w.workingHeadline.replace('{name}', name)
+    else headline = w.namedHeadline.replace('{name}', name)
   }
-  for (const line of copy.empty.starters.defaults) {
-    if (picks.length >= 4) break
-    if (!picks.includes(line)) picks.push(line)
+  let personalLine: string = w.fallbackLine
+  if (scary) personalLine = w.scaryLine.replace('{subject}', scary)
+  else if (strong) personalLine = w.strongLine.replace('{subject}', strong)
+  else if (soul.stage === 'curious') personalLine = w.generalLine
+  else if (soul.stage === 'working') personalLine = w.workingLine
+  else if (interest) personalLine = w.interestLine.replace('{interest}', interest)
+  const chips: string[] = [copy.onboarding.stageOptions[soul.stage].label]
+  if (goal) chips.push(w.focusChip.replace('{goal}', goal))
+  if (scary) chips.push(w.scaryChip.replace('{subject}', scary))
+  else if (strong) chips.push(w.strongChip.replace('{subject}', strong))
+  if (interest) chips.push(w.interestChip.replace('{interest}', interest))
+  return {
+    headline,
+    description: `${personalLine} ${copy.empty.helper}`,
+    chips: chips.slice(0, 4),
   }
-  return picks.slice(0, 4)
 }
 
 /** Most recently updated non-deleted thread, excluding the thread being viewed. */
@@ -210,9 +225,6 @@ function ContinueCard({ thread }: { thread: Thread }) {
 }
 
 export function ChatEmptyState({
-  onStarter,
-  startersDisabled = false,
-  stateKey = 'chat-empty',
   currentThreadId,
   soul,
   lastThread,
@@ -246,8 +258,7 @@ export function ChatEmptyState({
     return latestThread(liveThreads, currentThreadId)
   }, [lastThread, liveThreads, currentThreadId])
 
-  const starters = useMemo(() => buildStarters(activeSoul), [activeSoul])
-  const headline = pickLine(copy.empty.newChatHeadline, stateKey, { name: activeSoul?.name })
+  const welcome = useMemo(() => buildWelcomeCopy(activeSoul), [activeSoul])
 
   return (
     <Empty
@@ -273,67 +284,52 @@ export function ChatEmptyState({
           </EmptyMedia>
         )}
         <EmptyTitle className="min-w-0 font-display text-2xl leading-snug wrap-break-word text-foreground sm:text-3xl">
-          {headline}
+          {welcome.headline}
         </EmptyTitle>
         <EmptyDescription className="min-w-0 text-sm text-muted-foreground wrap-break-word">
-          {copy.empty.helper}
+          {welcome.description}
         </EmptyDescription>
+        {welcome.chips.length > 0 ? (
+          <div
+            data-slot="empty-profile"
+            className="flex min-w-0 flex-wrap items-center justify-center gap-1.5"
+          >
+            {welcome.chips.map((chip, index) => (
+              <span
+                key={`${index}:${chip}`}
+                className="inline-flex min-h-7 max-w-full items-center rounded-full border border-foreground/25 bg-paper/80 px-2.5 py-1 font-hand text-xs leading-snug font-bold text-foreground/80 wrap-break-word"
+              >
+                {chip}
+              </span>
+            ))}
+          </div>
+        ) : null}
       </EmptyHeader>
 
-      <EmptyContent className="max-w-xl min-w-0 gap-3">
-        <AnimatePresence initial={false}>
-          {showIntroCard ? (
-            <motion.div
-              key="onboarding-intro-card"
-              variants={presets.pop}
-              initial={reduced ? false : 'hidden'}
-              animate="visible"
-              exit={reduced ? undefined : 'exit'}
-              className="w-full min-w-0"
-            >
-              <OnboardingIntroCard
-                onDismiss={() => {
-                  persistIntroCardDismissed()
-                  setIntroDismissed(true)
-                }}
-              />
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
-        <motion.div
-          className="grid w-full min-w-0 gap-3 sm:grid-cols-2"
-          variants={LIST_VARIANTS}
-          initial={reduced ? false : 'hidden'}
-          animate="visible"
-        >
-          {starters.map((starter, index) => (
-            <motion.div key={starter} variants={presets.listItem} className="min-w-0">
-              <Bubble
-                align="start"
-                variant="sticky"
-                tilt={index % 2 === 0 ? 'left' : 'right'}
-                className="w-full max-w-none"
+      {showIntroCard || continueThread ? (
+        <EmptyContent className="max-w-xl min-w-0 gap-3">
+          <AnimatePresence initial={false}>
+            {showIntroCard ? (
+              <motion.div
+                key="onboarding-intro-card"
+                variants={presets.pop}
+                initial={reduced ? false : 'hidden'}
+                animate="visible"
+                exit={reduced ? undefined : 'exit'}
+                className="w-full min-w-0"
               >
-                <BubbleContent
-                  render={
-                    <button
-                      type="button"
-                      aria-label={starter}
-                      onClick={() => onStarter?.(starter)}
-                      disabled={!onStarter || startersDisabled}
-                    />
-                  }
-                  className="min-h-11 w-full min-w-0 text-left wrap-break-word [overflow-wrap:anywhere] disabled:opacity-60"
-                >
-                  {starter}
-                </BubbleContent>
-              </Bubble>
-            </motion.div>
-          ))}
-        </motion.div>
-
-        {continueThread ? <ContinueCard thread={continueThread} /> : null}
-      </EmptyContent>
+                <OnboardingIntroCard
+                  onDismiss={() => {
+                    persistIntroCardDismissed()
+                    setIntroDismissed(true)
+                  }}
+                />
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+          {continueThread ? <ContinueCard thread={continueThread} /> : null}
+        </EmptyContent>
+      ) : null}
     </Empty>
   )
 }

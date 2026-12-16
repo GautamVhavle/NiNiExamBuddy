@@ -528,6 +528,8 @@ const STUDY_STAGES = [
   'neet',
   'college',
   'govt-exams',
+  'other-exam',
+  'working',
   'curious',
 ] as const
 const ADDRESS_AS = ['bhai', 'behen', 'dost', 'naam'] as const

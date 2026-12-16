@@ -1,7 +1,8 @@
 // src/features/chat/IdleNudge.tsx, idle nudge above the composer (Task 7.5,
-// design-system §3): after 25 s idle on a replied thread (8 s on an empty
-// thread) with an empty composer and no stream, NiNi peeks and offers a
-// sticky-note suggestion. Tap sends, × dismisses, ≤ 2 per thread per session.
+// design-system §3): after 25 s idle on a replied thread with an empty
+// composer and no stream, NiNi peeks and offers a sticky-note suggestion. It
+// never appears on a brand-new empty thread. Tap sends, × dismisses, ≤ 2 per
+// thread per session.
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { XIcon } from 'lucide-react'
@@ -110,8 +111,7 @@ export type IdleNudgeProps = {
   enabled: boolean
   busy: boolean
   composerEmpty: boolean
-  isEmptyThread: boolean
-  /** Latest turn is a completed assistant reply, or the thread is empty. */
+  /** Latest turn is a completed assistant reply. Empty threads are not ready. */
   ready: boolean
   suggestions?: string[]
   personaId: string
@@ -125,7 +125,6 @@ export function IdleNudge({
   enabled,
   busy,
   composerEmpty,
-  isEmptyThread,
   ready,
   suggestions,
   personaId,
@@ -155,9 +154,6 @@ export function IdleNudge({
     if (!enabled || !visible || busy || !composerEmpty || !ready) return
     const session = sessionFor(threadId)
     if (session.shown >= NUDGE_TIMING.maxPerThread) return
-    const delay = isEmptyThread
-      ? NUDGE_TIMING.emptyThreadMs
-      : NUDGE_TIMING.afterReplyMs
     const timer = window.setTimeout(() => {
       if (document.visibilityState !== 'visible') return
       const current = sessionFor(threadId)
@@ -172,7 +168,7 @@ export function IdleNudge({
       current.seen.add(next)
       current.shown += 1
       setNudge(next)
-    }, delay)
+    }, NUDGE_TIMING.afterReplyMs)
     return () => {
       window.clearTimeout(timer)
       // Any send / typing / stream / visibility change hides a stale nudge.
@@ -186,7 +182,6 @@ export function IdleNudge({
     composerEmpty,
     ready,
     threadId,
-    isEmptyThread,
     suggestionsKey,
     soulKey,
     personaId,
