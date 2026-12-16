@@ -33,14 +33,12 @@ import { duration, ease, useMotionPrefs } from '@/lib/motion'
 import { PointsChip } from '@/features/progress/PointsChip'
 import { openCommandSearch, useCommandSearch } from '@/stores/command-search'
 import { useShortcuts } from '@/stores/shortcuts'
+import { ShortcutsDialog } from './ShortcutsDialog'
 import { ThreadList } from './ThreadList'
 
 // cmdk + dialog/drawer only load once the palette is opened for the first time.
 const CommandSearch = lazy(() =>
   import('./CommandSearch').then((module) => ({ default: module.CommandSearch })),
-)
-const ShortcutsDialog = lazy(() =>
-  import('./ShortcutsDialog').then((module) => ({ default: module.ShortcutsDialog })),
 )
 
 /** 44 px touch targets; the icon rail is widened to 60 px in `router.tsx` to fit them. */
@@ -104,8 +102,6 @@ export function AppSidebar() {
   const [searchRequested, setSearchRequested] = useState(false)
   const [moreOpen, setMoreOpen] = useState(() => pathname.startsWith('/visualisations'))
   const { reduced } = useMotionPrefs()
-  const shortcutsOpen = useShortcuts((state) => state.open)
-  const [shortcutsRequested, setShortcutsRequested] = useState(false)
 
   const closeSheet = useCallback(() => setOpenMobile(false), [setOpenMobile])
 
@@ -116,10 +112,6 @@ export function AppSidebar() {
   useEffect(() => {
     if (searchOpen) setSearchRequested(true)
   }, [searchOpen])
-
-  useEffect(() => {
-    if (shortcutsOpen) setShortcutsRequested(true)
-  }, [shortcutsOpen])
 
   // `?` toggles the shortcuts cheat sheet from anywhere (ignored while typing).
   useEffect(() => {
@@ -334,11 +326,7 @@ export function AppSidebar() {
           <CommandSearch />
         </Suspense>
       ) : null}
-      {shortcutsRequested ? (
-        <Suspense fallback={null}>
-          <ShortcutsDialog />
-        </Suspense>
-      ) : null}
+      <ShortcutsDialog />
     </>
   )
 }
