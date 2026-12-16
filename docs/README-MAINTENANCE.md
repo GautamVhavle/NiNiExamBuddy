@@ -11,8 +11,9 @@
 | Intro and quote | `docs/copy-deck.md`, `shared/personas.ts`, real live replies | Keep the product pitch and real quote current |
 | See it in action | `docs/assets/readme/chat.png`, `characters.png`, `quiz.png` | Retake screenshots when those screens change visibly |
 | What you get | `src/features/**`, `shared/limits.ts`, `src/app/theme.ts`, `src/features/shell/ShortcutsList.tsx` | Update the feature table and theme list when features, themes or shortcuts change |
+| Learning loop diagram | `docs/architecture.md`, `src/features/study/**`, `docs/assets/readme/loop-light.png`, `loop-dark.png` | Regenerate both loop diagrams when the learn, stamp, remember, quiz and mastery cycle changes |
 | Meet the cast | `shared/personas.ts` and `docs/pixel-characters.md` | Run `npm run sync:readme`; refresh `docs/assets/readme/crew.png` when names or sprites change |
-| How it works | `docs/architecture.md`, `server/ai/models.ts`, `shared/tiers.ts` | Update the Mermaid diagram and bullets when the system shape changes |
+| How it works | `docs/architecture.md`, `server/ai/models.ts`, `shared/tiers.ts`, `docs/assets/readme/flow-light.png`, `flow-dark.png` | Regenerate both flow diagrams and update the bullets when the system shape changes |
 | Built with | `package.json` | Run `npm run sync:readme`; update the row labels in `scripts/readme.ts` if a package is added or replaced |
 | Run it locally | `package.json`, `.env.example`, `docs/operations.md` | Keep the three commands working and matching the operations doc |
 | Docs table | `docs/*.md`, `PLAN.md` | Add or rename a row when a doc moves |
@@ -42,6 +43,8 @@ All README art is original and lives in `docs/assets/readme/` (never in `public/
 | --- | --- | --- |
 | `hero-light.png`, `hero-dark.png` | 1640x600 | VectorCraft CLI composition on a ruled paper card using the app fonts (Bagel Fat One, Kalam, Figtree) and pixel sprites rendered from `src/lib/nini-cat` and `src/lib/pixel-buddies` |
 | `crew.png` | 1600x332 | VectorCraft CLI sticky-note cards with the six pixel sprites and names |
+| `loop-light.png`, `loop-dark.png` | 1640x600 | VectorCraft CLI ruled-paper learning-loop diagram with sticky cards and NiNi |
+| `flow-light.png`, `flow-dark.png` | 1640x600 | VectorCraft CLI ruled-paper architecture diagram with sticky cards and NiNi |
 | `social-preview.png` | 1280x640 | VectorCraft CLI social card; the same file also powers `public/assets/og.png` and the `og:image` meta in `index.html` |
 | `chat.png`, `characters.png`, `quiz.png` | 1440 px wide | Screenshots from the live app at <https://niniexambuddy.vercel.app> using a sample learner profile; downscaled from a 2x capture |
 
@@ -49,12 +52,12 @@ When a character sprite, brand colour, tagline or theme list changes:
 
 1. Update the source art in `src/lib/nini-cat/` or `src/lib/pixel-buddies/` first (see `docs/pixel-characters.md`).
 2. Re-render the pixel sprite PNGs on transparent backgrounds at integer scale (nearest-neighbour, no smoothing).
-3. Rebuild the hero and crew compositions with the app fonts (Bagel Fat One, Kalam, Figtree) and keep the same filenames so README links do not churn.
+3. Rebuild the hero, crew and both diagrams with the app fonts (Bagel Fat One, Kalam, Figtree) and keep the same filenames so README links do not churn.
 4. Rebuild `social-preview.png`, copy it over `public/assets/og.png`, and keep `index.html` `og:image:width` and `og:image:height` in sync with the actual PNG (the check script fails if they drift).
 5. Retake `chat.png`, `characters.png` and `quiz.png` if the screens they show changed, downsample to 1440 px wide and keep each file under 1 MB.
 6. Run `npm run sync:readme` and `npm run check:readme`.
 
-GitHub's social preview image on the repository page is set manually: Settings › General › Social preview › upload `docs/assets/readme/social-preview.png` (1280x640, under 1 MB). GitHub's markdown renderer does not allow inline `<style>`, `<script>`, `<iframe>` or repository-relative `<video>`, so keep README media to PNG, SVG, GIF, WebP, JPEG and Mermaid diagrams.
+GitHub's social preview image on the repository page is set manually: Settings › General › Social preview › upload `docs/assets/readme/social-preview.png` (1280x640, under 1 MB). GitHub's markdown renderer does not allow inline `<style>`, `<script>`, `<iframe>` or repository-relative `<video>`, so keep README media to PNG, SVG, GIF, WebP or JPEG. README diagrams are these custom PNGs on purpose: GitHub's interactive Mermaid viewer adds a pan and zoom toolbar that covers wide diagrams on the right edge.
 
 ## Editing rules
 

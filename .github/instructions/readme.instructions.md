@@ -13,7 +13,7 @@ applyTo: "README.md,docs/assets/readme/**"
 - If your change touches a user-facing feature, screen, route, character, theme, keyboard shortcut, script, env var, stack dependency or architecture detail, update `README.md` in the same change.
 - Run `npm run check:readme`. Fix every reported failure; it covers relative links and images, in-page anchors, alt text, AUTO blocks, theme coverage, `og.png` metadata, env docs, em dashes and size budgets.
 - If you changed `shared/personas.ts`, run `npm run sync:readme` to refresh the cast table. If you changed key dependency versions in `package.json`, run it for the stack table too.
-- Refresh `docs/assets/readme/hero-light.png`, `hero-dark.png`, `crew.png`, `social-preview.png` or the three screenshots whenever their content becomes wrong (renamed characters, new mascot art, changed screens). Keep the same filenames so README links do not churn.
+- Refresh `docs/assets/readme/hero-light.png`, `hero-dark.png`, `crew.png`, `loop-light.png`, `loop-dark.png`, `flow-light.png`, `flow-dark.png`, `social-preview.png` or the three screenshots whenever their content becomes wrong (renamed characters, new mascot art, changed flows or screens). Keep the same filenames so README links do not churn.
 
 ## Copy rules
 
@@ -28,7 +28,7 @@ applyTo: "README.md,docs/assets/readme/**"
 
 - README art lives in `docs/assets/readme/` and stays under 1 MB per file. Never put README art in `public/`.
 - Use relative paths from the repo root; wrap images in their own `<a>` when a lightbox link helps.
-- GitHub strips `<style>`, `<script>`, `<iframe>` and inline `<svg>`; do not use them in README. Repository-relative `<video>` is stripped too; use images, GIFs or Mermaid.
-- Keep Mermaid diagrams small (one or two in README) and let deep technical tables live in `docs/architecture.md` or `docs/operations.md`.
+- GitHub strips `<style>`, `<script>`, `<iframe>` and inline `<svg>`; do not use them in README. Repository-relative `<video>` is stripped too; use images or GIFs.
+- Keep diagrams as custom dark/light `<picture>` PNGs in `docs/assets/readme/`. Avoid Mermaid in README: GitHub's interactive viewer adds a pan and zoom toolbar that covers wide diagrams on the right edge. Deep technical tables live in `docs/architecture.md` or `docs/operations.md`.
 - `docs/assets/readme/social-preview.png` and `public/assets/og.png` are the same 1280x640 image. When you change it, update both and keep `index.html` `og:image` width and height in sync; `check:readme` verifies the real PNG size.
 - README stays under 300 lines and 26 KB. Move deeper material into `docs/` and add a row to the Docs table when you add a doc.

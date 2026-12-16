@@ -85,15 +85,12 @@ Open a doubt and NiNi, the ginger pixel cat, teaches it with the **NiNi Ladder**
 | **Phones first and keyboard friendly** | 44 px touch targets, safe areas and responsive layouts down to 360 px. Desktop gets a Mac and Windows shortcuts sheet (`?`), a `⌘K` / `Ctrl K` command palette, `⌘B` / `Ctrl B` sidebar toggle, `⌘,` / `Ctrl ,` settings and quiz keys `1` to `4`, `H` and `Enter`. |
 | **Privacy and backup** | IndexedDB is the only store. Export JSON backup, validated merge import, delete chats, docs or memories, and a typed-confirmation wipe. If storage fills or is blocked, the app keeps working in memory and shows a banner with an export shortcut. |
 
-```mermaid
-flowchart LR
-  D["Doubt"] --> L["NiNi Ladder<br/>desi analogy, steps, mnemonic, check question"]
-  L --> S["Feedback stamps"]
-  S --> M["Soul + long-term memory"]
-  S --> Q["Quiz le mera"]
-  Q --> P["Mastery map + Dimaag Points"]
-  P --> D
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/loop-dark.png">
+    <img src="docs/assets/readme/loop-light.png" alt="The NiNi Ladder loop on a ruled rough copy page: Doubt goes to the NiNi Ladder (desi analogy, steps, mnemonic, check question), then Feedback stamps (Samajh aa gaya, Thoda simple karo, Bouncer gaya), then Soul + memory and Quiz le mera, then Mastery map and Dimaag Points, with weak spots looping back to Doubt." width="100%">
+  </picture>
+</p>
 
 ## Meet the cast
 
@@ -116,19 +113,12 @@ Every built-in can be remixed, and **Apna character bana** opens a two-pane edit
 
 ## How it works
 
-```mermaid
-flowchart LR
-  subgraph B["Browser: local-first"]
-    UI["React 19 SPA"]
-    DB[("IndexedDB / Dexie<br/>chats, docs, soul, memories, progress")]
-    UI <--> DB
-  end
-  UI -->|"POST /api/*"| FN["One stateless Vercel Function<br/>Hono + zod"]
-  FN -->|"context + history"| LLM["OpenCode Go<br/>DeepSeek via LangChain.js"]
-  LLM -->|"streamed reasoning + text"| FN
-  FN -->|"UI message stream + data parts"| UI
-  FN -.->|"optional"| LS["LangSmith"]
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/flow-dark.png">
+    <img src="docs/assets/readme/flow-light.png" alt="How NiNiExamBuddy works on a ruled rough copy page: the local-first browser runs the React 19 SPA with IndexedDB via Dexie; POST /api/* sends context and history to one stateless Vercel Function built with Hono and zod, which calls OpenCode Go running DeepSeek via LangChain.js and streams reasoning and text back, plus UI message stream and data parts to the browser. LangSmith tracing is optional and off by default." width="100%">
+  </picture>
+</p>
 
 - **One stateless function.** `api/index.ts` is the only Vercel Function. The browser owns all data; `/api/chat` receives a budgeted context and streams reasoning, text, sources, suggestions, title, memory ops and compaction updates back. Side-calls can never fail the main reply.
 - **Stable-prefix prompts, tiered budgets.** Rules, persona, soul and thread memory sit before the history window, and per-turn study context is attached server-side. Five levels from Chhota Recharge to Baahubali Brain set token budgets and model routing, with automatic compaction and retrieval in the browser via MiniSearch.
