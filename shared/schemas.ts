@@ -342,10 +342,6 @@ export const DigestSchema = z.object({
 // Studio generators (mini game, cheat sheet, one-page visualisation)
 // ---------------------------------------------------------------------------
 
-const STUDIO_ITEM_MAX = LIMITS.studioTextItemChars
-const STUDIO_HEADING_MAX = 80
-const STUDIO_LONG_TEXT_MAX = 260
-
 export const StudioDeviceInfoSchema = z.object({
   formFactor: z.enum(['mobile', 'tablet', 'desktop']),
   width: z.number().int().min(0).max(10_000),
@@ -367,150 +363,47 @@ export const StudioBaseRequestSchema = z.object({
   context: z.array(ContextChunkSchema).max(CONTEXT_MAX_CHUNKS),
 })
 
-export const GameRequestSchema = StudioBaseRequestSchema
+// ---------------------------------------------------------------------------
+// Studio HTML artifacts (plan: docs/plans/2026-12-16-studio-generative-ui.md)
+// ---------------------------------------------------------------------------
 
-export const GameReviseRequestSchema = StudioBaseRequestSchema.extend({
+const StudioArtifactKindSchema = z.enum(['game', 'cheatsheet', 'visual'])
+const StudioVisualModeSchema = z.enum(['nini', 'professional'])
+const StudioRecentListSchema = z.array(z.string().trim().min(1).max(60)).max(6)
+
+export const StudioRequestSchema = StudioBaseRequestSchema.extend({
+  kind: StudioArtifactKindSchema,
+  /** Visual only: playful NiNi or clean professional poster. */
+  mode: StudioVisualModeSchema.optional(),
+  /** Last few art styles / mechanics so consecutive items look different. */
+  recentStyles: StudioRecentListSchema.optional(),
+  recentMechanics: StudioRecentListSchema.optional(),
+})
+
+export const StudioReviseRequestSchema = StudioBaseRequestSchema.extend({
+  kind: StudioArtifactKindSchema,
+  mode: StudioVisualModeSchema.optional(),
+  // Accepts legacy template games too (up to gameHtmlMaxChars).
   previousHtml: z.string().min(1).max(LIMITS.gameHtmlMaxChars),
   title: z.string().trim().min(1).max(TITLE_MAX),
-  originalPrompt: z.string().max(LIMITS.studioPromptChars).optional(),
-  originalTopic: z.string().max(LIMITS.memory.text).optional(),
 })
 
-export const CheatSheetRequestSchema = StudioBaseRequestSchema
-
-export const VisualRequestSchema = StudioBaseRequestSchema.extend({
-  mode: z.enum(['nini', 'professional']),
+export const StudioRepairRequestSchema = StudioBaseRequestSchema.extend({
+  kind: StudioArtifactKindSchema,
+  mode: StudioVisualModeSchema.optional(),
+  html: z.string().min(1).max(LIMITS.studioHtmlMaxChars),
+  errors: z.array(z.string().trim().min(1).max(300)).min(1).max(8),
 })
 
-const StudioListSchema = (min: number, max: number, itemMax: number = STUDIO_ITEM_MAX) =>
-  z.array(z.string().trim().min(1).max(itemMax)).min(min).max(max)
+const BRIEF_ITEM_MAX = 400
 
-const StudioFormulaSchema = z.object({
-  name: z.string().trim().min(1).max(STUDIO_HEADING_MAX),
-  formula: z.string().trim().min(1).max(200),
-  note: z.string().trim().max(200),
-})
-
-const StudioExampleSchema = z.object({
-  prompt: z.string().trim().min(1).max(STUDIO_LONG_TEXT_MAX),
-  steps: StudioListSchema(1, 5, 220),
-  answer: z.string().trim().min(1).max(220),
-})
-
-export const GAME_THEMES = [
-  'stadium',
-  'space',
-  'ocean',
-  'candy',
-  'forest',
-  'comic',
-] as const
-
-const GamePlanOptionSchema = z.object({
-  text: z.string().trim().min(1).max(120),
-  feedback: z.string().trim().max(160),
-})
-
-const GamePlanRoundSchema = z
-  .object({
-    scene: z.string().trim().max(8),
-    prompt: z.string().trim().min(1).max(220),
-    hint: z.string().trim().max(120),
-    options: z.array(GamePlanOptionSchema).min(3).max(4),
-    correctIndex: z.number().int().min(0).max(3),
-    explanation: z.string().trim().min(1).max(200),
-  })
-  .superRefine((round, ctx) => {
-    if (round.correctIndex >= round.options.length) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'correctIndex must point to an existing option.',
-        path: ['correctIndex'],
-      })
-    }
-  })
-
-export const GamePlanSchema = z.object({
+/** Loose caps: only structurally broken briefs are rejected (the build falls back to no brief). */
+export const StudioDesignBriefSchema = z.object({
   title: z.string().trim().min(1).max(TITLE_MAX),
-  topic: z.string().trim().min(1).max(LIMITS.memory.text),
-  description: z.string().trim().min(1).max(220),
-  theme: z.enum(GAME_THEMES),
-  coachName: z.string().trim().min(1).max(40),
-  coachEmoji: z.string().trim().max(8),
-  sceneEmoji: z.string().trim().max(8),
-  battleCry: z.string().trim().min(1).max(100),
-  hook: z.string().trim().min(1).max(180),
-  explanation: z.string().trim().min(20).max(2000),
-  formula: z.string().trim().max(140).optional(),
-  traps: StudioListSchema(1, 3, 140),
-  howToPlay: StudioListSchema(3, 5, 140),
-  rounds: z.array(GamePlanRoundSchema).min(5).max(6),
-  winMessage: z.string().trim().min(1).max(140),
-  loseMessage: z.string().trim().min(1).max(140),
+  mechanic: z.string().trim().min(1).max(BRIEF_ITEM_MAX),
+  artStyle: z.string().trim().min(1).max(BRIEF_ITEM_MAX),
+  layout: z.string().trim().min(1).max(BRIEF_ITEM_MAX),
+  levels: z.array(z.string().trim().min(1).max(BRIEF_ITEM_MAX)).min(1).max(6),
+  keyFacts: z.array(z.string().trim().min(1).max(BRIEF_ITEM_MAX)).min(1).max(12),
+  avoid: z.array(z.string().trim().min(1).max(BRIEF_ITEM_MAX)).max(8),
 })
-export type GamePlan = z.infer<typeof GamePlanSchema>
-
-export const CheatSheetDraftSchema = z.object({
-  title: z.string().trim().min(1).max(TITLE_MAX),
-  topic: z.string().trim().min(1).max(LIMITS.memory.text),
-  hook: z.string().trim().min(1).max(STUDIO_LONG_TEXT_MAX),
-  metaphor: z.string().trim().max(STUDIO_LONG_TEXT_MAX),
-  sections: z
-    .array(
-      z.object({
-        heading: z.string().trim().min(1).max(STUDIO_HEADING_MAX),
-        badge: z.string().trim().max(24),
-        points: StudioListSchema(1, LIMITS.cheatSheetPointsMax),
-      }),
-    )
-    .min(2)
-    .max(LIMITS.cheatSheetSectionsMax),
-  formulas: z.array(StudioFormulaSchema).max(6),
-  mnemonics: StudioListSchema(1, 3, 220),
-  examples: z.array(StudioExampleSchema).min(1).max(2),
-  traps: StudioListSchema(1, 4, 220),
-  quickRecall: StudioListSchema(2, 5, 180),
-})
-export type CheatSheetDraft = z.infer<typeof CheatSheetDraftSchema>
-
-const VisualFormulaSchema = z.object({
-  name: z.string().trim().min(1).max(50),
-  formula: z.string().trim().min(1).max(80),
-  note: z.string().trim().max(60),
-})
-
-export const VisualDraftSchema = z.object({
-  title: z.string().trim().min(1).max(TITLE_MAX),
-  subtitle: z.string().trim().min(1).max(110),
-  topic: z.string().trim().min(1).max(LIMITS.memory.text),
-  bigIdea: z.string().trim().min(20).max(230),
-  sections: z
-    .array(
-      z.object({
-        heading: z.string().trim().min(1).max(45),
-        points: StudioListSchema(2, 3, 100),
-      }),
-    )
-    .min(2)
-    .max(4),
-  flow: z
-    .array(
-      z.object({
-        label: z.string().trim().min(1).max(45),
-        detail: z.string().trim().max(70),
-      }),
-    )
-    .min(2)
-    .max(4),
-  formulas: z.array(VisualFormulaSchema).max(3),
-  example: z.object({
-    question: z.string().trim().min(1).max(130),
-    steps: StudioListSchema(1, 3, 80),
-    answer: z.string().trim().min(1).max(100),
-  }),
-  memoryHook: z.string().trim().min(1).max(110),
-  traps: StudioListSchema(1, 3, 100),
-  quickRecall: StudioListSchema(2, 4, 60),
-  takeaway: z.string().trim().min(1).max(110),
-})
-export type VisualDraft = z.infer<typeof VisualDraftSchema>

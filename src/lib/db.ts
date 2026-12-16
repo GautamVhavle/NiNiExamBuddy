@@ -1,6 +1,6 @@
 // src/lib/db.ts, Dexie database (v1), storage resilience bus, live-query helper
 // and JSON backup / restore. Repositories in src/lib/repos/* own table-specific reads.
-import { CheatSheetDraftSchema, SoulSchema, VisualDraftSchema } from '@shared/schemas'
+import { SoulSchema } from '@shared/schemas'
 import { isNotebookColorIndex, type NotebookColorIndex } from '@/lib/notebook-style'
 import type {
   MemoryItem,
@@ -9,6 +9,7 @@ import type {
   PersonaConfig,
   Quiz,
   Soul,
+  StudioArtifactMeta,
   StudioFormFactor,
   StudioModelChoice,
   VisualMode,
@@ -130,6 +131,8 @@ export type GameRecord = {
   howToPlay: string[]
   explanation: string
   html: string
+  /** HTML artifact metadata (mechanic, art style, how-to-play); absent on legacy template games. */
+  meta?: StudioArtifactMeta
   /** Original learner prompt, reused when requesting changes. */
   prompt: string
   personaId: string
@@ -148,7 +151,11 @@ export type CheatSheetRecord = {
   folderId: string | null
   title: string
   topic: string
-  data: CheatSheetData
+  /** Model-written HTML artifact (new items). */
+  html?: string
+  meta?: StudioArtifactMeta
+  /** Legacy template data; present on items created before HTML artifacts. */
+  data?: CheatSheetData
   prompt: string
   personaId: string
   model: StudioModelChoice
@@ -164,7 +171,11 @@ export type VisualRecord = {
   title: string
   topic: string
   mode: VisualMode
-  data: VisualisationData
+  /** Model-written HTML artifact (new items). */
+  html?: string
+  meta?: StudioArtifactMeta
+  /** Legacy template data; present on items created before HTML artifacts. */
+  data?: VisualisationData
   prompt: string
   personaId: string
   model: StudioModelChoice
@@ -212,6 +223,12 @@ export class NiniDatabase extends Dexie {
     })
     this.version(3).stores({
       studioFolders: 'id, kind, parentId, updatedAt',
+      games: 'id, folderId, createdAt, updatedAt',
+      cheatsheets: 'id, folderId, createdAt, updatedAt',
+      visuals: 'id, folderId, createdAt, updatedAt',
+    })
+    // v4: studio items may carry model-written `html` + `meta`; legacy `data` stays for old rows.
+    this.version(4).stores({
       games: 'id, folderId, createdAt, updatedAt',
       cheatsheets: 'id, folderId, createdAt, updatedAt',
       visuals: 'id, folderId, createdAt, updatedAt',
@@ -496,6 +513,16 @@ const isNumber = (value: unknown): value is number =>
 const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean'
 const isNullableString = (value: unknown): value is string | null =>
   value === null || isString(value)
+const isFormulaArray = (value: unknown): boolean =>
+  Array.isArray(value) &&
+  value.every(
+    (item) =>
+      isRecord(item) &&
+      isString(item.name) &&
+      isString(item.formula) &&
+      isString(item.note),
+  )
+
 const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every(isString)
 const isOneOf = <T extends string>(value: unknown, options: readonly T[]): value is T =>
@@ -739,9 +766,25 @@ const hasStudioMeta = (value: Record<string, unknown>): boolean =>
   isNumber(value.createdAt) &&
   isNumber(value.updatedAt)
 
+const isStudioArtifactMeta = (value: unknown): value is StudioArtifactMeta =>
+  isRecord(value) &&
+  isString(value.title) &&
+  isString(value.topic) &&
+  isString(value.description) &&
+  (value.mechanic === undefined || isString(value.mechanic)) &&
+  (value.artStyle === undefined || isString(value.artStyle)) &&
+  (value.howToPlay === undefined || isStringArray(value.howToPlay))
+
+const hasOptionalMeta = (value: Record<string, unknown>): boolean =>
+  value.meta === undefined || isStudioArtifactMeta(value.meta)
+
+const hasHtmlArtifact = (value: Record<string, unknown>): boolean =>
+  isString(value.html) && isStudioArtifactMeta(value.meta)
+
 const isGameRecord = (value: unknown): value is GameRecord =>
   isRecord(value) &&
   hasStudioMeta(value) &&
+  hasOptionalMeta(value) &&
   isString(value.description) &&
   isStringArray(value.howToPlay) &&
   isString(value.explanation) &&
@@ -750,18 +793,70 @@ const isGameRecord = (value: unknown): value is GameRecord =>
   isString(value.personaEmoji) &&
   isNumber(value.revisions)
 
+const isLegacyCheatSheetData = (value: unknown): value is CheatSheetData =>
+  isRecord(value) &&
+  isString(value.title) &&
+  isString(value.topic) &&
+  isString(value.hook) &&
+  isString(value.metaphor) &&
+  isFormulaArray(value.formulas) &&
+  isStringArray(value.mnemonics) &&
+  isStringArray(value.traps) &&
+  isStringArray(value.quickRecall) &&
+  Array.isArray(value.sections) &&
+  value.sections.every(
+    (section) =>
+      isRecord(section) &&
+      isString(section.heading) &&
+      isString(section.badge) &&
+      isStringArray(section.points),
+  ) &&
+  Array.isArray(value.examples) &&
+  value.examples.every(
+    (example) =>
+      isRecord(example) &&
+      isString(example.prompt) &&
+      isStringArray(example.steps) &&
+      isString(example.answer),
+  )
+
+const isLegacyVisualData = (value: unknown): value is VisualisationData =>
+  isRecord(value) &&
+  isString(value.title) &&
+  isString(value.subtitle) &&
+  isString(value.topic) &&
+  isString(value.bigIdea) &&
+  isString(value.memoryHook) &&
+  isString(value.takeaway) &&
+  isFormulaArray(value.formulas) &&
+  isStringArray(value.traps) &&
+  isStringArray(value.quickRecall) &&
+  Array.isArray(value.sections) &&
+  value.sections.every(
+    (section) =>
+      isRecord(section) && isString(section.heading) && isStringArray(section.points),
+  ) &&
+  Array.isArray(value.flow) &&
+  value.flow.every(
+    (step) => isRecord(step) && isString(step.label) && isString(step.detail),
+  ) &&
+  isRecord(value.example) &&
+  isString(value.example.question) &&
+  isStringArray(value.example.steps) &&
+  isString(value.example.answer)
+
 const isCheatSheetRecord = (value: unknown): value is CheatSheetRecord =>
   isRecord(value) &&
   hasStudioMeta(value) &&
-  isRecord(value.data) &&
-  CheatSheetDraftSchema.safeParse(value.data).success
+  hasOptionalMeta(value) &&
+  (hasHtmlArtifact(value) || isLegacyCheatSheetData(value.data))
 
 const isVisualRecord = (value: unknown): value is VisualRecord =>
   isRecord(value) &&
   hasStudioMeta(value) &&
+  hasOptionalMeta(value) &&
   isOneOf(value.mode, VISUAL_MODES) &&
-  isRecord(value.data) &&
-  VisualDraftSchema.safeParse(value.data).success
+  (hasHtmlArtifact(value) || isLegacyVisualData(value.data))
 
 /** Serialises every table into a download-ready JSON backup blob. */
 export async function exportAll(): Promise<Blob> {

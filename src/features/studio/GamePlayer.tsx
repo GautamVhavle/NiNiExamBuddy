@@ -25,13 +25,17 @@ import { Textarea } from '@/components/ui/textarea'
 import { copy } from '@/copy'
 import { ChoiceGroup } from '@/features/settings/ChoiceGroup'
 import { usePersonas } from '@/features/personas/usePersonas'
-import { errorMessage, isAborted, reviseGame } from '@/lib/api'
+import { errorMessage, isAborted, streamStudio } from '@/lib/api'
 import type { GameRecord } from '@/lib/db'
-import { updateGame } from '@/lib/repos/studio'
+import { getGame, saveGame, updateGame } from '@/lib/repos/studio'
 import { useSettings } from '@/stores/settings'
+import { ArtifactSurface } from './ArtifactSurface'
+import { metaFromArtifact } from './artifact-meta'
+import type { ArtifactHealthyState } from './ArtifactSurface'
 import { buildStudioBaseRequest, detectStudioDevice } from './context'
-import { downloadGameHtml } from './game-export'
-import { GameFrame } from './GameFrame'
+import { downloadArtifactHtml } from './game-export'
+import { StudioViewerActions } from './StudioViewerActions'
+import { useFullscreen } from './use-fullscreen'
 
 const MODEL_ORDER: readonly StudioModelChoice[] = ['auto', 'fast', 'pro']
 
@@ -43,6 +47,7 @@ export type GamePlayerProps = {
 
 export function GamePlayer({ game, onOpenChange, onUpdated }: GamePlayerProps) {
   const { get: getPersona } = usePersonas()
+  const fullscreen = useFullscreen()
   const panelTitleId = useId()
   const changesId = useId()
   const changeHintId = useId()
@@ -95,6 +100,35 @@ export function GamePlayer({ game, onOpenChange, onUpdated }: GamePlayerProps) {
     [onOpenChange],
   )
 
+  const handleArtifactHealthy = useCallback(
+    async ({ html, meta }: ArtifactHealthyState) => {
+      if (!game) return
+      try {
+        const existing = await getGame(game.id)
+        if (!existing) {
+          const saved = await saveGame({ ...game, html, ...(meta ? { meta } : {}) })
+          if (saved) toast.success(copy.studio.create.savedGame)
+          return
+        }
+        if (existing.html === html) return
+        const updated: GameRecord = {
+          ...game,
+          html,
+          ...(meta ? { meta } : {}),
+          updatedAt: Date.now(),
+        }
+        const { id: _id, ...patch } = updated
+        const saved = await updateGame(game.id, patch)
+        if (!saved) return
+        toast.success(copy.studio.repair.fixed)
+        onUpdated(updated)
+      } catch {
+        toast.error(copy.studio.create.failed)
+      }
+    },
+    [game, onUpdated],
+  )
+
   if (!game) return null
 
   const openChanges = () => {
@@ -108,7 +142,7 @@ export function GamePlayer({ game, onOpenChange, onUpdated }: GamePlayerProps) {
 
   const handleExport = () => {
     try {
-      downloadGameHtml(game)
+      downloadArtifactHtml(game, 'nini-game')
       toast.success(playerCopy.exported)
     } catch {
       toast.error(playerCopy.exportFailed)
@@ -143,25 +177,28 @@ export function GamePlayer({ game, onOpenChange, onUpdated }: GamePlayerProps) {
           device,
         })
         if (controller.signal.aborted) return
-        const payload = await reviseGame(
+        const artifact = await streamStudio(
+          '/api/studio/revise',
           {
             ...base,
+            ...(game.topic ? { topic: game.topic } : {}),
+            kind: 'game',
             previousHtml: game.html,
             title: game.title,
-            originalPrompt: game.prompt,
-            originalTopic: game.topic,
           },
+          () => undefined,
           controller.signal,
         )
         if (controller.signal.aborted) return
         const updated: GameRecord = {
           ...game,
-          title: payload.title.trim() || game.title,
-          topic: payload.topic.trim() || game.topic,
-          description: payload.description,
-          howToPlay: payload.howToPlay,
-          explanation: payload.explanation,
-          html: payload.html,
+          title: artifact.title.trim() || game.title,
+          topic: artifact.topic.trim() || game.topic,
+          description: artifact.description,
+          howToPlay: artifact.howToPlay ?? [],
+          explanation: '',
+          html: artifact.html,
+          meta: metaFromArtifact(artifact),
           personaId: persona.id,
           personaName: persona.name,
           personaEmoji: persona.emoji,
@@ -200,13 +237,14 @@ export function GamePlayer({ game, onOpenChange, onUpdated }: GamePlayerProps) {
       <DialogContent
         showCloseButton={false}
         data-slot="game-player"
+        data-pseudo-fullscreen={fullscreen.pseudo ? '' : undefined}
         onKeyDownCapture={(event) => {
           if (event.key !== 'Escape' || (!helpOpen && !changesOpen)) return
           event.preventDefault()
           event.stopPropagation()
           closePanel()
         }}
-        className="fixed top-0 left-0 flex h-dvh max-h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-background p-0 sm:max-w-none"
+        className="fixed top-0 left-0 flex h-dvh max-h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-background p-0 data-[pseudo-fullscreen]:z-[999] sm:max-w-none"
       >
         <DialogDescription className="sr-only">{game.description}</DialogDescription>
         <header className="flex shrink-0 flex-col gap-2 border-b-2 border-foreground/80 bg-paper px-2 pt-[max(env(safe-area-inset-top),0.5rem)] pb-2 sm:flex-row sm:items-center sm:gap-3 sm:px-4">
@@ -232,9 +270,10 @@ export function GamePlayer({ game, onOpenChange, onUpdated }: GamePlayerProps) {
                 {game.title}
               </DialogTitle>
               <p className="min-w-0 truncate font-hand text-[0.68rem] leading-tight text-muted-foreground sm:text-xs">
-                {game.topic}
+                {game.topic && game.topic !== game.title ? `${game.topic} · ` : ''}
+                {game.meta?.artStyle ?? ''}
                 {game.revisions > 0
-                  ? ` · ${playerCopy.revisionsBadge.replace('{version}', String(game.revisions + 1))}`
+                  ? `${game.topic || game.meta?.artStyle ? ' · ' : ''}${playerCopy.revisionsBadge.replace('{version}', String(game.revisions + 1))}`
                   : ''}
               </p>
             </div>
@@ -276,15 +315,32 @@ export function GamePlayer({ game, onOpenChange, onUpdated }: GamePlayerProps) {
               <WandSparklesIcon data-icon="inline-start" aria-hidden="true" />
               {playerCopy.requestChanges}
             </Button>
+            <StudioViewerActions
+              kind="game"
+              recordId={game.id}
+              recordTitle={game.title}
+              fullscreen={fullscreen}
+            />
           </div>
         </header>
 
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-          <GameFrame
-            key={`${game.id}-${game.updatedAt}`}
+          <ArtifactSurface
+            key={game.id}
+            target={{
+              kind: 'game',
+              title: game.title,
+              topic: game.topic,
+              prompt: game.prompt,
+              personaId: game.personaId,
+              model: game.model,
+              device: game.device,
+              sourceThreadId: game.sourceThreadId ?? null,
+              meta: game.meta,
+            }}
             html={game.html}
-            title={game.title}
             className="relative h-full min-h-0 w-full flex-1 overflow-hidden bg-paper"
+            onHealthy={handleArtifactHealthy}
           />
 
           {helpOpen ? (
@@ -343,38 +399,52 @@ export function GamePlayer({ game, onOpenChange, onUpdated }: GamePlayerProps) {
                       <Badge variant="hand" className="font-hand">
                         {game.personaEmoji} {game.personaName}
                       </Badge>
+                      {game.meta?.mechanic ? (
+                        <Badge variant="outline" className="font-hand">
+                          {game.meta.mechanic}
+                        </Badge>
+                      ) : null}
+                      {game.meta?.artStyle ? (
+                        <Badge variant="outline" className="font-hand">
+                          {game.meta.artStyle}
+                        </Badge>
+                      ) : null}
                     </div>
-                    <section className="flex min-w-0 flex-col gap-2">
-                      <h3 className="font-hand text-sm font-bold text-muted-foreground">
-                        {playerCopy.controlsTitle}
-                      </h3>
-                      <ol className="flex min-w-0 flex-col gap-2">
-                        {game.howToPlay.map((step, index) => (
-                          <li
-                            key={`${index}-${step.slice(0, 16)}`}
-                            className="flex min-w-0 items-start gap-2.5 rounded-lg border border-border bg-card px-2.5 py-2"
-                          >
-                            <span
-                              aria-hidden="true"
-                              className="flex size-6 shrink-0 items-center justify-center rounded-full border border-foreground/70 bg-hl-1 font-display text-xs text-hl-ink"
+                    {game.howToPlay.length > 0 ? (
+                      <section className="flex min-w-0 flex-col gap-2">
+                        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+                          {playerCopy.controlsTitle}
+                        </h3>
+                        <ol className="flex min-w-0 flex-col gap-2">
+                          {game.howToPlay.map((step, index) => (
+                            <li
+                              key={`${index}-${step.slice(0, 16)}`}
+                              className="flex min-w-0 items-start gap-2.5 rounded-lg border border-border bg-card px-2.5 py-2"
                             >
-                              {index + 1}
-                            </span>
-                            <span className="min-w-0 flex-1 text-sm leading-snug text-foreground wrap-break-word">
-                              {step}
-                            </span>
-                          </li>
-                        ))}
-                      </ol>
-                    </section>
-                    <section className="flex min-w-0 flex-col gap-2">
-                      <h3 className="font-hand text-sm font-bold text-muted-foreground">
-                        {playerCopy.conceptTitle}
-                      </h3>
-                      <p className="min-w-0 whitespace-pre-wrap text-sm leading-relaxed text-foreground wrap-break-word">
-                        {game.explanation}
-                      </p>
-                    </section>
+                              <span
+                                aria-hidden="true"
+                                className="flex size-6 shrink-0 items-center justify-center rounded-full border border-foreground/70 bg-hl-1 font-display text-xs text-hl-ink"
+                              >
+                                {index + 1}
+                              </span>
+                              <span className="min-w-0 flex-1 text-sm leading-snug text-foreground wrap-break-word">
+                                {step}
+                              </span>
+                            </li>
+                          ))}
+                        </ol>
+                      </section>
+                    ) : null}
+                    {game.explanation.trim().length > 0 ? (
+                      <section className="flex min-w-0 flex-col gap-2">
+                        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+                          {playerCopy.conceptTitle}
+                        </h3>
+                        <p className="min-w-0 whitespace-pre-wrap text-sm leading-relaxed text-foreground wrap-break-word">
+                          {game.explanation}
+                        </p>
+                      </section>
+                    ) : null}
                   </div>
                 </div>
               </section>

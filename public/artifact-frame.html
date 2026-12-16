@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>NiNi Artifact Frame</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      ;(function () {
+        var loaded = false
+        // Runs inside the generated document. Reports runtime errors to the
+        // parent (deduped, max 8) and posts "healthy" at 3 s when none happened.
+        var REPORTER = [
+          '(function(){',
+          'var seen=[];',
+          'function send(msg,line){',
+          'var text=String(msg==null?"error":msg).replace(/\\s+/g," ").slice(0,180);',
+          'if(!text||seen.indexOf(text)!==-1||seen.length>=8)return;',
+          'seen.push(text);',
+          'try{window.parent.postMessage({type:"nini-artifact-error",message:text,line:Number(line)||0},"*")}catch(e){}',
+          '}',
+          'window.onerror=function(m,s,l){send(m,l);return false};',
+          'window.addEventListener("unhandledrejection",function(e){var r=e&&e.reason;send(r&&r.message?r.message:r,0)});',
+          'setTimeout(function(){if(seen.length===0){try{window.parent.postMessage({type:"nini-artifact-healthy"},"*")}catch(e){}}},3000);',
+          '})();',
+        ].join('')
+
+        function injectReporter(html) {
+          var tag = '<script>' + REPORTER + '<\/script>'
+          var head = /<head\b[^>]*>/i.exec(html)
+          if (head) {
+            var at = head.index + head[0].length
+            return html.slice(0, at) + tag + html.slice(at)
+          }
+          if (/<html\b[^>]*>/i.test(html)) {
+            return html.replace(/<html\b[^>]*>/i, function (match) {
+              return match + '<head>' + tag + '</head>'
+            })
+          }
+          return '<head>' + tag + '</head>' + html
+        }
+
+        function receive(event) {
+          if (loaded || event.source !== window.parent) return
+          var data = event.data
+          if (!data || data.type !== 'nini-artifact-load' || typeof data.html !== 'string') return
+          loaded = true
+          window.parent.postMessage({ type: 'nini-artifact-frame-accepted' }, '*')
+          try {
+            document.open()
+            document.write(injectReporter(data.html))
+            document.close()
+          } catch (error) {
+            window.parent.postMessage(
+              {
+                type: 'nini-artifact-load-error',
+                message: String((error && error.message) || error || 'Artifact load failed'),
+              },
+              '*',
+            )
+          }
+        }
+        window.addEventListener('message', receive)
+        window.parent.postMessage({ type: 'nini-artifact-frame-ready' }, '*')
+      })()
+    </script>
+  </body>
+</html>

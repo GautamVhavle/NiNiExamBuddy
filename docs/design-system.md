@@ -160,6 +160,13 @@ Rules:
 ### Quiz (overlay)
 - Phone bottom `Drawer` (full height), desktop right `Sheet` (480 px). One question per view; options as paper cards A–D; sticky action bar (Hint, Next).
 
+### Studio viewers (games, cheat sheets, visualisations)
+- Full-screen `Dialog` with the rough-copy header (close · kind tile · title + topic · actions). Every viewer renders the generated HTML through `ArtifactSurface` → `ArtifactFrame` (sandboxed `/artifact-frame.html` iframe); legacy records without `html` keep the old React layout.
+- Header actions: kind-specific ones (How to play · Export · Changes maango on games), then shared `StudioViewerActions`: **Fullscreen** (toggle on `document.documentElement`; browsers without the API fall back to a CSS fixed overlay via `data-pseudo-fullscreen`, z above dialogs) and **Naye tab mein khol** (opens `/studio/:kind/:id` in a new tab — a top-level route outside the shell that reloads the record from Dexie and renders the same sandboxed frame full-viewport; legacy items without `html` get a "app ke andar kholo" card instead).
+- Repair states are small paper cards over the frame: "Thoda bug tha, theek kar rahi hoon…" with a progress bar while the automatic repair streams, then either the repaired artifact or a "Bug abhi bhi hai" card with a `Browser errors` collapsible and "Phir se banao".
+- Export downloads a standalone `.html` file for any kind that has stored `html`. Library cards show `meta.artStyle` / `meta.mechanic` chips; HTML visuals use a light placeholder cover instead of the React poster thumbnail.
+- Create dialog progress: "Idea soch rahi hoon…" → brief line "{mechanic} bana rahi hoon, {artStyle} style mein" → progress bar (`chars / expected`, games 18k · sheet 16k · visual 14k, capped at 95%) → "Check kar rahi hoon…". Cancel aborts the stream.
+
 ## 8. Copy voice
 
 Full humour system and every screen's lines: [`docs/copy-deck.md`](copy-deck.md). Summary:

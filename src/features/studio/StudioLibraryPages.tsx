@@ -44,7 +44,7 @@ import {
   useVisualsState,
 } from '@/lib/repos/studio'
 import { useStudioViewer } from '@/stores/studio-viewer'
-import { downloadGameHtml } from './game-export'
+import { downloadArtifactHtml } from './game-export'
 import { StudioCreateDialog } from './StudioCreateDialog'
 import { StudioExplorer } from './StudioExplorer'
 import type { StudioCardHelpers } from './StudioExplorer'
@@ -138,7 +138,7 @@ function GameCard({
       icon: <DownloadIcon aria-hidden="true" />,
       onClick: () => {
         try {
-          downloadGameHtml(game)
+          downloadArtifactHtml(game, 'nini-game')
           toast.success(copy.studio.gamePlayer.exported)
         } catch {
           toast.error(copy.studio.gamePlayer.exportFailed)
@@ -177,8 +177,12 @@ function GameCard({
               {game.title}
             </span>
             <span className="min-w-0 truncate font-hand text-xs text-muted-foreground">
-              {game.topic}
-              {folder ? ` · ${folder.name}` : ''}
+              {[
+                game.topic && game.topic !== game.title ? game.topic : '',
+                folder ? folder.name : (game.meta?.artStyle ?? ''),
+              ]
+                .filter((part) => part.length > 0)
+                .join(' · ')}
             </span>
           </span>
         </button>
@@ -192,6 +196,16 @@ function GameCard({
           <Badge variant="secondary" className="shrink-0 font-hand">
             {copy.studio.device.badge[game.device]}
           </Badge>
+          {game.meta?.mechanic ? (
+            <Badge variant="outline" className="min-w-0 max-w-full truncate font-hand">
+              {game.meta.mechanic}
+            </Badge>
+          ) : null}
+          {game.meta?.artStyle ? (
+            <Badge variant="outline" className="min-w-0 max-w-full truncate font-hand">
+              {game.meta.artStyle}
+            </Badge>
+          ) : null}
           {game.revisions > 0 ? (
             <Badge variant="hand" className="shrink-0 font-hand">
               {t.revisionsBadge.replace('{n}', String(game.revisions))}
@@ -230,8 +244,25 @@ function CheatSheetCard({
 }) {
   const t = copy.studio.cheatSheets
   const openAria = t.openAria.replace('{name}', sheet.title)
+  const hook = sheet.data?.hook ?? sheet.meta?.description ?? ''
   const menuItems: MenuItem[] = [
     { label: t.open, icon: <NotebookPenIcon aria-hidden="true" />, onClick: onOpen },
+    ...(sheet.html
+      ? [
+          {
+            label: copy.studio.common.exportHtml,
+            icon: <DownloadIcon aria-hidden="true" />,
+            onClick: () => {
+              try {
+                downloadArtifactHtml({ title: sheet.title, html: sheet.html ?? '' }, 'nini-cheatsheet')
+                toast.success(copy.studio.common.exported)
+              } catch {
+                toast.error(copy.studio.common.exportFailed)
+              }
+            },
+          },
+        ]
+      : []),
     {
       label: copy.studio.common.move,
       icon: <FolderIcon aria-hidden="true" />,
@@ -264,24 +295,39 @@ function CheatSheetCard({
               {sheet.title}
             </span>
             <span className="min-w-0 truncate font-hand text-xs text-muted-foreground">
-              {sheet.topic}
-              {folder ? ` · ${folder.name}` : ''}
+              {[
+                sheet.topic && sheet.topic !== sheet.title ? sheet.topic : '',
+                folder ? folder.name : (sheet.meta?.artStyle ?? ''),
+              ]
+                .filter((part) => part.length > 0)
+                .join(' · ')}
             </span>
           </span>
         </button>
         <StudioCardMenu title={sheet.title} items={menuItems} />
       </div>
-      <p className="min-w-0 line-clamp-3 rounded-md border-l-4 border-margin bg-hl-1/35 px-2 py-1.5 text-xs leading-snug font-medium text-foreground wrap-break-word">
-        {sheet.data.hook}
-      </p>
+      {hook ? (
+        <p className="min-w-0 line-clamp-3 rounded-md border-l-4 border-margin bg-hl-1/35 px-2 py-1.5 text-xs leading-snug font-medium text-foreground wrap-break-word">
+          {hook}
+        </p>
+      ) : null}
       <div className="mt-auto flex min-w-0 flex-col gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <Badge variant="secondary" className="shrink-0 font-hand">
-            {t.sectionsBadge.replace('{n}', String(sheet.data.sections.length))}
-          </Badge>
-          {sheet.data.formulas.length > 0 ? (
-            <Badge variant="hand" className="shrink-0 font-hand">
-              {t.formulasBadge.replace('{n}', String(sheet.data.formulas.length))}
+          {sheet.data ? (
+            <>
+              <Badge variant="secondary" className="shrink-0 font-hand">
+                {t.sectionsBadge.replace('{n}', String(sheet.data.sections.length))}
+              </Badge>
+              {sheet.data.formulas.length > 0 ? (
+                <Badge variant="hand" className="shrink-0 font-hand">
+                  {t.formulasBadge.replace('{n}', String(sheet.data.formulas.length))}
+                </Badge>
+              ) : null}
+            </>
+          ) : null}
+          {sheet.meta?.artStyle ? (
+            <Badge variant="outline" className="min-w-0 max-w-full truncate font-hand">
+              {sheet.meta.artStyle}
             </Badge>
           ) : null}
           <span className="ml-auto shrink-0 font-hand text-[0.68rem] text-muted-foreground">
@@ -320,8 +366,25 @@ function VisualCard({
   const t = copy.studio.visuals
   const v = copy.studio.visualViewer
   const openAria = t.openAria.replace('{name}', visual.title)
+  const subtitle = visual.data?.subtitle ?? visual.meta?.description ?? ''
   const menuItems: MenuItem[] = [
     { label: t.open, icon: <PresentationIcon aria-hidden="true" />, onClick: onOpen },
+    ...(visual.html
+      ? [
+          {
+            label: copy.studio.common.exportHtml,
+            icon: <DownloadIcon aria-hidden="true" />,
+            onClick: () => {
+              try {
+                downloadArtifactHtml({ title: visual.title, html: visual.html ?? '' }, 'nini-visual')
+                toast.success(copy.studio.common.exported)
+              } catch {
+                toast.error(copy.studio.common.exportFailed)
+              }
+            },
+          },
+        ]
+      : []),
     ...(visual.mode === 'nini' && onRequestProfessional
       ? [
           {
@@ -351,21 +414,39 @@ function VisualCard({
         aria-label={openAria}
         className="flex min-w-0 flex-col gap-2 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none w-full min-w-0 select-none overflow-hidden rounded-lg border border-border bg-muted/30 p-1"
-        >
-          <div className="overflow-hidden rounded-md [&_.visual-sheet]:rounded-md [&_.visual-sheet]:border [&_.visual-sheet]:border-border [&_.visual-sheet]:shadow-none">
-            <VisualSheet visual={visual} />
+        {visual.html ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none flex aspect-video w-full min-w-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-hl-2/25 p-2"
+          >
+            <div className="flex min-w-0 flex-col items-center gap-1 text-center">
+              <PresentationIcon className="size-7 text-hl-ink" />
+              {visual.meta?.artStyle ? (
+                <span className="max-w-full truncate font-hand text-[0.68rem] font-bold text-foreground">
+                  {visual.meta.artStyle}
+                </span>
+              ) : null}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none w-full min-w-0 select-none overflow-hidden rounded-lg border border-border bg-muted/30 p-1"
+          >
+            <div className="overflow-hidden rounded-md [&_.visual-sheet]:rounded-md [&_.visual-sheet]:border [&_.visual-sheet]:border-border [&_.visual-sheet]:shadow-none">
+              <VisualSheet visual={visual} />
+            </div>
+          </div>
+        )}
         <span className="flex min-w-0 flex-col gap-0.5 px-0.5">
           <span className="min-w-0 line-clamp-2 font-display text-base leading-tight text-foreground wrap-break-word">
             {visual.title}
           </span>
-          <span className="min-w-0 line-clamp-2 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
-            {visual.data.subtitle}
-          </span>
+          {subtitle ? (
+            <span className="min-w-0 line-clamp-2 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+              {subtitle}
+            </span>
+          ) : null}
         </span>
       </button>
       <div className="flex min-w-0 items-start gap-1">
@@ -376,9 +457,15 @@ function VisualCard({
           >
             {visual.mode === 'professional' ? v.professionalBadge : v.niniBadge}
           </Badge>
-          <Badge variant="outline" className="shrink-0 font-hand">
-            {t.landscapeBadge}
-          </Badge>
+          {visual.meta?.artStyle ? (
+            <Badge variant="outline" className="min-w-0 max-w-full truncate font-hand">
+              {visual.meta.artStyle}
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="shrink-0 font-hand">
+              {t.landscapeBadge}
+            </Badge>
+          )}
           {folder ? (
             <span className="min-w-0 truncate font-hand text-[0.68rem] text-muted-foreground">
               {folder.name}

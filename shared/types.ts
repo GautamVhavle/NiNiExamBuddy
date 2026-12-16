@@ -205,24 +205,6 @@ export type StudioBaseRequestBody = {
   context: ContextChunk[]
 }
 
-export type GameRequestBody = StudioBaseRequestBody
-
-export type GameReviseRequestBody = StudioBaseRequestBody & {
-  previousHtml: string
-  title: string
-  originalPrompt?: string
-  originalTopic?: string
-}
-
-export type GamePayload = {
-  title: string
-  topic: string
-  description: string
-  howToPlay: string[]
-  explanation: string
-  html: string
-}
-
 export type CheatSheetSection = {
   heading: string
   badge: string
@@ -287,7 +269,81 @@ export type VisualisationData = {
   takeaway: string
 }
 
-export type VisualRequestBody = StudioBaseRequestBody & { mode: VisualMode }
+
+// ---------------------------------------------------------------------------
+// Studio HTML artifacts (plan: docs/plans/2026-12-16-studio-generative-ui.md)
+// ---------------------------------------------------------------------------
+
+export type StudioArtifactKind = 'game' | 'cheatsheet' | 'visual'
+
+export const STUDIO_ARTIFACT_KINDS: readonly StudioArtifactKind[] = ['game', 'cheatsheet', 'visual']
+
+/** Metadata read from the artifact's `<meta name="nini:*">` tags (fallbacks from the request). */
+export type StudioArtifactMeta = {
+  title: string
+  topic: string
+  description: string
+  /** Games only: the chosen mechanic (e.g. "aim & launch"). */
+  mechanic?: string
+  /** Art style the artifact committed to (e.g. "neon arcade"). */
+  artStyle?: string
+  /** Games: how-to-play steps, pipe-separated in `nini:howto`. */
+  howToPlay?: string[]
+}
+
+export type StudioArtifact = StudioArtifactMeta & {
+  kind: StudioArtifactKind
+  html: string
+  /** True when a repair call (server or client) fixed the first draft. */
+  repaired?: boolean
+}
+
+/** Small JSON design brief picked before the HTML build call. */
+export type StudioDesignBrief = {
+  title: string
+  mechanic: string
+  artStyle: string
+  layout: string
+  /** 2–4 one-line level goals (games) or section plan (cheat sheet / visual). */
+  levels: string[]
+  /** 4–10 facts the artifact must get right. */
+  keyFacts: string[]
+  /** Giveaways and misconceptions the artifact must not show. */
+  avoid: string[]
+}
+
+/** Request body for `POST /api/studio/generate` (streamed HTML artifact). */
+export type StudioGenerateRequestBody = StudioBaseRequestBody & {
+  kind: StudioArtifactKind
+  /** Visual only: playful NiNi or clean professional poster. */
+  mode?: VisualMode
+  /** Last few art styles / mechanics so consecutive items look different. */
+  recentStyles?: string[]
+  recentMechanics?: string[]
+}
+
+/** Request body for `POST /api/studio/revise` (full HTML rewrite of a saved artifact). */
+export type StudioReviseRequestBody = StudioBaseRequestBody & {
+  kind: StudioArtifactKind
+  mode?: VisualMode
+  previousHtml: string
+  title: string
+}
+
+/** Request body for `POST /api/studio/repair` (fix runtime or static-check errors). */
+export type StudioRepairRequestBody = StudioBaseRequestBody & {
+  kind: StudioArtifactKind
+  mode?: VisualMode
+  html: string
+  errors: string[]
+}
+
+/** Server-sent events emitted by /api/studio/generate, /revise and /repair. */
+export type StudioStreamEvent =
+  | { type: 'brief'; brief: StudioDesignBrief }
+  | { type: 'progress'; chars: number }
+  | { type: 'done'; artifact: StudioArtifact }
+  | { type: 'error'; code: ApiErrorCode }
 
 export type ApiErrorCode =
   | 'BAD_REQUEST'

@@ -36,6 +36,9 @@ export const LIMITS = {
   studioTextItemChars: 240,
   gameHtmlMaxChars: 80_000,
   gameExplanationChars: 5_000,
+  /** Studio HTML artifacts (games, cheat sheets, visualisations): raw document budget. */
+  studioHtmlMaxChars: 60_000,
+  studioHtmlMinChars: 2_000,
   cheatSheetPointsMax: 6,
   cheatSheetSectionsMax: 6,
 } as const

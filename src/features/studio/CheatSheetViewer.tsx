@@ -1,6 +1,6 @@
 // Full-screen viewer for a compact chit-style cheat sheet. Renders dense notes,
 // formulas, mnemonics, examples, traps and quick recall responsively.
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { toast } from 'sonner'
 import { CopyIcon, NotebookPenIcon, XIcon } from 'lucide-react'
 import { cn } from 'cn'
@@ -14,11 +14,19 @@ import {
 } from '@/components/ui/dialog'
 import { copy } from '@/copy'
 import type { CheatSheetRecord } from '@/lib/db'
+import { getCheatSheet, saveCheatSheet, updateCheatSheet } from '@/lib/repos/studio'
+import { ArtifactSurface } from './ArtifactSurface'
+import type { ArtifactHealthyState } from './ArtifactSurface'
+import { StudioViewerActions } from './StudioViewerActions'
+import { useFullscreen } from './use-fullscreen'
 
 const SECTION_ACCENTS = ['bg-hl-1', 'bg-hl-2', 'bg-hl-3', 'bg-sticky', 'bg-hl-2', 'bg-hl-1']
 
 export function cheatSheetToText(sheet: CheatSheetRecord): string {
   const data = sheet.data
+  if (!data) {
+    return [sheet.title, sheet.topic, sheet.meta?.description ?? ''].filter(Boolean).join('\n')
+  }
   const lines: string[] = [data.title, data.topic, '', data.hook]
   if (data.metaphor) lines.push(`Yaad rakhne ka naksha: ${data.metaphor}`)
   lines.push('')
@@ -103,6 +111,7 @@ export function CheatSheetSheet({
 }) {
   const data = sheet.data
   const t = copy.studio.cheatSheetViewer
+  if (!data) return null
   return (
     <article
       data-slot="cheat-sheet-sheet"
@@ -304,12 +313,45 @@ export function CheatSheetSheet({
 export type CheatSheetViewerProps = {
   sheet: CheatSheetRecord | null
   onOpenChange: (open: boolean) => void
+  onUpdated?: (record: CheatSheetRecord) => void
 }
 
-export function CheatSheetViewer({ sheet, onOpenChange }: CheatSheetViewerProps) {
+export function CheatSheetViewer({ sheet, onOpenChange, onUpdated }: CheatSheetViewerProps) {
   const [copied, setCopied] = useState(false)
+  const fullscreen = useFullscreen()
   const t = copy.studio.cheatSheetViewer
+
+  const handleArtifactHealthy = useCallback(
+    async ({ html, meta }: ArtifactHealthyState) => {
+      if (!sheet) return
+      try {
+        const existing = await getCheatSheet(sheet.id)
+        if (!existing) {
+          const saved = await saveCheatSheet({ ...sheet, html, ...(meta ? { meta } : {}) })
+          if (saved) toast.success(copy.studio.create.savedCheatSheet)
+          return
+        }
+        if (existing.html === html) return
+        const updated: CheatSheetRecord = {
+          ...sheet,
+          html,
+          ...(meta ? { meta } : {}),
+          updatedAt: Date.now(),
+        }
+        const { id: _id, ...patch } = updated
+        const saved = await updateCheatSheet(sheet.id, patch)
+        if (!saved) return
+        toast.success(copy.studio.repair.fixed)
+        onUpdated?.(updated)
+      } catch {
+        toast.error(copy.studio.create.failed)
+      }
+    },
+    [sheet, onUpdated],
+  )
+
   if (!sheet) return null
+  const legacy = !sheet.html && Boolean(sheet.data)
 
   const handleCopy = () => {
     void (async () => {
@@ -330,9 +372,12 @@ export function CheatSheetViewer({ sheet, onOpenChange }: CheatSheetViewerProps)
       <DialogContent
         showCloseButton={false}
         data-slot="cheat-sheet-viewer"
-        className="fixed top-0 left-0 flex h-dvh max-h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-background p-0 sm:max-w-none"
+        data-pseudo-fullscreen={fullscreen.pseudo ? '' : undefined}
+        className="fixed top-0 left-0 flex h-dvh max-h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-background p-0 data-[pseudo-fullscreen]:z-[999] sm:max-w-none"
       >
-        <DialogDescription className="sr-only">{sheet.data.hook}</DialogDescription>
+        <DialogDescription className="sr-only">
+          {sheet.data?.hook ?? sheet.meta?.description ?? sheet.title}
+        </DialogDescription>
         <header className="flex shrink-0 items-center gap-2 border-b-2 border-foreground/80 bg-paper px-2 pt-[max(env(safe-area-inset-top),0.5rem)] pb-2 sm:px-4">
           <Button
             type="button"
@@ -355,24 +400,55 @@ export function CheatSheetViewer({ sheet, onOpenChange }: CheatSheetViewerProps)
               {sheet.title}
             </DialogTitle>
             <p className="min-w-0 truncate font-hand text-[0.68rem] leading-tight text-muted-foreground sm:text-xs">
-              {sheet.topic}
+              {sheet.topic && sheet.topic !== sheet.title
+                ? sheet.topic
+                : (sheet.meta?.artStyle ?? sheet.topic)}
             </p>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="min-h-11 shrink-0 gap-1.5 px-2.5 text-xs sm:text-sm"
-            aria-label={t.copy}
-            onClick={handleCopy}
-          >
-            <CopyIcon data-icon="inline-start" aria-hidden="true" />
-            <span className="hidden sm:inline">{copied ? copy.common.saved : t.copy}</span>
-          </Button>
+          {legacy ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11 shrink-0 gap-1.5 px-2.5 text-xs sm:text-sm"
+              aria-label={t.copy}
+              onClick={handleCopy}
+            >
+              <CopyIcon data-icon="inline-start" aria-hidden="true" />
+              <span className="hidden sm:inline">{copied ? copy.common.saved : t.copy}</span>
+            </Button>
+          ) : null}
+          <StudioViewerActions
+            kind="cheatsheet"
+            recordId={sheet.id}
+            recordTitle={sheet.title}
+            fullscreen={fullscreen}
+            canOpenInNewTab={Boolean(sheet.html)}
+          />
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background px-2 py-3 sm:px-5 sm:py-5">
-          <CheatSheetSheet sheet={sheet} />
-        </div>
+        {sheet.html ? (
+          <ArtifactSurface
+            key={sheet.id}
+            target={{
+              kind: 'cheatsheet',
+              title: sheet.title,
+              topic: sheet.topic,
+              prompt: sheet.prompt,
+              personaId: sheet.personaId,
+              model: sheet.model,
+              device: sheet.device,
+              sourceThreadId: sheet.sourceThreadId ?? null,
+              meta: sheet.meta,
+            }}
+            html={sheet.html}
+            className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background"
+            onHealthy={handleArtifactHealthy}
+          />
+        ) : (
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background px-2 py-3 sm:px-5 sm:py-5">
+            <CheatSheetSheet sheet={sheet} />
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   )

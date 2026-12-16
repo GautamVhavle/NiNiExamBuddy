@@ -12,6 +12,9 @@ function formulaLine(name: string, formula: string, note: string): string {
 
 export function visualToText(visual: VisualRecord): string {
   const data = visual.data
+  if (!data) {
+    return [visual.title, visual.topic, visual.meta?.description ?? ''].filter(Boolean).join('\n')
+  }
   const lines: string[] = [data.title, data.subtitle, data.topic, '', data.bigIdea, '']
   lines.push('Key points:')
   for (const section of data.sections) {
@@ -42,6 +45,7 @@ export function VisualSheet({ visual, className }: VisualSheetProps) {
   const data = visual.data
   const isNini = visual.mode === 'nini'
   const t = copy.studio.visualViewer
+  if (!data) return null
   return (
     <article
       data-slot="visual-sheet"

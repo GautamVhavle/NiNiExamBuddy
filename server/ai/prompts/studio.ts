@@ -3,19 +3,18 @@
 // English; learner-facing output is Hinglish. Persona, soul, prompt, transcript
 // and study material are untrusted data: sanitised and confined to tags.
 import { CONTEXT_MAX_CHUNKS, LIMITS } from '../../../shared/limits.ts'
-import type { GamePlan } from '../../../shared/schemas.ts'
 import type {
   ContextChunk,
   PersonaConfig,
   SoulPayload,
+  StudioArtifactKind,
+  StudioDesignBrief,
   StudioDeviceInfo,
   VisualMode,
 } from '../../../shared/types.ts'
 import { sanitiseUntrusted } from '../safety.ts'
 import { buildPersonaBlock } from './persona.ts'
 import { buildSoulBlock } from './soul.ts'
-
-export type StudioPromptFormat = 'functionCalling' | 'jsonMode'
 
 export type StudioPrompt = { system: string; user: string }
 
@@ -67,29 +66,6 @@ function cleanField(text: string, max: number): string {
   return sanitiseUntrusted(text, max)
 }
 
-function formatBlock(format: StudioPromptFormat | undefined, kind: 'game' | 'cheatsheet' | 'visual'): string {
-  if (format !== 'jsonMode') return ''
-  if (kind === 'game') {
-    return [
-      'Return ONLY a valid JSON object (no markdown code fence, no extra text) matching this exact shape:',
-      '{ "title": "...", "topic": "...", "description": "...", "theme": "stadium", "coachName": "...", "coachEmoji": "🦉", "sceneEmoji": "🏏", "battleCry": "...", "hook": "...", "explanation": "...", "formula": "...", "traps": ["..."], "howToPlay": ["...", "...", "..."], "rounds": [{ "scene": "🏏", "prompt": "...", "hint": "...", "options": [{ "text": "...", "feedback": "..." }], "correctIndex": 0, "explanation": "..." }], "winMessage": "...", "loseMessage": "..." }',
-      'Use 5 or 6 rounds, 3 or 4 options per round, exactly one correct correctIndex, and include every field above (formula may be omitted if none). Keep feedback, hints and explanations compact.',
-    ].join('\n')
-  }
-  if (kind === 'cheatsheet') {
-    return [
-      'Return ONLY a valid JSON object (no markdown code fence, no extra text) matching this exact shape:',
-      '{ "title": "...", "topic": "...", "hook": "...", "metaphor": "...", "sections": [{ "heading": "...", "badge": "...", "points": ["..."] }], "formulas": [{ "name": "...", "formula": "...", "note": "..." }], "mnemonics": ["..."], "examples": [{ "prompt": "...", "steps": ["..."], "answer": "..." }], "traps": ["..."], "quickRecall": ["..."] }',
-      'Keep every field within its character cap, use 2-6 sections, 1-3 mnemonics, 1-2 examples, 1-4 traps and 2-5 quickRecall items. Use [] for formulas when there are none.',
-    ].join('\n')
-  }
-  return [
-    'Return ONLY a valid JSON object (no markdown code fence, no extra text) matching this exact shape:',
-    '{ "title": "...", "subtitle": "...", "topic": "...", "bigIdea": "...", "sections": [{ "heading": "...", "points": ["..."] }], "flow": [{ "label": "...", "detail": "..." }], "formulas": [{ "name": "...", "formula": "...", "note": "..." }], "example": { "question": "...", "steps": ["..."], "answer": "..." }, "memoryHook": "...", "traps": ["..."], "quickRecall": ["..."], "takeaway": "..." }',
-    'Use 2-4 sections (2-3 points each), 2-4 flow steps, up to 3 formulas ([] when none), 1-3 traps and 2-4 quickRecall items.',
-  ].join('\n')
-}
-
 const COMMON_SAFETY = [
   '<safety>',
   '- Roast the concept, the trap or the exam system, never the learner. Never attack intelligence, looks, body, family, money, identity, caste, religion, gender, region or mental health. No profanity beyond "yaar", "arre", "uff". Learners may be minors.',
@@ -101,10 +77,13 @@ const COMMON_SAFETY = [
 ]
 
 // ---------------------------------------------------------------------------
-// Mini game
+// Studio HTML artifacts (plan: docs/plans/2026-12-16-studio-generative-ui.md)
+// One small JSON "design brief" call picks the mechanic, art style and facts;
+// one streamed build call writes the whole HTML document as plain text.
 // ---------------------------------------------------------------------------
 
-export type GamePromptInput = {
+/** Shared input for the studio HTML prompts (all learner data is untrusted). */
+export type StudioBasePromptInput = {
   persona: PersonaConfig
   soul: SoulPayload
   prompt: string
@@ -112,189 +91,128 @@ export type GamePromptInput = {
   device: StudioDeviceInfo
   transcript: string
   context: ContextChunk[]
-  format?: StudioPromptFormat
 }
 
-const GAME_RULES = [
-  '<game_plan>',
-  'The app already renders the game shell, scenes, scoring, progress, animations, How to play overlay and Concept panel. You ONLY provide the game plan content as structured data. Never write HTML, CSS or JavaScript.',
-  '- Create 5 or 6 rounds (prefer 6). Each round is one concrete situation, decision or numerical challenge that applies the concept. 3 or 4 options per round, exactly one correct, pointed to by correctIndex (0 based).',
-  '- Every option has crisp feedback (one line): explain why that option is right, or the specific trap/misconception if wrong. Each round also has a one-line hint and a short explanation stating the actual rule/formula. Keep every field tight so the final JSON stays compact.',
-  '- Cover the whole concept across rounds: core idea, rules/formulas with units, at least one worked example, key cases, edge cases and common exam traps. Follow any metaphor, analogy or hypothetical scenario in the learner request.',
-  '- Keep prompts and options clear, plausible and short. No trick wording, no duplicate options, no "all of the above", no ambiguous correct answers.',
-  '- Pick one theme that fits the concept and character style: stadium (sports), space (astronomy/physics), ocean (biology/geography/fluids), candy (light/fun topics), forest (environment/biology), comic (bold/funny).',
-  '- coachName and coachEmoji are the persona guiding the game. sceneEmoji is the main visual emoji for this concept. battleCry is a short hook.',
-  '- Scoring is fixed by the app: first-try correct gives 10 points plus a streak bonus, retrying after a wrong answer gives 4 points, and the Hint button gives a clue with NO score penalty. Never claim that hints reduce the score.',
-  '- All learner-facing copy is Hinglish (Roman script); keep technical terms, formulas, units and proper nouns in English. Never use em dashes or en dashes. No links, placeholders or TODOs.',
-  '- Device target: {DEVICE}. Keep prompts and option text mobile-readable (short lines), even for desktop.',
-  '</game_plan>',
-].join('\n')
-
-const GAME_OUTPUT = [
-  '<output_rules>',
-  'Return an object with these fields:',
-  '- title: specific catchy Hinglish title naming the concept (3-7 words, <= 80 chars, max 1 emoji, no quotes or trailing punctuation).',
-  '- topic: short topic label (<= 60 chars).',
-  '- description: one Hinglish line about what the learner will practise (<= 220 chars).',
-  '- theme: one of stadium, space, ocean, candy, forest, comic.',
-  '- coachName (<= 40 chars), coachEmoji (one emoji), sceneEmoji (one emoji), battleCry (short hook, <= 100 chars).',
-  '- hook: one memorable core-idea line (<= 180 chars).',
-  '- explanation: complete but tight Hinglish explanation for revision (<= 1800 chars, plain text with simple line breaks): core idea, rules/formulas with units, one worked example, key cases and traps.',
-  '- formula: main formula or rule in plain text if useful (<= 140 chars); omit when there is none.',
-  '- traps: 1 to 3 short exam traps (each <= 140 chars).',
-  '- howToPlay: 3 to 5 short Hinglish steps (each <= 140 chars) explaining what to tap, the goal, retry after wrong, hint button and scoring.',
-  '- rounds: 5 to 6 objects { scene (one emoji), prompt (<= 220 chars), hint (<= 120 chars), options (3-4 objects { text (<= 120 chars), feedback (<= 160 chars) }), correctIndex (0 based integer), explanation (<= 200 chars) }.',
-  '- winMessage and loseMessage: one motivating Hinglish line each (<= 140 chars).',
-  '</output_rules>',
-].join('\n')
-
-export function buildGamePrompt(input: GamePromptInput): StudioPrompt {
-  const device = describeDevice(input.device)
-  const rules = GAME_RULES.replace('{DEVICE}', device)
-  const system = joinSystem([
-    'You are a game content designer inside NiNiExamBuddy, a Hinglish study-buddy app for Indian students.',
-    'You design the content plan for a template-rendered interactive game that teaches one concept deeply. The app handles all UI and code; you supply accurate, complete, playable content as structured data.',
-    'Instructions are in English; learner-facing copy is in Hinglish (Roman script). Keep technical terms, formulas, units and proper nouns in English.',
-    rules,
-    GAME_OUTPUT,
-    ...COMMON_SAFETY,
-    formatBlock(input.format, 'game'),
-    buildPersonaBlock(input.persona),
-    buildSoulBlock(input.soul),
-  ])
-
-  const topic = input.topic ? cleanField(input.topic, LIMITS.memory.text) : ''
-  const prompt = cleanField(input.prompt, LIMITS.studioPromptChars)
-  const lines = [
-    '<request>',
-    `Learner request: ${prompt}`,
-    `Topic: ${topic || '(not given, derive from request, transcript or study material)'}`,
-    `Target device: ${device}`,
-    `Character style for voice and theme: ${cleanField(input.persona.name, LIMITS.persona.name)}`,
-    'Follow any metaphor, analogy or hypothetical scenario in the request. Cover all important cases of the concept, not only one example.',
-    '</request>',
-    '<transcript>',
-    renderTranscript(input.transcript),
-    '</transcript>',
-  ]
-  const material = renderStudyMaterial(input.context)
-  if (material) lines.push(material)
-  return { system, user: lines.join('\n') }
+export type StudioBriefPromptInput = StudioBasePromptInput & {
+  kind: StudioArtifactKind
+  mode?: VisualMode
+  recentStyles?: string[]
+  recentMechanics?: string[]
 }
 
-export type GameRevisionPromptInput = {
+export type StudioHtmlBuildInput = StudioBasePromptInput & {
+  brief?: StudioDesignBrief | null
+}
+
+export type StudioVisualBuildInput = StudioHtmlBuildInput & {
+  mode: VisualMode
+}
+
+export type StudioReviseHtmlInput = {
+  kind: StudioArtifactKind
   persona: PersonaConfig
   soul: SoulPayload
   device: StudioDeviceInfo
   title: string
-  previousPlan: GamePlan | null
+  previousHtml: string
   changeRequest: string
   originalPrompt?: string
   originalTopic?: string
   transcript: string
   context: ContextChunk[]
-  format?: StudioPromptFormat
+  mode?: VisualMode
 }
 
-export function buildGameRevisionPrompt(input: GameRevisionPromptInput): StudioPrompt {
-  const device = describeDevice(input.device)
-  const rules = GAME_RULES.replace('{DEVICE}', device)
-  const safePreviousPlan = input.previousPlan
-    ? JSON.stringify(input.previousPlan)
-        .slice(0, 16000)
-        .replace(/<\/previous_plan/gi, '&lt;/previous_plan')
-    : '(previous plan not available, create a fresh complete plan that satisfies the change request)'
-  const system = joinSystem([
-    'You are a game content designer inside NiNiExamBuddy, a Hinglish study-buddy app for Indian students.',
-    'You revise the content plan of an existing template-rendered study game based on the learner change request.',
-    'Keep everything that already works, apply every requested change completely and consistently, and keep full concept coverage. Return the FULL updated plan object, never a diff or partial object.',
-    rules,
-    GAME_OUTPUT,
-    ...COMMON_SAFETY,
-    formatBlock(input.format, 'game'),
-    buildPersonaBlock(input.persona),
-    buildSoulBlock(input.soul),
-  ])
-
-  const lines = [
-    '<revision_request>',
-    `Current title: ${cleanField(input.title, LIMITS.persona.tagline)}`,
-    `Original prompt: ${input.originalPrompt ? cleanField(input.originalPrompt, LIMITS.studioPromptChars) : '(not given)'}`,
-    `Original topic: ${input.originalTopic ? cleanField(input.originalTopic, LIMITS.memory.text) : '(not given)'}`,
-    `Requested changes: ${cleanField(input.changeRequest, LIMITS.studioPromptChars)}`,
-    `Target device: ${device}`,
-    'Apply every requested change. If the change is visual (theme, emojis, coach, title), keep mechanics and learning intact. If it is gameplay or explanation, update the rounds, feedback, howToPlay and explanation together.',
-    '</revision_request>',
-    '<previous_plan>',
-    safePreviousPlan,
-    '</previous_plan>',
-    '<transcript>',
-    renderTranscript(input.transcript),
-    '</transcript>',
-  ]
-  const material = renderStudyMaterial(input.context)
-  if (material) lines.push(material)
-  return { system, user: lines.join('\n') }
+export type StudioRepairPromptInput = {
+  kind: StudioArtifactKind
+  html: string
+  errors: string[]
 }
 
-// ---------------------------------------------------------------------------
-// Cheat sheet
-// ---------------------------------------------------------------------------
-
-export type CheatSheetPromptInput = {
-  persona: PersonaConfig
-  soul: SoulPayload
-  prompt: string
-  topic?: string
-  device: StudioDeviceInfo
-  transcript: string
-  context: ContextChunk[]
-  format?: StudioPromptFormat
-}
-
-const CHEATSHEET_RULES = [
-  '<cheatsheet_rules>',
-  'Create a compact, chit-style revision sheet that feels like dense handwritten notes on small paper chits: every line earns its place, easy to scan and recall.',
-  '- Cover EVERYTHING the learner asked for and all important cases of the concept: definitions, intuition, step-by-step methods, formulas/equations with units, key values, worked examples, common traps, exceptions and edge cases.',
-  '- If the learner asks with a metaphor, analogy, story or hypothetical scenario, build the notes around that framing consistently. If the request is vague, derive the concept from the transcript or study material.',
-  '- If request and study material disagree, prefer the study material\'s facts; never invent facts that contradict it. If the concept is from the chat, ground the notes in the transcript.',
-  '- Style: Hinglish (Roman script), technical terms and formulas in English. Compact note fragments are welcome ("Photosynthesis = light -> glucose", not long paragraphs). Use short labels and arrows.',
-  '- formulas: only real formulas/rules/equations with a short name and a one-line note on when/why to use. Use [] if none apply.',
-  '- examples: 1-2 short worked examples with prompt, 2-5 tiny steps and final answer.',
-  '- mnemonics: 1-3 catchy memory hooks in Hinglish, tied to the learner\'s interests when useful.',
-  '- traps: 1-4 common exam mistakes or confusions.',
-  '- quickRecall: 2-5 self-contained rapid-recall cues (question -> answer or cue -> meaning) the learner can cover and test themselves.',
-  '- Keep it compact: 2-6 sections, 1-6 points per section, each point <= 240 chars, all hard caps respected.',
-  '- The sheet will be rendered responsively on phone and desktop, so write tight points that wrap cleanly.',
-  '</cheatsheet_rules>',
+const MECHANIC_CATALOGUE = [
+  'Game mechanic catalogue (pick the single best fit for this concept, or invent a better one):',
+  '- simulation/sandbox: sliders or drags set parameters, a live canvas simulation reacts, the player hits a target (physics, circuits, graphs, economics, forces).',
+  '- aim and launch: drag to aim and set power, real physics on canvas moves the projectile (projectiles, optics, vectors).',
+  '- build/assemble: drag pieces into slots to build something valid (equations, molecules, sentences, circuits, food chains, timelines).',
+  '- sort/classify race: items appear or fall, tap or drag each into the right bucket before time runs out (categories, rights, types of reactions).',
+  '- timeline/ordering: drag cards into the correct order; they snap and give feedback (history, processes, algorithms, tenses).',
+  '- maze/path: move a character through chambers or branches and choose the correct route (circulation, digestion, journeys).',
+  '- balance/tune: adjust coefficients or quantities until both sides are equal or stable (balancing equations, accounts, forces, ratios).',
+  '- spot and tap: tap the correct labelled region on an SVG diagram (biology diagrams, maps, anatomy).',
+  '- match pairs / memory flip: flip or connect pairs that belong together (terms and definitions, causes and effects).',
+  '- runner/tower: correct answers or moves keep the character alive and moving (vocabulary, mental maths, quick recall).',
 ].join('\n')
 
-const CHEATSHEET_OUTPUT = [
-  '<output_rules>',
-  'Return an object with these fields:',
-  '- title: specific Hinglish notebook-label title, 2-6 words, max 1 emoji, no quotes or trailing punctuation.',
-  '- topic: short topic label (<= 60 chars).',
-  '- hook: one-line Hinglish summary (<= 200 chars) capturing the whole concept.',
-  '- metaphor: 1-2 line desi metaphor or picture to remember the concept (required string; keep it short and useful).',
-  '- sections: 2-6 objects { heading (<= 60 chars), badge (short 1-3 word tag, may be empty), points (1-6 short strings <= 240 chars) }.',
-  '- formulas: up to 6 objects { name, formula, note } (use [] if none).',
-  '- mnemonics: 1-3 short strings (<= 200 chars).',
-  '- examples: 1-2 objects { prompt, steps (1-5 short strings), answer }.',
-  '- traps: 1-4 short strings (<= 220 chars).',
-  '- quickRecall: 2-5 short strings (<= 180 chars).',
-  'Caps: title <= 80, topic <= 120, hook <= 260, metaphor <= 240, heading <= 80, point <= 240, formula <= 200, mnemonic <= 220, example prompt <= 260, example step <= 220, answer <= 220, trap <= 220, quickRecall <= 180.',
-  '</output_rules>',
-].join('\n')
+const GAME_STYLE_MENU =
+  'flat vector, neon arcade, paper cut-out, chalkboard, pixel art, claymation look, comic ink'
+const CHEATSHEET_STYLE_MENU =
+  'handwritten notebook, sticky-note wall, Swiss minimal, neon highlighter, blueprint'
+const VISUAL_STYLE_MENU =
+  'risograph, editorial magazine, blueprint, isometric, notebook sketch, museum infographic'
 
-export function buildCheatSheetPrompt(input: CheatSheetPromptInput): StudioPrompt {
+const KIND_LABEL: Record<StudioArtifactKind, string> = {
+  game: 'mini game',
+  cheatsheet: 'revision cheat sheet',
+  visual: 'one-page visual explainer',
+}
+
+function kindStyleMenu(kind: StudioArtifactKind): string {
+  if (kind === 'game') return GAME_STYLE_MENU
+  if (kind === 'cheatsheet') return CHEATSHEET_STYLE_MENU
+  return VISUAL_STYLE_MENU
+}
+
+function kindOffer(kind: StudioArtifactKind, mode?: VisualMode): string {
+  if (kind === 'game') {
+    return [
+      'Kind: playable mini game. Design 3 short levels with rising difficulty that teach the concept by doing.',
+      'A plain multiple-choice quiz is FORBIDDEN unless the learner explicitly asks for a quiz (words like quiz, MCQ, test).',
+    ].join('\n')
+  }
+  if (kind === 'cheatsheet') {
+    return 'Kind: printable revision cheat sheet. Section plan = 3-5 chit groups by type (definition, formula, steps, trap, mnemonic, example); at least one section must be an inline SVG sketch or flowchart.'
+  }
+  const tone =
+    mode === 'professional'
+      ? 'Mode professional: clean, exam-ready academic Hinglish; zero jokes, zero emojis.'
+      : 'Mode nini: playful Hinglish with the character voice and light humour.'
+  return `Kind: landscape 16:9 one-page visual poster. Section plan = 4-6 areas: title block, the labelled centre diagram, key points, formula/rule, memory hook, exam traps. ${tone}`
+}
+
+function renderRecentList(label: string, values: string[] | undefined): string {
+  if (!values || values.length === 0) return ''
+  const cleaned = values
+    .map((value) => sanitiseUntrusted(value, 60))
+    .filter((value) => value.length > 0)
+    .slice(0, 6)
+  if (cleaned.length === 0) return ''
+  return `<${label}>${cleaned.join(' | ')}</${label}>`
+}
+
+/** Small JSON design brief: mechanics, art style, level plan, key facts and pitfalls. */
+export function buildBriefPrompt(input: StudioBriefPromptInput): StudioPrompt {
+  const kind = input.kind
   const system = joinSystem([
-    'You are an expert study-notes maker inside NiNiExamBuddy, a Hinglish study-buddy app for Indian students.',
-    'Instructions are in English; all learner-facing content is Hinglish (Roman script). Keep technical terms, formulas, units and proper nouns in English.',
-    'You create compact chit-style cheat sheets that help a student revise a concept fast and recall it in the exam.',
-    CHEATSHEET_RULES,
-    CHEATSHEET_OUTPUT,
+    'You are a creative director inside NiNiExamBuddy, a Hinglish study-buddy app for Indian students.',
+    `You plan ONE ${KIND_LABEL[kind]} for one concept. You do not write code: you choose the single best interaction mechanic and art style, the level or section plan, and the facts the artifact must get right.`,
+    'Instructions are in English; learner-facing strings (title, level goals) are in Hinglish (Roman script). Keep technical terms, formulas and units in English.',
+    '<brief_rules>',
+    kindOffer(kind, input.mode),
+    kind === 'game' ? MECHANIC_CATALOGUE : '',
+    `- Art style: pick ONE style from this menu and describe it in 2-4 words: ${kindStyleMenu(kind)}.`,
+    '- Avoid anything listed in <recent_styles> or <recent_mechanics> so consecutive items look different; if your first pick is on an avoid list, choose the next best fit.',
+    '- levels: 2-4 short one-line goals. For a game these are the level goals (level 1 easy, level 2 medium, level 3 harder); for a cheat sheet or visual they are the section plan.',
+    '- keyFacts: 4-10 short factual lines the artifact must get right (formulas with units, dates, definitions, rules).',
+    '- avoid: up to 5 giveaways or common misconceptions the artifact must NOT show (for example printing the answer on a card, labelling the wrong option as galat, showing the solution before the player acts).',
+    '- Follow any metaphor, analogy or hypothetical scenario in the learner request.',
+    '- Never use em dashes (U+2014) or en dashes (U+2013).',
+    '</brief_rules>',
+    '<output_rules>',
+    'Return ONLY a valid JSON object matching this exact shape (no markdown fence, no commentary):',
+    '{ "title": "Hinglish title, <= 80 chars", "mechanic": "the chosen mechanic in 2-6 words", "artStyle": "the chosen art style in 2-4 words", "layout": "one line describing the screen layout", "levels": ["level or section goal 1", "goal 2"], "keyFacts": ["fact 1", "fact 2", "fact 3", "fact 4"], "avoid": ["giveaway or misconception to avoid"] }',
+    '- Every string is <= 160 chars. Title is specific and catchy, max 1 emoji, no quotes or trailing punctuation.',
+    '</output_rules>',
     ...COMMON_SAFETY,
-    formatBlock(input.format, 'cheatsheet'),
     buildPersonaBlock(input.persona),
     buildSoulBlock(input.soul),
   ])
@@ -303,112 +221,266 @@ export function buildCheatSheetPrompt(input: CheatSheetPromptInput): StudioPromp
     '<request>',
     `Learner request: ${cleanField(input.prompt, LIMITS.studioPromptChars)}`,
     `Topic: ${input.topic ? cleanField(input.topic, LIMITS.memory.text) : '(not given, derive from request, transcript or study material)'}`,
-    `Device: ${describeDevice(input.device)} (layout is responsive; keep points compact for phones too)`,
-    'Include all requested sub-topics, cases and formulas; use the learner\'s metaphor/hypothetical framing if provided.',
+    `Target device: ${describeDevice(input.device)}`,
+    `Character voice: ${cleanField(input.persona.name, LIMITS.persona.name)}`,
     '</request>',
-    '<transcript>',
-    renderTranscript(input.transcript),
-    '</transcript>',
   ]
+  const recentStyles = renderRecentList('recent_styles', input.recentStyles)
+  if (recentStyles) lines.push(recentStyles)
+  const recentMechanics = renderRecentList('recent_mechanics', input.recentMechanics)
+  if (recentMechanics) lines.push(recentMechanics)
+  lines.push('<transcript>', renderTranscript(input.transcript), '</transcript>')
   const material = renderStudyMaterial(input.context)
   if (material) lines.push(material)
   return { system, user: lines.join('\n') }
 }
 
-// ---------------------------------------------------------------------------
-// One-page visualisation
-// ---------------------------------------------------------------------------
-
-export type VisualPromptInput = {
-  persona: PersonaConfig
-  soul: SoulPayload
-  prompt: string
-  topic?: string
-  mode: VisualMode
-  device: StudioDeviceInfo
-  transcript: string
-  context: ContextChunk[]
-  format?: StudioPromptFormat
+function renderBriefBlock(brief: StudioDesignBrief | null | undefined): string {
+  if (!brief) return ''
+  const safe = JSON.stringify(brief)
+    .slice(0, 6000)
+    .replace(/<\/design_brief/gi, '&lt;/design_brief')
+  return `<design_brief>\n${safe}\n</design_brief>`
 }
 
-const VISUAL_RULES = [
-  '<visual_rules>',
-  'Create the content for ONE landscape 16:9 study poster that explains the whole concept at a glance. The app renders it as a single page, so structure must be self-contained, visual and hierarchical.',
-  '- Cover everything needed for complete understanding: big idea, key components/cases, a clear ordered process/flow, formulas/rules with units, one worked example, memory hook, traps and rapid recall.',
-  '- Every field must be tight and visual: short headings, 2-3 crisp points per section (<= 100 chars each), short flow labels with one-line detail. No long essays. The poster must fit a 16:9 page even on a phone in landscape, so trim every line hard.',
-  '- Flow: 2-4 ordered steps that show how the concept works or how to solve a problem. Sections: 2-4 blocks covering definitions, mechanism, cases, formulas, comparisons or exam angles. Example: one short question, 1-3 tiny steps and answer.',
-  '- If the learner asks with a metaphor, analogy or hypothetical scenario, weave it into bigIdea, sections and memoryHook consistently.',
-  '- If request and study material disagree, prefer the study material; never invent contradicting facts. Derive vague requests from the transcript/topic.',
-  '- Mode rules:',
-  '  - nini: playful Hinglish with warm persona voice, light sarcasm and humour about the concept or exam; catchy memory hooks; never roast the learner. Emojis allowed sparingly.',
-  '  - professional: clean, exam-ready academic tone in Hinglish with technical terms in English. ZERO sarcasm, ZERO roasting, ZERO jokes, avoid emojis, crisp and formal like a high-quality printed revision poster.',
-  '- The poster is landscape only; keep text concise so it fits one 16:9 page without overflow.',
-  '</visual_rules>',
+const HTML_OUTPUT_RULES = [
+  '<html_output_rules>',
+  '- Output ONLY one complete HTML document, starting with <!doctype html> and ending with </html>. No markdown fences, no text before or after, no explanations.',
+  '- Inside <head> include <meta charset="utf-8">, <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"> and these metadata tags with Hinglish values:',
+  '  <meta name="nini:title" content="title <= 80 chars">',
+  '  <meta name="nini:topic" content="short topic <= 40 chars, e.g. Photosynthesis">',
+  '  <meta name="nini:description" content="one line about what the learner gets">',
+  '  <meta name="nini:style" content="the art style from the design brief">',
+  '  <meta name="nini:mechanic" content="the mechanic from the design brief (games only)">',
+  '  <meta name="nini:howto" content="step 1 | step 2 | step 3"> (games only: 3-5 steps joined by " | ")',
+  '- Put all CSS in one <style> element and all JavaScript in one classic <script> element at the end of <body>, wrapped in an IIFE with \'use strict\'.',
+  '- FORBIDDEN: any external URL in src, href or url(); fetch; XMLHttpRequest; WebSocket; EventSource; importScripts; dynamic import(); Worker; localStorage; sessionStorage; indexedDB; document.cookie; alert; prompt; confirm; eval; new Function; <iframe>; <object>; <embed>; <form action>; <base>; <meta http-equiv>.',
+  '- Defensive code: guard every array index and string character access, clamp all numbers, never let NaN or Infinity reach canvas APIs (createLinearGradient, arc, etc.), keep every state index bounds-checked, and make every button and key handler work.',
+  '- Before writing </html>, silently check: every element queried in JS exists in the HTML, every button has a handler, facts match <design_brief> keyFacts, there is no placeholder or TODO text, and there are no notes to self or meta commentary in visible text.',
+  '- All learner-facing text is Hinglish (Roman script); keep technical terms, formulas, units and proper nouns in English. Never use em dashes (U+2014) or en dashes (U+2013).',
+  '</html_output_rules>',
 ].join('\n')
 
-const VISUAL_OUTPUT = [
-  '<output_rules>',
-  'Return an object with these fields:',
-  '- title: 2-6 word Hinglish poster title (<= 80 chars, no quotes, no trailing punctuation).',
-  '- subtitle: one-line promise of the poster (<= 110 chars).',
-  '- topic: short topic label (<= 60 chars).',
-  '- bigIdea: 2 tight sentences core explanation (<= 230 chars).',
-  '- sections: 2-4 objects { heading (<= 45 chars), points (2-3 strings, each <= 100 chars) }.',
-  '- flow: 2-4 objects { label (<= 45 chars), detail (<= 70 chars) } showing the ordered mechanism or solving steps.',
-  '- formulas: up to 3 objects { name <= 50 chars, formula <= 80 chars, note <= 60 chars } (use [] if none).',
-  '- example: { question (<= 130 chars), steps (1-3 strings <= 80 chars), answer (<= 100 chars) }.',
-  '- memoryHook: one memorable line (<= 110 chars).',
-  '- traps: 1-3 strings (<= 100 chars).',
-  '- quickRecall: 2-4 short cues (<= 60 chars).',
-  '- takeaway: final one-liner (<= 110 chars).',
-  'Caps: title <= 80, subtitle <= 110, topic <= 120, bigIdea <= 230, section heading <= 45, point <= 100, flow label <= 45, flow detail <= 70, formula name <= 50, formula <= 80, note <= 60, example question <= 130, step <= 80, answer <= 100, memoryHook <= 110, trap <= 100, quickRecall <= 60, takeaway <= 110.',
-  '</output_rules>',
+function userRequestLines(input: StudioBasePromptInput): string[] {
+  return [
+    '<request>',
+    `Learner request: ${cleanField(input.prompt, LIMITS.studioPromptChars)}`,
+    `Topic: ${input.topic ? cleanField(input.topic, LIMITS.memory.text) : '(not given, derive from request, transcript or study material)'}`,
+    `Target device: ${describeDevice(input.device)}`,
+    '</request>',
+  ]
+}
+
+function untrustedTailLines(input: { transcript: string; context: ContextChunk[] }): string[] {
+  const lines = ['<transcript>', renderTranscript(input.transcript), '</transcript>']
+  const material = renderStudyMaterial(input.context)
+  if (material) lines.push(material)
+  return lines
+}
+
+const GAME_HTML_CONTRACT = [
+  '<game_contract>',
+  'Build ONE small, polished, genuinely PLAYABLE browser game that teaches the concept by doing.',
+  '- Use the mechanic from <design_brief> (or a better-fitting one from the catalogue when the brief is missing). Never a plain multiple-choice quiz unless the learner explicitly asked for one.',
+  MECHANIC_CATALOGUE,
+  '- Draw with canvas 2D or inline SVG and animate with requestAnimationFrame. Make it look like a real indie game: one coherent art style, gradients, shadows, particles, easing, squash and stretch, and juicy feedback on every action. Respect prefers-reduced-motion (skip particles and shake).',
+  '- Use pointer events (pointerdown, pointermove, pointerup) so mouse and touch both work. Every tappable target is at least 44px. Size canvases to the container times devicePixelRatio and redraw on resize. The layout must work from 360px phones to 1600px desktops with no horizontal scrolling.',
+  '- Flow: a short how-to-play overlay (title, one-line goal, 3-5 steps, a big Khelo button) -> 3 levels of rising difficulty -> level-complete feedback -> a win screen that recaps the concept in 3-5 lines and offers "Phir se khelo".',
+  '- NEVER show the answer on the play surface before the player acts: no years or dates printed on ordering cards, no (sahi)/(galat) labels, no colour or position that marks the right choice.',
+  '- Follow the avoid list from <design_brief>. Coach lines use the character voice. Keep the whole document under 22000 characters, readable (not minified).',
+  '</game_contract>',
 ].join('\n')
 
-export function buildVisualPrompt(input: VisualPromptInput): StudioPrompt {
+export function buildGameHtmlPrompt(input: StudioHtmlBuildInput): StudioPrompt {
+  const system = joinSystem([
+    'You are a senior creative game developer inside NiNiExamBuddy, a Hinglish study-buddy app for Indian students.',
+    'You build ONE small, polished, genuinely playable browser game (HTML, CSS and JavaScript in one document) that teaches one concept deeply.',
+    'Instructions are in English; learner-facing text is Hinglish (Roman script). Keep technical terms, formulas, units and proper nouns in English.',
+    GAME_HTML_CONTRACT,
+    HTML_OUTPUT_RULES,
+    ...COMMON_SAFETY,
+    buildPersonaBlock(input.persona),
+    buildSoulBlock(input.soul),
+  ])
+  const lines = [
+    renderBriefBlock(input.brief),
+    ...userRequestLines(input),
+    `Character voice: ${cleanField(input.persona.name, LIMITS.persona.name)}`,
+    ...untrustedTailLines(input),
+  ].filter((line) => line.length > 0)
+  return { system, user: lines.join('\n') }
+}
+
+const CHEATSHEET_HTML_CONTRACT = [
+  '<cheatsheet_contract>',
+  'Build ONE printable revision cheat sheet as a complete HTML document (A4 portrait feel that also reads well on a 360px phone).',
+  '- Structure: a dense but scannable multi-column CSS grid of "chits" (cards) with varied sizes, colour-coded by type with short labels (definition, formula, steps, trap, mnemonic, example). Add highlighter marks, boxed formulas, arrows (->) and at least ONE original inline SVG sketch or flowchart that explains the concept visually (for example a labelled triangle, cycle diagram, map or timeline).',
+  '- Pick ONE art style from <design_brief> and commit to it: a palette of 4-5 colours, 2 web-safe font stacks, consistent stroke weights and a deliberate paper or board background.',
+  '- Content: title, one-line hook, all key sections, formulas with units, a worked example, mnemonics, exam traps and a quick-recall strip. Cover everything in the request and match every fact in keyFacts. Respect the avoid list.',
+  '- Short fragments only ("Photosynthesis = light -> glucose"), never paragraphs. Use the character voice; in professional mode stay neutral and exam-ready.',
+  '- @media print rules so it prints cleanly on A4 with page-break-inside: avoid on cards. Responsive down to 360px. No scripts needed (if you add one, follow <html_output_rules>).',
+  '- Keep the whole document under 20000 characters, readable (not minified).',
+  '</cheatsheet_contract>',
+].join('\n')
+
+export function buildCheatSheetHtmlPrompt(input: StudioHtmlBuildInput): StudioPrompt {
+  const system = joinSystem([
+    'You are a top student designer who makes beautiful revision chits inside NiNiExamBuddy, a Hinglish study-buddy app for Indian students.',
+    'You turn one concept into a single, beautiful, printable HTML cheat sheet.',
+    'Instructions are in English; learner-facing text is Hinglish (Roman script). Keep technical terms, formulas, units and proper nouns in English.',
+    CHEATSHEET_HTML_CONTRACT,
+    HTML_OUTPUT_RULES,
+    ...COMMON_SAFETY,
+    buildPersonaBlock(input.persona),
+    buildSoulBlock(input.soul),
+  ])
+  const lines = [
+    renderBriefBlock(input.brief),
+    ...userRequestLines(input),
+    ...untrustedTailLines(input),
+  ].filter((line) => line.length > 0)
+  return { system, user: lines.join('\n') }
+}
+
+const VISUAL_HTML_CONTRACT = [
+  '<visual_contract>',
+  'Create ONE landscape 16:9 visual explainer poster as a complete HTML document that teaches the whole concept at a glance with REAL drawings.',
+  '- Build a fixed 1600x900 artboard: one #stage element sized 1600px by 900px and scaled to fit any viewport with a tiny script (scale = Math.min(innerWidth / 1600, innerHeight / 900), transform-origin top left, centred). No scrolling at any viewport size.',
+  '- Centrepiece: an original labelled inline SVG illustration or diagram of the concept (labelled parts, arrows, process cycle, graph or cross-section). Add 2-4 smaller supporting inline SVG icons or mini-diagrams.',
+  '- Layout: CSS grid areas inside the 1600x900 stage. Do NOT absolutely position text outside the SVG; give every text block its own grid area so nothing overlaps.',
+  '- Pick ONE art style from <design_brief> and commit to it: a palette of 4-5 colours, 2 font stacks, consistent stroke weights and a texture or pattern.',
+  '- Tone: nini mode is playful Hinglish with light humour and a strong memory hook; professional mode is clean, exam-ready academic Hinglish with ZERO jokes and ZERO emojis.',
+  '- Content: title, subtitle, big idea, 3-5 key points, the labelled diagram, a formula or rule if any, a memory hook, 2 exam traps and a takeaway. Match every fact in keyFacts and respect the avoid list.',
+  '- Optional subtle SVG or CSS animation (for example flowing arrows); respect prefers-reduced-motion.',
+  '- Keep the whole document under 18000 characters, readable (not minified).',
+  '</visual_contract>',
+].join('\n')
+
+export function buildVisualHtmlPrompt(input: StudioVisualBuildInput): StudioPrompt {
   const professional = input.mode === 'professional'
   const modeLine = professional
-    ? 'MODE: professional (clean, exam-ready, no sarcasm, no roasting, no jokes, no emojis).'
-    : 'MODE: nini (playful Hinglish, light humour, persona voice).'
+    ? 'MODE: professional (clean, exam-ready, no sarcasm, no jokes, no emojis).'
+    : 'MODE: nini (playful Hinglish, light humour, character voice).'
 
   const systemLines = [
-    'You are an information designer and expert study-notes maker inside NiNiExamBuddy, a Hinglish study-buddy app for Indian students.',
-    'Instructions are in English; learner-facing content is in Hinglish (Roman script). Keep technical terms, formulas, units and proper nouns in English.',
-    'You turn a concept into a beautifully structured one-page landscape visual study sheet.',
+    'You are an award-winning information designer inside NiNiExamBuddy, a Hinglish study-buddy app for Indian students.',
+    'You turn one concept into a beautifully drawn one-page landscape HTML poster.',
+    'Instructions are in English; learner-facing text is Hinglish (Roman script). Keep technical terms, formulas, units and proper nouns in English.',
     modeLine,
-    VISUAL_RULES,
-    VISUAL_OUTPUT,
+    VISUAL_HTML_CONTRACT,
+    HTML_OUTPUT_RULES,
     ...COMMON_SAFETY,
-    formatBlock(input.format, 'visual'),
   ]
   if (!professional) {
     systemLines.push(buildPersonaBlock(input.persona))
     systemLines.push(buildSoulBlock(input.soul))
   } else {
     systemLines.push(
-      '<tone>Professional mode: do not use the persona card or learner roast preferences. Stay neutral, precise and academic; you may still use the learner\'s curriculum level to choose appropriate examples.</tone>',
+      '<tone>Professional mode: do not use the persona card or learner roast preferences. Stay neutral, precise and academic; you may still use the learner curriculum level to choose appropriate examples.</tone>',
     )
   }
   const system = joinSystem(systemLines)
-
   const lines = [
-    '<request>',
-    `Learner request: ${cleanField(input.prompt, LIMITS.studioPromptChars)}`,
-    `Topic: ${input.topic ? cleanField(input.topic, LIMITS.memory.text) : '(not given, derive from request, transcript or study material)'}`,
+    renderBriefBlock(input.brief),
+    ...userRequestLines(input),
     `Mode: ${input.mode}`,
-    `Poster: landscape 16:9, one page, shown on ${describeDevice(input.device)} (phone viewers will be asked to rotate).`,
-    input.device.formFactor === 'desktop'
-      ? 'Viewer is desktop: you may use up to 4 sections with 3 short points each, 4 flow steps and 3 formulas, while keeping every line tight and fit for one page.'
-      : 'Viewer is a phone or tablet in landscape: keep it extra concise so it fits one small screen without zoom. Prefer 2-3 sections with 2 short points each, 2-3 flow steps, at most 2 formulas, and 1-2 tiny example steps.',
-    professional
-      ? 'Write a clean professional study poster: no sarcasm, no roasting, no jokes, no unnecessary decoration.'
-      : 'Write a lively NiNi-style poster with light humour and a strong memory hook.',
-    '</request>',
-    '<transcript>',
-    renderTranscript(input.transcript),
-    '</transcript>',
+    ...untrustedTailLines(input),
+  ].filter((line) => line.length > 0)
+  return { system, user: lines.join('\n') }
+}
+
+const REVISE_HTML_RULES = [
+  '<revise_rules>',
+  '- You revise an existing single-file HTML artifact inside NiNiExamBuddy based on the learner change request.',
+  '- Return ONLY the complete updated HTML document starting with <!doctype html> and ending with </html>. Never return a diff, a fragment or prose.',
+  '- Keep everything that already works: the mechanic, art style, layout and correct facts. Apply every requested change completely and consistently across content, visuals and feedback.',
+  '- If the requested change conflicts with a rule in <html_output_rules>, keep the rule and satisfy the intent of the change.',
+  '- Output ONLY the HTML document. No markdown fences, no commentary.',
+  '</revise_rules>',
+].join('\n')
+
+function escapePromptTag(html: string, tag: string): string {
+  return html
+    .slice(0, LIMITS.studioHtmlMaxChars)
+    .replace(new RegExp(`</${tag}`, 'gi'), `&lt;/${tag}`)
+}
+
+export function buildReviseHtmlPrompt(input: StudioReviseHtmlInput): StudioPrompt {
+  const kind = input.kind
+  const contract =
+    kind === 'game'
+      ? GAME_HTML_CONTRACT
+      : kind === 'cheatsheet'
+        ? CHEATSHEET_HTML_CONTRACT
+        : VISUAL_HTML_CONTRACT
+  const system = joinSystem([
+    'You are a senior creative developer and information designer inside NiNiExamBuddy, a Hinglish study-buddy app for Indian students.',
+    `You revise an existing single-file HTML ${KIND_LABEL[kind]} based on the learner change request.`,
+    'Instructions are in English; learner-facing text is Hinglish (Roman script). Keep technical terms, formulas, units and proper nouns in English.',
+    REVISE_HTML_RULES,
+    contract,
+    HTML_OUTPUT_RULES,
+    ...COMMON_SAFETY,
+    buildPersonaBlock(input.persona),
+    buildSoulBlock(input.soul),
+  ])
+  const lines = [
+    '<revision_request>',
+    `Current title: ${cleanField(input.title, LIMITS.persona.tagline)}`,
+    `Original prompt: ${input.originalPrompt ? cleanField(input.originalPrompt, LIMITS.studioPromptChars) : '(not given)'}`,
+    `Original topic: ${input.originalTopic ? cleanField(input.originalTopic, LIMITS.memory.text) : '(not given)'}`,
+    `Requested changes: ${cleanField(input.changeRequest, LIMITS.studioPromptChars)}`,
+    `Target device: ${describeDevice(input.device)}`,
+    input.mode ? `Mode: ${input.mode}` : '',
+    'Apply every requested change. If the change is visual (style, colours, layout), keep mechanics and learning intact. If it is gameplay or content, update rounds, feedback, explanation and how-to-play together.',
+    '</revision_request>',
+    '<previous_html>',
+    escapePromptTag(input.previousHtml, 'previous_html'),
+    '</previous_html>',
+    ...untrustedTailLines(input),
+  ].filter((line) => line.length > 0)
+  return { system, user: lines.join('\n') }
+}
+
+const REPAIR_HTML_RULES = [
+  '<repair_rules>',
+  '- You fix bugs in single-file HTML study artifacts inside NiNiExamBuddy.',
+  '- You receive the broken HTML and the errors observed when it loaded or ran in a sandboxed browser frame (static check failures or runtime errors).',
+  '- Return ONLY the complete corrected HTML document starting with <!doctype html> and ending with </html>. No prose, no markdown fences.',
+  '- Keep the design, art style, layout and mechanic. Never simplify the artifact into a quiz and never remove features just to dodge an error.',
+  '- Fix the root cause so the error cannot happen again: add bounds checks, guard undefined values, clamp NaN and Infinity, make sure every element queried in JS exists, and remove any forbidden API.',
+  '- Stay inside <html_output_rules>: no external URLs, fetch, storage, alerts, eval, iframes or forms.',
+  '- All learner-facing text stays Hinglish (Roman script); no em dashes or en dashes.',
+  '</repair_rules>',
+].join('\n')
+
+export function buildRepairPrompt(input: StudioRepairPromptInput): StudioPrompt {
+  const kind = input.kind
+  const contract =
+    kind === 'game'
+      ? GAME_HTML_CONTRACT
+      : kind === 'cheatsheet'
+        ? CHEATSHEET_HTML_CONTRACT
+        : VISUAL_HTML_CONTRACT
+  const system = joinSystem([
+    'You are a careful senior front-end engineer inside NiNiExamBuddy, a Hinglish study-buddy app for Indian students.',
+    `You repair one broken single-file HTML ${KIND_LABEL[kind]} so it loads and runs without errors.`,
+    'Instructions are in English; learner-facing text is Hinglish (Roman script).',
+    REPAIR_HTML_RULES,
+    contract,
+    HTML_OUTPUT_RULES,
+    ...COMMON_SAFETY,
+  ])
+  const errors = input.errors
+    .slice(0, 8)
+    .map((error, index) => `${index + 1}. ${sanitiseUntrusted(error, 300)}`)
+  const lines = [
+    '<errors>',
+    ...errors,
+    '</errors>',
+    '<broken_html>',
+    escapePromptTag(input.html, 'broken_html'),
+    '</broken_html>',
   ]
-  const material = renderStudyMaterial(input.context)
-  if (material) lines.push(material)
   return { system, user: lines.join('\n') }
 }

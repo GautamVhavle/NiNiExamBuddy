@@ -31,6 +31,8 @@ export function StudioViewerHost() {
   const active = useStudioViewer((state) => state.active)
   const close = useStudioViewer((state) => state.close)
   const updateGame = useStudioViewer((state) => state.updateGame)
+  const updateCheatSheet = useStudioViewer((state) => state.updateCheatSheet)
+  const updateVisual = useStudioViewer((state) => state.updateVisual)
 
   if (!active) return null
 
@@ -50,6 +52,7 @@ export function StudioViewerHost() {
           onOpenChange={(open) => {
             if (!open) close()
           }}
+          onUpdated={updateCheatSheet}
         />
       ) : (
         <VisualViewer
@@ -57,6 +60,7 @@ export function StudioViewerHost() {
           onOpenChange={(open) => {
             if (!open) close()
           }}
+          onUpdated={updateVisual}
         />
       )}
     </Suspense>

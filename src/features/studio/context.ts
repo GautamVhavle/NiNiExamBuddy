@@ -12,6 +12,12 @@ import type {
   StudioModelChoice,
   TierId,
 } from '@shared/types'
+import type { StudioKind } from '@/lib/db'
+import {
+  listCheatSheets,
+  listGames,
+  listVisuals,
+} from '@/lib/repos/studio'
 import { selectSoulPayload } from '@/features/memory/select'
 import { searchStudyMaterial } from '@/features/study/search'
 import { buildTranscript, lastUserText } from '@/features/quiz/quiz-context'
@@ -118,5 +124,43 @@ export async function buildStudioBaseRequest(
     device: options.device ?? detectStudioDevice(),
     transcript,
     context,
+  }
+}
+
+export type RecentStudioTraits = {
+  recentStyles?: string[]
+  recentMechanics?: string[]
+}
+
+/**
+ * Collects the art styles and game mechanics of the last six items of a kind
+ * so the next artifact deliberately picks something different.
+ */
+export async function recentStudioTraits(kind: StudioKind): Promise<RecentStudioTraits> {
+  try {
+    const records =
+      kind === 'game'
+        ? await listGames()
+        : kind === 'cheatsheet'
+          ? await listCheatSheets()
+          : await listVisuals()
+    const styles: string[] = []
+    const mechanics: string[] = []
+    for (const record of records.slice(0, 6)) {
+      const meta = record.meta
+      if (!meta) continue
+      const style = meta.artStyle?.trim().slice(0, 60)
+      if (style && !styles.includes(style) && styles.length < 6) styles.push(style)
+      const mechanic = meta.mechanic?.trim().slice(0, 60)
+      if (mechanic && !mechanics.includes(mechanic) && mechanics.length < 6) {
+        mechanics.push(mechanic)
+      }
+    }
+    return {
+      ...(styles.length > 0 ? { recentStyles: styles } : {}),
+      ...(mechanics.length > 0 ? { recentMechanics: mechanics } : {}),
+    }
+  } catch {
+    return {}
   }
 }

@@ -4,7 +4,6 @@
 // calls the studio API, saves the result locally and opens the viewer.
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { useNavigate } from 'react-router'
 import {
   ChevronDownIcon,
   Gamepad2Icon,
@@ -22,8 +21,10 @@ import { cn } from 'cn'
 import { LIMITS } from '@shared/limits'
 import type {
   NiniUIMessage,
+  StudioDesignBrief,
   StudioDeviceInfo,
   StudioModelChoice,
+  StudioStreamEvent,
   TierId,
   VisualMode,
 } from '@shared/types'
@@ -51,26 +52,39 @@ import { copy } from '@/copy'
 import { ChoiceGroup } from '@/features/settings/ChoiceGroup'
 import { PersonaAvatar } from '@/features/personas/PersonaAvatar'
 import { usePersonas } from '@/features/personas/usePersonas'
-import {
-  errorMessage,
-  isAborted,
-  requestCheatSheet,
-  requestGame,
-  requestVisual,
-} from '@/lib/api'
+import { errorMessage, isAborted, streamStudio } from '@/lib/api'
 import type { CheatSheetRecord, GameRecord, StudioKind, VisualRecord } from '@/lib/db'
-import {
-  saveCheatSheet,
-  saveGame,
-  saveVisual,
-} from '@/lib/repos/studio'
 import { useSettings } from '@/stores/settings'
 import { useStudioViewer } from '@/stores/studio-viewer'
-import { buildStudioBaseRequest, detectStudioDevice } from './context'
+import { metaFromArtifact } from './artifact-meta'
+import {
+  buildStudioBaseRequest,
+  detectStudioDevice,
+  recentStudioTraits,
+} from './context'
 
 const MODEL_ORDER: readonly StudioModelChoice[] = ['auto', 'fast', 'pro']
 const MODE_ORDER: readonly VisualMode[] = ['nini', 'professional']
 const SAFE_THREAD_ID = /^[A-Za-z0-9_-]{1,128}$/
+
+/** Expected artifact length (chars) per kind; drives the progress bar estimate. */
+const EXPECTED_CHARS: Record<StudioKind, number> = {
+  game: 18000,
+  cheatsheet: 16000,
+  visual: 14000,
+}
+
+type StreamStage =
+  | { kind: 'thinking' }
+  | { kind: 'brief'; brief: StudioDesignBrief }
+  | { kind: 'building'; chars: number; brief: StudioDesignBrief | null }
+  | { kind: 'checking'; brief: StudioDesignBrief | null }
+
+function stageBriefOf(stage: StreamStage): StudioDesignBrief | null {
+  if (stage.kind === 'brief') return stage.brief
+  if (stage.kind === 'building' || stage.kind === 'checking') return stage.brief
+  return null
+}
 
 export type StudioCreateContext = {
   threadId?: string | null
@@ -194,7 +208,6 @@ export function StudioCreateDialog({
   initialMode,
   initialModel,
 }: StudioCreateDialogProps) {
-  const navigate = useNavigate()
   const formId = useId()
   const promptId = useId()
   const { get: getPersona } = usePersonas()
@@ -211,11 +224,10 @@ export function StudioCreateDialog({
   const [device, setDevice] = useState<StudioDeviceInfo>(() => detectStudioDevice())
   const [error, setError] = useState<string | null>(null)
   const [generating, setGenerating] = useState(false)
-  const [lineIndex, setLineIndex] = useState(0)
+  const [stage, setStage] = useState<StreamStage>({ kind: 'thinking' })
   const abortRef = useRef<AbortController | null>(null)
 
   const create = copy.studio.create
-  const lines = create.generatingLines[kind]
 
   useEffect(() => {
     if (!open) return
@@ -228,7 +240,7 @@ export function StudioCreateDialog({
     setDevice(detectStudioDevice())
     setError(null)
     setGenerating(false)
-    setLineIndex(0)
+    setStage({ kind: 'thinking' })
   }, [open, kind, initialPrompt, initialMode, initialModel, context?.personaId, defaultPersonaId])
 
   useEffect(() => {
@@ -249,13 +261,27 @@ export function StudioCreateDialog({
     }
   }, [open])
 
-  useEffect(() => {
-    if (!generating) return
-    const timer = window.setInterval(() => setLineIndex((value) => value + 1), 2200)
-    return () => window.clearInterval(timer)
-  }, [generating])
-
-  const line = lines[lineIndex % lines.length] ?? create.generatingTitle
+  const stageBrief = stageBriefOf(stage)
+  const stageProgress =
+    stage.kind === 'building'
+      ? Math.min(95, Math.max(6, Math.round((stage.chars / EXPECTED_CHARS[kind]) * 100)))
+      : stage.kind === 'checking'
+        ? 95
+        : 0
+  const stageText =
+    stage.kind === 'thinking'
+      ? create.stageThinking
+      : stage.kind === 'brief'
+        ? create.stageBrief
+            .replace('{mechanic}', stage.brief.mechanic)
+            .replace('{artStyle}', stage.brief.artStyle)
+        : stage.kind === 'building'
+          ? stageBrief
+            ? create.stageBrief
+                .replace('{mechanic}', stageBrief.mechanic)
+                .replace('{artStyle}', stageBrief.artStyle)
+            : create.stageBuilding
+          : create.stageChecking
   const selectedModel = copy.studio.models.options[model]
   const contextCount = context?.messages?.length ?? 0
   const contextMessage =
@@ -308,9 +334,28 @@ export function StudioCreateDialog({
     }
     setError(null)
     setGenerating(true)
-    setLineIndex(0)
+    setStage({ kind: 'thinking' })
     const controller = new AbortController()
     abortRef.current = controller
+
+    const onEvent = (streamEvent: StudioStreamEvent) => {
+      if (controller.signal.aborted) return
+      if (streamEvent.type === 'brief') {
+        setStage({ kind: 'brief', brief: streamEvent.brief })
+        return
+      }
+      if (streamEvent.type === 'progress') {
+        setStage((previous) => {
+          const brief = stageBriefOf(previous)
+          if (streamEvent.chars / EXPECTED_CHARS[kind] >= 0.92) return { kind: 'checking', brief }
+          return { kind: 'building', chars: streamEvent.chars, brief }
+        })
+        return
+      }
+      if (streamEvent.type === 'done') {
+        setStage((previous) => ({ kind: 'checking', brief: stageBriefOf(previous) }))
+      }
+    }
 
     const run = async () => {
       try {
@@ -332,6 +377,20 @@ export function StudioCreateDialog({
           device,
         })
         if (controller.signal.aborted) return
+        const traits = await recentStudioTraits(kind)
+        if (controller.signal.aborted) return
+        const artifact = await streamStudio(
+          '/api/studio/generate',
+          {
+            ...base,
+            kind,
+            ...(kind === 'visual' ? { mode } : {}),
+            ...traits,
+          },
+          onEvent,
+          controller.signal,
+        )
+        if (controller.signal.aborted) return
         const now = Date.now()
         const id = nanoid()
         const targetFolder = folderId ?? null
@@ -339,19 +398,23 @@ export function StudioCreateDialog({
           context?.threadId && SAFE_THREAD_ID.test(context.threadId)
             ? context.threadId
             : null
+        const meta = metaFromArtifact(artifact)
+
+        abortRef.current = null
+        setGenerating(false)
+        onOpenChange(false)
 
         if (kind === 'game') {
-          const payload = await requestGame(base, controller.signal)
-          if (controller.signal.aborted) return
           const record: GameRecord = {
             id,
             folderId: targetFolder,
-            title: payload.title,
-            topic: payload.topic,
-            description: payload.description,
-            howToPlay: payload.howToPlay,
-            explanation: payload.explanation,
-            html: payload.html,
+            title: artifact.title,
+            topic: artifact.topic,
+            description: artifact.description,
+            howToPlay: artifact.howToPlay ?? [],
+            explanation: '',
+            html: artifact.html,
+            meta,
             prompt: trimmed,
             personaId: persona.id,
             personaName: persona.name,
@@ -363,27 +426,18 @@ export function StudioCreateDialog({
             createdAt: now,
             updatedAt: now,
           }
-          const saved = await saveGame(record)
-          if (!saved) throw new Error(create.failed)
-          toast.success(create.savedGame, {
-            action: { label: create.openGames, onClick: () => navigate('/games') },
-          })
-          abortRef.current = null
-          setGenerating(false)
-          onOpenChange(false)
           openGame(record)
           return
         }
 
         if (kind === 'cheatsheet') {
-          const payload = await requestCheatSheet(base, controller.signal)
-          if (controller.signal.aborted) return
           const record: CheatSheetRecord = {
             id,
             folderId: targetFolder,
-            title: payload.title,
-            topic: payload.topic,
-            data: payload,
+            title: artifact.title,
+            topic: artifact.topic,
+            html: artifact.html,
+            meta,
             prompt: trimmed,
             personaId: persona.id,
             model,
@@ -392,27 +446,18 @@ export function StudioCreateDialog({
             createdAt: now,
             updatedAt: now,
           }
-          const saved = await saveCheatSheet(record)
-          if (!saved) throw new Error(create.failed)
-          toast.success(create.savedCheatSheet, {
-            action: { label: create.openCheatSheets, onClick: () => navigate('/cheatsheets') },
-          })
-          abortRef.current = null
-          setGenerating(false)
-          onOpenChange(false)
           openCheatSheet(record)
           return
         }
 
-        const payload = await requestVisual({ ...base, mode }, controller.signal)
-        if (controller.signal.aborted) return
         const record: VisualRecord = {
           id,
           folderId: targetFolder,
-          title: payload.title,
-          topic: payload.topic,
+          title: artifact.title,
+          topic: artifact.topic,
           mode,
-          data: payload,
+          html: artifact.html,
+          meta,
           prompt: trimmed,
           personaId: persona.id,
           model,
@@ -421,14 +466,6 @@ export function StudioCreateDialog({
           createdAt: now,
           updatedAt: now,
         }
-        const saved = await saveVisual(record)
-        if (!saved) throw new Error(create.failed)
-        toast.success(create.savedVisual, {
-          action: { label: create.openVisuals, onClick: () => navigate('/visualisations') },
-        })
-        abortRef.current = null
-        setGenerating(false)
-        onOpenChange(false)
         openVisual(record)
       } catch (caught) {
         if (controller.signal.aborted || isAborted(caught)) return
@@ -495,8 +532,30 @@ export function StudioCreateDialog({
                 <LoaderCircleIcon className="size-6 animate-spin motion-reduce:animate-none" />
               </span>
               <p className="shimmer min-w-0 font-display text-lg leading-tight text-foreground wrap-break-word">
-                {line}
+                {stageText}
               </p>
+              {stage.kind === 'building' || stage.kind === 'checking' ? (
+                <div className="flex w-full max-w-xs min-w-0 flex-col gap-1.5">
+                  <div
+                    role="progressbar"
+                    aria-label={create.progressAria}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={stageProgress}
+                    className="h-2.5 w-full overflow-hidden rounded-full border-2 border-foreground/80 bg-background"
+                  >
+                    <div
+                      className="h-full rounded-full bg-hl-1 transition-[width] duration-500 ease-out motion-reduce:transition-none"
+                      style={{ width: `${stageProgress}%` }}
+                    />
+                  </div>
+                  {stage.kind === 'building' ? (
+                    <p className="font-hand text-xs text-muted-foreground">
+                      {create.charsWritten.replace('{count}', stage.chars.toLocaleString('en-IN'))}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
               <p className="min-w-0 max-w-xs font-hand text-xs leading-relaxed text-muted-foreground wrap-break-word">
                 {create.generatingHint} {create.savedLocal}
               </p>

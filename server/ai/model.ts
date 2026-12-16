@@ -38,10 +38,10 @@ export function createChatModel(opts: CreateChatModelOptions): ChatModelResult {
     maxTokens: resolved.maxOutputTokens,
     streamUsage: true,
     timeout: resolved.timeoutMs,
-    reasoning: { effort: resolved.effort },
-    // Installed @langchain/openai 1.8.8 drops `reasoning.effort` for non-OpenAI model names
-    // (its isReasoningModel() only matches o*/gpt-5/gpt-6), so also forward it via modelKwargs,
-    // which invocationParams() spreads straight into the request. `max` uses the same path (§9).
+    // Installed @langchain/openai 1.8.8 drops `reasoning.effort` for non-OpenAI model
+    // names (its isReasoningModel() only matches o*/gpt-5/gpt-6), so forward it via
+    // modelKwargs, which invocationParams() spreads straight into the request. This is
+    // also how studio HTML writers send `reasoning_effort: 'none'` (plan Task 1).
     modelKwargs: { reasoning_effort: resolved.effort },
     configuration: {
       baseURL: env.OPENCODE_BASE_URL,

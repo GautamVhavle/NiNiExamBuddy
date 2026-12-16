@@ -86,7 +86,7 @@ import { pickNudge } from '@/features/chat/nudges'
 import { WorkTrace } from '@/features/chat/WorkTrace'
 import { SourcesLine } from '@/features/chat/SourcesLine'
 import { CheatSheetSheet } from '@/features/studio/CheatSheetViewer'
-import { GameFrame } from '@/features/studio/GameFrame'
+import { ArtifactFrame } from '@/features/studio/ArtifactFrame'
 import { VisualSheet } from '@/features/studio/VisualSheet'
 import type { CheatSheetRecord, VisualRecord } from '@/lib/db'
 import type { SourceDocumentPart } from '@/features/chat/SourcesLine'
@@ -2818,7 +2818,7 @@ export function KitchenSink() {
               >
                 <div className="flex min-w-0 flex-col gap-4">
                   <div className="aspect-video w-full max-w-xl overflow-hidden rounded-xl border-2 border-foreground/80 bg-paper shadow-ink">
-                    <GameFrame html={KS_GAME_HTML} title="Kitchen sink mini game" />
+                    <ArtifactFrame html={KS_GAME_HTML} title="Kitchen sink mini game" kind="game" />
                   </div>
                   <CheatSheetSheet sheet={KS_STUDIO_CHEAT} />
                   <div className="visual-sheet-wrap visual-sheet-wrap-portrait mx-auto w-full">

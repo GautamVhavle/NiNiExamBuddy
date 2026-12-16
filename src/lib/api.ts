@@ -1,23 +1,19 @@
-// src/lib/api.ts, typed JSON client for non-streaming API routes.
-// Chat streaming stays in features/chat/transport.ts; quiz and other JSON
-// endpoints share the ApiError mapping (shared/types ApiErrorBody → Hinglish
-// user-safe messages from src/copy) and a loose response validator.
+// src/lib/api.ts, typed client for API routes: JSON helpers (quiz) and the
+// SSE streaming client for studio artifacts. Chat streaming stays in
+// features/chat/transport.ts; every failure maps to an ApiError carrying
+// Hinglish user-safe copy from src/copy.
 
 import type {
   ApiErrorBody,
   ApiErrorCode,
-  CheatSheetData,
-  GamePayload,
-  GameRequestBody,
-  GameReviseRequestBody,
   Quiz,
   QuizDifficulty,
   QuizOption,
   QuizQuestion,
   QuizRequestBody,
-  StudioBaseRequestBody,
-  VisualRequestBody,
-  VisualisationData,
+  StudioArtifact,
+  StudioArtifactKind,
+  StudioStreamEvent,
 } from '@shared/types'
 import { copy } from '@/copy'
 
@@ -210,142 +206,122 @@ export async function requestQuiz(
 }
 
 // ---------------------------------------------------------------------------
-// Studio generators (mini game, cheat sheet, one-page visualisation)
+// Studio HTML artifacts (SSE): POST /api/studio/generate, /revise, /repair
 // ---------------------------------------------------------------------------
 
-function isStringList(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string')
-}
+const STUDIO_ARTIFACT_KINDS: readonly StudioArtifactKind[] = ['game', 'cheatsheet', 'visual']
 
-function isGamePayload(value: unknown): value is GamePayload {
+function isStudioArtifact(value: unknown): value is StudioArtifact {
   return (
     isRecord(value) &&
+    typeof value.kind === 'string' &&
+    STUDIO_ARTIFACT_KINDS.includes(value.kind as StudioArtifactKind) &&
     isNonEmptyString(value.title) &&
-    isNonEmptyString(value.topic) &&
-    isNonEmptyString(value.description) &&
-    isStringList(value.howToPlay) &&
-    value.howToPlay.length > 0 &&
-    isNonEmptyString(value.explanation) &&
+    typeof value.topic === 'string' &&
+    typeof value.description === 'string' &&
     isNonEmptyString(value.html)
   )
 }
 
-function isFormulaList(value: unknown): boolean {
-  return (
-    Array.isArray(value) &&
-    value.every(
-      (item) =>
-        isRecord(item) &&
-        typeof item.name === 'string' &&
-        typeof item.formula === 'string' &&
-        typeof item.note === 'string',
-    )
-  )
-}
-
-function isCheatSheetData(value: unknown): value is CheatSheetData {
-  if (!isRecord(value)) return false
-  if (
-    !isNonEmptyString(value.title) ||
-    !isNonEmptyString(value.topic) ||
-    !isNonEmptyString(value.hook) ||
-    typeof value.metaphor !== 'string' ||
-    !isStringList(value.mnemonics) ||
-    !isStringList(value.traps) ||
-    !isStringList(value.quickRecall) ||
-    !isFormulaList(value.formulas)
-  ) {
-    return false
+function isStudioStreamEvent(value: unknown): value is StudioStreamEvent {
+  if (!isRecord(value) || typeof value.type !== 'string') return false
+  if (value.type === 'brief') return isRecord(value.brief)
+  if (value.type === 'progress') return typeof value.chars === 'number'
+  if (value.type === 'done') return isStudioArtifact(value.artifact)
+  if (value.type === 'error') {
+    return typeof value.code === 'string' && ERROR_CODES.includes(value.code as ApiErrorCode)
   }
-  const sectionsOk =
-    Array.isArray(value.sections) &&
-    value.sections.every(
-      (section) =>
-        isRecord(section) &&
-        typeof section.heading === 'string' &&
-        typeof section.badge === 'string' &&
-        isStringList(section.points),
-    )
-  const examplesOk =
-    Array.isArray(value.examples) &&
-    value.examples.every(
-      (example) =>
-        isRecord(example) &&
-        typeof example.prompt === 'string' &&
-        isStringList(example.steps) &&
-        typeof example.answer === 'string',
-    )
-  return sectionsOk && examplesOk
+  return false
 }
 
-function isVisualData(value: unknown): value is VisualisationData {
-  if (!isRecord(value)) return false
-  if (
-    !isNonEmptyString(value.title) ||
-    !isNonEmptyString(value.subtitle) ||
-    !isNonEmptyString(value.topic) ||
-    !isNonEmptyString(value.bigIdea) ||
-    !isNonEmptyString(value.memoryHook) ||
-    !isNonEmptyString(value.takeaway) ||
-    !isStringList(value.traps) ||
-    !isStringList(value.quickRecall) ||
-    !isFormulaList(value.formulas)
-  ) {
-    return false
+export type StudioStreamHandler = (event: StudioStreamEvent) => void
+
+function parseStudioFrame(frame: string, status: number): StudioStreamEvent | null {
+  const dataLines: string[] = []
+  for (const line of frame.split('\n')) {
+    if (line.startsWith(':')) continue
+    if (line.startsWith('data:')) dataLines.push(line.slice(5).trimStart())
   }
-  const sectionsOk =
-    Array.isArray(value.sections) &&
-    value.sections.every(
-      (section) =>
-        isRecord(section) &&
-        typeof section.heading === 'string' &&
-        isStringList(section.points),
-    )
-  const flowOk =
-    Array.isArray(value.flow) &&
-    value.flow.every(
-      (step) =>
-        isRecord(step) &&
-        typeof step.label === 'string' &&
-        typeof step.detail === 'string',
-    )
-  const example = value.example
-  const exampleOk =
-    isRecord(example) &&
-    typeof example.question === 'string' &&
-    isStringList(example.steps) &&
-    typeof example.answer === 'string'
-  return sectionsOk && flowOk && exampleOk
+  if (dataLines.length === 0) return null
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(dataLines.join('\n'))
+  } catch {
+    return null
+  }
+  if (!isStudioStreamEvent(parsed)) return null
+  if (parsed.type === 'error') throw new ApiError(parsed.code, status)
+  return parsed
 }
 
-/** Generates a single-file HTML mini game via `POST /api/studio/game`. */
-export async function requestGame(
-  body: GameRequestBody,
+/**
+ * Streams a studio artifact route (SSE) and forwards each event to `onEvent`.
+ * Resolves with the final artifact; throws `ApiError` on an `error` event,
+ * HTTP failure, network error or a stream that ends without a result.
+ */
+export async function streamStudio(
+  path: string,
+  body: unknown,
+  onEvent: StudioStreamHandler,
   signal?: AbortSignal,
-): Promise<GamePayload> {
-  return postJson('/api/studio/game', body, isGamePayload, signal)
-}
+): Promise<StudioArtifact> {
+  let response: Response
+  try {
+    response = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      body: JSON.stringify(body),
+      signal,
+    })
+  } catch (error) {
+    throw toApiError(error)
+  }
 
-/** Revises an existing game via `POST /api/studio/game/revise`. */
-export async function reviseGame(
-  body: GameReviseRequestBody,
-  signal?: AbortSignal,
-): Promise<GamePayload> {
-  return postJson('/api/studio/game/revise', body, isGamePayload, signal)
-}
+  if (!response.ok) {
+    let payload: unknown = null
+    try {
+      payload = await response.json()
+    } catch {
+      payload = null
+    }
+    throw parseApiError(payload, response.status)
+  }
+  if (!response.body) throw new ApiError('UPSTREAM_ERROR', response.status)
 
-/** Generates compact chit-style notes via `POST /api/studio/cheatsheet`. */
-export async function requestCheatSheet(
-  body: StudioBaseRequestBody,
-  signal?: AbortSignal,
-): Promise<CheatSheetData> {
-  return postJson('/api/studio/cheatsheet', body, isCheatSheetData, signal)
-}
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let artifact: StudioArtifact | null = null
 
-/** Generates one landscape study poster via `POST /api/studio/visual`. */
-export async function requestVisual(
-  body: VisualRequestBody,
-  signal?: AbortSignal,
-): Promise<VisualisationData> {
-  return postJson('/api/studio/visual', body, isVisualData, signal)
+  const consume = (frame: string): void => {
+    const event = parseStudioFrame(frame, response.status)
+    if (!event) return
+    if (event.type === 'done') artifact = event.artifact
+    onEvent(event)
+  }
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      let boundary = buffer.indexOf('\n\n')
+      while (boundary !== -1) {
+        consume(buffer.slice(0, boundary))
+        buffer = buffer.slice(boundary + 2)
+        boundary = buffer.indexOf('\n\n')
+      }
+    }
+    buffer += decoder.decode()
+    if (buffer.trim().length > 0) consume(buffer)
+  } catch (error) {
+    void reader.cancel().catch(() => undefined)
+    if (error instanceof ApiError) throw error
+    throw toApiError(error)
+  } finally {
+    reader.releaseLock()
+  }
+
+  if (!artifact) throw new ApiError('UPSTREAM_ERROR', response.status)
+  return artifact
 }

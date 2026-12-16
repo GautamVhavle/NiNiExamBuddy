@@ -4,7 +4,13 @@ import { TIERS } from '../../shared/tiers.ts'
 import type { StudioModelChoice, TierId } from '../../shared/types.ts'
 
 export type ModelId = 'deepseek-v4.1-flash' | 'deepseek-v4-pro'
-export type ModelEffort = 'low' | 'high' | 'max'
+/**
+ * `'none'` disables provider reasoning. The OpenCode gateway ignores `'low'`
+ * (it reasons just as much as when the parameter is omitted), which used to
+ * burn the whole output budget before the first visible token on the studio
+ * HTML writers. `'none'` was verified to report zero reasoning tokens.
+ */
+export type ModelEffort = 'none' | 'low' | 'high' | 'max'
 export type ModelPurpose =
   | 'chat'
   | 'digest'
@@ -12,9 +18,16 @@ export type ModelPurpose =
   | 'compaction'
   | 'memory'
   | 'quiz'
-  | 'game'
-  | 'cheatsheet'
-  | 'visual'
+  | 'studio-brief'
+  | 'studio-build'
+  | 'studio-repair'
+
+/** Studio purposes whose output is a raw HTML document (or the brief for one). */
+export const STUDIO_HTML_PURPOSES: ReadonlySet<ModelPurpose> = new Set([
+  'studio-brief',
+  'studio-build',
+  'studio-repair',
+])
 
 export type ModelRoute = {
   model: ModelId
@@ -57,9 +70,9 @@ export const PURPOSE_PARAMS: Record<ModelPurpose, PurposeParams> = {
   compaction: { model: FLASH_MODEL, effort: 'low', temperature: 0.2, maxOutputTokens: 900, timeoutMs: 20_000 },
   memory: { model: FLASH_MODEL, effort: 'low', temperature: 0.1, maxOutputTokens: 400, timeoutMs: 15_000 },
   quiz: { model: 'quiz-tier', effort: 'tiered-light', temperature: 0.7, maxOutputTokens: 16_000, timeoutMs: 270_000 },
-  game: { model: 'quiz-tier', effort: 'tiered-light', temperature: 0.85, maxOutputTokens: 12_000, timeoutMs: 180_000 },
-  cheatsheet: { model: 'quiz-tier', effort: 'tiered-light', temperature: 0.6, maxOutputTokens: 5_000, timeoutMs: 150_000 },
-  visual: { model: 'quiz-tier', effort: 'tiered-light', temperature: 0.65, maxOutputTokens: 5_000, timeoutMs: 150_000 },
+  'studio-brief': { model: FLASH_MODEL, effort: 'none', temperature: 0.9, maxOutputTokens: 1_200, timeoutMs: 30_000 },
+  'studio-build': { model: 'quiz-tier', effort: 'none', temperature: 0.8, maxOutputTokens: 14_000, timeoutMs: 230_000 },
+  'studio-repair': { model: FLASH_MODEL, effort: 'none', temperature: 0.3, maxOutputTokens: 14_000, timeoutMs: 150_000 },
 }
 
 export type ModelChoiceInput = {
@@ -108,7 +121,14 @@ export function resolveModelChoice(input: ModelChoiceInput): ResolvedModelChoice
 
   let model = resolvePurposeModel(params.model, input.tier)
   let effort = resolvePurposeEffort(params.effort, input.tier)
-  if (input.modelPreference === 'fast') {
+  if (STUDIO_HTML_PURPOSES.has(input.purpose)) {
+    // Studio HTML writers pick the model from the learner's choice but keep
+    // their own effort (`none`): forcing `high` for `pro` would re-enable reasoning.
+    if (input.purpose !== 'studio-brief') {
+      if (input.modelPreference === 'fast') model = FLASH_MODEL
+      else if (input.modelPreference === 'pro') model = PRO_MODEL
+    }
+  } else if (input.modelPreference === 'fast') {
     model = FLASH_MODEL
     effort = 'low'
   } else if (input.modelPreference === 'pro') {

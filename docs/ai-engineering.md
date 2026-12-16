@@ -152,15 +152,26 @@ If `profile` is null: `<learner_soul>New learner, no profile yet. Use gender-neu
 | compaction | flash | low | 0.2 | 900 | 20 s |
 | memory ops | flash | low | 0.1 | 400 | 15 s |
 | quiz | flash (chhota/medium) · pro (bada+) | low (chhota/medium) · high (bada+) | 0.7 | 16 000 | 270 s |
-| game | flash (chhota/medium) · pro (bada+) | low (chhota/medium) · high (bada+) | 0.85 | 12 000 | 180 s |
-| cheatsheet | flash (chhota/medium) · pro (bada+) | low (chhota/medium) · high (bada+) | 0.6 | 5 000 | 150 s |
-| visual | flash (chhota/medium) · pro (bada+) | low (chhota/medium) · high (bada+) | 0.65 | 5 000 | 150 s |
+| studio-brief | flash | none | 0.9 | 1 200 | 30 s |
+| studio-build | flash (chhota/medium) · pro (bada+) | none | 0.8 | 14 000 | 230 s |
+| studio-repair | flash (pro if the user picked pro) | none | 0.3 | 14 000 | 150 s |
 
 \*Send `temperature` only if the provider accepts it with reasoning on; on a 400 drop it and retry once.
 
-Structured output: `withStructuredOutput(zodSchema, { method: 'functionCalling', name })` → on provider error retry once with `{ method: 'jsonMode' }` → then drop (side-calls) or `UPSTREAM_ERROR` (quiz and studio tools). Side-calls send the thread's `x-opencode-session` header too.
+**Reasoning effort `none`:** the OpenCode gateway ignores `reasoning_effort: "low"` (it reasons just as much as when the parameter is omitted), which used to burn the studio output budget before the first visible token. `ModelEffort` includes `'none'`; `createChatModel` forwards it through `modelKwargs: { reasoning_effort }` and studio HTML calls report zero reasoning tokens with it. (Quiz still runs `tiered-light` → `low`; see PLAN.md Follow-ups.)
 
-Studio tools (`server/routes/studio.ts`: `/api/studio/game`, `/api/studio/game/revise`, `/api/studio/cheatsheet`, `/api/studio/visual`) accept an abstract `model` preference (`auto` / `fast` / `pro`). `auto` uses the table above; `fast` forces flash at low effort and `pro` forces pro at high effort. Generated games are single-file offline HTML rendered inside the sandboxed `/game-frame.html` shell (relaxed, network-blocked CSP; no `allow-same-origin`). Game generation returns a structured `GamePlan` (5-6 rounds, options, feedback, explanation, theme) and `server/ai/game-template.ts` renders the complete single-file HTML game shell (layout, animations, help and concept overlays, scoring, accessibility) around it. The plan is embedded in the HTML so revisions can update it. Poster caps are tuned so posters fit 16:9 on desktop; the viewer falls back to a scrollable wider poster when dense content overflows on small screens.
+Structured output: `withStructuredOutput(zodSchema, { method: 'functionCalling', name })` → on provider error retry once with `{ method: 'jsonMode' }` → then drop (side-calls) or `UPSTREAM_ERROR` (quiz). The studio design brief uses `{ method: 'jsonMode' }` once and falls back to no brief. Side-calls send the thread's `x-opencode-session` header too.
+
+### 9.1 Studio HTML artifacts (`server/routes/studio.ts`, `server/ai/studio-artifact.ts`)
+
+`POST /api/studio/generate`, `POST /api/studio/revise` and `POST /api/studio/repair` answer with **Server-Sent Events** (`Content-Type: text/event-stream`): `data: <json>` frames of `StudioStreamEvent` plus a `: ping` comment heartbeat every 10 s. Client disconnect aborts the upstream call. `maxDuration` is 300 s (Vercel function config).
+
+1. **`brief`** — one small JSON design brief (`studio-brief`, `withStructuredOutput(StudioDesignBriefSchema, { method: 'jsonMode' })`, ≤ 1 200 tokens, 30 s): mechanic from the catalogue (plain multiple-choice is forbidden unless the learner explicitly asks for a quiz), art style from a menu (avoiding the client's `recentStyles` / `recentMechanics`, read from the last six saved items), level/section plan, key facts and pitfalls. A failed brief is non-fatal: the build runs without it.
+2. **`progress { chars }`** — the raw HTML document streamed by `studio-build` (at most one progress event every 500 ms, 45 s idle watchdog on top of the 230 s total timeout). The brief's mechanic/style/facts are injected into the build prompt; model output is one raw `<!doctype html>` document, never HTML inside JSON.
+3. **Static check** (< 50 ms, `checkArtifactHtml`): complete document (`<!doctype html>` … `</html>`), 2 000–60 000 chars, no external URLs / `fetch` / XHR / WebSocket / `import()` / workers / iframes / `localStorage` / `indexedDB` / cookies / `eval` / `new Function`, and every inline classic script compiles with `node:vm` `new Script` (compiled only, never executed). Em/en dashes are stripped from the final document. Forbidden APIs and JS syntax errors are repairable: one automatic `studio-repair` call with the exact check reasons; any other failure (`finish_reason: "length"`, incomplete document, wrong length) is not repairable → `UPSTREAM_ERROR`.
+4. **`done { artifact }`** — or **`error { code }`**. Metadata (`title`, `topic`, `description`, games also `mechanic`, `artStyle`, `howToPlay`) comes from `<meta name="nini:*">` tags with `<title>`/request fallbacks. One log line per finished request: `kind stage ms tier model mechanic style chars repaired` (never learner content).
+
+**Rendering & repair loop:** generated HTML only ever runs inside the sandboxed `/artifact-frame.html` shell (`sandbox="allow-scripts"`, plus `allow-modals` for cheat sheets so an in-page Print works; relaxed inline CSP with `connect-src 'none'`; no `allow-same-origin`). The frame injects a tiny reporter into the generated document: `window.onerror` + `unhandledrejection` post `nini-artifact-error { message, line }` to the parent (deduped, max 8) and a `nini-artifact-healthy` ping fires at 3 s when there were none. `ArtifactSurface` collects errors for ~3 s; on errors it calls `/api/studio/repair` once automatically, shows "Thoda bug tha, theek kar rahi hoon…", swaps in the repaired document and marks `repaired`. A second failure shows the errors in a collapsible with a manual "Phir se banao" retry. Records reach Dexie only after the first healthy load. Model preference: `auto` uses the table above; `fast` → flash and `pro` → pro, without changing studio effort (`none`). Legacy template items (`data` without `html`) still render through the old React viewers.
 
 ## 10. Prompts
 
