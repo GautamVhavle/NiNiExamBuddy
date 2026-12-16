@@ -151,7 +151,7 @@ If `profile` is null: `<learner_soul>New learner, no profile yet. Use gender-neu
 | digest (suggestions + concept) and title | flash | low | 0.7 | 400 | 15 s |
 | compaction | flash | low | 0.2 | 900 | 20 s |
 | memory ops | flash | low | 0.1 | 400 | 15 s |
-| quiz | flash (chhota/medium) · pro (bada+) | low (chhota/medium) · high (bada+) | 0.7 | 4 000 | 90 s |
+| quiz | flash (chhota/medium) · pro (bada+) | low (chhota/medium) · high (bada+) | 0.7 | 16 000 | 270 s |
 | game | flash (chhota/medium) · pro (bada+) | low (chhota/medium) · high (bada+) | 0.85 | 12 000 | 180 s |
 | cheatsheet | flash (chhota/medium) · pro (bada+) | low (chhota/medium) · high (bada+) | 0.6 | 5 000 | 150 s |
 | visual | flash (chhota/medium) · pro (bada+) | low (chhota/medium) · high (bada+) | 0.65 | 5 000 | 150 s |

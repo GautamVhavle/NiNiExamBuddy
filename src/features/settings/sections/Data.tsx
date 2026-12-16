@@ -31,6 +31,8 @@ import type { StorageHealth } from '@/lib/db'
 import { deleteAllDocs } from '@/lib/repos/docs'
 import { deleteAllMemories, useMemories } from '@/lib/repos/memories'
 import { deleteAllThreads } from '@/lib/repos/threads'
+import { clearQuizDrafts } from '@/features/quiz/draft'
+import { clearStreakSnapshot, resetProgressClaims } from '@/features/progress/record'
 import { useSettings } from '@/stores/settings'
 import { ConfirmDialog } from '../ConfirmDialog'
 import { useSavedFlash } from '../SavedNotice'
@@ -213,6 +215,9 @@ export default function DataSection() {
       } catch {
         // localStorage can be blocked in private windows.
       }
+      resetProgressClaims()
+      clearStreakSnapshot()
+      clearQuizDrafts()
       closeConfirm()
       await refreshStorage()
       toast.success(section.deleteEverythingDone)

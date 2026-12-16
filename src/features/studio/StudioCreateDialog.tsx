@@ -239,6 +239,17 @@ export function StudioCreateDialog({
   }, [open])
 
   useEffect(() => {
+    if (!open) return
+    const syncDevice = () => setDevice(detectStudioDevice())
+    window.addEventListener('resize', syncDevice)
+    window.addEventListener('orientationchange', syncDevice)
+    return () => {
+      window.removeEventListener('resize', syncDevice)
+      window.removeEventListener('orientationchange', syncDevice)
+    }
+  }, [open])
+
+  useEffect(() => {
     if (!generating) return
     const timer = window.setInterval(() => setLineIndex((value) => value + 1), 2200)
     return () => window.clearInterval(timer)

@@ -324,6 +324,8 @@ async function invokeStructuredQuizDraft(
     focusConcepts: input.focusConcepts,
     transcript: input.transcript,
     context: input.context,
+    prompt: input.prompt,
+    style: input.style,
     format: method,
   })
   const messages: BaseMessage[] = [new SystemMessage(prompt.system), new HumanMessage(prompt.user)]
@@ -343,7 +345,7 @@ async function invokeStructuredQuizDraft(
 
 /**
  * Generates a validated `Quiz` for the request (docs/ai-engineering §9, §10.5).
- * Model: quiz purpose (flash for chhota/medium, pro for bada+, effort high, 90 s timeout).
+ * Model: quiz purpose (flash for chhota/medium, pro for bada+, effort high, 270 s timeout).
  */
 export async function generateQuiz(input: QuizRequestBody, signal: AbortSignal): Promise<Quiz> {
   const { model } = createChatModel({ tier: input.tier, purpose: 'quiz', hasImages: false })

@@ -158,11 +158,11 @@ function createTimeoutSignal(parent: AbortSignal, timeoutMs: number): TimeoutSig
 // ---------------------------------------------------------------------------
 
 function cleanText(text: string, max: number): string {
-  return stripEmDashes(text.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim()).slice(0, max).trim()
+  return stripEmDashes(text.replace(/\s+/g, ' ').trim()).slice(0, max).trim()
 }
 
 function cleanMultiline(text: string, max: number): string {
-  return stripEmDashes(text.replace(/[<>]/g, '').trim()).slice(0, max).trim()
+  return stripEmDashes(text.trim()).slice(0, max).trim()
 }
 
 function cleanList(items: string[], maxItems: number, maxChars: number, minItems = 0): string[] {
@@ -173,9 +173,17 @@ function cleanList(items: string[], maxItems: number, maxChars: number, minItems
   return out.length >= minItems ? out : []
 }
 
+function splitGraphemes(value: string): string[] {
+  if (typeof Intl.Segmenter === 'function') {
+    const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    return Array.from(segmenter.segment(value), (entry) => entry.segment)
+  }
+  return Array.from(value)
+}
+
 function cleanEmoji(value: string, fallback: string): string {
   const trimmed = value.trim()
-  return trimmed ? Array.from(trimmed).slice(0, 2).join('') : fallback
+  return trimmed ? splitGraphemes(trimmed).slice(0, 2).join('') : fallback
 }
 
 function shapeGame(draft: GamePlan, device: StudioFormFactor): GamePayload | null {

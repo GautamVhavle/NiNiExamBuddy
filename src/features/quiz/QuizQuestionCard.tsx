@@ -308,11 +308,13 @@ export function QuizQuestionCard({
   const lastWrongOption = lastWrongId
     ? question.options.find((option) => option.id === lastWrongId)
     : undefined
-  const whyWrong = wrongRetry
+  const whyWrongNote = wrongRetry
     ? pickedOption?.whyWrong
     : wrongTwice
       ? lastWrongOption?.whyWrong
       : undefined
+  const whyWrong =
+    wrongRetry || wrongTwice ? whyWrongNote || copy.quiz.whyWrongFallback : undefined
   const showNudge = !run.revealed && (run.hinted || wrongRetry || usedChits.idea)
   const progressPercent = total > 0 ? Math.round(((index + 1) / total) * 100) : 0
   const progressLabel = copy.quiz.progressValue
@@ -420,9 +422,16 @@ export function QuizQuestionCard({
                         {pickLine(copy.quiz.wrongFirstTry, `${question.id}:wrong:${run.attempts}`)}
                       </QuestionnaireError>
                       {whyWrong ? (
-                        <p className="min-w-0 rounded-md border border-margin/60 bg-hl-2/40 px-3 py-2 text-sm leading-snug wrap-break-word">
-                          {whyWrong}
-                        </p>
+                        <div
+                          data-slot="quiz-why-wrong"
+                          className="min-w-0 rounded-md border border-margin/60 bg-hl-2/40 px-3 py-2"
+                        >
+                          <Markdown
+                            text={whyWrong}
+                            accent={0}
+                            className="text-sm [&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
+                          />
+                        </div>
                       ) : null}
                     </div>
                   </div>
@@ -452,9 +461,16 @@ export function QuizQuestionCard({
                         {copy.quiz.wrongTwice}
                       </p>
                       {whyWrong ? (
-                        <p className="min-w-0 rounded-md border border-margin/60 bg-hl-2/40 px-3 py-2 text-sm leading-snug wrap-break-word">
-                          {whyWrong}
-                        </p>
+                        <div
+                          data-slot="quiz-why-wrong"
+                          className="min-w-0 rounded-md border border-margin/60 bg-hl-2/40 px-3 py-2"
+                        >
+                          <Markdown
+                            text={whyWrong}
+                            accent={0}
+                            className="text-sm [&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
+                          />
+                        </div>
                       ) : null}
                     </div>
                   </div>

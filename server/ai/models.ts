@@ -56,7 +56,7 @@ export const PURPOSE_PARAMS: Record<ModelPurpose, PurposeParams> = {
   title: { model: FLASH_MODEL, effort: 'low', temperature: 0.7, maxOutputTokens: 400, timeoutMs: 15_000 },
   compaction: { model: FLASH_MODEL, effort: 'low', temperature: 0.2, maxOutputTokens: 900, timeoutMs: 20_000 },
   memory: { model: FLASH_MODEL, effort: 'low', temperature: 0.1, maxOutputTokens: 400, timeoutMs: 15_000 },
-  quiz: { model: 'quiz-tier', effort: 'tiered-light', temperature: 0.7, maxOutputTokens: 4_000, timeoutMs: 90_000 },
+  quiz: { model: 'quiz-tier', effort: 'tiered-light', temperature: 0.7, maxOutputTokens: 16_000, timeoutMs: 270_000 },
   game: { model: 'quiz-tier', effort: 'tiered-light', temperature: 0.85, maxOutputTokens: 12_000, timeoutMs: 180_000 },
   cheatsheet: { model: 'quiz-tier', effort: 'tiered-light', temperature: 0.6, maxOutputTokens: 5_000, timeoutMs: 150_000 },
   visual: { model: 'quiz-tier', effort: 'tiered-light', temperature: 0.65, maxOutputTokens: 5_000, timeoutMs: 150_000 },

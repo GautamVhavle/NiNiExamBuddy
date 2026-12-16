@@ -171,6 +171,20 @@ export function removeQuizDraft(id: string): void {
   }
 }
 
+/** Removes every stored draft key (Settings wipe). */
+export function clearQuizDrafts(): void {
+  try {
+    const keys: string[] = []
+    for (let index = 0; index < window.localStorage.length; index += 1) {
+      const key = window.localStorage.key(index)
+      if (key?.startsWith(DRAFT_PREFIX)) keys.push(key)
+    }
+    for (const key of keys) window.localStorage.removeItem(key)
+  } catch {
+    // ignore blocked storage
+  }
+}
+
 /** Drops stale drafts (closed tabs, interrupted setups) so localStorage stays tidy. */
 export function pruneQuizDrafts(): void {
   try {

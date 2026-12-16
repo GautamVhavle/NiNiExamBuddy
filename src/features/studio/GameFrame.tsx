@@ -29,6 +29,13 @@ export function GameFrame({ html, title, className }: GameFrameProps) {
   }, [html])
 
   useLayoutEffect(() => {
+    let settled = false
+    let watchdog: number | undefined
+    const timers = [80, 320, 900].map((ms) => window.setTimeout(send, ms))
+    const stopWatchdog = () => {
+      for (const timer of timers) window.clearTimeout(timer)
+      if (watchdog !== undefined) window.clearTimeout(watchdog)
+    }
     const onMessage = (event: MessageEvent) => {
       if (event.source !== iframeRef.current?.contentWindow) return
       const data = event.data as { type?: string; message?: string } | null
@@ -37,23 +44,26 @@ export function GameFrame({ html, title, className }: GameFrameProps) {
         return
       }
       if (data?.type === 'nini-game-frame-accepted') {
+        settled = true
+        stopWatchdog()
         setLoaded(true)
         setError(null)
         return
       }
       if (data?.type === 'nini-game-error') {
+        settled = true
+        stopWatchdog()
         setLoaded(false)
         setError(data.message || copy.studio.gamePlayer.loadFailed)
       }
     }
     window.addEventListener('message', onMessage)
-    const timers = [80, 320, 900].map((ms) => window.setTimeout(send, ms))
-    const watchdog = window.setTimeout(() => {
+    watchdog = window.setTimeout(() => {
+      if (settled) return
       setError((current) => current ?? copy.studio.gamePlayer.frameTimeout)
     }, 8000)
     return () => {
-      for (const timer of timers) window.clearTimeout(timer)
-      window.clearTimeout(watchdog)
+      stopWatchdog()
       window.removeEventListener('message', onMessage)
     }
   }, [send, attempt])

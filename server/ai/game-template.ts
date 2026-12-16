@@ -354,6 +354,15 @@ const APP_JS = `
     box.appendChild(row)
     var host = document.querySelector('.play-card')
     if (host) host.appendChild(box)
+    var boxRect = box.getBoundingClientRect()
+    var viewportH = window.innerHeight || document.documentElement.clientHeight || 0
+    if (boxRect.top < 0 || boxRect.bottom > viewportH) {
+      try {
+        box.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced ? 'auto' : 'smooth' })
+      } catch (error) {
+        box.scrollIntoView(false)
+      }
+    }
     if (good) {
       var btn = document.getElementById('feedback-box')
       var next = btn ? btn.querySelector('button') : null

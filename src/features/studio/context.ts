@@ -31,15 +31,25 @@ export function detectStudioDevice(): StudioDeviceInfo {
   const width = Math.round(window.innerWidth || window.screen.width || 1280)
   const height = Math.round(window.innerHeight || window.screen.height || 800)
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent : ''
-  const touch =
-    typeof window.matchMedia === 'function' &&
-    (window.matchMedia('(pointer: coarse)').matches ||
-      (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0))
-  const phoneUa = /Android|iPhone|iPod|Windows Phone|Mobile/i.test(ua)
-  const tabletUa = /iPad|Tablet/i.test(ua)
+  const maxTouchPoints = typeof navigator !== 'undefined' ? navigator.maxTouchPoints : 0
+  const coarsePointer =
+    typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+  const touch = coarsePointer || maxTouchPoints > 0
+  // iPadOS can request the desktop site (Macintosh UA) while still reporting multi-touch.
+  const ipadOs = /iPad/i.test(ua) || (/Macintosh/i.test(ua) && maxTouchPoints > 1)
+  const android = /Android/i.test(ua)
+  const tabletUa = ipadOs || /Tablet/i.test(ua) || (android && !/Mobile/i.test(ua))
+  const mobileUa =
+    /iPhone|iPod|Windows Phone/i.test(ua) ||
+    (android && /Mobile/i.test(ua)) ||
+    (!ipadOs && !tabletUa && /Mobile/i.test(ua))
+  const desktopUa = /Windows NT|Macintosh|X11|CrOS/i.test(ua)
   let formFactor: StudioFormFactor
-  if (phoneUa || (width < 768 && !tabletUa)) formFactor = 'mobile'
-  else if (tabletUa || width < 1024) formFactor = 'tablet'
+  if (tabletUa) formFactor = 'tablet'
+  else if (mobileUa) formFactor = 'mobile'
+  else if (desktopUa) formFactor = 'desktop'
+  else if (touch && width < 768) formFactor = 'mobile'
+  else if (touch && width < 1200) formFactor = 'tablet'
   else formFactor = 'desktop'
   return {
     formFactor,
