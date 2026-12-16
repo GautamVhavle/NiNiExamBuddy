@@ -2285,7 +2285,7 @@ export const copy = {
         visual: 'Visual banao',
       },
       generatingTitle: 'Ban raha hai…',
-      generatingHint: 'Ek minute tak lag sakta hai. Dialog khula rakh.',
+      generatingHint: 'Ek-do minute tak lag sakte hain. Dialog khula rakh.',
       generatingLines: {
         game: [
           'Game ka dimaag load ho raha hai…',

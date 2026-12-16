@@ -395,15 +395,58 @@ const StudioExampleSchema = z.object({
   answer: z.string().trim().min(1).max(220),
 })
 
-export const GameDraftSchema = z.object({
+export const GAME_THEMES = [
+  'stadium',
+  'space',
+  'ocean',
+  'candy',
+  'forest',
+  'comic',
+] as const
+
+const GamePlanOptionSchema = z.object({
+  text: z.string().trim().min(1).max(140),
+  feedback: z.string().trim().max(220),
+})
+
+const GamePlanRoundSchema = z
+  .object({
+    scene: z.string().trim().max(8),
+    prompt: z.string().trim().min(1).max(260),
+    hint: z.string().trim().max(140),
+    options: z.array(GamePlanOptionSchema).min(3).max(4),
+    correctIndex: z.number().int().min(0).max(3),
+    explanation: z.string().trim().min(1).max(260),
+  })
+  .superRefine((round, ctx) => {
+    if (round.correctIndex >= round.options.length) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'correctIndex must point to an existing option.',
+        path: ['correctIndex'],
+      })
+    }
+  })
+
+export const GamePlanSchema = z.object({
   title: z.string().trim().min(1).max(TITLE_MAX),
   topic: z.string().trim().min(1).max(LIMITS.memory.text),
-  description: z.string().trim().min(1).max(STUDIO_LONG_TEXT_MAX),
-  howToPlay: StudioListSchema(2, 6, 220),
-  explanation: z.string().trim().min(20).max(LIMITS.gameExplanationChars),
-  html: z.string().trim().min(200).max(LIMITS.gameHtmlMaxChars),
+  description: z.string().trim().min(1).max(260),
+  theme: z.enum(GAME_THEMES),
+  coachName: z.string().trim().min(1).max(40),
+  coachEmoji: z.string().trim().max(8),
+  sceneEmoji: z.string().trim().max(8),
+  battleCry: z.string().trim().min(1).max(120),
+  hook: z.string().trim().min(1).max(220),
+  explanation: z.string().trim().min(20).max(2800),
+  formula: z.string().trim().max(160).optional(),
+  traps: StudioListSchema(1, 4, 180),
+  howToPlay: StudioListSchema(3, 5, 180),
+  rounds: z.array(GamePlanRoundSchema).min(5).max(8),
+  winMessage: z.string().trim().min(1).max(180),
+  loseMessage: z.string().trim().min(1).max(180),
 })
-export type GameDraft = z.infer<typeof GameDraftSchema>
+export type GamePlan = z.infer<typeof GamePlanSchema>
 
 export const CheatSheetDraftSchema = z.object({
   title: z.string().trim().min(1).max(TITLE_MAX),

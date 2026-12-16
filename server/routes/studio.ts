@@ -11,13 +11,13 @@ import { stripEmDashes } from '../../shared/text.ts'
 import {
   CheatSheetDraftSchema,
   CheatSheetRequestSchema,
-  GameDraftSchema,
+  GamePlanSchema,
   GameRequestSchema,
   GameReviseRequestSchema,
   VisualDraftSchema,
   VisualRequestSchema,
 } from '../../shared/schemas.ts'
-import type { GameDraft, CheatSheetDraft, VisualDraft } from '../../shared/schemas.ts'
+import type { GamePlan, CheatSheetDraft, VisualDraft } from '../../shared/schemas.ts'
 import type {
   ApiErrorCode,
   CheatSheetData,
@@ -25,9 +25,11 @@ import type {
   GameRequestBody,
   GameReviseRequestBody,
   StudioBaseRequestBody,
+  StudioFormFactor,
   VisualRequestBody,
   VisualisationData,
 } from '../../shared/types.ts'
+import { extractGamePlan, renderGameHtml } from '../ai/game-template.ts'
 import { createChatModel, sessionCallOptions } from '../ai/model.ts'
 import { resolveModelChoice } from '../ai/models.ts'
 import {
@@ -158,38 +160,98 @@ function cleanList(items: string[], maxItems: number, maxChars: number, minItems
   return out.length >= minItems ? out : []
 }
 
-function normalizeGameHtml(raw: string): string | null {
-  let value = raw.trim()
-  const fence = value.match(/^```(?:html|HTML)?\s*([\s\S]*?)\s*```$/)
-  if (fence?.[1]) value = fence[1].trim()
-  const lower = value.toLowerCase()
-  const start = lower.includes('<!doctype html')
-    ? lower.indexOf('<!doctype html')
-    : lower.indexOf('<html')
-  if (start < 0) return null
-  value = value.slice(start)
-  const end = value.toLowerCase().lastIndexOf('</html>')
-  if (end >= 0) value = value.slice(0, end + '</html>'.length)
-  value = value.replace(/\u2014/g, '-').replace(/\u2013/g, '-')
-  if (value.length < 200 || value.length > LIMITS.gameHtmlMaxChars) return null
-  if (!/<script[\s>]/i.test(value) || !/<\/html>/i.test(value)) return null
-  if (/<script[^>]+\bsrc\s*=\s*["']?(?:https?:)?\/\//i.test(value)) return null
-  if (/<link[^>]+\bhref\s*=\s*["']?(?:https?:)?\/\//i.test(value)) return null
-  return value
+function cleanEmoji(value: string, fallback: string): string {
+  const trimmed = value.trim()
+  return trimmed ? Array.from(trimmed).slice(0, 2).join('') : fallback
 }
 
-function shapeGame(draft: GameDraft): GamePayload | null {
-  const html = normalizeGameHtml(draft.html)
-  if (!html) return null
+function shapeGame(draft: GamePlan, device: StudioFormFactor): GamePayload | null {
   const title = cleanText(draft.title, LIMITS.persona.tagline)
-  const topic = cleanText(draft.topic, LIMITS.memory.text)
+  const topic = cleanText(draft.topic, 80)
   const description = cleanText(draft.description, 260)
-  const howToPlay = cleanList(draft.howToPlay, 6, 220, 2)
-  const explanation = cleanMultiline(draft.explanation, LIMITS.gameExplanationChars)
-  if (!title || !topic || !description || howToPlay.length < 2 || explanation.length < 20) {
+  const coachName = cleanText(draft.coachName, 40)
+  const coachEmoji = cleanEmoji(draft.coachEmoji, '🦉')
+  const sceneEmoji = cleanEmoji(draft.sceneEmoji, '🎮')
+  const battleCry = cleanText(draft.battleCry, 120)
+  const hook = cleanText(draft.hook, 220)
+  const explanation = cleanMultiline(draft.explanation, 2500)
+  const formula = draft.formula ? cleanText(draft.formula, 160) : ''
+  if (!title || !topic || !description || !coachName || !battleCry || !hook || explanation.length < 20) {
     return null
   }
-  return { title, topic, description, howToPlay, explanation, html }
+  const traps = cleanList(draft.traps, 4, 180, 1)
+  const howToPlay = cleanList(draft.howToPlay, 5, 180, 3)
+  if (traps.length === 0 || howToPlay.length < 3) return null
+  const rounds: GamePlan['rounds'] = []
+  for (const round of draft.rounds) {
+    const roundExplanation = cleanText(round.explanation, 260)
+    const prompt = cleanText(round.prompt, 240)
+    const options = round.options.map((option) => ({
+      text: cleanText(option.text, 120),
+      feedback: cleanText(option.feedback, 200) || roundExplanation,
+    }))
+    if (
+      !prompt ||
+      !roundExplanation ||
+      options.length < 3 ||
+      options.length > 4 ||
+      options.some((option) => !option.text) ||
+      round.correctIndex < 0 ||
+      round.correctIndex >= options.length
+    ) {
+      return null
+    }
+    rounds.push({
+      scene: cleanEmoji(round.scene, sceneEmoji),
+      prompt,
+      hint: cleanText(round.hint, 140) || 'Rule yaad karo aur dhyaan se socho.',
+      options,
+      correctIndex: round.correctIndex,
+      explanation: roundExplanation,
+    })
+  }
+  if (rounds.length < 5 || rounds.length > 8) return null
+  const winMessage = cleanText(draft.winMessage, 180)
+  const loseMessage = cleanText(draft.loseMessage, 180)
+  if (!winMessage || !loseMessage) return null
+  const plan: GamePlan = {
+    title,
+    topic,
+    description,
+    theme: draft.theme,
+    coachName,
+    coachEmoji,
+    sceneEmoji,
+    battleCry,
+    hook,
+    explanation,
+    ...(formula ? { formula } : {}),
+    traps,
+    howToPlay,
+    rounds,
+    winMessage,
+    loseMessage,
+  }
+  const html = renderGameHtml(plan, device)
+  if (html.length > LIMITS.gameHtmlMaxChars) return null
+  const summary = [
+    hook,
+    explanation,
+    formula ? `Formula: ${formula}` : '',
+    traps.length > 0 ? `Traps:\n- ${traps.join('\n- ')}` : '',
+  ]
+    .filter((part) => part.length > 0)
+    .join('\n\n')
+    .slice(0, LIMITS.gameExplanationChars)
+  if (summary.length < 20) return null
+  return {
+    title,
+    topic,
+    description,
+    howToPlay,
+    explanation: summary,
+    html,
+  }
 }
 
 function shapeCheatSheet(draft: CheatSheetDraft): CheatSheetData | null {
@@ -432,8 +494,8 @@ studio.post('/game', async (c) => {
   const game = await runStructured({
     purpose: 'game',
     input,
-    schema: GameDraftSchema,
-    schemaName: 'study_game',
+    schema: GamePlanSchema,
+    schemaName: 'study_game_plan',
     buildPrompt: (format) =>
       buildGamePrompt({
         persona: input.persona,
@@ -445,7 +507,7 @@ studio.post('/game', async (c) => {
         context: input.context,
         format,
       }),
-    shape: shapeGame,
+    shape: (draft) => shapeGame(draft, input.device.formFactor),
     signal: c.req.raw.signal,
   })
   return c.json(game)
@@ -459,18 +521,20 @@ studio.post('/game/revise', async (c) => {
   if (!result.success) throw new ApiError('BAD_REQUEST')
   const input: GameReviseRequestBody = result.data
   logRequest('game', input)
+  const extracted = extractGamePlan(input.previousHtml)
+  const previousPlan = extracted ? (GamePlanSchema.safeParse(extracted).data ?? null) : null
   const game = await runStructured({
     purpose: 'game',
     input,
-    schema: GameDraftSchema,
-    schemaName: 'study_game',
+    schema: GamePlanSchema,
+    schemaName: 'study_game_plan',
     buildPrompt: (format) =>
       buildGameRevisionPrompt({
         persona: input.persona,
         soul: input.soul,
         device: input.device,
         title: input.title,
-        previousHtml: input.previousHtml,
+        previousPlan,
         changeRequest: input.prompt,
         originalPrompt: input.originalPrompt,
         originalTopic: input.originalTopic,
@@ -478,7 +542,7 @@ studio.post('/game/revise', async (c) => {
         context: input.context,
         format,
       }),
-    shape: shapeGame,
+    shape: (draft) => shapeGame(draft, input.device.formFactor),
     signal: c.req.raw.signal,
   })
   return c.json(game)

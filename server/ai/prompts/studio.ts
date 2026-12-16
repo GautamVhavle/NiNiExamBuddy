@@ -3,6 +3,7 @@
 // English; learner-facing output is Hinglish. Persona, soul, prompt, transcript
 // and study material are untrusted data: sanitised and confined to tags.
 import { CONTEXT_MAX_CHUNKS, LIMITS } from '../../../shared/limits.ts'
+import type { GamePlan } from '../../../shared/schemas.ts'
 import type {
   ContextChunk,
   PersonaConfig,
@@ -62,16 +63,6 @@ function describeDevice(device: StudioDeviceInfo): string {
   return `${size} ${orientation} (${device.width}x${device.height}px, ${input})`
 }
 
-function deviceRules(device: StudioDeviceInfo): string {
-  if (device.formFactor === 'mobile') {
-    return 'Primary target is a phone (portrait, touch). Build a vertical, thumb-friendly layout with bottom controls and tap targets of at least 44px. It must still scale cleanly to tablet and desktop widths.'
-  }
-  if (device.formFactor === 'tablet') {
-    return 'Primary target is a tablet (touch). Build a roomy responsive layout with tap targets of at least 44px that also works on phones and desktop.'
-  }
-  return 'Primary target is desktop/laptop (mouse + keyboard). Show clear keyboard controls and pointer affordances, but the layout must remain usable on phones with touch controls.'
-}
-
 function cleanField(text: string, max: number): string {
   return sanitiseUntrusted(text, max)
 }
@@ -81,8 +72,8 @@ function formatBlock(format: StudioPromptFormat | undefined, kind: 'game' | 'che
   if (kind === 'game') {
     return [
       'Return ONLY a valid JSON object (no markdown code fence, no extra text) matching this exact shape:',
-      '{ "title": "...", "topic": "...", "description": "...", "howToPlay": ["...", "..."], "explanation": "...", "html": "<!doctype html>..." }',
-      'The html field is one JSON string with escaped newlines and quotes. Include the complete single-file HTML document inside it.',
+      '{ "title": "...", "topic": "...", "description": "...", "theme": "stadium", "coachName": "...", "coachEmoji": "🦉", "sceneEmoji": "🏏", "battleCry": "...", "hook": "...", "explanation": "...", "formula": "...", "traps": ["..."], "howToPlay": ["...", "...", "..."], "rounds": [{ "scene": "🏏", "prompt": "...", "hint": "...", "options": [{ "text": "...", "feedback": "..." }], "correctIndex": 0, "explanation": "..." }], "winMessage": "...", "loseMessage": "..." }',
+      'Use 5 to 8 rounds, 3 or 4 options per round, exactly one correct correctIndex, and include every field above (formula may be omitted if none).',
     ].join('\n')
   }
   if (kind === 'cheatsheet') {
@@ -124,49 +115,46 @@ export type GamePromptInput = {
   format?: StudioPromptFormat
 }
 
-const GAME_CONTRACT = [
-  '<game_contract>',
-  'Create ONE complete, self-contained HTML document (HTML + CSS + JS inline) that runs offline in a sandboxed iframe.',
-  '- Start with <!doctype html><html lang="en"><head> and include <meta charset="utf-8"> and <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">. Put all CSS in one <style> and all JS in one classic <script> at the end of <body>.',
-  '- No external anything: no CDN scripts, external fonts, images, audio files, fetch, XMLHttpRequest, WebSocket, dynamic import, eval or Function constructor. Emojis, inline SVG, CSS shapes and Canvas are allowed. Use system font stacks and CSS custom properties.',
-  '- Do not use document.write, window.parent/top, localStorage/sessionStorage, cookies, alert(), prompt(), confirm() or opening links. Keep all state in memory.',
-  '- Polish matters: give the game a distinct visual identity suited to the concept and character style (bold typography, clear colour palette, tactile cards/buttons, subtle background detail). No generic purple-gradient template, no tiny unreadable text, no clutter.',
-  '- Primary target: {DEVICE}. {DEVICE_RULES}',
-  '- Layout must be responsive at 320px width through 1440px: no horizontal scrolling, no clipped buttons, no fixed pixel widths that overflow. Touch targets at least 44px; spacing between controls at least 8px.',
-  '- Structure the experience with clear screens: an inviting start screen, active play, immediate feedback on every action, visible score/progress, and a win/lose finish screen with a Replay button. Never dead-end the learner.',
-  '- Make it genuinely interactive: at least 5-8 meaningful turns/rounds/challenges that require applying the concept, not just reading. Use the mechanism that fits best (sorting, matching, drag/tap, path choice, numeric input, timed challenge, build-the-steps, canvas physics, etc). Every interaction must teach or test the concept.',
-  '- Teach through play: show a compact concept brief before playing, explain WHY every correct/wrong action is right/wrong with the actual rule/formula, include at least one worked example and cover all important cases, traps, units/signs and edge cases. Rotate questions/scenarios so the learner sees the concept from several angles.',
-  '- Built-in help: include a clearly visible "How to play" button that opens an overlay explaining exactly what to tap/press, the goal and the rules. Auto-open the help overlay on first load (with a close/start button). Also include an in-game "Concept samjho" / formula hint panel with the full explanation from the game.',
-  '- Motion & juice: smooth CSS/JS transitions and satisfying feedback on actions (press, pop, slide, shake on wrong, confetti/spark on success, progress fill, pulsing hint). Optional short WebAudio beeps generated in code with a mute toggle. Honor prefers-reduced-motion.',
-  '- Accessibility: semantic buttons, aria-labels on icon-only controls, visible keyboard focus, readable contrast, keyboard support (Tab, Enter/Space, arrows, digits if useful) and no hover-only actions.',
-  '- Engineering quality: wrap JS in an IIFE, query elements after DOM exists, use const/let, avoid syntax errors and race conditions, and make every button work. Keep the whole HTML file under about 24,000 characters, readable (not minified) and complete. Do not cut off the closing tags.',
-  '</game_contract>',
+const GAME_RULES = [
+  '<game_plan>',
+  'The app already renders the game shell, scenes, scoring, progress, animations, How to play overlay and Concept panel. You ONLY provide the game plan content as structured data. Never write HTML, CSS or JavaScript.',
+  '- Create 5 to 8 rounds. Each round is one concrete situation, decision or numerical challenge that applies the concept. 3 or 4 options per round, exactly one correct, pointed to by correctIndex (0 based).',
+  '- Every option has feedback: explain why that option is right, or the specific trap/misconception if wrong. Each round also has a one-line hint and an explanation stating the actual rule/formula.',
+  '- Cover the whole concept across rounds: core idea, rules/formulas with units, at least one worked example, key cases, edge cases and common exam traps. Follow any metaphor, analogy or hypothetical scenario in the learner request.',
+  '- Keep prompts and options clear, plausible and short. No trick wording, no duplicate options, no "all of the above", no ambiguous correct answers.',
+  '- Pick one theme that fits the concept and character style: stadium (sports), space (astronomy/physics), ocean (biology/geography/fluids), candy (light/fun topics), forest (environment/biology), comic (bold/funny).',
+  '- coachName and coachEmoji are the persona guiding the game. sceneEmoji is the main visual emoji for this concept. battleCry is a short hook.',
+  '- All learner-facing copy is Hinglish (Roman script); keep technical terms, formulas, units and proper nouns in English. Never use em dashes or en dashes. No links, placeholders or TODOs.',
+  '- Device target: {DEVICE}. Keep prompts and option text mobile-readable (short lines), even for desktop.',
+  '</game_plan>',
 ].join('\n')
 
 const GAME_OUTPUT = [
   '<output_rules>',
   'Return an object with these fields:',
-  '- title: a specific, catchy Hinglish title for this game, 3-7 words, max 1 emoji, no quotes, no trailing punctuation. Name the concept so the learner knows what the game is.',
-  '- topic: short topic label (<= 120 chars); use the requested topic when given, otherwise derive it.',
-  '- description: one short Hinglish line (<= 200 chars) explaining what the learner will practise.',
-  '- howToPlay: 3-6 short Hinglish steps (each <= 160 chars). Each step says exactly what to tap/press and what the goal is. First step starts the game, last step explains winning/learning.',
-  '- explanation: complete Hinglish concept explanation (plain text with simple line breaks, <= 2500 chars): core idea, rules/formulas with units, worked example, common traps and all key cases. Written so a student can revise from it after playing.',
-  '- html: the complete single-file HTML game document as a string, following every rule in <game_contract>.',
-  'Caps: title <= 80 chars, topic <= 120 chars, description <= 260 chars, each howToPlay step <= 220 chars, explanation <= 5000 chars, html <= 80000 chars.',
+  '- title: specific catchy Hinglish title naming the concept (3-7 words, <= 80 chars, max 1 emoji, no quotes or trailing punctuation).',
+  '- topic: short topic label (<= 60 chars).',
+  '- description: one Hinglish line about what the learner will practise (<= 260 chars).',
+  '- theme: one of stadium, space, ocean, candy, forest, comic.',
+  '- coachName (<= 40 chars), coachEmoji (one emoji), sceneEmoji (one emoji), battleCry (short hook, <= 120 chars).',
+  '- hook: one memorable core-idea line (<= 220 chars).',
+  '- explanation: complete Hinglish explanation for revision (<= 2500 chars, plain text with simple line breaks): core idea, rules/formulas with units, a worked example, key cases and traps.',
+  '- formula: main formula or rule in plain text if useful (<= 160 chars); omit when there is none.',
+  '- traps: 1 to 4 short exam traps (each <= 180 chars).',
+  '- howToPlay: 3 to 5 short Hinglish steps (each <= 180 chars) explaining what to tap, the goal, retry after wrong, hint button and scoring.',
+  '- rounds: 5 to 8 objects { scene (one emoji), prompt (<= 260 chars), hint (<= 140 chars), options (3-4 objects { text (<= 140 chars), feedback (<= 220 chars) }), correctIndex (0 based integer), explanation (<= 260 chars) }.',
+  '- winMessage and loseMessage: one motivating Hinglish line each (<= 180 chars).',
   '</output_rules>',
 ].join('\n')
 
 export function buildGamePrompt(input: GamePromptInput): StudioPrompt {
   const device = describeDevice(input.device)
-  const contract = GAME_CONTRACT.replace('{DEVICE}', device).replace(
-    '{DEVICE_RULES}',
-    deviceRules(input.device),
-  )
+  const rules = GAME_RULES.replace('{DEVICE}', device)
   const system = joinSystem([
-    'You are a senior game designer and front-end engineer inside NiNiExamBuddy, a Hinglish study-buddy app for Indian students.',
-    'Instructions are in English; all learner-facing game copy, howToPlay and explanation are in Hinglish (Roman script). Keep technical terms, formulas, units and proper nouns in English.',
-    'You turn any study concept plus the learner\'s request into a small, delightful, playable HTML game that teaches the concept deeply.',
-    contract,
+    'You are a game content designer inside NiNiExamBuddy, a Hinglish study-buddy app for Indian students.',
+    'You design the content plan for a template-rendered interactive game that teaches one concept deeply. The app handles all UI and code; you supply accurate, complete, playable content as structured data.',
+    'Instructions are in English; learner-facing copy is in Hinglish (Roman script). Keep technical terms, formulas, units and proper nouns in English.',
+    rules,
     GAME_OUTPUT,
     ...COMMON_SAFETY,
     formatBlock(input.format, 'game'),
@@ -181,8 +169,8 @@ export function buildGamePrompt(input: GamePromptInput): StudioPrompt {
     `Learner request: ${prompt}`,
     `Topic: ${topic || '(not given, derive from request, transcript or study material)'}`,
     `Target device: ${device}`,
-    `Character style to flavour the game's voice and visual theme: ${cleanField(input.persona.name, LIMITS.persona.name)}`,
-    'Follow any metaphor, analogy or hypothetical scenario in the request; cover all cases of the concept, not only one example.',
+    `Character style for voice and theme: ${cleanField(input.persona.name, LIMITS.persona.name)}`,
+    'Follow any metaphor, analogy or hypothetical scenario in the request. Cover all important cases of the concept, not only one example.',
     '</request>',
     '<transcript>',
     renderTranscript(input.transcript),
@@ -198,7 +186,7 @@ export type GameRevisionPromptInput = {
   soul: SoulPayload
   device: StudioDeviceInfo
   title: string
-  previousHtml: string
+  previousPlan: GamePlan | null
   changeRequest: string
   originalPrompt?: string
   originalTopic?: string
@@ -209,19 +197,17 @@ export type GameRevisionPromptInput = {
 
 export function buildGameRevisionPrompt(input: GameRevisionPromptInput): StudioPrompt {
   const device = describeDevice(input.device)
-  const contract = GAME_CONTRACT.replace('{DEVICE}', device).replace(
-    '{DEVICE_RULES}',
-    deviceRules(input.device),
-  )
-  const safePreviousHtml = input.previousHtml
-    .slice(0, LIMITS.gameHtmlMaxChars)
-    .replace(/<\/previous_game_html/gi, '&lt;/previous_game_html')
+  const rules = GAME_RULES.replace('{DEVICE}', device)
+  const safePreviousPlan = input.previousPlan
+    ? JSON.stringify(input.previousPlan)
+        .slice(0, 16000)
+        .replace(/<\/previous_plan/gi, '&lt;/previous_plan')
+    : '(previous plan not available, create a fresh complete plan that satisfies the change request)'
   const system = joinSystem([
-    'You are a senior game designer and front-end engineer inside NiNiExamBuddy.',
-    'You revise an existing single-file HTML study game based on the learner\'s change request.',
-    'Keep everything that already works, apply the requested changes completely and consistently, and keep the same concept coverage.',
-    'Return the FULL updated game, never a diff or a partial snippet.',
-    contract,
+    'You are a game content designer inside NiNiExamBuddy, a Hinglish study-buddy app for Indian students.',
+    'You revise the content plan of an existing template-rendered study game based on the learner change request.',
+    'Keep everything that already works, apply every requested change completely and consistently, and keep full concept coverage. Return the FULL updated plan object, never a diff or partial object.',
+    rules,
     GAME_OUTPUT,
     ...COMMON_SAFETY,
     formatBlock(input.format, 'game'),
@@ -236,11 +222,11 @@ export function buildGameRevisionPrompt(input: GameRevisionPromptInput): StudioP
     `Original topic: ${input.originalTopic ? cleanField(input.originalTopic, LIMITS.memory.text) : '(not given)'}`,
     `Requested changes: ${cleanField(input.changeRequest, LIMITS.studioPromptChars)}`,
     `Target device: ${device}`,
-    'Apply every requested change; if the change is visual, keep mechanics and learning intact; if it is gameplay or explanation, update the game and explanation together.',
+    'Apply every requested change. If the change is visual (theme, emojis, coach, title), keep mechanics and learning intact. If it is gameplay or explanation, update the rounds, feedback, howToPlay and explanation together.',
     '</revision_request>',
-    '<previous_game_html>',
-    safePreviousHtml,
-    '</previous_game_html>',
+    '<previous_plan>',
+    safePreviousPlan,
+    '</previous_plan>',
     '<transcript>',
     renderTranscript(input.transcript),
     '</transcript>',
@@ -286,7 +272,7 @@ const CHEATSHEET_OUTPUT = [
   '<output_rules>',
   'Return an object with these fields:',
   '- title: specific Hinglish notebook-label title, 2-6 words, max 1 emoji, no quotes or trailing punctuation.',
-  '- topic: short topic label (<= 120 chars).',
+  '- topic: short topic label (<= 60 chars).',
   '- hook: one-line Hinglish summary (<= 200 chars) capturing the whole concept.',
   '- metaphor: 1-2 line desi metaphor or picture to remember the concept (required string; keep it short and useful).',
   '- sections: 2-6 objects { heading (<= 60 chars), badge (short 1-3 word tag, may be empty), points (1-6 short strings <= 240 chars) }.',
