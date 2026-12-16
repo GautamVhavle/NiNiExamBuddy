@@ -512,6 +512,10 @@ export function ChatView({
     suggestionsInMessage(lastConversationMessage(initialMessages)),
   )
   const [autoMessage] = useState(() => pendingAutoMessage(initialMessages))
+  // Error surfaced when a send/retry call rejects before useChat can record its
+  // own error state (e.g. the welcome auto-send throwing synchronously).
+  // `null` = none. Rendered as the same retryable ErrorTurn.
+  const [localSendError, setLocalSendError] = useState<unknown>(null)
   const welcomeStartedRef = useRef(false)
   const chatQuizLauncherRef = useRef<QuizLauncherHandle>(null)
   const composerRef = useRef<ComposerHandle>(null)
@@ -863,15 +867,19 @@ export function ChatView({
       }
       sentMemoryIdsRef.current = null
       pendingMemoryApplyRef.current = null
+      setLocalSendError(null)
       startCheckpointTimer()
       statusRef.current = 'submitted'
       void sendMessage(
         { ...autoMessage, messageId: autoMessage.id },
         { body: { intent: autoIntent } },
-      ).catch(() => {
+      ).catch((caught: unknown) => {
         inFlightRef.current = null
         stopCheckpointTimer()
         statusRef.current = 'ready'
+        // Keep the failed welcome turn retryable even when useChat never set
+        // its own error state (e.g. a throw before the request starts).
+        if (mountedRef.current) setLocalSendError(caught ?? new Error('auto-send failed'))
       })
       void enqueuePersist(() =>
         persistTurnStart({ threadId, messages: initialMessages, assistant: placeholder }),
@@ -1011,6 +1019,7 @@ export function ChatView({
       sendInFlightRef.current = true
       setSuggestions([])
       setQuizHighlight(false)
+      setLocalSendError(null)
 
       const parts: NiniUIMessage['parts'] = [...files]
       if (text) parts.push({ type: 'text', text })
@@ -1068,7 +1077,12 @@ export function ChatView({
         pendingMemoryApplyRef.current = null
         startCheckpointTimer()
         setEditPrefill(null)
-        void sendMessage(userMessage, { body: { intent } })
+        void sendMessage(userMessage, { body: { intent } }).catch((caught: unknown) => {
+          inFlightRef.current = null
+          stopCheckpointTimer()
+          statusRef.current = 'ready'
+          if (mountedRef.current) setLocalSendError(caught ?? new Error('send failed'))
+        })
         // useChat flips its internal status synchronously inside sendMessage;
         // mirror it here so a re-entrant call before React re-renders is blocked.
         statusRef.current = 'submitted'
@@ -1206,15 +1220,17 @@ export function ChatView({
       }
       sentMemoryIdsRef.current = null
       pendingMemoryApplyRef.current = null
+      setLocalSendError(null)
       startCheckpointTimer()
       messagesRef.current = trimmed
       setSuggestions([])
       clearError()
       const intent = lastUserIntent(trimmed)
-      void regenerate({ messageId, body: { intent } }).catch(() => {
+      void regenerate({ messageId, body: { intent } }).catch((caught: unknown) => {
         inFlightRef.current = null
         stopCheckpointTimer()
         statusRef.current = 'ready'
+        if (mountedRef.current) setLocalSendError(caught ?? new Error('retry failed'))
       })
       statusRef.current = 'submitted'
       void enqueuePersist(() =>
@@ -1358,9 +1374,11 @@ export function ChatView({
   const lastMessage = messages.at(-1)
   const hasInterruptedTurn =
     lastMessage?.role === 'assistant' && lastMessage.metadata?.interrupted === true
+  const streamFailed = Boolean(error) && status === 'error'
+  const localFailed = localSendError !== null
   const trailingError =
-    error && status === 'error' && !hasInterruptedTurn ? (
-      <ErrorTurn error={error} onRetry={handleRetryError} />
+    (streamFailed || localFailed) && !hasInterruptedTurn ? (
+      <ErrorTurn error={streamFailed ? error : localSendError} onRetry={handleRetryError} />
     ) : null
   const currentPersona = getPersona(personaId)
   const currentTier = TIERS[tierId] ?? TIERS.medium

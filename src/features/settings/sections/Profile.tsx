@@ -271,15 +271,11 @@ export default function ProfileSection() {
   const handleIntroDone = useCallback(
     async (nextSoul: Soul, personaId: string) => {
       const toSave: Soul = { ...nextSoul, updatedAt: Date.now() }
-      if (!SoulSchema.safeParse(toSave).success) {
-        toast.error(section.saveFailed)
-        return
-      }
+      // Throw instead of returning: OnboardingFlow keeps the intro open and
+      // shows its inline save error, and "Shuru karo" retries the save.
+      if (!SoulSchema.safeParse(toSave).success) throw new Error('intro save failed')
       const ok = await saveSoul(toSave)
-      if (!ok) {
-        toast.error(section.saveFailed)
-        return
-      }
+      if (!ok) throw new Error('intro save failed')
       draftRef.current = toSave
       setDraftState(toSave)
       setNameError(null)
@@ -287,7 +283,7 @@ export default function ProfileSection() {
       closeIntro()
       flash()
     },
-    [closeIntro, flash, section.saveFailed],
+    [closeIntro, flash],
   )
 
   // Reuses the Base UI Dialog primitive (focus trap, inert background, Esc and

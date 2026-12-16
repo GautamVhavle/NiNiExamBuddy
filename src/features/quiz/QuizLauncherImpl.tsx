@@ -289,6 +289,7 @@ function fileUploadErrorMessage(error: unknown): string {
     if (error.code === 'unsupported') return copy.quiz.uploadUnsupported
     if (error.code === 'empty') return copy.quiz.uploadEmpty
     if (error.code === 'unreadable') return copy.quiz.uploadUnreadable
+    if (error.code === 'timeout') return copy.quiz.uploadTimeout
   }
   return copy.quiz.uploadError
 }

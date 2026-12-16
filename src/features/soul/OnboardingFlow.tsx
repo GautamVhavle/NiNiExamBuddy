@@ -374,19 +374,22 @@ export function OnboardingFlow({
     setError(null)
     if (isLast) {
       const soul = buildSoulFromDraft(draft)
+      const personaId = draft.personaId
       setSubmitting(true)
-      haptic('success')
-      if (!reduced) fireFinishConfetti()
-      toast(copy.onboarding.done)
-      try {
-        void Promise.resolve(onDone(soul, draft.personaId))
-          .catch(() => undefined)
-          .finally(() => {
-            if (mountedRef.current) setSubmitting(false)
-          })
-      } catch {
-        setSubmitting(false)
-      }
+      // Celebrate only once the save actually landed: a failed save keeps the
+      // learner on this step with an inline error so "Shuru karo" retries it.
+      void (async () => {
+        try {
+          await onDone(soul, personaId)
+          haptic('success')
+          if (!reduced) fireFinishConfetti()
+          toast(copy.onboarding.done)
+        } catch {
+          if (mountedRef.current) setError(copy.onboarding.errors.saveFailed)
+        } finally {
+          if (mountedRef.current) setSubmitting(false)
+        }
+      })()
       return
     }
     haptic('tap')

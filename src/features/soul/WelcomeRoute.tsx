@@ -12,7 +12,7 @@ import { copy, g } from '@/copy'
 import { addMemory, listMemories } from '@/lib/repos/memories'
 import { saveMessages } from '@/lib/repos/messages'
 import { saveSoul } from '@/lib/repos/soul'
-import { createThread } from '@/lib/repos/threads'
+import { createThread, purgeThread, softDeleteThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
 import { OnboardingFlow } from './OnboardingFlow'
 
@@ -76,29 +76,46 @@ export default function WelcomeRoute() {
   const handleDone = useCallback(
     async (soul: Soul, personaId: string) => {
       setFinishing(true)
-      await saveSoul(soul)
-      await seedOnboardingMemories(soul)
+      try {
+        // Reject (not swallow) on any storage failure: OnboardingFlow shows an
+        // inline error and keeps the learner on the last step to retry.
+        const soulSaved = await saveSoul(soul)
+        if (!soulSaved) throw new Error('soul save failed')
+        // Onboarding memories are a bonus: a failure must not block the intro.
+        await seedOnboardingMemories(soul).catch(() => undefined)
 
-      const settings = useSettings.getState()
-      settings.set({ defaultPersonaId: personaId, onboarding: 'done' })
+        const settings = useSettings.getState()
+        const thread = await createThread({
+          title: copy.onboarding.welcomeThreadTitle.replace(
+            '{name}',
+            soul.name.trim() || 'Teri',
+          ),
+          titleStatus: 'manual',
+          personaId,
+          tier: settings.defaultTier,
+        })
+        const welcomeMessage: NiniUIMessage = {
+          id: nanoid(),
+          role: 'user',
+          parts: [{ type: 'text', text: buildWelcomeText(soul) }],
+          metadata: { createdAt: Date.now(), intent: 'welcome' },
+        }
+        const messagesSaved = await saveMessages(thread.id, [welcomeMessage])
+        if (!messagesSaved) {
+          // Do not leave an empty orphan thread behind; the retry makes a fresh one.
+          // purgeThread only removes soft-deleted rows, so mark it deleted first.
+          await softDeleteThread(thread.id)
+            .then(() => purgeThread(thread.id))
+            .catch(() => undefined)
+          throw new Error('welcome message save failed')
+        }
 
-      const thread = await createThread({
-        title: copy.onboarding.welcomeThreadTitle.replace(
-          '{name}',
-          soul.name.trim() || 'Teri',
-        ),
-        titleStatus: 'manual',
-        personaId,
-        tier: settings.defaultTier,
-      })
-      const welcomeMessage: NiniUIMessage = {
-        id: nanoid(),
-        role: 'user',
-        parts: [{ type: 'text', text: buildWelcomeText(soul) }],
-        metadata: { createdAt: Date.now(), intent: 'welcome' },
+        settings.set({ defaultPersonaId: personaId, onboarding: 'done' })
+        navigate(`/c/${thread.id}`, { replace: true })
+      } catch (error) {
+        setFinishing(false)
+        throw error
       }
-      await saveMessages(thread.id, [welcomeMessage])
-      navigate(`/c/${thread.id}`, { replace: true })
     },
     [navigate],
   )

@@ -302,6 +302,7 @@ export const copy = {
       tooBig: 'Photo compress karke bhi bahut moti reh gayi. Thodi chhoti photo ya screenshot bhej.',
       unreadable: 'Ye file khul nahi payi. Doosri copy ya screenshot bhej de.',
       empty: 'Is file mein koi text nahi mila. Doosri file ya screenshot bhej de.',
+      timeout: 'Ye file padhne mein bahut time lag raha hai. Choti file ya screenshot bhej de.',
       scanRender: 'Pages ki photo nahi ban payi. Screenshot bhej de.',
       saveFailed: 'File save nahi hui. Storage bhar gaya ho sakta hai, thodi jagah banao aur phir try kar.',
       onlyPhotos: 'Abhi sirf photos attach hoti hain. Document support jald aayega.',
@@ -1148,6 +1149,7 @@ export const copy = {
     uploadScanned: 'Ye scanned PDF lag raha hai, ismein text nahi mila. Doosri file ya topic se bana le.',
     uploadTooBig: 'File bahut badi hai. {mb} MB tak hi chalegi.',
     uploadUnreadable: 'File khul nahi payi. Doosri copy try kar.',
+    uploadTimeout: 'File padhne mein bahut time lag raha hai. Choti file try kar ya text copy kar ke daal de.',
     uploadUnsupported: 'Sirf PDF, DOCX, TXT ya MD file chalegi.',
     uploadError: 'File padhne mein dikkat aayi. Phir try kar.',
     uploadPrivacy: 'File sirf tere browser mein padhi jaati hai, server pe save nahi hoti.',
@@ -1635,6 +1637,7 @@ export const copy = {
       buddy: 'Ek study buddy toh chun le.',
       listMax: 'Ek list mein zyada se zyada {max} cheezein aa sakti hain.',
       customTooLong: 'Itna lamba? Chhota likh de ({max} akshar tak).',
+      saveFailed: 'Save nahi ho paya. Storage check kar ke phir se try kar.',
     },
     introCard: {
       title: 'Intro de de, better samjhaunga',
