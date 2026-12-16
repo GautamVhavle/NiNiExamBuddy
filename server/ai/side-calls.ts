@@ -44,6 +44,9 @@ type StructuredMethod = (typeof STRUCTURED_METHODS)[number]
 
 const TITLE_MAX = LIMITS.persona.tagline // matches TitleSchema in shared/schemas.ts
 const SUGGESTION_MAX = 70 // §10.4, ≤ 70 chars each
+// Some provider models occasionally leak CJK glyphs into Roman-script Hinglish
+// suggestions; drop those runs instead of showing garbled chips.
+const FOREIGN_SCRIPT_RUNS = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]+/g
 const CONCEPT_TEXT_MAX = LIMITS.soul.examGoal // matches DigestSchema
 const THREAD_MEMORY_SUMMARY_MAX = 2_500 // §5, summary ≤ 250 words (schema cap)
 const THREAD_MEMORY_ITEM_MAX = 80 // §5, each list item ≤ 80 chars
@@ -284,7 +287,9 @@ async function runDigestTask(args: SideCallArgs): Promise<DigestResult | undefin
   const seen = new Set<string>()
   const suggestions: string[] = []
   for (const item of parsed.data.suggestions) {
-    const clean = stripEmDashes(sanitiseUntrusted(item, SUGGESTION_MAX)).trim()
+    const clean = stripEmDashes(
+      sanitiseUntrusted(item.replace(FOREIGN_SCRIPT_RUNS, ' '), SUGGESTION_MAX),
+    ).trim()
     const key = clean.toLowerCase()
     if (clean.length === 0 || key === learnerKey || seen.has(key)) continue
     seen.add(key)

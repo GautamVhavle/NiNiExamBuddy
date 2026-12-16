@@ -10,7 +10,7 @@ import { ItemGroup } from '@/components/ui/item'
 import { copy } from '@/copy'
 import type { Notebook, StudyDoc } from '@/lib/db'
 import {
-  descendantNotebookIds,
+  folderDocCount,
   notebookChildren,
   notebookPath,
 } from '@/lib/notebook-tree'
@@ -39,19 +39,6 @@ function docsInFolder(
     return docs.filter((doc) => !doc.notebookId || !known.has(doc.notebookId))
   }
   return docs.filter((doc) => doc.notebookId === folderId)
-}
-
-function folderDocCount(
-  docs: readonly StudyDoc[],
-  notebooks: readonly Notebook[],
-  folderId: string,
-): number {
-  const ids = descendantNotebookIds(notebooks, folderId)
-  let count = 0
-  for (const doc of docs) {
-    if (doc.notebookId && ids.has(doc.notebookId)) count += 1
-  }
-  return count
 }
 
 export function FolderBrowser({

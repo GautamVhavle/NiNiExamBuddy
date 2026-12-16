@@ -86,7 +86,7 @@ export const PERSONA_EMOJI_CHOICES = [
 const AVATAR_PRESET_PREFIX = '/assets/personas/'
 const AVATAR_DATA_URL = /^data:image\/[a-z0-9.+-]+;base64,/i
 /** Base64 ceiling for the avatar byte cap + room for the data-URL prefix and the rest of the card. */
-const MAX_CARD_CHARS = Math.ceil(LIMITS.persona.avatarBytes / 3) * 4 + 16_384
+export const MAX_CARD_CHARS = Math.ceil(LIMITS.persona.avatarBytes / 3) * 4 + 16_384
 const EMOJI_MAX = 32
 const AVATAR_KB = Math.round(LIMITS.persona.avatarBytes / 1000)
 

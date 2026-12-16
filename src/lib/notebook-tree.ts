@@ -1,6 +1,6 @@
 // src/lib/notebook-tree.ts, pure helpers for the nested folder tree shared by
 // the sidebar, Mera Stash and the Stash pickers (quiz/chat).
-import type { Notebook } from '@/lib/db'
+import type { Notebook, StudyDoc } from '@/lib/db'
 
 export type NotebookNode = {
   notebook: Notebook
@@ -104,4 +104,18 @@ export function descendantNotebookIds(
     for (const child of children.get(current) ?? []) queue.push(child.id)
   }
   return result
+}
+
+/** Number of docs inside a folder and all of its subfolders. */
+export function folderDocCount(
+  docs: readonly StudyDoc[],
+  notebooks: readonly Notebook[],
+  folderId: string,
+): number {
+  const ids = descendantNotebookIds(notebooks, folderId)
+  let count = 0
+  for (const doc of docs) {
+    if (doc.notebookId && ids.has(doc.notebookId)) count += 1
+  }
+  return count
 }

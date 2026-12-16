@@ -84,7 +84,7 @@ import { loadMessages, upsertMessage } from '@/lib/repos/messages'
 import { useNotebooks } from '@/lib/repos/notebooks'
 import {
   buildNotebookTree,
-  descendantNotebookIds,
+  folderDocCount,
   notebookChildren,
   notebookPath,
 } from '@/lib/notebook-tree'
@@ -181,6 +181,7 @@ function PreviewSheet({
   const isMobile = useIsMobile()
   const preview = doc ? doc.text.slice(0, PREVIEW_CHARS) : ''
   const truncated = doc ? doc.text.length > PREVIEW_CHARS : false
+  const unreadable = doc ? doc.needsOcr || doc.text.trim().length === 0 : false
 
   return (
     <Sheet open={doc !== null} onOpenChange={onOpenChange}>
@@ -237,6 +238,7 @@ function PreviewSheet({
               <Button
                 type="button"
                 className="min-h-11 px-3 sm:px-4"
+                disabled={unreadable}
                 onClick={() => onChat(doc)}
               >
                 {copy.library.chatWithDoc}
@@ -245,6 +247,7 @@ function PreviewSheet({
                 type="button"
                 variant="outline"
                 className="min-h-11 px-3 sm:px-4"
+                disabled={unreadable}
                 onClick={() => onQuiz(doc)}
               >
                 {copy.library.quizDoc}
@@ -347,19 +350,6 @@ function DeleteConfirm({
       </DialogContent>
     </Dialog>
   )
-}
-
-function folderDocCount(
-  docs: readonly StudyDoc[],
-  notebooks: readonly Notebook[],
-  folderId: string,
-): number {
-  const ids = descendantNotebookIds(notebooks, folderId)
-  let count = 0
-  for (const doc of docs) {
-    if (doc.notebookId && ids.has(doc.notebookId)) count += 1
-  }
-  return count
 }
 
 type FolderMenuProps = {
@@ -614,6 +604,10 @@ export default function LibraryRoute() {
           const extracted = await extractDocument(file, {
             onProgress: ({ page, total }) => setUploadProgress({ name, page, total }),
           })
+          if (extracted.needsOcr || extracted.text.trim().length === 0) {
+            setUploadError(copy.library.scanned)
+            continue
+          }
           const docId = nanoid()
           const doc: StudyDoc = {
             id: docId,
@@ -632,7 +626,11 @@ export default function LibraryRoute() {
           if (!saved) setUploadError(copy.library.readFailed)
         } catch (error) {
           setUploadError(
-            error instanceof DocExtractError ? error.message : copy.library.readFailed,
+            error instanceof DocExtractError
+              ? error.code === 'empty'
+                ? copy.library.emptyDoc
+                : error.message
+              : copy.library.readFailed,
           )
         } finally {
           setUploadProgress(null)
@@ -775,17 +773,22 @@ export default function LibraryRoute() {
 
   const renderDocGroup = (list: readonly StudyDoc[]) => (
     <ItemGroup className="min-w-0 gap-2.5">
-      {list.map((doc) => (
-        <DocCard
-          key={doc.id}
-          doc={doc}
-          linkedToChat={doc.threadId !== null}
-          onOpen={(item) => setPreviewId(item.id)}
-          onChat={(item) => void handleChat(item)}
-          onStartQuiz={handleQuiz}
-          onDelete={requestDelete}
-        />
-      ))}
+      {list.map((doc) => {
+        // Legacy scanned/empty docs saved before uploads rejected them stay
+        // visible in Stash but cannot seed a chat or quiz.
+        const unreadable = doc.needsOcr || doc.text.trim().length === 0
+        return (
+          <DocCard
+            key={doc.id}
+            doc={doc}
+            linkedToChat={doc.threadId !== null}
+            onOpen={(item) => setPreviewId(item.id)}
+            onChat={unreadable ? undefined : (item) => void handleChat(item)}
+            onStartQuiz={unreadable ? undefined : handleQuiz}
+            onDelete={requestDelete}
+          />
+        )
+      })}
     </ItemGroup>
   )
 

@@ -178,6 +178,15 @@ function readFileAsDataUrl(file: File): Promise<string> {
   })
 }
 
+function assertImageDecodes(dataUrl: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const image = new Image()
+    image.onload = () => resolve()
+    image.onerror = () => reject(new Error('avatar decode failed'))
+    image.src = dataUrl
+  })
+}
+
 type ResolvedSource =
   | { state: 'loading' }
   | { state: 'missing' }
@@ -355,6 +364,7 @@ function CharacterEditorInner({
             toast.error(avatarError)
             return
           }
+          await assertImageDecodes(dataUrl)
           update({ avatar: dataUrl })
         } catch {
           toast.error(copy.characters.editor.avatarReadFailed)

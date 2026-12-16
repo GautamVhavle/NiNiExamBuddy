@@ -597,6 +597,11 @@ export function Composer({
     async (attachment: DocumentAttachmentDraft) => {
       const file = attachment.file
       if (!file || attachment.converting) return
+      const maxPhotos = LIMITS.imagesPerMessage
+      if (countActiveAttachments(attachmentsRef.current) >= maxPhotos) {
+        setAttachNotice(copy.attachments.scanNeedsRoom.replace('{max}', String(maxPhotos)))
+        return
+      }
       commitAttachments((current) =>
         current.map((item) =>
           item.id === attachment.id && item.kind === 'document'
@@ -610,12 +615,22 @@ export function Composer({
         if (pages.length === 0) {
           throw new DocExtractError('unreadable', copy.attachments.errors.scanRender)
         }
-        const overflow = addImageFiles(pages)
-        setAttachNotice(
-          overflow
-            ? copy.attachments.maxNotice.replace('{max}', String(LIMITS.imagesPerMessage))
-            : null,
-        )
+        // Never replace the scanned chip with a partial set of pages: if all
+        // rendered pages do not fit, keep the chip so nothing is lost.
+        const slots = maxPhotos - countActiveAttachments(attachmentsRef.current)
+        if (slots < pages.length) {
+          commitAttachments((current) =>
+            current.map((item) =>
+              item.id === attachment.id && item.kind === 'document'
+                ? { ...item, converting: false }
+                : item,
+            ),
+          )
+          setAttachNotice(copy.attachments.scanNeedsRoom.replace('{max}', String(maxPhotos)))
+          return
+        }
+        addImageFiles(pages)
+        setAttachNotice(null)
         // Replace the scanned doc chip with its rendered page photos; the
         // saved StudyDoc (needsOcr: true) stays scoped to this thread.
         commitAttachments((current) => current.filter((item) => item.id !== attachment.id))

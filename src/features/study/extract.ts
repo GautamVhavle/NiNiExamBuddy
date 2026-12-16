@@ -29,7 +29,7 @@ export type ExtractDocumentOptions = {
   signal?: AbortSignal
 }
 
-export type DocExtractErrorCode = 'unsupported' | 'too-large' | 'unreadable'
+export type DocExtractErrorCode = 'unsupported' | 'too-large' | 'unreadable' | 'empty'
 
 /** Typed extraction failure carrying a user-safe Hinglish message. */
 export class DocExtractError extends Error {
@@ -138,6 +138,9 @@ async function extractPlainText(
   }
   throwIfAborted(options?.signal)
   const text = capText(raw).trim()
+  if (text.length === 0) {
+    throw new DocExtractError('empty', copy.attachments.errors.empty)
+  }
   return {
     kind: 'text',
     text,
@@ -165,6 +168,9 @@ async function extractDocx(
     throw new DocExtractError('unreadable', copy.attachments.errors.unreadable)
   }
   const text = capText(raw).trim()
+  if (text.length === 0) {
+    throw new DocExtractError('empty', copy.attachments.errors.empty)
+  }
   return {
     kind: 'docx',
     text,

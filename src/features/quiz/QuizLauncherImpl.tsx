@@ -287,6 +287,7 @@ function fileUploadErrorMessage(error: unknown): string {
   if (error instanceof DocExtractError) {
     if (error.code === 'too-large') return copy.quiz.uploadTooBig.replace('{mb}', docMaxMb())
     if (error.code === 'unsupported') return copy.quiz.uploadUnsupported
+    if (error.code === 'empty') return copy.quiz.uploadEmpty
     if (error.code === 'unreadable') return copy.quiz.uploadUnreadable
   }
   return copy.quiz.uploadError
@@ -457,8 +458,12 @@ export function QuizLauncher({
       try {
         const extracted = await extractDocument(file, { signal: controller.signal })
         if (controller.signal.aborted) return
-        if (extracted.needsOcr || extracted.text.trim().length === 0) {
+        if (extracted.needsOcr) {
           patchEntry(entryId, { status: 'error', error: copy.quiz.uploadScanned })
+          continue
+        }
+        if (extracted.text.trim().length === 0) {
+          patchEntry(entryId, { status: 'error', error: copy.quiz.uploadEmpty })
           continue
         }
         const ephemeral: StudyDoc = {

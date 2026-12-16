@@ -69,6 +69,7 @@ import { updateThread, useThreads } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
 import {
   CharacterCardError,
+  MAX_CARD_CHARS,
   exportCharacter,
   importCharacter,
 } from './character-card'
@@ -457,6 +458,14 @@ export default function CharactersRoute() {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
+    // Guard against loading a huge non-card file into memory; valid cards are
+    // far smaller even when the avatar pushes the char cap.
+    if (file.size > MAX_CARD_CHARS * 4) {
+      setImportText('')
+      setImportFileName(null)
+      setImportError(copy.characters.card.tooBig)
+      return
+    }
     void (async () => {
       try {
         const text = await file.text()

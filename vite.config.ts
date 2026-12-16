@@ -6,6 +6,16 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // Only crawl the app entry for dependency pre-bundling; local scratch HTML
+  // files in gitignored folders should never break the dev optimizer.
+  optimizeDeps: {
+    entries: ['index.html'],
+  },
+  server: {
+    watch: {
+      ignored: ['**/scratch/**', '**/tmp/**'],
+    },
+  },
   build: {
     rolldownOptions: {
       output: {
