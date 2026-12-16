@@ -98,9 +98,15 @@ function LandingHeader() {
     const update = () => {
       frame = 0
       let current: string | null = null
+      let nearestTop = Number.NEGATIVE_INFINITY
       for (const link of NAV_LINKS) {
         const section = document.querySelector<HTMLElement>(link.href)
-        if (section && section.getBoundingClientRect().top <= 180) current = link.href
+        if (!section) continue
+        const top = section.getBoundingClientRect().top
+        if (top <= 180 && top > nearestTop) {
+          nearestTop = top
+          current = link.href
+        }
       }
       setActiveHref((previous) => (previous === current ? previous : current))
     }
