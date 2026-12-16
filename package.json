@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "typecheck": "tsc -b",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:readme": "tsx scripts/readme.ts --check",
+    "sync:readme": "tsx scripts/readme.ts --write"
   },
   "dependencies": {
     "@ai-sdk/langchain": "^3.0.196",

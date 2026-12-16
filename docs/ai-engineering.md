@@ -351,7 +351,7 @@ Inputs: persona card, soul block, difficulty, count, topic, `focusConcepts`, tra
 - Untrusted inputs: user text, study material, custom persona fields, memory items. All are delimited, length-capped, and subordinate to `<tone_and_safety>`.
 - Strip `<` and `>` from persona and memory text server-side.
 - Never log message text, attachments or soul data; log only ids, tier, persona id, token counts, latency, error codes.
-- Abuse protection: request body cap (`LIMITS.requestMaxBytes`) + zod validation at the boundary; edge rate limiting for `/api/*` and BotID status are documented in the README (`Abuse protection`).
+- Abuse protection: request body cap (`LIMITS.requestMaxBytes`) + zod validation at the boundary; edge rate limiting for `/api/*` and BotID status are documented in [`docs/operations.md`](operations.md#abuse-protection).
 - LangSmith (optional, off by default): `server/tracing.ts` enables it only when `LANGSMITH_TRACING=true` **and** `LANGSMITH_API_KEY` is present, wiring `LANGSMITH_*` (plus legacy `LANGCHAIN_*` aliases) before the first model call; `LANGSMITH_PROJECT` defaults to `niniexambuddy`. Model calls carry run tags/metadata `purpose`, `tier`, `personaId`, `PROMPT_VERSION` via `sessionCallOptions`. Never log the key or trace payloads; set `LANGSMITH_HIDE_INPUTS=true` (and optionally `LANGSMITH_HIDE_OUTPUTS=true`) when photo turns may be traced (see the `langchain-agent-tracing` skill).
 
 ## 12. Prompt smoke check (manual script, not a test suite)

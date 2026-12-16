@@ -1,0 +1,89 @@
+# Architecture
+
+NiNiExamBuddy is a static React SPA that talks to one stateless Vercel Function. The browser owns all data. The function is a pure request to stream transformer.
+
+```mermaid
+flowchart LR
+  subgraph Browser["Browser (local-first)"]
+    UI["React 19 + Vite SPA"]
+    DB[("IndexedDB / Dexie<br/>localStorage settings")]
+    UI <--> DB
+  end
+  UI -->|"POST /api/chat, /api/quiz, /api/studio/*"| FN["api/index.ts<br/>one Vercel Function (Hono 5)"]
+  FN -->|"LangChain.js + AI SDK 7"| MODEL["OpenCode Go<br/>DeepSeek"]
+  FN -.->|"optional traces"| LS["LangSmith"]
+```
+
+## Runtime shape
+
+- Every file in root `api/` becomes its own Vercel Function, so `api/index.ts` is the only one. Shared server code lives in `server/` and contracts live in `shared/`.
+- The function is stateless: no chat state in function memory. The browser sends the budgeted context with every request and the function streams long responses (300 s limit, 250 MB uncompressed bundle on Hobby).
+- Provider details are isolated in `server/ai/models.ts` plus `OPENCODE_BASE_URL`, so switching providers is a one-file change. Models: `deepseek-v4.1-flash` (text + images, effort `none | low | high | max`) and `deepseek-v4-pro` (text only, effort `high | max`). Every provider request carries a `User-Agent` and `x-opencode-session: <threadId>`; reasoning arrives in `reasoning_content`.
+- `server/ai/chat-stream.ts` maps LangChain stream chunks directly to the AI SDK UI message stream. The optional `@langchain/langgraph` peer of `@ai-sdk/langchain` is not installed, so `toUIMessageStream` is not used.
+- `server/http/` owns the boundary: `readJsonBody` byte cap, typed `ApiErrorBody` errors, JSON content-type and same-origin guards.
+- `shared/` holds types, zod schemas, tiers, built-in personas, limits, progress rules, prompt version and token helpers used by both sides.
+
+## Chat request lifecycle
+
+1. **Composer**: `sendMessage({ text, files })`. Images become `file` parts with compressed data URLs. Documents are extracted and stored in IndexedDB, then referenced through `metadata.attachments`.
+2. **Transport**: `buildChatRequest()` assembles the request from `docs/ai-engineering.md` §4: clean history window, `compact` overflow candidates, `soul` via `selectSoulPayload`, `threadMemory`, `context` via `searchStudyMaterial`, `wantTitle`, `wantMemoryOps` and the byte cap (≤ 3.8 MB, under Vercel's 4.5 MB limit).
+3. **`POST /api/chat`**: byte cap, JSON content-type and same-origin guard, zod validation, `resolveModelChoice` (tier routing plus vision fallback), `assembleMessages()` (stable system prefix L0 to L3, history, and L5 turn context prepended to the last user message), `fitToBudget()`, then `ChatDeepSeek.stream()` with `x-opencode-session`.
+4. **Server stream**: writes one `source-document` part per context chunk first (so Sources and inline citations render immediately), then forwards reasoning and text UI chunks. After the text completes, side-calls run in parallel and emit `data-suggestions`, `data-concept` (persisted), `data-title`, `data-threadMemory` and `data-memoryOps` before `finish`, whose `messageMetadata` carries token usage. Side-call failures are swallowed; the main reply never fails because of a side-call.
+5. **Client**: `onData` saves title, thread memory and memory ops (showing the memory chip). `onFinish` persists messages (also on abort or error, marked interrupted) and records progress points.
+
+## Context layers
+
+What the model sees, in order (`docs/ai-engineering.md` §2):
+
+| Layer | Content | Where | Changes |
+| --- | --- | --- | --- |
+| L0 | Core rules: role, language, NiNi Ladder teaching method, formatting, safety, style example | system | per `PROMPT_VERSION` |
+| L1 | Persona card: character soul, voice, catchphrases, accent | system | when the character changes |
+| L2 | Learner soul: profile, selected memories, shaky concepts | system | rarely |
+| L3 | Thread memory: rolling summary | system, last block | after compaction |
+| L4 | History window | messages | every turn (append-only) |
+| L5 | Turn context: intent and study material | prepended to the last user message server-side, never persisted | every turn |
+| L6 | Current user text and images | last user message | every turn |
+
+The prompt is ordered stable-prefix to volatile-suffix so provider prefix caching hits, and per-turn data never enters the system prompt. Precedence: safety and format rules, then learner soul, then persona, then turn intent.
+
+## Budgets, compaction and retrieval
+
+Per-tier token budgets (`shared/tiers.ts`, `docs/ai-engineering.md` §3). The client fits to them and the server re-checks with `fitToBudget`:
+
+| Level | Soul | Thread memory | Study context | History | Output |
+| --- | --- | --- | --- | --- | --- |
+| Chhota Recharge (`chhota`) | 400 | 500 | 4,000 | 8,000 | 2,000 |
+| Medium Masala (`medium`) | 600 | 800 | 12,000 | 24,000 | 6,000 |
+| Bada Packet (`bada`) | 800 | 1,000 | 16,000 | 32,000 | 8,000 |
+| Topper Mode (`xl`) | 800 | 1,200 | 24,000 | 48,000 | 12,000 |
+| Baahubali Brain (`baahubali`) | 1,000 | 1,500 | 48,000 | 96,000 | 16,000 |
+
+- **Fit to budget** trims, in order: older images, oldest history messages (never fewer than the last two), lowest-scoring study chunks, unpinned memories, thread-memory concepts. L0, L1 and the last user message are never trimmed. If the server trims, it emits `data-notice { kind: 'context-trimmed' }`.
+- **Compaction** is incremental and anchored. Messages outside the window are offered as `compact` input, and the compaction side-call merges them into the previous `ThreadMemory` (`summary`, `concepts`, `struggles`, `openLoops`, `upToMessageId`). If compaction fails, the overflow is offered again on the next turn.
+- **Retrieval**: chunks are indexed lazily per scope with MiniSearch (fuzzy, prefix), queried with the newest user text, previous user text and last concept name, boosted for recently attached or pinned docs, deduplicated and merged for adjacent chunks from the same document, then emitted with `S1...` refs in order. With no docs in scope, search is skipped.
+
+## Side-calls, routing and endpoints
+
+Side-calls (`server/ai/side-calls.ts`) use `deepseek-v4.1-flash` with reasoning off (`effort: 'none'`) and short timeouts: digest (suggestions + concept, 8 s), title (8 s), compaction (10 s), memory ops (8 s). Quiz uses flash for Chhota and Medium, and pro for Bada and up (high effort, 270 s). Studio uses a brief call (flash, 30 s), a build call (14,000 output tokens, 230 s) and an optional repair call (flash, 150 s). Structured output tries `functionCalling`, retries once with `jsonMode`, then either drops the side-call or returns `UPSTREAM_ERROR`. Quiz drafts are zod-validated (including exactly one correct option) and regenerated once.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/health` | Liveness and app version: `{ "ok": true, "version": "0.1.0" }`. Needs no provider key. |
+| `POST` | `/api/chat` | Streams a UI message response: reasoning, text, `source-document` parts, data parts, finish metadata. Requires JSON content-type and same-origin. |
+| `POST` | `/api/quiz` | Generates a validated multiple-choice quiz (3 to 10 questions) and returns JSON. Same guard as `/api/chat`. |
+| `POST` | `/api/studio/generate` | Streams SSE events for a cheat sheet, mini game or one-page visualisation: `brief`, `progress`, `done` (artifact with HTML) or `error`. |
+| `POST` | `/api/studio/revise` | Streams a revised artifact from a follow-up instruction. |
+| `POST` | `/api/studio/repair` | Streams a repaired artifact after the static check or the in-frame runtime reports a bug. |
+
+Errors are returned as typed `ApiErrorBody` `{ error: { code, message } }` with user-safe Hinglish messages. Stack traces and upstream details never leave the function. Request logs contain ids, tier, persona id, image presence and counts only; never message text, attachments, soul, memories or keys.
+
+## Data and privacy
+
+- **Local-first by design:** IndexedDB (Dexie: notebooks, threads, messages, study docs and chunks, quizzes, concepts, progress events, memories, personas, soul, cheat sheets, games, visuals, studio folders) plus `localStorage` for settings. There are no accounts, auth or server database.
+- **Export, import and wipe:** Settings › Data & privacy exports a JSON backup (`DATA_SCHEMA_VERSION = 1`), imports with a validated merge, deletes chats, docs or memories, and wipes everything behind a typed confirmation. If storage is full or blocked (private mode), the app keeps working in memory and shows a persistent banner with an export shortcut instead of white-screening.
+- **What leaves the device:** only the request body of model routes (`/api/chat`, `/api/quiz`, `/api/studio/*`): the current history window, soul payload, selected memories, retrieved study chunks and attachments needed for that turn. Nothing is stored server-side.
+- **Memory hygiene:** the prompt forbids storing sensitive categories, the server runs a deny-list regex over memory `add` and `update` text, and learners can view, edit, pin, pause, delete or wipe everything NiNi remembers. The app never asks for age, school, location, contact details or sensitive categories.
+- **Tracing is off by default** and, when enabled, hides inputs and outputs so message content is not captured.
+
+See [`docs/ai-engineering.md`](ai-engineering.md) for prompt architecture and budgets, [`docs/operations.md`](operations.md) for setup, security headers, rate limiting and deployment, and [`docs/design-system.md`](design-system.md) for UI contracts.

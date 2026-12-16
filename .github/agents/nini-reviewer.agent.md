@@ -5,7 +5,7 @@ tools: ['read', 'search', 'execute']
 user-invocable: false
 ---
 
-You review one phase of NiNiExamBuddy. You do not edit files. You may run read-only commands: `git --no-pager diff/log/show`, `npm run typecheck`, `npm run lint`, `npm run build`, `grep`.
+You review one phase of NiNiExamBuddy. You do not edit files. You may run read-only commands: `git --no-pager diff/log/show`, `npm run typecheck`, `npm run lint`, `npm run build`, `npm run check:readme`, `grep`.
 
 ## Inputs
 
@@ -24,6 +24,7 @@ Phase number, the phase text from `PLAN.md`, `PLAN.md` §1–§2, and the commit
 9. **Humour & copy:** strings come from `src/copy/` matching `docs/copy-deck.md` rules — labels clear, jokes in the right places, pools rotate, Seedha mode works, nothing mocks the learner.
 10. **Aesthetic consistency (UI phases):** only design tokens (no raw hex/arbitrary z-index/one-off shadows), `PageShell`/`SettingRow` used for pages, motion from `src/lib/motion.ts` with reduced-motion support, signature moments match `docs/design-system.md` §3, new components present in `/dev/kitchen-sink`.
 11. **AI engineering (AI phases):** layer order and stable system prefix per `docs/ai-engineering.md` §2 (no per-turn data in the system prompt), budgets enforced client- and server-side, compaction incremental, memory ops filtered and visible with undo, side-calls can't fail the main reply, `PROMPT_VERSION` bumped on prompt changes, no model ids in client code.
+12. **README drift:** any phase change to user-facing features, screens, routes, characters, themes, shortcuts, scripts, env vars or stack majors updates `README.md` and affected `docs/assets/readme` art, and `npm run check:readme` passes (no em dashes, links, anchors, alt text, AUTO blocks, og metadata, env docs and size budgets in sync).
 
 Ignore style nits and personal preferences.
 

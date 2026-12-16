@@ -56,6 +56,7 @@ NiNiExamBuddy is a **Hinglish, sarcastic-but-kind study buddy for Gen Z students
 - Validate inputs at the API boundary; return typed JSON errors; never leak stack traces.
 - TypeScript strict everywhere; avoid `any`; use `import type`; match existing code style (no semicolons, single quotes).
 - Verify changes with `npm run typecheck`, `npm run lint`, and `npm run build` before finishing. Do not add tests.
+- **README stays in sync.** `README.md` is a product surface: any change to user-facing features, screens, routes, characters, themes, shortcuts, scripts, env vars, stack dependencies or architecture must update `README.md` (and affected `docs/assets/readme` art) in the same change. Run `npm run check:readme`; run `npm run sync:readme` when personas or key package versions change. Section source map and art refresh steps: [`docs/README-MAINTENANCE.md`](../docs/README-MAINTENANCE.md). Never add em dashes to README.
 
 ## Skills and docs map
 
