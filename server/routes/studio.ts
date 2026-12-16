@@ -45,6 +45,19 @@ import { guardModelRequest } from '../http/guard.ts'
 
 export const studio = new Hono()
 
+// Explicit UTF-8 byte length keeps large game payloads (plan + full HTML)
+// well-framed through the serverless response pipeline.
+function jsonResponse(value: unknown): Response {
+  const body = JSON.stringify(value)
+  return new Response(body, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Length': String(new TextEncoder().encode(body).byteLength),
+    },
+  })
+}
+
 const STRUCTURED_METHODS = ['functionCalling', 'jsonMode'] as const satisfies readonly StudioPromptFormat[]
 const MAX_ATTEMPTS = 2
 
@@ -510,7 +523,7 @@ studio.post('/game', async (c) => {
     shape: (draft) => shapeGame(draft, input.device.formFactor),
     signal: c.req.raw.signal,
   })
-  return c.json(game)
+  return jsonResponse(game)
 })
 
 studio.post('/game/revise', async (c) => {
@@ -545,7 +558,7 @@ studio.post('/game/revise', async (c) => {
     shape: (draft) => shapeGame(draft, input.device.formFactor),
     signal: c.req.raw.signal,
   })
-  return c.json(game)
+  return jsonResponse(game)
 })
 
 studio.post('/cheatsheet', async (c) => {
@@ -575,7 +588,7 @@ studio.post('/cheatsheet', async (c) => {
     shape: shapeCheatSheet,
     signal: c.req.raw.signal,
   })
-  return c.json(sheet)
+  return jsonResponse(sheet)
 })
 
 studio.post('/visual', async (c) => {
@@ -606,5 +619,5 @@ studio.post('/visual', async (c) => {
     shape: shapeVisual,
     signal: c.req.raw.signal,
   })
-  return c.json(visual)
+  return jsonResponse(visual)
 })
