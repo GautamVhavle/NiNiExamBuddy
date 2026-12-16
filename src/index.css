@@ -403,7 +403,7 @@
   overflow: visible;
 }
 
-@media (max-width: 1023px) and (orientation: portrait) {
+@media (max-width: 1023px) and (orientation: portrait) and (hover: none) and (pointer: coarse) {
   .visual-viewer-stage .visual-sheet-wrap {
     visibility: hidden;
     position: absolute;

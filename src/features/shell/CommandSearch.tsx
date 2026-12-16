@@ -3,11 +3,16 @@ import { cn } from 'cn'
 import { stripEmDashes } from '@shared/text'
 import { useNavigate } from 'react-router'
 import {
+  Gamepad2Icon,
+  LibraryIcon,
   MessageSquareIcon,
+  NotebookPenIcon,
   PinIcon,
   PlusIcon,
+  PresentationIcon,
   SettingsIcon,
   TrendingUpIcon,
+  UsersIcon,
   XIcon,
 } from 'lucide-react'
 import { NotebookIcon } from '@/components/brand/NotebookIcon'
@@ -95,6 +100,46 @@ function SearchContent({ query, onQueryChange, onDone }: SearchContentProps) {
           >
             <TrendingUpIcon aria-hidden="true" />
             <span>{copy.nav.progress}</span>
+          </CommandItem>
+          <CommandItem
+            className="min-h-11"
+            value={`${copy.nav.library} action stash library`}
+            onSelect={() => go('/library')}
+          >
+            <LibraryIcon aria-hidden="true" />
+            <span>{copy.nav.library}</span>
+          </CommandItem>
+          <CommandItem
+            className="min-h-11"
+            value={`${copy.nav.games} action games mini games`}
+            onSelect={() => go('/games')}
+          >
+            <Gamepad2Icon aria-hidden="true" />
+            <span>{copy.nav.games}</span>
+          </CommandItem>
+          <CommandItem
+            className="min-h-11"
+            value={`${copy.nav.cheatSheets} action cheat sheets notes`}
+            onSelect={() => go('/cheatsheets')}
+          >
+            <NotebookPenIcon aria-hidden="true" />
+            <span>{copy.nav.cheatSheets}</span>
+          </CommandItem>
+          <CommandItem
+            className="min-h-11"
+            value={`${copy.nav.visualisations} action visualisations visuals poster`}
+            onSelect={() => go('/visualisations')}
+          >
+            <PresentationIcon aria-hidden="true" />
+            <span>{copy.nav.visualisations}</span>
+          </CommandItem>
+          <CommandItem
+            className="min-h-11"
+            value={`${copy.nav.characters} action characters studio`}
+            onSelect={() => go('/characters')}
+          >
+            <UsersIcon aria-hidden="true" />
+            <span>{copy.nav.characters}</span>
           </CommandItem>
         </CommandGroup>
 

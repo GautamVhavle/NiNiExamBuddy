@@ -243,12 +243,16 @@ const APP_JS = `
   function closeOverlay() {
     overlayEl.hidden = true
     document.body.classList.remove('modal-open')
+    var appEl = document.querySelector('.app')
+    if (appEl) appEl.removeAttribute('inert')
     if (lastFocus && typeof lastFocus.focus === 'function') {
       try { lastFocus.focus() } catch (error) { /* ignore */ }
     }
     lastFocus = null
   }
   function openOverlay(kind, trigger, moveFocus) {
+    var appEl = document.querySelector('.app')
+    if (appEl) appEl.setAttribute('inert', '')
     clear(overlayBody)
     lastFocus = trigger || document.activeElement
     if (kind === 'help') {

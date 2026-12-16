@@ -2395,6 +2395,8 @@ export const copy = {
       controlsTitle: 'Controls',
       conceptTitle: 'Concept samjho',
       loading: 'Game load ho raha hai…',
+      loadFailed: 'Game load nahi ho paya.',
+      frameTimeout: 'Game load hone mein zyada time lag raha hai. Phir try kar ya band karke dobara kholo.',
       iframeTitle: '{name} game',
       savedInGames: 'Games mein save hai',
       export: 'Export',

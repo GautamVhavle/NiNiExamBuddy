@@ -3,6 +3,7 @@
 // network-blocked CSP inside an opaque-origin sandboxed iframe.
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { LoaderCircleIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { copy } from '@/copy'
 
 export type GameFrameProps = {
@@ -15,14 +16,15 @@ export function GameFrame({ html, title, className }: GameFrameProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   // The shell ignores duplicate loads, so posting on both sides of the
   // handshake plus a few short retries closes the mount/reload race when the
-  // iframe document is served from cache.
+  // iframe document is served from cache. The shell acknowledges the first
+  // accepted payload; a watchdog surfaces a retryable error if it never does.
   const send = useCallback(() => {
     const target = iframeRef.current?.contentWindow
     if (!target) return
-    setLoaded(true)
     target.postMessage({ type: 'nini-game-load', html }, '*')
   }, [html])
 
@@ -34,22 +36,27 @@ export function GameFrame({ html, title, className }: GameFrameProps) {
         send()
         return
       }
+      if (data?.type === 'nini-game-frame-accepted') {
+        setLoaded(true)
+        setError(null)
+        return
+      }
       if (data?.type === 'nini-game-error') {
         setLoaded(false)
-        setError(data.message || copy.studio.gamePlayer.loading)
+        setError(data.message || copy.studio.gamePlayer.loadFailed)
       }
     }
     window.addEventListener('message', onMessage)
-    const timers = [
-      window.setTimeout(send, 80),
-      window.setTimeout(send, 320),
-    ]
+    const timers = [80, 320, 900].map((ms) => window.setTimeout(send, ms))
+    const watchdog = window.setTimeout(() => {
+      setError((current) => current ?? copy.studio.gamePlayer.frameTimeout)
+    }, 8000)
     return () => {
-      window.clearTimeout(timers[0])
-      window.clearTimeout(timers[1])
+      for (const timer of timers) window.clearTimeout(timer)
+      window.clearTimeout(watchdog)
       window.removeEventListener('message', onMessage)
     }
-  }, [send])
+  }, [send, attempt])
 
   return (
     <div
@@ -60,6 +67,7 @@ export function GameFrame({ html, title, className }: GameFrameProps) {
       }
     >
       <iframe
+        key={attempt}
         ref={iframeRef}
         title={copy.studio.gamePlayer.iframeTitle.replace('{name}', title)}
         src="/game-frame.html"
@@ -83,11 +91,23 @@ export function GameFrame({ html, title, className }: GameFrameProps) {
       {error ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-paper px-4 text-center">
           <p role="alert" className="min-w-0 text-sm font-medium text-destructive wrap-break-word">
-            {copy.studio.gamePlayer.loading}
+            {copy.studio.gamePlayer.loadFailed}
           </p>
           <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
             {error}
           </p>
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-1 min-h-11 px-4"
+            onClick={() => {
+              setLoaded(false)
+              setError(null)
+              setAttempt((value) => value + 1)
+            }}
+          >
+            {copy.chat.retry}
+          </Button>
         </div>
       ) : null}
     </div>

@@ -24,6 +24,7 @@ export type VisualViewerProps = {
 export function VisualViewer({ visual, onOpenChange }: VisualViewerProps) {
   const [copied, setCopied] = useState(false)
   const [scrollKey, setScrollKey] = useState<string | null>(null)
+  const [stageScrolls, setStageScrolls] = useState(false)
   const stageRef = useRef<HTMLDivElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const visualKey = visual ? `${visual.id}:${visual.updatedAt}` : ''
@@ -33,7 +34,9 @@ export function VisualViewer({ visual, onOpenChange }: VisualViewerProps) {
     if (!visual || scrollKey === visualKey) return
     let cancelled = false
     let frame = 0
-    const portrait = window.matchMedia('(max-width: 1023px) and (orientation: portrait)')
+    const portrait = window.matchMedia(
+      '(max-width: 1023px) and (orientation: portrait) and (hover: none) and (pointer: coarse)',
+    )
 
     const measure = () => {
       if (cancelled || portrait.matches) return
@@ -84,6 +87,34 @@ export function VisualViewer({ visual, onOpenChange }: VisualViewerProps) {
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [scrollKey, visualKey])
+
+  useEffect(() => {
+    if (!visual || scrollKey !== visualKey) {
+      setStageScrolls(false)
+      return
+    }
+    const stage = stageRef.current
+    if (!stage) return
+    let frame = 0
+    const measure = () => {
+      setStageScrolls(
+        stage.scrollHeight > stage.clientHeight + 8 || stage.scrollWidth > stage.clientWidth + 8,
+      )
+    }
+    const schedule = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(measure)
+    }
+    schedule()
+    const observer = new ResizeObserver(schedule)
+    observer.observe(stage)
+    const sheet = stage.querySelector<HTMLElement>('[data-slot="visual-sheet"]')
+    if (sheet) observer.observe(sheet)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+    }
+  }, [visual, visualKey, scrollKey])
 
   if (!visual) return null
   const scrollMode = scrollKey === visualKey
@@ -154,7 +185,7 @@ export function VisualViewer({ visual, onOpenChange }: VisualViewerProps) {
           </Button>
         </header>
 
-        {scrollMode ? (
+        {scrollMode && stageScrolls ? (
           <p
             data-slot="visual-scroll-hint"
             className="shrink-0 border-b border-border bg-accent/70 px-3 py-1.5 text-center font-hand text-xs font-semibold text-accent-foreground"

@@ -23,6 +23,7 @@
           var data = event.data
           if (!data || data.type !== 'nini-game-load' || typeof data.html !== 'string') return
           loaded = true
+          window.parent.postMessage({ type: 'nini-game-frame-accepted' }, '*')
           try {
             document.open()
             document.write(data.html)

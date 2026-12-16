@@ -79,7 +79,7 @@ function Sidebar({
             <SheetTitle>{copy.sidebar.mobileTitle}</SheetTitle>
             <SheetDescription>{copy.sidebar.mobileDescription}</SheetDescription>
           </SheetHeader>
-          <div className="flex h-full w-full flex-col">{children}</div>
+          <div className="no-scrollbar flex h-full w-full flex-col overflow-y-auto overscroll-contain">{children}</div>
         </SheetContent>
       </Sheet>
     )

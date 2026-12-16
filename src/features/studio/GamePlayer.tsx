@@ -239,12 +239,12 @@ export function GamePlayer({ game, onOpenChange, onUpdated }: GamePlayerProps) {
               </p>
             </div>
           </div>
-          <div className="flex min-w-0 shrink-0 items-center gap-1 overflow-x-auto sm:justify-end sm:overflow-visible">
+          <div className="flex min-w-0 flex-wrap items-center gap-0.5 sm:shrink-0 sm:flex-nowrap sm:justify-end sm:gap-1">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="min-h-11 shrink-0 gap-1.5 px-2.5 text-xs sm:text-sm"
+              className="min-h-11 shrink-0 gap-1 px-2 text-xs sm:gap-1.5 sm:px-2.5 sm:text-sm"
               aria-label={playerCopy.howToPlay}
               onClick={() => {
                 setChangesOpen(false)
@@ -258,7 +258,7 @@ export function GamePlayer({ game, onOpenChange, onUpdated }: GamePlayerProps) {
               type="button"
               variant="outline"
               size="sm"
-              className="min-h-11 shrink-0 gap-1.5 px-2.5 text-xs sm:text-sm"
+              className="min-h-11 shrink-0 gap-1 px-2 text-xs sm:gap-1.5 sm:px-2.5 sm:text-sm"
               aria-label={playerCopy.exportAria}
               onClick={handleExport}
             >
@@ -269,7 +269,7 @@ export function GamePlayer({ game, onOpenChange, onUpdated }: GamePlayerProps) {
               type="button"
               variant="outline"
               size="sm"
-              className="min-h-11 shrink-0 gap-1.5 px-2.5 text-xs sm:text-sm"
+              className="min-h-11 shrink-0 gap-1 px-2 text-xs sm:gap-1.5 sm:px-2.5 sm:text-sm"
               aria-label={copy.studio.games.requestChanges}
               onClick={openChanges}
             >

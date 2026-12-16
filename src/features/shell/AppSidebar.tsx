@@ -110,6 +110,10 @@ export function AppSidebar() {
   }, [pathname, setOpenMobile])
 
   useEffect(() => {
+    if (pathname.startsWith('/visualisations')) setMoreOpen(true)
+  }, [pathname])
+
+  useEffect(() => {
     if (searchOpen) setSearchRequested(true)
   }, [searchOpen])
 
@@ -220,7 +224,7 @@ export function AppSidebar() {
           </SidebarMenu>
         </SidebarHeader>
 
-        <SidebarContent>
+        <SidebarContent className={isMobile ? 'flex-none! overflow-visible!' : undefined}>
           <ThreadList onNavigate={closeSheet} />
         </SidebarContent>
 
