@@ -120,6 +120,8 @@ export const copy = {
       menuOpen: 'Menu kholo',
       menuClose: 'Menu band kar',
       homeAria: 'NiNiExamBuddy home',
+      starGithub: 'GitHub pe star do',
+      starGithubAria: 'GitHub pe NiNiExamBuddy repo kholo aur star do',
     },
     hero: {
       eyebrow: 'Tera Hinglish study buddy',
@@ -134,7 +136,7 @@ export const copy = {
       start: 'Intro shuru karo',
       startReturning: 'Chat shuru karo',
       browseTools: 'Tools dekho',
-      hint: '60 second ka intro • Free • Koi signup nahi',
+      hint: '60 second intro • Free • Koi signup nahi',
       demoLabel: 'Live demo',
       demoHint: 'Tab pe click karke ghum le',
       windowTitle: 'NiNiExamBuddy',
@@ -446,6 +448,9 @@ export const copy = {
           body: 'Concept samjho, quiz se test kar, mini game khel, cheat sheet aur visual se revise kar.',
         },
       ],
+      tipLabel: 'Ek chhoti tip',
+      tip: 'Pehle concept clear, phir PYQ. Trap yahan hai, dhyaan se.',
+      tipBy: 'Kota Wale Bhaiya',
     },
     faq: {
       eyebrow: 'Sawaal?',
@@ -484,7 +489,8 @@ export const copy = {
           a: 'NiNi ke saath Sharma Ji Ka Beta, Kota Wale Bhaiya, Dadi Maa, Jugaadu Senior aur Filmy Director. Characters studio se apna naya teacher bhi bana sakta hai.',
         },
       ],
-      outro: 'Aur kuch poochhna hai? App ke andar NiNi se seedha poochh le.',
+      outro: 'Neeche common sawaal hain. Phir bhi kuch atka ho toh app ke andar NiNi se poochh lena.',
+      sticky: 'Aur sawaal? Main yahin hoon, poochh le.',
     },
     final: {
       eyebrow: 'Chal, shuru karte hain',
@@ -519,6 +525,8 @@ export const copy = {
       },
       note: 'Sab kuch tere browser mein rehta hai.',
       copyright: '© {year} NiNiExamBuddy',
+      makerLabel: 'Banaya Gautam Vhavle ne',
+      makerAria: 'Gautam Vhavle ki website gautamvhavle.xyz kholo',
     },
   },
   chat: {
@@ -2483,6 +2491,15 @@ export const copy = {
       fontsTitle: 'Fonts',
       fonts: 'Bagel Fat One, Figtree, Kalam aur JetBrains Mono.',
       madeWith: 'Chai, thodi si neend aur ek ullu ke saath bana.',
+      makerTitle: 'Banaya kisne',
+      makerEyebrow: 'Creator',
+      makerHeading: 'Gautam Vhavle ne banaya',
+      makerBody:
+        'Idea, design aur code sab Gautam ka. Feedback ho ya sirf hello bolna ho, website pe milo.',
+      makerCta: 'gautamvhavle.xyz',
+      makerCtaAria: 'Gautam Vhavle ki website gautamvhavle.xyz kholo',
+      githubCta: 'GitHub pe star do',
+      githubCtaAria: 'GitHub pe NiNiExamBuddy repo kholo aur star do',
       linksTitle: 'Jaldi pahunch',
       links: {
         characters: 'Characters studio',

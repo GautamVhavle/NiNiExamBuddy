@@ -5,13 +5,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'motion/react'
-import { ArrowRightIcon, ArrowUpRightIcon, MenuIcon, XIcon } from 'lucide-react'
+import {
+  ArrowRightIcon,
+  ArrowUpRightIcon,
+  HeartIcon,
+  MenuIcon,
+  XIcon,
+} from 'lucide-react'
+import { cn } from 'cn'
 import { copy } from '@/copy'
 import { NiniCat, type NiniCatHandle } from '@/components/brand/NiniCat'
+import { MAKER_URL } from '@/lib/links'
 import { haptic, useMotionPrefs } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
 import { HeroDemo } from './HeroDemo'
 import { LandingDayScene } from './LandingScenes'
+import { GithubStarLink, PixelFlower, PixelSparkle, SquiggleDoodle } from './LandingBits'
 import {
   AudienceSection,
   FaqSection,
@@ -45,10 +54,10 @@ function HeroCat() {
 function LandingWordmark() {
   return (
     <span className="flex min-w-0 items-baseline gap-1">
-      <span className="font-display text-[21px] leading-none text-ld-ink sm:text-[24px]">
+      <span className="font-display text-[19px] leading-none text-ld-ink sm:text-[24px]">
         NiNi
       </span>
-      <span className="font-sans text-lg leading-none font-extrabold tracking-[-0.055em] text-ld-ink sm:text-xl">
+      <span className="font-sans text-base leading-none font-extrabold tracking-[-0.055em] text-ld-ink sm:text-xl">
         ExamBuddy
       </span>
     </span>
@@ -62,8 +71,11 @@ const NAV_LINKS = [
   { href: '#faq', label: copy.landing.nav.faq },
 ] as const
 
+const NAV_ACCENTS = ['bg-ld-pink', 'bg-ld-lemon', 'bg-ld-sky', 'bg-ld-mint'] as const
+
 function LandingHeader() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [activeHref, setActiveHref] = useState<string | null>(null)
 
   useEffect(() => {
     if (!menuOpen) return
@@ -71,7 +83,7 @@ function LandingHeader() {
       if (event.key === 'Escape') setMenuOpen(false)
     }
     const onResize = () => {
-      if (window.innerWidth >= 768) setMenuOpen(false)
+      if (window.innerWidth >= 1024) setMenuOpen(false)
     }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('resize', onResize)
@@ -81,88 +93,145 @@ function LandingHeader() {
     }
   }, [menuOpen])
 
+  useEffect(() => {
+    let frame = 0
+    const update = () => {
+      frame = 0
+      let current: string | null = null
+      for (const link of NAV_LINKS) {
+        const section = document.querySelector<HTMLElement>(link.href)
+        if (section && section.getBoundingClientRect().top <= 180) current = link.href
+      }
+      setActiveHref((previous) => (previous === current ? previous : current))
+    }
+    const onScroll = () => {
+      if (frame === 0) frame = requestAnimationFrame(update)
+    }
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      if (frame !== 0) cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [])
+
   return (
     <header
       data-slot="landing-header"
-      className="sticky top-0 z-40 border-b border-ld-line/70 bg-ld-bg/88 backdrop-blur-md"
+      className="sticky top-0 z-40 bg-[linear-gradient(180deg,var(--ld-bg)_0%,rgba(251,250,246,0.92)_68%,rgba(251,250,246,0)_100%)] px-3 pt-3 pb-3 sm:px-5 sm:pt-4 sm:pb-4"
     >
-      <div className="ld-wrap relative flex h-16 items-center justify-between gap-3 sm:h-[72px]">
-        <Link
-          to="/"
-          aria-label={copy.landing.nav.homeAria}
-          className="group inline-flex min-h-11 min-w-0 items-center gap-2 rounded-full"
-        >
-          <span className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-ld-ink bg-ld-lemon shadow-[2px_2px_0_var(--ld-ink)] transition-transform duration-200 group-hover:-rotate-6 sm:size-10">
-            <NiniCat mood="idle" track className="pointer-events-none" />
-          </span>
-          <LandingWordmark />
-        </Link>
-
-        <nav
-          aria-label={copy.landing.nav.ariaLabel}
-          className="hidden items-center gap-0.5 md:flex"
-        >
-          {NAV_LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="inline-flex min-h-11 items-center rounded-full px-3.5 text-sm font-medium text-ld-ink/70 transition-colors duration-150 hover:bg-ld-card hover:text-ld-ink"
-            >
-              {link.label}
-            </a>
-          ))}
-        </nav>
-
-        <div className="flex items-center gap-2">
+      <div className="ld-wrap ld-wrap-wide relative">
+        <div className="flex h-16 items-center justify-between gap-2 rounded-[22px] border-2 border-ld-ink bg-[#fffdf8]/95 px-2.5 shadow-[4px_4px_0_var(--ld-ink),0_22px_44px_-30px_rgba(10,20,50,0.5)] backdrop-blur-md sm:h-[68px] sm:rounded-full sm:px-3.5">
           <Link
-            to="/chat"
-            className="hidden min-h-11 items-center gap-1.5 rounded-full bg-ld-ink px-5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#2c2a36] sm:inline-flex"
+            to="/"
+            aria-label={copy.landing.nav.homeAria}
+            className="group inline-flex min-h-11 min-w-0 items-center gap-2 rounded-full pr-1"
           >
-            {copy.landing.nav.openChat}
-            <ArrowUpRightIcon aria-hidden="true" className="size-4" />
+            <span className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-ld-ink bg-ld-lemon shadow-[2px_2px_0_var(--ld-ink)] transition-transform duration-200 group-hover:-rotate-6 sm:size-11">
+              <NiniCat mood="idle" track className="pointer-events-none" />
+              <span
+                aria-hidden="true"
+                className="absolute top-0.5 right-0.5 size-2.5 rounded-full border border-ld-ink bg-ld-pink"
+              />
+            </span>
+            <span className="font-display text-xl leading-none text-ld-ink min-[360px]:hidden">
+              NiNi
+            </span>
+            <span className="hidden min-[360px]:flex">
+              <LandingWordmark />
+            </span>
           </Link>
-          <button
-            type="button"
-            onClick={() => setMenuOpen((value) => !value)}
-            aria-expanded={menuOpen}
-            aria-controls="landing-mobile-menu"
-            aria-label={menuOpen ? copy.landing.nav.menuClose : copy.landing.nav.menuOpen}
-            className="inline-flex size-11 items-center justify-center rounded-full border border-ld-line bg-white text-ld-ink transition-colors hover:bg-ld-card md:hidden"
+
+          <nav
+            aria-label={copy.landing.nav.ariaLabel}
+            className="hidden items-center gap-0.5 rounded-full border border-ld-line bg-ld-card/85 p-1 lg:flex"
           >
-            {menuOpen ? (
-              <XIcon aria-hidden="true" className="size-5" />
-            ) : (
-              <MenuIcon aria-hidden="true" className="size-5" />
-            )}
-          </button>
+            {NAV_LINKS.map((link) => {
+              const active = activeHref === link.href
+              return (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  aria-current={active ? 'location' : undefined}
+                  onClick={() => setActiveHref(link.href)}
+                  className={cn(
+                    'inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-semibold transition-colors duration-150',
+                    active
+                      ? 'bg-white text-ld-ink shadow-[0_2px_0_rgba(23,22,28,0.14)]'
+                      : 'text-ld-ink/70 hover:bg-white/80 hover:text-ld-ink',
+                  )}
+                >
+                  {link.label}
+                </a>
+              )
+            })}
+          </nav>
+
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <GithubStarLink compact className="md:hidden" />
+            <GithubStarLink className="hidden md:inline-flex" />
+            <Link
+              to="/chat"
+              className="hidden min-h-11 items-center gap-1.5 rounded-full border-2 border-ld-ink bg-ld-ink px-4 text-sm font-bold text-white shadow-[2px_2px_0_var(--ld-ink)] transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-[#2c2a36] active:translate-y-0 sm:inline-flex"
+            >
+              {copy.landing.nav.openChat}
+              <ArrowUpRightIcon aria-hidden="true" className="size-4" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((value) => !value)}
+              aria-expanded={menuOpen}
+              aria-controls="landing-mobile-menu"
+              aria-label={menuOpen ? copy.landing.nav.menuClose : copy.landing.nav.menuOpen}
+              className="inline-flex size-11 items-center justify-center rounded-full border-2 border-ld-ink bg-white text-ld-ink shadow-[2px_2px_0_var(--ld-ink)] transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-ld-lemon active:translate-y-0 lg:hidden"
+            >
+              {menuOpen ? (
+                <XIcon aria-hidden="true" className="size-5" />
+              ) : (
+                <MenuIcon aria-hidden="true" className="size-5" />
+              )}
+            </button>
+          </div>
         </div>
 
         {menuOpen ? (
           <div
             id="landing-mobile-menu"
             data-slot="landing-mobile-menu"
-            className="absolute inset-x-0 top-full border-y border-ld-line bg-ld-bg px-4 pt-2 pb-4 shadow-[0_22px_36px_-24px_rgba(10,20,50,0.35)] md:hidden"
+            className="ld-menu-in absolute inset-x-0 top-[calc(100%+0.6rem)] z-50 rounded-[24px] border-2 border-ld-ink bg-[#fffdf8] p-3 shadow-[4px_4px_0_var(--ld-ink),0_28px_50px_-28px_rgba(10,20,50,0.45)] lg:hidden"
           >
             <nav aria-label={copy.landing.nav.ariaLabel} className="flex flex-col">
-              {NAV_LINKS.map((link) => (
+              {NAV_LINKS.map((link, index) => (
                 <a
                   key={link.href}
                   href={link.href}
-                  onClick={() => setMenuOpen(false)}
-                  className="flex min-h-12 items-center rounded-xl px-3 text-base font-medium text-ld-ink transition-colors hover:bg-ld-card"
+                  onClick={() => {
+                    setActiveHref(link.href)
+                    setMenuOpen(false)
+                  }}
+                  className="flex min-h-12 items-center gap-3 rounded-2xl px-3 text-base font-semibold text-ld-ink transition-colors hover:bg-ld-card"
                 >
+                  <span
+                    aria-hidden="true"
+                    className={cn('size-2.5 shrink-0 rounded-full', NAV_ACCENTS[index % NAV_ACCENTS.length])}
+                  />
                   {link.label}
                 </a>
               ))}
             </nav>
-            <Link
-              to="/chat"
-              onClick={() => setMenuOpen(false)}
-              className="ld-btn ld-btn-primary mt-3 min-h-12 w-full"
-            >
-              {copy.landing.nav.openChat}
-              <ArrowUpRightIcon aria-hidden="true" className="size-4" />
-            </Link>
+            <div className="mt-3 grid gap-2 border-t border-ld-line pt-3 sm:grid-cols-2">
+              <GithubStarLink className="w-full" />
+              <Link
+                to="/chat"
+                onClick={() => setMenuOpen(false)}
+                className="ld-btn ld-btn-primary min-h-12 w-full"
+              >
+                {copy.landing.nav.openChat}
+                <ArrowUpRightIcon aria-hidden="true" className="size-4" />
+              </Link>
+            </div>
           </div>
         ) : null}
       </div>
@@ -175,6 +244,12 @@ function HeroSection({ startTo, startLabel }: { startTo: string; startLabel: str
   const { reduced } = useMotionPrefs()
   return (
     <section data-slot="landing-hero" className="relative pt-12 pb-0 sm:pt-16 md:pt-20">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <PixelSparkle tone="pink" className="ld-float absolute top-28 left-[5%] hidden size-6 xl:block" />
+        <PixelFlower tone="lemon" center="pink" className="ld-float ld-float-slow absolute top-44 right-[5%] hidden size-9 xl:block" />
+        <SquiggleDoodle tone="var(--ld-sky)" className="absolute bottom-[48%] left-[7%] hidden h-3 w-20 rotate-[-12deg] xl:block" />
+        <PixelSparkle tone="sky" className="ld-float absolute right-[9%] bottom-[40%] hidden size-4 xl:block" />
+      </div>
       <div className="ld-wrap flex flex-col items-center text-center">
         <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 rounded-2xl border border-ld-line bg-white px-4 py-2.5 text-[11px] leading-none font-medium text-ld-ink/70 sm:flex-nowrap sm:rounded-full sm:text-[13px]">
           <span className="inline-flex items-center gap-1.5 font-semibold text-ld-ink">
@@ -279,10 +354,13 @@ function LandingFooter() {
   return (
     <footer
       data-slot="landing-footer"
-      className="border-t border-ld-line bg-ld-bg"
+      className="relative overflow-hidden border-t border-ld-line bg-ld-bg"
     >
-      <div className="ld-wrap py-12 sm:py-16">
-        <div className="grid min-w-0 gap-10 md:grid-cols-[1.3fr_0.8fr_0.8fr_0.8fr]">
+      <PixelSparkle tone="pink" className="ld-float absolute top-10 right-8 hidden size-5 md:block" />
+      <PixelFlower tone="lemon" center="pink" className="ld-float ld-float-slow absolute right-28 bottom-10 hidden size-7 lg:block" />
+      <SquiggleDoodle tone="var(--ld-sky)" className="absolute top-12 left-1/2 hidden h-3 w-20 -rotate-6 xl:block" />
+      <div className="ld-wrap relative py-12 sm:py-16">
+        <div className="grid min-w-0 gap-10 md:grid-cols-[1.35fr_0.8fr_0.8fr_0.8fr]">
           <div className="min-w-0">
             <Link
               to="/"
@@ -298,6 +376,30 @@ function LandingFooter() {
             <p className="mt-1.5 max-w-xs text-sm leading-relaxed text-ld-muted">
               {f.description}
             </p>
+            <div className="mt-4 flex min-w-0 flex-wrap items-center gap-2">
+              <GithubStarLink />
+              <a
+                href={MAKER_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={f.makerAria}
+                data-slot="landing-maker-link"
+                className="group inline-flex min-h-11 min-w-0 items-center gap-2.5 rounded-full border-2 border-ld-ink bg-white py-1 pr-3.5 pl-1.5 text-left text-ld-ink shadow-[2px_2px_0_var(--ld-ink)] transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-ld-pink/40 active:translate-y-0"
+              >
+                <span
+                  aria-hidden="true"
+                  className="flex size-7 shrink-0 items-center justify-center rounded-full border border-ld-ink bg-ld-pink"
+                >
+                  <HeartIcon className="size-3.5 fill-ld-ink text-ld-ink transition-transform duration-200 group-hover:scale-110" />
+                </span>
+                <span className="flex min-w-0 flex-col leading-tight">
+                  <span className="text-sm font-bold">{f.makerLabel}</span>
+                  <span className="font-mono text-[10px] font-medium text-ld-muted">
+                    gautamvhavle.xyz
+                  </span>
+                </span>
+              </a>
+            </div>
           </div>
           <FooterColumn
             title={f.appTitle}

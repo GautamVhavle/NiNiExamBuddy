@@ -35,7 +35,7 @@
 }
 
 .landing [id] {
-  scroll-margin-top: 92px;
+  scroll-margin-top: 112px;
 }
 
 .landing ::selection {
@@ -289,6 +289,22 @@
     opacity: 1;
     transform: scale(1) rotate(-1.2deg);
   }
+}
+
+@keyframes ld-menu-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ld-menu-in {
+  transform-origin: top center;
+  animation: ld-menu-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .ld-float {

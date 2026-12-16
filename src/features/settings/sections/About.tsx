@@ -2,9 +2,19 @@
 // safe fallback), read-only PROMPT_VERSION, credits, links and shortcuts.
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { BookOpenIcon, InfoIcon, SparklesIcon, TrendingUpIcon, UsersIcon } from 'lucide-react'
+import {
+  ArrowUpRightIcon,
+  BookOpenIcon,
+  GlobeIcon,
+  InfoIcon,
+  SparklesIcon,
+  TrendingUpIcon,
+  UsersIcon,
+} from 'lucide-react'
 import { PROMPT_VERSION } from '@shared/prompt-version'
 import { PageSection } from '@/components/layout/PageSection'
+import { GithubMark } from '@/components/brand/GithubMark'
+import { Mascot } from '@/components/brand/Mascot'
 import { SettingRow } from '@/components/layout/SettingRow'
 import { Button } from '@/components/ui/button'
 import {
@@ -17,6 +27,7 @@ import {
 import { ItemGroup } from '@/components/ui/item'
 import { Spinner } from '@/components/ui/spinner'
 import { copy } from '@/copy'
+import { GITHUB_REPO_URL, MAKER_URL } from '@/lib/links'
 import { ShortcutsList } from '@/features/shell/ShortcutsList'
 
 /** Matches `DEFAULT_APP_VERSION` in `server/env.ts` when `/api/health` is unreachable. */
@@ -124,6 +135,64 @@ export default function AboutSection() {
             <p className="min-w-0 font-hand text-sm font-bold text-primary wrap-break-word">
               {section.madeWith}
             </p>
+          </CardContent>
+        </Card>
+      </PageSection>
+
+      <PageSection title={section.makerTitle} className="gap-5">
+        <Card className="min-w-0">
+          <CardContent className="flex min-w-0 flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+            <div className="flex min-w-0 items-start gap-3 sm:items-center">
+              <Mascot size="lg" mood="smug" interactive className="shrink-0" />
+              <div className="min-w-0">
+                <p className="font-hand text-xs font-bold text-muted-foreground">
+                  {section.makerEyebrow}
+                </p>
+                <p className="mt-0.5 text-base leading-snug font-semibold wrap-break-word">
+                  {section.makerHeading}
+                </p>
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                  {section.makerBody}
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                nativeButton={false}
+                render={
+                  <a
+                    href={MAKER_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={section.makerCtaAria}
+                  />
+                }
+              >
+                <GlobeIcon data-icon="inline-start" aria-hidden="true" />
+                {section.makerCta}
+                <ArrowUpRightIcon aria-hidden="true" className="size-3.5" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                nativeButton={false}
+                render={
+                  <a
+                    href={GITHUB_REPO_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={section.githubCtaAria}
+                  />
+                }
+              >
+                <GithubMark className="size-4" />
+                {section.githubCta}
+              </Button>
+            </div>
           </CardContent>
         </Card>
       </PageSection>

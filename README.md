@@ -74,7 +74,7 @@ The live link opens on the public landing page at `/`, with an interactive produ
 
 | Feature | What it does |
 | --- | --- |
-| **Landing page** | Public home at `/` with a giant Hinglish headline, an interactive five-tab product demo (chat, quiz, mini game, cheat sheet, 1-page visual), tools bento, teachers, audience, local-first privacy, steps and FAQ. Original pixel day and dusk scenes in the Rough Copy palette, responsive down to 320 px. |
+| **Landing page** | Public home at `/` with a giant Hinglish headline, interactive five-tab product demo (chat, quiz, mini game, cheat sheet, 1-page visual), tools bento, teachers, audience, local-first privacy, steps and FAQ. Floating paper header with scroll-spy nav, **GitHub pe star do** CTA, animated teacher roster in the final CTA, creator credit and original pixel day and dusk scenes. Responsive down to 320 px. |
 | **NiNi Ladder chat** | Streams reasoning and answers built as desi analogy, steps, mnemonic and one check question. Markdown renders KaTeX math, Shiki code, GFM tables and Mermaid diagrams; bold terms get a highlighter swipe. Threads auto-title, long chats compact into a rolling summary with rewind markers, and a Dimaag meter shows context use. |
 | **Feedback stamps** | *Samajh aa gaya*, *Thoda simple karo* and *Bouncer gaya* re-explain in a new way, update mastery and feed progress. Partial or aborted replies stay saved and marked interrupted. |
 | **Photos and study material** | Camera, gallery, paste or drag-and-drop up to four compressed photos per message. PDF, DOCX, TXT and MD files are parsed in the browser, chunked and searched for per-turn retrieval with inline `[S#]` citations. Scanned PDFs get a one-tap "pages ko photo bana ke bhej" shortcut. |
@@ -185,7 +185,7 @@ Full setup, every environment variable, deployment, abuse protection, security h
 
 ## Credits
 
-- Built by [Gautam Vhavle](https://github.com/GautamVhavle).
+- Built by [Gautam Vhavle](https://gautamvhavle.xyz/) ([GitHub](https://github.com/GautamVhavle)).
 - Typefaces: Bagel Fat One, Figtree, Kalam and JetBrains Mono (SIL Open Font License).
 - NiNi and every pixel buddy are original art drawn for this project. The grid, palette and animation notes are in [`docs/pixel-characters.md`](docs/pixel-characters.md).
 - Product direction and art prompts: [`PLAN.md`](PLAN.md), [`docs/design-system.md`](docs/design-system.md) and [`docs/copy-deck.md`](docs/copy-deck.md).

@@ -1,0 +1,17 @@
+User-agent: *
+Allow: /
+Disallow: /chat
+Disallow: /c/
+Disallow: /welcome
+Disallow: /library
+Disallow: /characters
+Disallow: /progress
+Disallow: /settings
+Disallow: /games
+Disallow: /cheatsheets
+Disallow: /visualisations
+Disallow: /quiz
+Disallow: /studio/
+Disallow: /api/
+
+Sitemap: https://niniexambuddy.vercel.app/sitemap.xml

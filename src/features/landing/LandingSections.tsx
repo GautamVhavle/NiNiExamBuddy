@@ -12,11 +12,8 @@ import {
   CheckIcon,
   FileTextIcon,
   FolderIcon,
-  Gamepad2Icon,
   MessageSquareIcon,
-  NotebookPenIcon,
   PlusIcon,
-  PresentationIcon,
   ShieldCheckIcon,
   SparklesIcon,
 } from 'lucide-react'
@@ -26,7 +23,17 @@ import { Mascot } from '@/components/brand/Mascot'
 import { LandingDayScene, LandingDuskScene } from './LandingScenes'
 import { PersonaAvatar } from '@/features/personas/PersonaAvatar'
 import { BUILT_IN_PERSONAS } from '@shared/personas'
+import type { PersonaConfig } from '@shared/types'
 import { useMotionPrefs } from '@/lib/motion'
+import { PixelFlower, PixelSparkle, SquiggleDoodle } from './LandingBits'
+
+const PERSONA_BY_ID = new Map(BUILT_IN_PERSONAS.map((persona) => [persona.id, persona]))
+
+function builtInPersona(id: string): PersonaConfig {
+  const persona = PERSONA_BY_ID.get(id)
+  if (!persona) throw new Error(`Unknown built-in persona: ${id}`)
+  return persona
+}
 
 function Reveal({
   children,
@@ -96,7 +103,10 @@ export function StatementSection() {
   const s = copy.landing.statement
   return (
     <section aria-labelledby="landing-statement-title" className="ld-section">
-      <div className="ld-wrap">
+      <div className="ld-wrap relative">
+        <PixelSparkle tone="pink" className="ld-float absolute top-1 left-2 hidden size-5 lg:block" />
+        <PixelFlower tone="sky" center="lemon" className="ld-float ld-float-slow absolute right-2 bottom-0 hidden size-7 lg:block" />
+        <SquiggleDoodle tone="var(--ld-lemon)" className="absolute top-4 right-14 hidden h-3 w-20 rotate-6 lg:block" />
         <Reveal className="mx-auto flex max-w-5xl flex-col items-center text-center">
           <span className="ld-kicker">{s.eyebrow}</span>
           <p
@@ -152,6 +162,10 @@ function ToolCardHead({
 export function ToolsSection() {
   const t = copy.landing.tools
   const m = t.mocks
+  const sharma = builtInPersona('sharma-ji-ka-beta')
+  const jugaadu = builtInPersona('jugaadu-senior')
+  const dadi = builtInPersona('dadi')
+  const filmy = builtInPersona('filmy-bhai')
   return (
     <section id="tools" aria-labelledby="landing-tools-title" className="ld-section">
       <div className="ld-wrap">
@@ -245,13 +259,19 @@ export function ToolsSection() {
                   <span className="flex size-12 shrink-0 items-center justify-center rounded-full border-2 border-ld-ink bg-ld-lemon font-mono text-sm font-bold shadow-[2px_2px_0_var(--ld-ink)]">
                     5/5
                   </span>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="text-sm leading-snug font-semibold">
                       {t.tags.scoreLine}
                     </p>
                     <p className="mt-0.5 text-xs leading-snug text-ld-muted">
                       {m.quiz.note}
                     </p>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-center gap-0.5">
+                    <PersonaAvatar persona={sharma} size="sm" interactive />
+                    <span className="font-hand text-[9px] leading-none font-bold whitespace-nowrap text-ld-muted">
+                      Sharma Ji
+                    </span>
                   </div>
                 </div>
                 <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-ld-ink">
@@ -275,10 +295,17 @@ export function ToolsSection() {
               />
               <div className="mt-auto overflow-hidden rounded-[22px] border-2 border-ld-ink/15 bg-[linear-gradient(135deg,#fff4c7_0%,#ffffff_55%,#dff3ff_100%)] p-3.5 sm:p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="inline-flex min-w-0 flex-1 items-start gap-1.5 font-hand text-sm leading-tight font-bold">
-                    <Gamepad2Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                    <span className="min-w-0 wrap-break-word">{m.game.title}</span>
-                  </p>
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <PersonaAvatar persona={jugaadu} size="sm" interactive className="shrink-0" />
+                    <div className="min-w-0">
+                      <p className="font-mono text-[9px] leading-none font-semibold tracking-wide text-ld-muted uppercase">
+                        Jugaadu Senior
+                      </p>
+                      <p className="mt-1 min-w-0 font-hand text-sm leading-tight font-bold wrap-break-word">
+                        {m.game.title}
+                      </p>
+                    </div>
+                  </div>
                   <span className="shrink-0 rounded-full border-2 border-ld-ink bg-ld-pink px-2.5 py-1 font-mono text-[10px] font-bold">
                     {m.game.round}
                   </span>
@@ -314,13 +341,15 @@ export function ToolsSection() {
               <div className="mt-auto grid min-w-0 gap-3 sm:grid-cols-2">
                 <div className="min-w-0 rounded-[20px] border border-ld-line bg-white p-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-hand text-xs font-bold text-ld-muted">
+                    <span className="min-w-0 font-hand text-xs leading-tight font-bold text-ld-muted">
                       {m.revision.cheatTitle}
                     </span>
-                    <NotebookPenIcon
-                      aria-hidden="true"
-                      className="size-4 shrink-0 text-ld-muted"
-                    />
+                    <span className="flex shrink-0 items-center gap-1">
+                      <span className="font-hand text-[9px] font-bold text-ld-muted">
+                        Dadi Maa
+                      </span>
+                      <PersonaAvatar persona={dadi} size="sm" interactive />
+                    </span>
                   </div>
                   <ul className="mt-2.5 flex flex-col gap-1.5">
                     {m.revision.cheatLines.map((line) => (
@@ -342,13 +371,15 @@ export function ToolsSection() {
                 </div>
                 <div className="min-w-0 rounded-[20px] border-2 border-ld-ink bg-[linear-gradient(135deg,#dff3ff_0%,#fffdf5_55%,#ffeeb0_100%)] p-3.5 shadow-[3px_3px_0_var(--ld-ink)]">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-hand text-xs font-bold text-ld-muted">
+                    <span className="min-w-0 font-hand text-xs leading-tight font-bold text-ld-muted">
                       {m.revision.visualTitle}
                     </span>
-                    <PresentationIcon
-                      aria-hidden="true"
-                      className="size-4 shrink-0 text-ld-muted"
-                    />
+                    <span className="flex shrink-0 items-center gap-1">
+                      <span className="font-hand text-[9px] font-bold text-ld-muted">
+                        Filmy
+                      </span>
+                      <PersonaAvatar persona={filmy} size="sm" interactive />
+                    </span>
                   </div>
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
                     {m.revision.visualLines.map((line, index) => (
@@ -488,8 +519,18 @@ export function AudienceSection() {
     <section aria-labelledby="landing-audience-title" className="ld-section">
       <div className="ld-wrap">
         <Reveal>
-          <div className="rounded-[32px] border-2 border-ld-ink bg-ld-lemon px-5 py-8 shadow-[6px_6px_0_var(--ld-ink)] sm:px-9 sm:py-10">
-            <div className="flex min-w-0 flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="relative overflow-hidden rounded-[32px] border-2 border-ld-ink bg-ld-lemon px-5 py-8 shadow-[6px_6px_0_var(--ld-ink)] sm:px-9 sm:py-10">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-14 -right-14 size-40 rounded-full border-2 border-ld-ink/10 bg-white/30"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-12 -left-12 size-32 rounded-full border-2 border-ld-ink/10 bg-ld-pink/35"
+            />
+            <PixelSparkle tone="pink" className="ld-float absolute top-5 right-6 hidden size-5 sm:block" />
+            <PixelFlower tone="sky" center="white" className="ld-float ld-float-slow absolute right-16 bottom-6 hidden size-7 md:block" />
+            <div className="relative flex min-w-0 flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
               <div className="max-w-2xl min-w-0">
                 <span className="ld-kicker bg-white/70">{a.eyebrow}</span>
                 <h2 id="landing-audience-title" className="ld-h2 mt-4">
@@ -500,7 +541,7 @@ export function AudienceSection() {
                 {a.description}
               </p>
             </div>
-            <ul className="mt-6 flex min-w-0 flex-wrap gap-2">
+            <ul className="relative mt-6 flex min-w-0 flex-wrap gap-2">
               {a.items.map((item) => (
                 <li
                   key={item}
@@ -510,7 +551,7 @@ export function AudienceSection() {
                 </li>
               ))}
             </ul>
-            <p className="mt-4 font-hand text-sm font-bold text-ld-ink/75">
+            <p className="relative mt-4 pr-12 font-hand text-sm font-bold text-ld-ink/75">
               {a.note}
             </p>
           </div>
@@ -689,7 +730,9 @@ export function PrivacySection() {
   return (
     <section aria-labelledby="landing-privacy-title" className="ld-section">
       <div className="ld-wrap">
-        <Reveal className="mx-auto flex max-w-4xl flex-col items-center text-center">
+        <Reveal className="relative mx-auto flex max-w-4xl flex-col items-center text-center">
+          <PixelSparkle tone="pink" className="ld-float absolute top-2 -left-8 hidden size-5 md:block" />
+          <PixelFlower tone="sky" center="lemon" className="ld-float ld-float-slow absolute -right-8 bottom-4 hidden size-7 lg:block" />
           <span className="ld-kicker">{p.eyebrow}</span>
           <h2
             id="landing-privacy-title"
@@ -752,11 +795,12 @@ export function PrivacySection() {
           </Reveal>
           <Reveal delay={0.06}>
             <div className="h-full min-w-0 rounded-[30px] border-2 border-ld-ink bg-white p-5 shadow-[5px_5px_0_var(--ld-ink)] sm:p-7">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-mono text-[10px] font-semibold tracking-wide text-ld-muted uppercase">
+              <div className="flex items-center gap-2.5">
+                <Mascot size="default" mood="smug" interactive className="shrink-0" />
+                <p className="min-w-0 font-mono text-[10px] font-semibold tracking-wide text-ld-muted uppercase">
                   Local-first
                 </p>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-ld-line bg-ld-card px-2.5 py-1 font-hand text-[11px] font-bold">
+                <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border border-ld-line bg-ld-card px-2.5 py-1 font-hand text-[11px] font-bold">
                   <span
                     aria-hidden="true"
                     className="size-2 rounded-full bg-[#37b56a]"
@@ -792,11 +836,14 @@ export function PrivacySection() {
 
 export function StepsSection() {
   const s = copy.landing.steps
+  const kota = builtInPersona('kota-bhaiya')
   return (
     <section id="kaise" aria-labelledby="landing-steps-title" className="ld-section">
       <div className="ld-wrap">
         <Reveal>
-          <div className="rounded-[36px] border border-ld-line bg-ld-card px-4 py-9 sm:px-9 sm:py-11">
+          <div className="relative overflow-hidden rounded-[36px] border border-ld-line bg-ld-card px-4 py-9 sm:px-9 sm:py-11">
+            <PixelSparkle tone="sky" className="ld-float absolute top-7 right-8 hidden size-5 md:block" />
+            <PixelFlower tone="pink" center="lemon" className="ld-float ld-float-slow absolute right-20 bottom-8 hidden size-7 lg:block" />
             <SectionHead
               kicker={s.eyebrow}
               title={s.title}
@@ -828,6 +875,23 @@ export function StepsSection() {
                 </div>
               ))}
             </div>
+            <div
+              data-slot="landing-step-tip"
+              className="mt-5 flex min-w-0 flex-col gap-3 rounded-[24px] border-2 border-ld-ink bg-[#fffdf8] p-4 shadow-[4px_4px_0_var(--ld-ink)] sm:flex-row sm:items-center sm:p-5"
+            >
+              <PersonaAvatar persona={kota} size="lg" interactive className="shrink-0 -rotate-3" />
+              <div className="min-w-0 flex-1">
+                <p className="font-hand text-xs font-bold text-ld-muted">
+                  {s.tipLabel}
+                </p>
+                <p className="mt-0.5 text-sm leading-snug font-semibold tracking-[-0.015em] sm:text-base">
+                  “{s.tip}”
+                </p>
+              </div>
+              <span className="shrink-0 self-start rounded-full border border-ld-line bg-white px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wide text-ld-muted uppercase sm:self-center">
+                {s.tipBy}
+              </span>
+            </div>
           </div>
         </Reveal>
       </div>
@@ -848,6 +912,12 @@ export function FaqSection() {
                 {f.title}
               </h2>
               <p className="ld-body mt-4 text-base">{f.outro}</p>
+              <div className="mt-6 flex max-w-sm items-center gap-3 rounded-[22px] border-2 border-ld-ink bg-ld-lemon p-3 shadow-[4px_4px_0_var(--ld-ink)]">
+                <Mascot size="default" mood="curious" interactive className="shrink-0" />
+                <p className="min-w-0 font-hand text-sm leading-snug font-bold">
+                  {f.sticky}
+                </p>
+              </div>
             </div>
           </Reveal>
           <Reveal delay={0.05}>
@@ -893,6 +963,8 @@ export function FinalCtaSection({
     <section aria-labelledby="landing-final-title" className="mt-20 sm:mt-28">
       <div className="ld-sky-dusk relative overflow-hidden">
         <LandingDuskScene className="pointer-events-none absolute inset-0 h-full w-full" />
+        <PixelSparkle tone="lemon" className="ld-float absolute top-14 left-[8%] hidden size-5 md:block" />
+        <PixelFlower tone="pink" center="lemon" className="ld-float ld-float-slow absolute right-[7%] bottom-24 hidden size-8 lg:block" />
         <div className="ld-wrap relative py-16 text-center sm:py-24 md:py-28">
           <Reveal>
             <span className="inline-flex min-h-8 items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3.5 py-1.5 font-hand text-sm font-bold text-white backdrop-blur-sm">
@@ -924,14 +996,15 @@ export function FinalCtaSection({
               <p className="font-hand text-sm font-bold text-white/90">
                 {f.rosterLabel}
               </p>
-              <ul className="flex max-w-2xl flex-wrap items-center justify-center gap-1.5">
+              <ul className="flex max-w-3xl flex-wrap items-center justify-center gap-2">
                 {BUILT_IN_PERSONAS.map((persona) => (
                   <li
                     key={persona.id}
-                    className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm sm:text-xs"
+                    data-slot="landing-roster-item"
+                    className="flex min-h-11 items-center gap-2 rounded-full border border-white/25 bg-white/15 py-1 pr-3.5 pl-1.5 text-xs font-semibold text-white backdrop-blur-sm transition-colors duration-150 hover:bg-white/25 sm:text-sm"
                   >
-                    <span aria-hidden="true">{persona.emoji}</span>
-                    {persona.name}
+                    <PersonaAvatar persona={persona} size="default" interactive />
+                    <span className="min-w-0 whitespace-nowrap">{persona.name}</span>
                   </li>
                 ))}
               </ul>
