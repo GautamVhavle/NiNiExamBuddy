@@ -248,7 +248,7 @@ const APP_JS = `
     }
     lastFocus = null
   }
-  function openOverlay(kind, trigger) {
+  function openOverlay(kind, trigger, moveFocus) {
     clear(overlayBody)
     lastFocus = trigger || document.activeElement
     if (kind === 'help') {
@@ -283,7 +283,9 @@ const APP_JS = `
     }
     overlayEl.hidden = false
     document.body.classList.add('modal-open')
-    overlayClose.focus()
+    if (moveFocus !== false) {
+      try { overlayClose.focus() } catch (error) { /* sandboxed iframes may block programmatic focus */ }
+    }
   }
   function renderStart() {
     clear(screenEl)
@@ -539,7 +541,7 @@ const APP_JS = `
   render()
   if (!helpShown) {
     helpShown = true
-    window.setTimeout(function () { openOverlay('help', document.getElementById('btn-start')) }, 250)
+    window.setTimeout(function () { openOverlay('help', document.getElementById('btn-start'), false) }, 250)
   }
 })()
 `

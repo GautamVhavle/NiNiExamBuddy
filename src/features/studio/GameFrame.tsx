@@ -1,7 +1,7 @@
 // Sandboxed game surface. The actual game HTML is created locally and handed
 // to /game-frame.html via postMessage, which writes it under a relaxed,
 // network-blocked CSP inside an opaque-origin sandboxed iframe.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { LoaderCircleIcon } from 'lucide-react'
 import { copy } from '@/copy'
 
@@ -13,20 +13,20 @@ export type GameFrameProps = {
 
 export function GameFrame({ html, title, className }: GameFrameProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
-  const sentRef = useRef(false)
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // The shell ignores duplicate loads, so posting on both sides of the
+  // handshake plus a few short retries closes the mount/reload race when the
+  // iframe document is served from cache.
   const send = useCallback(() => {
-    if (sentRef.current) return
     const target = iframeRef.current?.contentWindow
     if (!target) return
-    sentRef.current = true
     setLoaded(true)
     target.postMessage({ type: 'nini-game-load', html }, '*')
   }, [html])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.source !== iframeRef.current?.contentWindow) return
       const data = event.data as { type?: string; message?: string } | null
@@ -40,7 +40,15 @@ export function GameFrame({ html, title, className }: GameFrameProps) {
       }
     }
     window.addEventListener('message', onMessage)
-    return () => window.removeEventListener('message', onMessage)
+    const timers = [
+      window.setTimeout(send, 80),
+      window.setTimeout(send, 320),
+    ]
+    return () => {
+      window.clearTimeout(timers[0])
+      window.clearTimeout(timers[1])
+      window.removeEventListener('message', onMessage)
+    }
   }, [send])
 
   return (

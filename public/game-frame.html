@@ -17,10 +17,12 @@
   <body>
     <script>
       ;(function () {
+        var loaded = false
         function receive(event) {
-          if (event.source !== window.parent) return
+          if (loaded || event.source !== window.parent) return
           var data = event.data
           if (!data || data.type !== 'nini-game-load' || typeof data.html !== 'string') return
+          loaded = true
           try {
             document.open()
             document.write(data.html)
