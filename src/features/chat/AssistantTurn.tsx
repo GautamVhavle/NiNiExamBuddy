@@ -146,7 +146,7 @@ function ActionButton({
             variant="ghost"
             size="icon-sm"
             aria-label={label}
-            className="size-11 sm:size-8"
+            className="relative size-11 sm:size-8 sm:after:absolute sm:after:-inset-1.5 sm:after:content-['']"
             disabled={disabled}
             onClick={onClick}
           />

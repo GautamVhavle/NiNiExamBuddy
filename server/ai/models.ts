@@ -65,10 +65,12 @@ export type PurposeParams = {
 // docs/ai-engineering §9, model routing & parameters.
 export const PURPOSE_PARAMS: Record<ModelPurpose, PurposeParams> = {
   chat: { model: 'tier', effort: 'tier', temperature: 0.8, maxOutputTokens: 'tier', timeoutMs: 300_000 },
-  digest: { model: FLASH_MODEL, effort: 'low', temperature: 0.7, maxOutputTokens: 400, timeoutMs: 15_000 },
-  title: { model: FLASH_MODEL, effort: 'low', temperature: 0.7, maxOutputTokens: 400, timeoutMs: 15_000 },
-  compaction: { model: FLASH_MODEL, effort: 'low', temperature: 0.2, maxOutputTokens: 900, timeoutMs: 20_000 },
-  memory: { model: FLASH_MODEL, effort: 'low', temperature: 0.1, maxOutputTokens: 400, timeoutMs: 15_000 },
+  // Side-calls run after the answer and gate the stream's `finish`; `none` keeps them at 1-3 s
+  // (with `low` the gateway reasons fully and they hit the timeout every turn).
+  digest: { model: FLASH_MODEL, effort: 'none', temperature: 0.7, maxOutputTokens: 400, timeoutMs: 8_000 },
+  title: { model: FLASH_MODEL, effort: 'none', temperature: 0.7, maxOutputTokens: 400, timeoutMs: 8_000 },
+  compaction: { model: FLASH_MODEL, effort: 'none', temperature: 0.2, maxOutputTokens: 900, timeoutMs: 10_000 },
+  memory: { model: FLASH_MODEL, effort: 'none', temperature: 0.1, maxOutputTokens: 400, timeoutMs: 8_000 },
   quiz: { model: 'quiz-tier', effort: 'tiered-light', temperature: 0.7, maxOutputTokens: 16_000, timeoutMs: 270_000 },
   'studio-brief': { model: FLASH_MODEL, effort: 'none', temperature: 0.9, maxOutputTokens: 1_200, timeoutMs: 30_000 },
   'studio-build': { model: 'quiz-tier', effort: 'none', temperature: 0.8, maxOutputTokens: 14_000, timeoutMs: 230_000 },
@@ -105,8 +107,8 @@ function resolvePurposeModel(model: PurposeModel, tier: TierId): ModelId {
 
 function resolvePurposeEffort(effort: PurposeEffort, tier: TierId): ModelEffort {
   if (effort === 'tier') return MODEL_ROUTES[tier].effort
-  // Lightweight tiers run the fast model at low effort; bigger tiers get high effort.
-  if (effort === 'tiered-light') return isSmallTier(tier) ? 'low' : 'high'
+  // Small tiers skip reasoning entirely: the gateway ignores `low` and reasons fully.
+  if (effort === 'tiered-light') return isSmallTier(tier) ? 'none' : 'high'
   return effort
 }
 

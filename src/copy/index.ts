@@ -2141,6 +2141,9 @@ export const copy = {
     threadNotFoundTitle: 'Ye chat exist hi nahi karta',
     threadNotFoundDescription:
       'Shayad ye chat uda di gayi hai. Naya chat shuru kar, main yahin hoon.',
+    threadLoadFailedTitle: 'Chat khul nahi paya',
+    threadLoadFailedDescription:
+      'Browser storage ne thoda time le liya. Ek baar phir try kar, chat yahin save hai.',
     loading: {
       docExtraction: ['Padh raha hoon… p.{n}/{total}', 'Ye PDF toh lamba hai, ruk…'],
       quizGeneration: [

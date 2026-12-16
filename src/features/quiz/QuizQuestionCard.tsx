@@ -123,8 +123,8 @@ function OptionChoice({
           if (!eliminated && !run.revealed) onPick(option.id)
         }}
         className={cn(
-          'min-h-14 w-full touch-manipulation items-center gap-2.5 rounded-md border-2 border-foreground/80 bg-background px-3 py-3 text-start text-base text-foreground shadow-ink transition-colors outline-none select-none',
-          'hover:bg-muted/40',
+          'min-h-14 w-full touch-manipulation items-center gap-2.5 rounded-md border-2 border-foreground/80 bg-background px-3 py-3 text-start text-base text-foreground shadow-ink transition-[background-color,border-color,color,opacity,transform] duration-150 ease-out outline-none select-none',
+          'hover:bg-muted/40 active:scale-[0.985] motion-reduce:active:scale-100',
           isWrongPick && 'border-margin bg-hl-2 text-hl-ink hover:bg-hl-2',
           isCorrectRevealed && 'border-success bg-hl-3 text-hl-ink hover:bg-hl-3',
           isDimmed && 'opacity-55',
@@ -149,10 +149,26 @@ function OptionChoice({
             {option.text}
           </span>
           {isCorrectRevealed ? (
-            <CheckIcon aria-hidden="true" className="size-5 shrink-0 text-success" />
+            <motion.span
+              aria-hidden="true"
+              className="flex shrink-0"
+              initial={reduced ? false : { scale: 0.4, opacity: 0, rotate: -20 }}
+              animate={{ scale: 1, opacity: 1, rotate: 0 }}
+              transition={{ type: 'spring', duration: 0.35, bounce: 0.45 }}
+            >
+              <CheckIcon className="size-5 text-success" />
+            </motion.span>
           ) : null}
           {isWrongPick ? (
-            <XIcon aria-hidden="true" className="size-5 shrink-0 text-margin" />
+            <motion.span
+              aria-hidden="true"
+              className="flex shrink-0"
+              initial={reduced ? false : { scale: 0.5, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <XIcon className="size-5 text-margin" />
+            </motion.span>
           ) : null}
           {isCorrectRevealed ? (
             <span className="sr-only">, {copy.quiz.optionCorrect}</span>

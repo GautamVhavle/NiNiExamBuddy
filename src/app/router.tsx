@@ -1,4 +1,4 @@
-import { Suspense, ViewTransition, lazy } from 'react'
+import { Suspense, ViewTransition, lazy, useEffect, useState } from 'react'
 import type { CSSProperties, ComponentType } from 'react'
 import { createBrowserRouter, Link, Outlet, useRouteError } from 'react-router'
 import type { RouteObject } from 'react-router'
@@ -9,6 +9,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { copy } from '@/copy'
 import { useAfterRoutePaint } from '@/hooks/use-after-route-paint'
 import { useMotionPrefs } from '@/lib/motion'
+import { isChunkLoadError, reloadForStaleChunk } from '@/app/chunk-reload'
 
 type LazyPageModule = { default: ComponentType }
 
@@ -90,6 +91,14 @@ function ShellLayout() {
 /** Route-level error boundary: ErrorState + retry + "Ghar chal". */
 function RouteError() {
   const error = useRouteError()
+  // Stale chunk after a redeploy: reload once instead of showing an error page.
+  const chunkError = isChunkLoadError(error)
+  const [reloadBlocked, setReloadBlocked] = useState(false)
+  useEffect(() => {
+    if (chunkError && !reloadForStaleChunk()) setReloadBlocked(true)
+  }, [chunkError])
+
+  if (chunkError && !reloadBlocked) return <RouteLoading />
 
   return (
     <div
@@ -201,7 +210,11 @@ const shellRoutes: RouteObject[] = [
     lazy: lazyPage(() => import('@/features/settings/SettingsRoute')),
     ErrorBoundary: RouteError,
   },
-  { path: '*', lazy: lazyPage(() => import('@/features/shell/NotFoundRoute')) },
+  {
+    path: '*',
+    lazy: lazyPage(() => import('@/features/shell/NotFoundRoute')),
+    ErrorBoundary: RouteError,
+  },
 ]
 
 const routes: RouteObject[] = [

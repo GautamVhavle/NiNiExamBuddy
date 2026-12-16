@@ -236,6 +236,26 @@ function isStudioStreamEvent(value: unknown): value is StudioStreamEvent {
 
 export type StudioStreamHandler = (event: StudioStreamEvent) => void
 
+// The studio routes send a `: ping` comment every 10 s, so this much silence means
+// the connection died (mobile network switch, proxy cut) and would otherwise hang.
+const STUDIO_STALL_MS = 45_000
+
+async function readWithStall(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  stallMs: number,
+  status: number,
+): Promise<ReadableStreamReadResult<Uint8Array>> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const stall = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new ApiError('UPSTREAM_TIMEOUT', status)), stallMs)
+  })
+  try {
+    return await Promise.race([reader.read(), stall])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}
+
 function parseStudioFrame(frame: string, status: number): StudioStreamEvent | null {
   const dataLines: string[] = []
   for (const line of frame.split('\n')) {
@@ -302,7 +322,7 @@ export async function streamStudio(
 
   try {
     while (true) {
-      const { done, value } = await reader.read()
+      const { done, value } = await readWithStall(reader, STUDIO_STALL_MS, response.status)
       if (done) break
       buffer += decoder.decode(value, { stream: true })
       let boundary = buffer.indexOf('\n\n')

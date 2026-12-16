@@ -148,17 +148,17 @@ If `profile` is null: `<learner_soul>New learner, no profile yet. Use gender-neu
 | Purpose | Model | Effort | Temperature* | Max output | Timeout |
 | --- | --- | --- | --- | --- | --- |
 | chat | per level (PLAN §4.2) | per level | 0.8 | level output budget | 300 s |
-| digest (suggestions + concept) and title | flash | low | 0.7 | 400 | 15 s |
-| compaction | flash | low | 0.2 | 900 | 20 s |
-| memory ops | flash | low | 0.1 | 400 | 15 s |
-| quiz | flash (chhota/medium) · pro (bada+) | low (chhota/medium) · high (bada+) | 0.7 | 16 000 | 270 s |
+| digest (suggestions + concept) and title | flash | none | 0.7 | 400 | 8 s |
+| compaction | flash | none | 0.2 | 900 | 10 s |
+| memory ops | flash | none | 0.1 | 400 | 8 s |
+| quiz | flash (chhota/medium) · pro (bada+) | none (chhota/medium) · high (bada+) | 0.7 | 16 000 | 270 s |
 | studio-brief | flash | none | 0.9 | 1 200 | 30 s |
 | studio-build | flash (chhota/medium) · pro (bada+) | none | 0.8 | 14 000 | 230 s |
 | studio-repair | flash (pro if the user picked pro) | none | 0.3 | 14 000 | 150 s |
 
 \*Send `temperature` only if the provider accepts it with reasoning on; on a 400 drop it and retry once.
 
-**Reasoning effort `none`:** the OpenCode gateway ignores `reasoning_effort: "low"` (it reasons just as much as when the parameter is omitted), which used to burn the studio output budget before the first visible token. `ModelEffort` includes `'none'`; `createChatModel` forwards it through `modelKwargs: { reasoning_effort }` and studio HTML calls report zero reasoning tokens with it. (Quiz still runs `tiered-light` → `low`; see PLAN.md Follow-ups.)
+**Reasoning effort `none`:** the OpenCode gateway ignores `reasoning_effort: "low"` (it reasons just as much as when the parameter is omitted), which used to burn the studio output budget before the first visible token. `ModelEffort` includes `'none'`; `createChatModel` forwards it through `modelKwargs: { reasoning_effort }` and studio HTML calls report zero reasoning tokens with it. Side-calls and small-tier quiz use `none` too: with `low` every side-call took 14-20 s and hit its timeout, which held the chat stream's `finish` (composer busy) ~15 s after each answer and silently dropped suggestions, titles and memory ops; with `none` they take 1-3 s. Chat itself keeps per-level effort (visible reasoning is a feature) and has a 60 s idle watchdog that turns a stalled provider stream into `UPSTREAM_TIMEOUT`.
 
 Structured output: `withStructuredOutput(zodSchema, { method: 'functionCalling', name })` → on provider error retry once with `{ method: 'jsonMode' }` → then drop (side-calls) or `UPSTREAM_ERROR` (quiz). The studio design brief uses `{ method: 'jsonMode' }` once and falls back to no brief. Side-calls send the thread's `x-opencode-session` header too.
 

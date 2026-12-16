@@ -284,7 +284,7 @@ function AttachmentChip({
       <AttachmentActions>
         <AttachmentAction
           aria-label={removeLabel}
-          className="size-11 sm:size-8"
+          className="relative size-11 sm:size-8 sm:after:absolute sm:after:-inset-1.5 sm:after:content-['']"
           onClick={() => onRemove(attachment.id)}
         >
           <XIcon aria-hidden="true" />

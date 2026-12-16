@@ -9,6 +9,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { z } from 'zod'
 import './index.css'
+import { installChunkReloadHandler } from '@/app/chunk-reload'
 import { AppProviders } from '@/app/providers'
 import App from './App.tsx'
 
@@ -16,6 +17,7 @@ import App from './App.tsx'
 // JIT validator probe reports a CSP violation even though it falls back safely,
 // so use the runtime interpreter in the browser (server code keeps the JIT).
 z.config({ jitless: true })
+installChunkReloadHandler()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

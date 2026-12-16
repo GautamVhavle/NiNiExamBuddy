@@ -7,7 +7,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-route
 import { nanoid } from 'nanoid'
 import type { NiniUIMessage, TierId } from '@shared/types'
 import { EmptyState } from '@/components/layout/EmptyState'
-import { buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AppHeader } from '@/features/shell/AppHeader'
 import { stripEmDashes } from '@shared/text'
@@ -20,6 +20,7 @@ import { ChatView } from './ChatView'
 import { ContextMeterSlot } from './ContextMeterSlot'
 
 const EMPTY_MESSAGES: NiniUIMessage[] = []
+const LOAD_STALL_MS = 10_000
 
 // One stable draft thread id per visit to `/` (React Router gives every
 // navigation a fresh location.key). Kept outside React state so returning to
@@ -37,6 +38,8 @@ function draftIdFor(locationKey: string): string {
 type LoadedConversation = {
   threadId: string
   exists: boolean
+  /** Storage read failed or stalled; shown with a retry instead of "not found". */
+  failed?: boolean
   messages: NiniUIMessage[]
 }
 
@@ -90,6 +93,7 @@ export default function ChatRoute() {
   // matches the route param we keep the already-mounted ChatView (no skeleton).
   const [liveThreadId, setLiveThreadId] = useState<string | null>(null)
   const [loaded, setLoaded] = useState<LoadedConversation | null>(null)
+  const [loadAttempt, setLoadAttempt] = useState(0)
 
   const ensureThread = useCallback(
     async (init?: { personaId?: string; tier?: TierId }) => {
@@ -125,8 +129,15 @@ export default function ChatRoute() {
     const id = routeThreadId
     setLoaded((previous) => (previous?.threadId === id ? previous : null))
     void (async () => {
+      let stallTimer: ReturnType<typeof setTimeout> | undefined
       try {
-        const [threadRow, stored] = await Promise.all([getThread(id), loadMessages(id)])
+        const stall = new Promise<never>((_, reject) => {
+          stallTimer = setTimeout(() => reject(new Error('storage stalled')), LOAD_STALL_MS)
+        })
+        const [threadRow, stored] = await Promise.race([
+          Promise.all([getThread(id), loadMessages(id)]),
+          stall,
+        ])
         if (cancelled) return
         setLoaded({
           threadId: id,
@@ -135,8 +146,10 @@ export default function ChatRoute() {
         })
       } catch {
         if (cancelled) return
-        // Never leave the chat skeleton spinning forever if IndexedDB fails.
-        setLoaded({ threadId: id, exists: false, messages: [] })
+        // Never leave the chat skeleton spinning forever if IndexedDB fails or stalls.
+        setLoaded({ threadId: id, exists: false, failed: true, messages: [] })
+      } finally {
+        if (stallTimer !== undefined) clearTimeout(stallTimer)
       }
     })()
     return () => {
@@ -145,7 +158,7 @@ export default function ChatRoute() {
     // Intentionally keyed on the route param only: `liveThreadId` is read at the
     // moment the route changes and updated inside this effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routeThreadId])
+  }, [routeThreadId, loadAttempt])
 
   if (routeThreadId === undefined && onboarding === 'pending') {
     return <Navigate to="/welcome" replace />
@@ -196,6 +209,29 @@ export default function ChatRoute() {
     showRouteHeader = false
   } else if (loadedConversation === null) {
     body = <ChatSkeleton />
+  } else if (loadedConversation.failed) {
+    body = (
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4 sm:p-6">
+        <EmptyState
+          className="flex-1"
+          mood="sleepy"
+          title={copy.empty.threadLoadFailedTitle}
+          description={copy.empty.threadLoadFailedDescription}
+          actions={
+            <Button
+              type="button"
+              className="min-h-11 px-4"
+              onClick={() => {
+                setLoaded(null)
+                setLoadAttempt((value) => value + 1)
+              }}
+            >
+              {copy.chat.retry}
+            </Button>
+          }
+        />
+      </div>
+    )
   } else if (deleted || !loadedConversation.exists) {
     body = (
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4 sm:p-6">

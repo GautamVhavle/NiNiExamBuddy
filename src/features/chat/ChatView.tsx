@@ -1443,7 +1443,7 @@ export function ChatView({
             <SuggestionChips
               suggestions={suggestions}
               onSelect={(text) => {
-                void handleSend(text)
+                void handleSend(text).catch(() => undefined)
               }}
               onQuiz={handleQuiz}
               quizHighlight={quizHighlight}

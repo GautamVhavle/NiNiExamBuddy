@@ -251,6 +251,8 @@ function streamErrorText(error: unknown, signal: AbortSignal): string {
  * Streams one chat turn as an AI SDK UI message stream (SSE). Logs only error codes 
  * never prompts, messages, attachments, soul, memory or provider secrets.
  */
+const CHAT_IDLE_TIMEOUT_MS = 60_000
+
 export function streamChat(input: ChatRequestBody, signal: AbortSignal): Response {
   const hasImages = hasImageInLastTwoUserMessages(input.messages)
   const { model, fellBack, teachMode } = createChatModel({
@@ -333,10 +335,24 @@ export function streamChat(input: ChatRequestBody, signal: AbortSignal): Respons
         textOpen = false
       }
 
+      // Idle watchdog: a provider stream that stops sending chunks (reasoning or text) is
+      // aborted after CHAT_IDLE_TIMEOUT_MS so the client gets a retryable UPSTREAM_TIMEOUT
+      // instead of waiting for the 300 s function limit.
+      const idle = new AbortController()
+      const onRequestAbort = () => idle.abort()
+      if (signal.aborted) idle.abort()
+      else signal.addEventListener('abort', onRequestAbort, { once: true })
+      let idleTimer: ReturnType<typeof setTimeout> | undefined
+      const touchIdle = () => {
+        if (idleTimer !== undefined) clearTimeout(idleTimer)
+        idleTimer = setTimeout(() => idle.abort(), CHAT_IDLE_TIMEOUT_MS)
+      }
+      touchIdle()
+
       try {
         const rawStream = await model.stream(
           fitted.messages,
-          sessionCallOptions(input.id, signal, {
+          sessionCallOptions(input.id, idle.signal, {
             purpose: 'chat',
             tier: input.tier,
             personaId: input.persona.id,
@@ -345,6 +361,7 @@ export function streamChat(input: ChatRequestBody, signal: AbortSignal): Respons
 
         for await (const chunk of rawStream) {
           if (signal.aborted) return
+          touchIdle()
 
           const usage = readUsage(chunk)
           if (usage) capture.usage = usage
@@ -392,6 +409,9 @@ export function streamChat(input: ChatRequestBody, signal: AbortSignal): Respons
       } catch (error) {
         if (signal.aborted) return
         throw error
+      } finally {
+        if (idleTimer !== undefined) clearTimeout(idleTimer)
+        signal.removeEventListener('abort', onRequestAbort)
       }
 
       if (signal.aborted) return

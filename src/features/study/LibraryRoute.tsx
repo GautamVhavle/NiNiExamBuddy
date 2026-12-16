@@ -568,9 +568,12 @@ export default function LibraryRoute() {
   useEffect(() => {
     let active = true
     setLoaded(false)
-    void listDocs().then(() => {
-      if (active) setLoaded(true)
-    })
+    // Settle on failure too: the live query still renders whatever storage returns.
+    void listDocs()
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setLoaded(true)
+      })
     return () => {
       active = false
     }

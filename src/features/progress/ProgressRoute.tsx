@@ -6,6 +6,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { nanoid } from 'nanoid'
+import { motion } from 'motion/react'
+import { ease } from '@/lib/motion'
 import { toast } from 'sonner'
 import {
   BookOpenIcon,
@@ -134,7 +136,8 @@ export function DailyGoalRing({
           strokeWidth={stroke}
           className="stroke-muted"
         />
-        <circle
+        {/* Fills from empty on mount and eases to new values; MotionConfig turns this off for reduced motion. */}
+        <motion.circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
@@ -142,8 +145,10 @@ export function DailyGoalRing({
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - ratio)}
-          className={met ? 'stroke-success' : 'stroke-primary'}
+          initial={{ strokeDashoffset: circumference }}
+          animate={{ strokeDashoffset: circumference * (1 - ratio) }}
+          transition={{ duration: 0.7, ease: ease.out, delay: 0.1 }}
+          className={met ? 'stroke-success transition-[stroke] duration-300' : 'stroke-primary transition-[stroke] duration-300'}
         />
       </svg>
       <span

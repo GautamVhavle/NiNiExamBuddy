@@ -94,7 +94,7 @@ export function AssistantTurnMenu({ onRewind, disabled = false }: AssistantTurnM
             variant="ghost"
             size="icon-sm"
             aria-label={copy.chat.replyActions}
-            className="size-11 sm:size-8"
+            className="relative size-11 sm:size-8 sm:after:absolute sm:after:-inset-1.5 sm:after:content-['']"
             disabled={disabled}
           />
         }
