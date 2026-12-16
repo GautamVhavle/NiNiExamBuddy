@@ -124,6 +124,7 @@ const GAME_RULES = [
   '- Keep prompts and options clear, plausible and short. No trick wording, no duplicate options, no "all of the above", no ambiguous correct answers.',
   '- Pick one theme that fits the concept and character style: stadium (sports), space (astronomy/physics), ocean (biology/geography/fluids), candy (light/fun topics), forest (environment/biology), comic (bold/funny).',
   '- coachName and coachEmoji are the persona guiding the game. sceneEmoji is the main visual emoji for this concept. battleCry is a short hook.',
+  '- Scoring is fixed by the app: first-try correct gives 10 points plus a streak bonus, retrying after a wrong answer gives 4 points, and the Hint button gives a clue with NO score penalty. Never claim that hints reduce the score.',
   '- All learner-facing copy is Hinglish (Roman script); keep technical terms, formulas, units and proper nouns in English. Never use em dashes or en dashes. No links, placeholders or TODOs.',
   '- Device target: {DEVICE}. Keep prompts and option text mobile-readable (short lines), even for desktop.',
   '</game_plan>',

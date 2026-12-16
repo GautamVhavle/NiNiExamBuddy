@@ -153,8 +153,8 @@ If `profile` is null: `<learner_soul>New learner, no profile yet. Use gender-neu
 | memory ops | flash | low | 0.1 | 400 | 15 s |
 | quiz | flash (chhota/medium) · pro (bada+) | low (chhota/medium) · high (bada+) | 0.7 | 4 000 | 90 s |
 | game | flash (chhota/medium) · pro (bada+) | low (chhota/medium) · high (bada+) | 0.85 | 12 000 | 180 s |
-| cheatsheet | flash (chhota/medium) · pro (bada+) | low (chhota/medium) · high (bada+) | 0.6 | 5 000 | 90 s |
-| visual | flash (chhota/medium) · pro (bada+) | low (chhota/medium) · high (bada+) | 0.65 | 5 000 | 90 s |
+| cheatsheet | flash (chhota/medium) · pro (bada+) | low (chhota/medium) · high (bada+) | 0.6 | 5 000 | 150 s |
+| visual | flash (chhota/medium) · pro (bada+) | low (chhota/medium) · high (bada+) | 0.65 | 5 000 | 150 s |
 
 \*Send `temperature` only if the provider accepts it with reasoning on; on a 400 drop it and retry once.
 

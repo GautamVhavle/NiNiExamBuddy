@@ -88,7 +88,7 @@ export function NiniCatShowcase() {
               {copy.kitchen.niniCatTrickHint}{' '}
               {copy.kitchen.niniCatLastTrick.replace(
                 '{name}',
-                lastTrick ? copy.niniCat.tricks[lastTrick] : '—',
+                lastTrick ? copy.niniCat.tricks[lastTrick] : '...',
               )}
             </p>
           </div>
