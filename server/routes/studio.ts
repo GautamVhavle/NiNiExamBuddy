@@ -1,10 +1,9 @@
 // server/routes/studio.ts, POST endpoints for the studio HTML artifact
 // pipeline (plan: docs/plans/2026-12-16-studio-generative-ui.md):
-//   POST /api/studio/generate -> brief, streamed build, static check, repair
+//   POST /api/studio/generate -> streamed build, static check, repair
 //   POST /api/studio/revise   -> full HTML rewrite of a saved artifact
 //   POST /api/studio/repair   -> fix runtime / static-check errors
-// All three answer with Server-Sent Events (`brief`, `progress`, `done`,
-// `error`) and never log learner content.
+// All three answer with Server-Sent Events (`progress`, `done`, `error`) and never log learner content.
 import { Hono } from 'hono'
 import { LIMITS } from '../../shared/limits.ts'
 import {

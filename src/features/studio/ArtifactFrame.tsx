@@ -74,6 +74,8 @@ export function ArtifactFrame({
   useLayoutEffect(() => {
     let settled = false
     let reported = false
+    let finalized = false
+    let lateErrorReported = false
     let watchdog: number | undefined
     let healthyTimer: number | undefined
     const seen: string[] = []
@@ -89,6 +91,7 @@ export function ArtifactFrame({
     const finalize = () => {
       if (reported) return
       reported = true
+      finalized = true
       if (healthyTimer !== undefined) {
         window.clearTimeout(healthyTimer)
         healthyTimer = undefined
@@ -126,6 +129,12 @@ export function ArtifactFrame({
         seen.push(message)
         const line = typeof data.line === 'number' && data.line > 0 ? data.line : 0
         runtimeErrors.push(line > 0 ? `${message} (line ${line})` : message)
+        // Errors thrown later during play (e.g. after tapping Start) still get
+        // one repair pass instead of leaving the learner with a silent break.
+        if (finalized && !lateErrorReported) {
+          lateErrorReported = true
+          errorsCallbackRef.current?.([...runtimeErrors])
+        }
         return
       }
       if (data.type === 'nini-artifact-healthy') finalize()

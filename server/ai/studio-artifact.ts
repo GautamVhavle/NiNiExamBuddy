@@ -1,23 +1,21 @@
 // server/ai/studio-artifact.ts, the studio HTML artifact pipeline
 // (plan: docs/plans/2026-12-16-studio-generative-ui.md, Task 4).
-// One optional JSON design brief (mechanic + art style + facts), then one
-// streamed raw-HTML build call, then a cheap static check and at most one
-// repair call before the artifact is emitted. Generated HTML is only ever
-// rendered inside the sandboxed artifact frame; this module never runs it.
+// One streamed raw-HTML build call, then a cheap static check and at most one
+// repair call before the artifact is emitted. The build prompt picks the
+// mechanic and art style directly from its menus, skipping a planning call.
+// Generated HTML is only ever rendered inside the sandboxed artifact frame;
+// this module never runs it.
 import { Script } from 'node:vm'
-import { z } from 'zod'
 import { HumanMessage, SystemMessage } from '@langchain/core/messages'
 import type { BaseMessage } from '@langchain/core/messages'
 import type { AIMessageChunk } from '@langchain/core/messages'
 import { LIMITS } from '../../shared/limits.ts'
-import { StudioDesignBriefSchema } from '../../shared/schemas.ts'
 import { stripEmDashes } from '../../shared/text.ts'
 import type {
   ApiErrorCode,
   StudioArtifact,
   StudioArtifactKind,
   StudioArtifactMeta,
-  StudioDesignBrief,
   StudioModelChoice,
   StudioStreamEvent,
   TierId,
@@ -27,7 +25,6 @@ import { createChatModel, sessionCallOptions } from './model.ts'
 import { resolveModelChoice } from './models.ts'
 import type { ModelPurpose } from './models.ts'
 import {
-  buildBriefPrompt,
   buildCheatSheetHtmlPrompt,
   buildGameHtmlPrompt,
   buildRepairPrompt,
@@ -260,103 +257,6 @@ function messagesFor(prompt: StudioPrompt): BaseMessage[] {
 function safeLogValue(value: string | undefined, max = 40): string {
   if (!value) return '-'
   return value.replace(/[\r\n]+/g, ' ').slice(0, max)
-}
-
-// The provider occasionally writes a brief field a little over the shared caps
-// (e.g. a 300-char `layout`). Parse with a shape-only schema, then normalise
-// and clip into `StudioDesignBriefSchema` instead of losing the whole brief.
-const BriefDraftSchema = z.object({
-  title: z.string(),
-  mechanic: z.string(),
-  artStyle: z.string(),
-  layout: z.string(),
-  levels: z.array(z.string()).min(1),
-  keyFacts: z.array(z.string()).min(1),
-  avoid: z.array(z.string()).default([]),
-})
-
-function briefText(value: string, max: number): string {
-  return stripEmDashes(value.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim())
-    .slice(0, max)
-    .trim()
-}
-
-type BriefDraft = z.input<typeof BriefDraftSchema>
-
-function normaliseBrief(raw: BriefDraft): StudioDesignBrief | null {
-  const levels = raw.levels
-    .map((item) => briefText(item, 240))
-    .filter((item) => item.length > 0)
-    .slice(0, 4)
-  const keyFacts = raw.keyFacts
-    .map((item) => briefText(item, 240))
-    .filter((item) => item.length > 0)
-    .slice(0, 10)
-  const avoid = (raw.avoid ?? [])
-    .map((item) => briefText(item, 200))
-    .filter((item) => item.length > 0)
-    .slice(0, 8)
-  const candidate = {
-    title: briefText(raw.title, LIMITS.persona.tagline),
-    mechanic: briefText(raw.mechanic, 120),
-    artStyle: briefText(raw.artStyle, 120),
-    layout: briefText(raw.layout, 400),
-    levels,
-    keyFacts,
-    avoid,
-  }
-  if (
-    candidate.title.length === 0 ||
-    candidate.mechanic.length === 0 ||
-    candidate.artStyle.length === 0 ||
-    candidate.layout.length === 0
-  ) {
-    return null
-  }
-  const parsed = StudioDesignBriefSchema.safeParse(candidate)
-  return parsed.success ? parsed.data : null
-}
-
-async function tryBrief(
-  input: StudioArtifactStreamInput,
-  signal: AbortSignal,
-): Promise<StudioDesignBrief | null> {
-  const { model, timeoutMs } = modelFor(input, 'studio-brief')
-  const guard = createStreamGuard(signal, timeoutMs, timeoutMs)
-  try {
-    const prompt = buildBriefPrompt({
-      kind: input.kind,
-      mode: input.mode,
-      persona: input.persona,
-      soul: input.soul,
-      prompt: input.prompt,
-      topic: input.topic,
-      device: input.device,
-      transcript: input.transcript,
-      context: input.context,
-      recentStyles: input.recentStyles,
-      recentMechanics: input.recentMechanics,
-    })
-    const structured = model.withStructuredOutput(BriefDraftSchema, { method: 'jsonMode' })
-    const raw = await structured.invoke(
-      messagesFor(prompt),
-      sessionCallOptions(input.threadId, guard.signal, {
-        purpose: 'studio-brief',
-        tier: input.tier,
-        personaId: input.persona.id,
-      }),
-    )
-    const brief = normaliseBrief(raw)
-    if (!brief) console.error(`[studio] ${input.kind} brief invalid`)
-    return brief
-  } catch (error) {
-    if (signal.aborted) return null
-    const reason = guard.timedOut() || guard.idle() ? 'timeout' : errorName(error)
-    console.error(`[studio] ${input.kind} brief failed (${reason}) ${safeErrorDetail(error)}`)
-    return null
-  } finally {
-    guard.cleanup()
-  }
 }
 
 type StreamRun = {
@@ -617,7 +517,7 @@ export function checkArtifactHtml(
 // Artifact orchestration
 // ---------------------------------------------------------------------------
 
-function buildPromptFor(input: StudioArtifactStreamInput, brief: StudioDesignBrief | null): StudioPrompt {
+function buildPromptFor(input: StudioArtifactStreamInput): StudioPrompt {
   const base = {
     persona: input.persona,
     soul: input.soul,
@@ -626,7 +526,8 @@ function buildPromptFor(input: StudioArtifactStreamInput, brief: StudioDesignBri
     device: input.device,
     transcript: input.transcript,
     context: input.context,
-    brief,
+    recentStyles: input.recentStyles,
+    recentMechanics: input.recentMechanics,
   }
   if (input.kind === 'game') return buildGameHtmlPrompt(base)
   if (input.kind === 'cheatsheet') return buildCheatSheetHtmlPrompt(base)
@@ -673,9 +574,9 @@ function logDone(opts: {
 }
 
 /**
- * Generates a fresh studio HTML artifact: optional design brief, streamed build,
- * static check, and at most one repair. Emits `brief`, `progress`, then `done`
- * or `error`. Never throws for expected failures and never emits after abort.
+ * Generates a fresh studio HTML artifact: one streamed build, a static check,
+ * and at most one repair. Emits `progress`, then `done` or `error`. Never
+ * throws for expected failures and never emits after abort.
  */
 export async function streamStudioArtifact(
   input: StudioArtifactStreamInput,
@@ -683,11 +584,8 @@ export async function streamStudioArtifact(
   signal: AbortSignal,
 ): Promise<void> {
   const startedAt = Date.now()
-  const brief = await tryBrief(input, signal)
-  if (signal.aborted) return
-  if (brief) emit({ type: 'brief', brief })
-
-  const prompt = buildPromptFor(input, brief)
+  const prompt = buildPromptFor(input)
+  const buildStartedAt = Date.now()
   const run = await runHtmlStream({
     purpose: 'studio-build',
     kind: input.kind,
@@ -696,7 +594,11 @@ export async function streamStudioArtifact(
     emit,
     signal,
   })
+  const buildMs = Date.now() - buildStartedAt
   if (run.clientAborted || signal.aborted) return
+  console.info(
+    `[studio] ${input.kind} build ms=${buildMs} chars=${run.text.length} finish=${run.finishReason ?? '-'}`,
+  )
   if (run.errorCode) {
     emit({ type: 'error', code: run.errorCode })
     return
@@ -707,7 +609,7 @@ export async function streamStudioArtifact(
     return
   }
 
-  const check = checkArtifactHtml(run.text, input.kind, { topic: input.topic, title: brief?.title })
+  const check = checkArtifactHtml(run.text, input.kind, { topic: input.topic })
   if (check.ok) {
     const artifact: StudioArtifact = { ...check.meta, kind: input.kind, html: check.html }
     logDone({

@@ -225,7 +225,6 @@ function isStudioArtifact(value: unknown): value is StudioArtifact {
 
 function isStudioStreamEvent(value: unknown): value is StudioStreamEvent {
   if (!isRecord(value) || typeof value.type !== 'string') return false
-  if (value.type === 'brief') return isRecord(value.brief)
   if (value.type === 'progress') return typeof value.chars === 'number'
   if (value.type === 'done') return isStudioArtifact(value.artifact)
   if (value.type === 'error') {

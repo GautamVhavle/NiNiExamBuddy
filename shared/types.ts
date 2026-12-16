@@ -298,20 +298,6 @@ export type StudioArtifact = StudioArtifactMeta & {
   repaired?: boolean
 }
 
-/** Small JSON design brief picked before the HTML build call. */
-export type StudioDesignBrief = {
-  title: string
-  mechanic: string
-  artStyle: string
-  layout: string
-  /** 2–4 one-line level goals (games) or section plan (cheat sheet / visual). */
-  levels: string[]
-  /** 4–10 facts the artifact must get right. */
-  keyFacts: string[]
-  /** Giveaways and misconceptions the artifact must not show. */
-  avoid: string[]
-}
-
 /** Request body for `POST /api/studio/generate` (streamed HTML artifact). */
 export type StudioGenerateRequestBody = StudioBaseRequestBody & {
   kind: StudioArtifactKind
@@ -340,7 +326,6 @@ export type StudioRepairRequestBody = StudioBaseRequestBody & {
 
 /** Server-sent events emitted by /api/studio/generate, /revise and /repair. */
 export type StudioStreamEvent =
-  | { type: 'brief'; brief: StudioDesignBrief }
   | { type: 'progress'; chars: number }
   | { type: 'done'; artifact: StudioArtifact }
   | { type: 'error'; code: ApiErrorCode }

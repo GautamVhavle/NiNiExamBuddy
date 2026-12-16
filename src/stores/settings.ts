@@ -41,7 +41,7 @@ export type Settings = {
 export type SettingsData = Omit<Settings, 'set' | 'reset'>
 
 export const DEFAULT_SETTINGS: SettingsData = {
-  theme: 'system',
+  theme: 'rough-copy',
   fontScale: 'md',
   density: 'cozy',
   chatWidth: 'focused',
@@ -151,7 +151,7 @@ export const useSettings = create<Settings>()(
     }),
     {
       name: 'nini:settings',
-      version: 3,
+      version: 4,
       partialize: toData,
       migrate: (persisted, version) => {
         const next = sanitizeSettings(persisted)
@@ -159,6 +159,8 @@ export const useSettings = create<Settings>()(
         if (version < 2) next.gamification = false
         // v3: browser notifications default off until the learner opts in.
         if (version < 3) next.browserNotifications = false
+        // v4: light mode is the default until the learner explicitly picks a theme.
+        if (version < 4 && next.theme === 'system') next.theme = 'rough-copy'
         return next
       },
       merge: (persisted, current) => ({ ...current, ...sanitizeSettings(persisted) }),

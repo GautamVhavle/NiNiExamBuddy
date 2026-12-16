@@ -163,18 +163,6 @@
   }
 }
 
-/* Sidebar "copy shelf": faint ruled-paper backdrop and folder/chat accents. */
-[data-slot='sidebar-inner'],
-[data-slot='sidebar'][data-mobile='true'] {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0,
-    transparent calc(2.25rem - 1px),
-    color-mix(in oklch, var(--sidebar-border) 24%, transparent) calc(2.25rem - 1px),
-    color-mix(in oklch, var(--sidebar-border) 24%, transparent) 2.25rem
-  );
-}
-
 .sidebar-folder-row {
   border: 1px solid transparent;
   transition:
@@ -358,12 +346,6 @@
     var(--rule) calc(var(--nini-line) - 1px),
     var(--rule) var(--nini-line)
   );
-}
-
-/* Plain copy also drops the ruled backdrop from the sidebar shelf. */
-:root[data-paper-style='plain'] [data-slot='sidebar-inner'],
-:root[data-paper-style='plain'] [data-slot='sidebar'][data-mobile='true'] {
-  background-image: none;
 }
 
 /* One-page visualisation sheet: 16:9 landscape poster that scales with its

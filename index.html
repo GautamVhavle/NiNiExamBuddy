@@ -63,16 +63,22 @@
           'diwali-dhamaka': { dark: true, paper: '#1A0B12' },
         }
         var state = {}
+        var settingsVersion = 0
         try {
           var raw = window.localStorage.getItem('nini:settings')
           var saved = raw ? JSON.parse(raw) : null
-          if (saved && typeof saved === 'object' && saved.state && typeof saved.state === 'object') {
-            state = saved.state
+          if (saved && typeof saved === 'object') {
+            if (typeof saved.version === 'number') settingsVersion = saved.version
+            if (saved.state && typeof saved.state === 'object') {
+              state = saved.state
+            }
           }
         } catch (err) {
           state = {}
+          settingsVersion = 0
         }
-        var theme = ids.indexOf(state.theme) !== -1 ? state.theme : 'system'
+        var theme = ids.indexOf(state.theme) !== -1 ? state.theme : 'rough-copy'
+        if (theme === 'system' && settingsVersion < 4) theme = 'rough-copy'
         if (theme === 'system') {
           var prefersDark = false
           try {

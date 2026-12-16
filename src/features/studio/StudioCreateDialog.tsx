@@ -21,7 +21,6 @@ import { cn } from 'cn'
 import { LIMITS } from '@shared/limits'
 import type {
   NiniUIMessage,
-  StudioDesignBrief,
   StudioDeviceInfo,
   StudioModelChoice,
   StudioStreamEvent,
@@ -69,22 +68,15 @@ const SAFE_THREAD_ID = /^[A-Za-z0-9_-]{1,128}$/
 
 /** Expected artifact length (chars) per kind; drives the progress bar estimate. */
 const EXPECTED_CHARS: Record<StudioKind, number> = {
-  game: 18000,
-  cheatsheet: 16000,
-  visual: 14000,
+  game: 14000,
+  cheatsheet: 9500,
+  visual: 10500,
 }
 
 type StreamStage =
   | { kind: 'thinking' }
-  | { kind: 'brief'; brief: StudioDesignBrief }
-  | { kind: 'building'; chars: number; brief: StudioDesignBrief | null }
-  | { kind: 'checking'; brief: StudioDesignBrief | null }
-
-function stageBriefOf(stage: StreamStage): StudioDesignBrief | null {
-  if (stage.kind === 'brief') return stage.brief
-  if (stage.kind === 'building' || stage.kind === 'checking') return stage.brief
-  return null
-}
+  | { kind: 'building'; chars: number }
+  | { kind: 'checking' }
 
 export type StudioCreateContext = {
   threadId?: string | null
@@ -261,7 +253,6 @@ export function StudioCreateDialog({
     }
   }, [open])
 
-  const stageBrief = stageBriefOf(stage)
   const stageProgress =
     stage.kind === 'building'
       ? Math.min(95, Math.max(6, Math.round((stage.chars / EXPECTED_CHARS[kind]) * 100)))
@@ -271,17 +262,9 @@ export function StudioCreateDialog({
   const stageText =
     stage.kind === 'thinking'
       ? create.stageThinking
-      : stage.kind === 'brief'
-        ? create.stageBrief
-            .replace('{mechanic}', stage.brief.mechanic)
-            .replace('{artStyle}', stage.brief.artStyle)
-        : stage.kind === 'building'
-          ? stageBrief
-            ? create.stageBrief
-                .replace('{mechanic}', stageBrief.mechanic)
-                .replace('{artStyle}', stageBrief.artStyle)
-            : create.stageBuilding
-          : create.stageChecking
+      : stage.kind === 'building'
+        ? create.stageBuilding
+        : create.stageChecking
   const selectedModel = copy.studio.models.options[model]
   const contextCount = context?.messages?.length ?? 0
   const contextMessage =
@@ -340,20 +323,12 @@ export function StudioCreateDialog({
 
     const onEvent = (streamEvent: StudioStreamEvent) => {
       if (controller.signal.aborted) return
-      if (streamEvent.type === 'brief') {
-        setStage({ kind: 'brief', brief: streamEvent.brief })
-        return
-      }
       if (streamEvent.type === 'progress') {
-        setStage((previous) => {
-          const brief = stageBriefOf(previous)
-          if (streamEvent.chars / EXPECTED_CHARS[kind] >= 0.92) return { kind: 'checking', brief }
-          return { kind: 'building', chars: streamEvent.chars, brief }
-        })
+        setStage({ kind: 'building', chars: streamEvent.chars })
         return
       }
       if (streamEvent.type === 'done') {
-        setStage((previous) => ({ kind: 'checking', brief: stageBriefOf(previous) }))
+        setStage({ kind: 'checking' })
       }
     }
 

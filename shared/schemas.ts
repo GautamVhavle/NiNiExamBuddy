@@ -394,16 +394,3 @@ export const StudioRepairRequestSchema = StudioBaseRequestSchema.extend({
   html: z.string().min(1).max(LIMITS.studioHtmlMaxChars),
   errors: z.array(z.string().trim().min(1).max(300)).min(1).max(8),
 })
-
-const BRIEF_ITEM_MAX = 400
-
-/** Loose caps: only structurally broken briefs are rejected (the build falls back to no brief). */
-export const StudioDesignBriefSchema = z.object({
-  title: z.string().trim().min(1).max(TITLE_MAX),
-  mechanic: z.string().trim().min(1).max(BRIEF_ITEM_MAX),
-  artStyle: z.string().trim().min(1).max(BRIEF_ITEM_MAX),
-  layout: z.string().trim().min(1).max(BRIEF_ITEM_MAX),
-  levels: z.array(z.string().trim().min(1).max(BRIEF_ITEM_MAX)).min(1).max(6),
-  keyFacts: z.array(z.string().trim().min(1).max(BRIEF_ITEM_MAX)).min(1).max(12),
-  avoid: z.array(z.string().trim().min(1).max(BRIEF_ITEM_MAX)).max(8),
-})

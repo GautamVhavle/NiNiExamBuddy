@@ -65,14 +65,14 @@ Per-tier token budgets (`shared/tiers.ts`, `docs/ai-engineering.md` §3). The cl
 
 ## Side-calls, routing and endpoints
 
-Side-calls (`server/ai/side-calls.ts`) use `deepseek-v4.1-flash` with reasoning off (`effort: 'none'`) and short timeouts: digest (suggestions + concept, 8 s), title (8 s), compaction (10 s), memory ops (8 s). Quiz uses flash for Chhota and Medium, and pro for Bada and up (high effort, 270 s). Studio uses a brief call (flash, 30 s), a build call (14,000 output tokens, 230 s) and an optional repair call (flash, 150 s). Structured output tries `functionCalling`, retries once with `jsonMode`, then either drops the side-call or returns `UPSTREAM_ERROR`. Quiz drafts are zod-validated (including exactly one correct option) and regenerated once.
+Side-calls (`server/ai/side-calls.ts`) use `deepseek-v4.1-flash` with reasoning off (`effort: 'none'`) and short timeouts: digest (suggestions + concept, 8 s), title (8 s), compaction (10 s), memory ops (8 s). Quiz uses flash for Chhota and Medium, and pro for Bada and up (high effort, 270 s). Studio uses one streamed build call (flash for Chhota/Medium, pro for Bada+, no reasoning, 14,000 output tokens, 230 s) with direct mechanic/style selection from prompt menus, plus an optional repair call (flash or the learner's pro pick, 150 s). Structured output tries `functionCalling`, retries once with `jsonMode`, then either drops the side-call or returns `UPSTREAM_ERROR`. Quiz drafts are zod-validated (including exactly one correct option) and regenerated once.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/health` | Liveness and app version: `{ "ok": true, "version": "0.1.0" }`. Needs no provider key. |
 | `POST` | `/api/chat` | Streams a UI message response: reasoning, text, `source-document` parts, data parts, finish metadata. Requires JSON content-type and same-origin. |
 | `POST` | `/api/quiz` | Generates a validated multiple-choice quiz (3 to 10 questions) and returns JSON. Same guard as `/api/chat`. |
-| `POST` | `/api/studio/generate` | Streams SSE events for a cheat sheet, mini game or one-page visualisation: `brief`, `progress`, `done` (artifact with HTML) or `error`. |
+| `POST` | `/api/studio/generate` | Streams SSE events for a cheat sheet, mini game or one-page visualisation: `progress`, `done` (artifact with HTML) or `error`. |
 | `POST` | `/api/studio/revise` | Streams a revised artifact from a follow-up instruction. |
 | `POST` | `/api/studio/repair` | Streams a repaired artifact after the static check or the in-frame runtime reports a bug. |
 

@@ -18,13 +18,11 @@ export type ModelPurpose =
   | 'compaction'
   | 'memory'
   | 'quiz'
-  | 'studio-brief'
   | 'studio-build'
   | 'studio-repair'
 
-/** Studio purposes whose output is a raw HTML document (or the brief for one). */
+/** Studio purposes whose output is a raw HTML document. */
 export const STUDIO_HTML_PURPOSES: ReadonlySet<ModelPurpose> = new Set([
-  'studio-brief',
   'studio-build',
   'studio-repair',
 ])
@@ -72,7 +70,6 @@ export const PURPOSE_PARAMS: Record<ModelPurpose, PurposeParams> = {
   compaction: { model: FLASH_MODEL, effort: 'none', temperature: 0.2, maxOutputTokens: 900, timeoutMs: 10_000 },
   memory: { model: FLASH_MODEL, effort: 'none', temperature: 0.1, maxOutputTokens: 400, timeoutMs: 8_000 },
   quiz: { model: 'quiz-tier', effort: 'tiered-light', temperature: 0.7, maxOutputTokens: 16_000, timeoutMs: 270_000 },
-  'studio-brief': { model: FLASH_MODEL, effort: 'none', temperature: 0.9, maxOutputTokens: 1_200, timeoutMs: 30_000 },
   'studio-build': { model: 'quiz-tier', effort: 'none', temperature: 0.8, maxOutputTokens: 14_000, timeoutMs: 230_000 },
   'studio-repair': { model: FLASH_MODEL, effort: 'none', temperature: 0.3, maxOutputTokens: 14_000, timeoutMs: 150_000 },
 }
@@ -126,10 +123,8 @@ export function resolveModelChoice(input: ModelChoiceInput): ResolvedModelChoice
   if (STUDIO_HTML_PURPOSES.has(input.purpose)) {
     // Studio HTML writers pick the model from the learner's choice but keep
     // their own effort (`none`): forcing `high` for `pro` would re-enable reasoning.
-    if (input.purpose !== 'studio-brief') {
-      if (input.modelPreference === 'fast') model = FLASH_MODEL
-      else if (input.modelPreference === 'pro') model = PRO_MODEL
-    }
+    if (input.modelPreference === 'fast') model = FLASH_MODEL
+    else if (input.modelPreference === 'pro') model = PRO_MODEL
   } else if (input.modelPreference === 'fast') {
     model = FLASH_MODEL
     effort = 'low'

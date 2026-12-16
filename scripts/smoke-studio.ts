@@ -144,7 +144,6 @@ type RunResult = {
 
 type SseOutcome = {
   artifact: StudioArtifact | null
-  briefMs: number | null
   errorCode: string | null
   progressEvents: number
 }
@@ -195,7 +194,6 @@ async function generate(
       ms: Date.now() - startedAt,
       outcome: {
         artifact: null,
-        briefMs: null,
         errorCode: `HTTP ${response.status}${detail ? ` ${detail}` : ''}`,
         progressEvents: 0,
       },
@@ -207,7 +205,6 @@ async function generate(
   let buffer = ''
   const outcome: SseOutcome = {
     artifact: null,
-    briefMs: null,
     errorCode: null,
     progressEvents: 0,
   }
@@ -220,13 +217,6 @@ async function generate(
     try {
       event = JSON.parse(frame.slice(6)) as StudioStreamEvent
     } catch {
-      return
-    }
-    if (event.type === 'brief') {
-      outcome.briefMs = Date.now() - startedAt
-      console.log(
-        `  brief ${(outcome.briefMs / 1000).toFixed(1)}s: ${event.brief.mechanic} / ${event.brief.artStyle}`,
-      )
       return
     }
     if (event.type === 'progress') {
@@ -346,7 +336,7 @@ async function run(): Promise<void> {
       const svgCount = countMatches(artifact.html, /<svg\b/gi)
       const canvasCount = countMatches(artifact.html, /<canvas\b/gi)
       console.log(
-        `  static check: ok · ${(ms / 1000).toFixed(1)}s · ${artifact.html.length.toLocaleString('en-IN')} chars · brief=${outcome.briefMs ? `${(outcome.briefMs / 1000).toFixed(1)}s` : 'none'} · progress=${outcome.progressEvents} · repaired=${Boolean(artifact.repaired)}`,
+        `  static check: ok · ${(ms / 1000).toFixed(1)}s · ${artifact.html.length.toLocaleString('en-IN')} chars · progress=${outcome.progressEvents} · repaired=${Boolean(artifact.repaired)}`,
       )
       console.log(
         `  title="${artifact.title}" mechanic="${artifact.mechanic ?? '-'}" style="${artifact.artStyle ?? '-'}" svg=${svgCount} canvas=${canvasCount}`,

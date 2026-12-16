@@ -8,6 +8,8 @@ Opening NiNiExamBuddy should feel like flipping open your favourite rough copy a
 
 ## 2. Tokens (single source: `src/styles/themes.css` + `src/lib/motion.ts`)
 
+The app starts in the light **Rough Copy** theme; the OS dark preference is only followed after the learner explicitly selects **System** in Settings › Look & feel.
+
 Components use **only** tokens — never raw hex, never ad-hoc pixel values outside the scale.
 
 | Group | Tokens |
@@ -117,7 +119,7 @@ Rules:
 | Sources / citations | AI Elements Sources |
 | Onboarding & quiz questions | shadcn `Questionnaire` (restyled as paper cards) |
 | Markdown | Streamdown + `@streamdown/math`, `@streamdown/mermaid`; fenced code → shadcn `CodeBlock` (no `@streamdown/code`) |
-| Sidebar | shadcn `Sidebar`: quiet `copy shelf` chrome with faint ruled-paper backdrop, folder groups (react-icons icon + theme-token colour tile, count pill, colored guide line), color-coded chat rows with folder-tinted active state, and a collapsed folder-icon rail |
+| Sidebar | shadcn `Sidebar`: quiet `copy shelf` chrome on a plain sidebar surface (no ruled lines), folder groups (react-icons icon + theme-token colour tile, count pill, colored guide line), color-coded chat rows with folder-tinted active state, and a collapsed folder-icon rail |
 | Search | shadcn `Command` (⌘K) |
 | Overlays | `Sheet`, `Drawer`, `Dialog`, `Popover`, `Tooltip` |
 | Forms | `Field`, `Input`, `Textarea`, `Slider`, `Switch`, `ToggleGroup`, `RadioGroup`, `Select` |
@@ -179,9 +181,9 @@ Rules:
 ### Studio viewers (games, cheat sheets, visualisations)
 - Full-screen `Dialog` with the rough-copy header (close · kind tile · title + topic · actions). Every viewer renders the generated HTML through `ArtifactSurface` → `ArtifactFrame` (sandboxed `/artifact-frame.html` iframe); legacy records without `html` keep the old React layout.
 - Header actions: kind-specific ones (How to play · Export · Changes maango on games), then shared `StudioViewerActions`: **Fullscreen** (toggle on `document.documentElement`; browsers without the API fall back to a CSS fixed overlay via `data-pseudo-fullscreen`, z above dialogs) and **Naye tab mein khol** (opens `/studio/:kind/:id` in a new tab — a top-level route outside the shell that reloads the record from Dexie and renders the same sandboxed frame full-viewport; legacy items without `html` get a "app ke andar kholo" card instead).
-- Repair states are small paper cards over the frame: "Thoda bug tha, theek kar rahi hoon…" with a progress bar while the automatic repair streams, then either the repaired artifact or a "Bug abhi bhi hai" card with a `Browser errors` collapsible and "Phir se banao".
+- Repair states are small paper cards over the frame: "Thoda bug tha, theek kar rahi hoon…" with a progress bar while the automatic repair streams, then either the repaired artifact or a "Bug abhi bhi hai" card with a `Browser errors` collapsible and "Phir se banao". Runtime errors thrown after the initial 3 s healthy check (for example after tapping Start) also trigger the one automatic repair pass.
 - Export downloads a standalone `.html` file for any kind that has stored `html`. Library cards show `meta.artStyle` / `meta.mechanic` chips; HTML visuals use a light placeholder cover instead of the React poster thumbnail.
-- Create dialog progress: "Idea soch rahi hoon…" → brief line "{mechanic} bana rahi hoon, {artStyle} style mein" → progress bar (`chars / expected`, games 18k · sheet 16k · visual 14k, capped at 95%) → "Check kar rahi hoon…". Cancel aborts the stream.
+- Create dialog progress: "Idea soch rahi hoon…" → progress bar while the raw HTML streams (`chars / expected`, games 14k · sheet 9.5k · visual 11k, capped at 95%) with live character count → on `done`, "Check kar rahi hoon…". Cancel aborts the stream.
 
 ## 8. Copy voice
 
