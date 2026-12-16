@@ -19,6 +19,9 @@ import { MAKER_URL } from '@/lib/links'
 import { haptic, useMotionPrefs } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
 import { HeroDemo } from './HeroDemo'
+import { LandingDemoProvider } from './LandingDemoProvider'
+import { BackToTop, ScrollProgress } from './LandingFx'
+import { ToolsSection } from './LandingBento'
 import { LandingDayScene } from './LandingScenes'
 import { GithubStarLink, PixelFlower, PixelSparkle, SquiggleDoodle } from './LandingBits'
 import {
@@ -30,7 +33,6 @@ import {
   StatementSection,
   StepsSection,
   TeachersSection,
-  ToolsSection,
 } from './LandingSections'
 import './landing.css'
 
@@ -83,7 +85,7 @@ function LandingHeader() {
       if (event.key === 'Escape') setMenuOpen(false)
     }
     const onResize = () => {
-      if (window.innerWidth >= 1024) setMenuOpen(false)
+      if (window.innerWidth >= 1280) setMenuOpen(false)
     }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('resize', onResize)
@@ -152,7 +154,7 @@ function LandingHeader() {
 
           <nav
             aria-label={copy.landing.nav.ariaLabel}
-            className="hidden items-center gap-0.5 rounded-full border border-ld-line bg-ld-card/85 p-1 lg:flex"
+            className="hidden items-center gap-0.5 rounded-full border border-ld-line bg-ld-card/85 p-1 xl:flex"
           >
             {NAV_LINKS.map((link) => {
               const active = activeHref === link.href
@@ -163,7 +165,7 @@ function LandingHeader() {
                   aria-current={active ? 'location' : undefined}
                   onClick={() => setActiveHref(link.href)}
                   className={cn(
-                    'inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-semibold transition-colors duration-150',
+                    'inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-semibold whitespace-nowrap transition-colors duration-150',
                     active
                       ? 'bg-white text-ld-ink shadow-[0_2px_0_rgba(23,22,28,0.14)]'
                       : 'text-ld-ink/70 hover:bg-white/80 hover:text-ld-ink',
@@ -191,7 +193,7 @@ function LandingHeader() {
               aria-expanded={menuOpen}
               aria-controls="landing-mobile-menu"
               aria-label={menuOpen ? copy.landing.nav.menuClose : copy.landing.nav.menuOpen}
-              className="inline-flex size-11 items-center justify-center rounded-full border-2 border-ld-ink bg-white text-ld-ink shadow-[2px_2px_0_var(--ld-ink)] transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-ld-lemon active:translate-y-0 lg:hidden"
+              className="inline-flex size-11 items-center justify-center rounded-full border-2 border-ld-ink bg-white text-ld-ink shadow-[2px_2px_0_var(--ld-ink)] transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-ld-lemon active:translate-y-0 xl:hidden"
             >
               {menuOpen ? (
                 <XIcon aria-hidden="true" className="size-5" />
@@ -206,7 +208,7 @@ function LandingHeader() {
           <div
             id="landing-mobile-menu"
             data-slot="landing-mobile-menu"
-            className="ld-menu-in absolute inset-x-0 top-[calc(100%+0.6rem)] z-50 rounded-[24px] border-2 border-ld-ink bg-[#fffdf8] p-3 shadow-[4px_4px_0_var(--ld-ink),0_28px_50px_-28px_rgba(10,20,50,0.45)] lg:hidden"
+            className="ld-menu-in absolute inset-x-0 top-[calc(100%+0.6rem)] z-50 rounded-[24px] border-2 border-ld-ink bg-[#fffdf8] p-3 shadow-[4px_4px_0_var(--ld-ink),0_28px_50px_-28px_rgba(10,20,50,0.45)] xl:hidden"
           >
             <nav aria-label={copy.landing.nav.ariaLabel} className="flex flex-col">
               {NAV_LINKS.map((link, index) => (
@@ -304,7 +306,7 @@ function HeroSection({ startTo, startLabel }: { startTo: string; startLabel: str
           initial={reduced ? false : { opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: reduced ? 0 : 0.55, ease: [0.22, 1, 0.36, 1], delay: 0.08 }}
-          className="ld-sky-day relative overflow-hidden rounded-[28px] border-2 border-ld-ink px-2.5 pt-2.5 pb-8 shadow-[0_32px_76px_-38px_rgba(10,50,110,0.58)] sm:rounded-[36px] sm:px-5 sm:pt-5 sm:pb-12 md:px-8 md:pt-8 md:pb-16"
+          className="ld-sky-day relative scroll-mt-28 overflow-hidden rounded-[28px] border-2 border-ld-ink px-2.5 pt-2.5 pb-8 shadow-[0_32px_76px_-38px_rgba(10,50,110,0.58)] sm:rounded-[36px] sm:px-5 sm:pt-5 sm:pb-12 md:px-8 md:pt-8 md:pb-16"
         >
           <LandingDayScene className="pointer-events-none absolute inset-0 h-full w-full" />
           <div className="relative">
@@ -334,14 +336,14 @@ function FooterColumn({
             {link.to ? (
               <Link
                 to={link.to}
-                className="inline-flex min-h-9 items-center text-sm font-medium text-ld-ink/75 transition-colors hover:text-ld-ink"
+                className="inline-flex min-h-9 items-center text-sm font-medium text-ld-ink/75 transition-[color,transform] duration-150 hover:translate-x-0.5 hover:text-ld-ink"
               >
                 {link.label}
               </Link>
             ) : (
               <a
                 href={link.href}
-                className="inline-flex min-h-9 items-center text-sm font-medium text-ld-ink/75 transition-colors hover:text-ld-ink"
+                className="inline-flex min-h-9 items-center text-sm font-medium text-ld-ink/75 transition-[color,transform] duration-150 hover:translate-x-0.5 hover:text-ld-ink"
               >
                 {link.label}
               </a>
@@ -450,26 +452,30 @@ export default function LandingRoute() {
 
   return (
     <div data-slot="landing" data-theme="rough-copy" className="landing">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-full focus:bg-ld-ink focus:px-4 focus:text-sm focus:font-semibold focus:text-white"
-      >
-        {copy.common.skipToContent}
-      </a>
-      <LandingHeader />
-      <main id="main-content">
-        <HeroSection startTo={startTo} startLabel={startLabel} />
-        <StatementSection />
-        <ToolsSection />
-        <TeachersSection />
-        <AudienceSection />
-        <ModesSection />
-        <PrivacySection />
-        <StepsSection />
-        <FaqSection />
-        <FinalCtaSection startTo={startTo} startLabel={startLabel} />
-      </main>
-      <LandingFooter />
+      <LandingDemoProvider>
+        <ScrollProgress />
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-full focus:bg-ld-ink focus:px-4 focus:text-sm focus:font-semibold focus:text-white"
+        >
+          {copy.common.skipToContent}
+        </a>
+        <LandingHeader />
+        <main id="main-content">
+          <HeroSection startTo={startTo} startLabel={startLabel} />
+          <StatementSection />
+          <ToolsSection />
+          <TeachersSection />
+          <AudienceSection />
+          <ModesSection />
+          <PrivacySection />
+          <StepsSection />
+          <FaqSection />
+          <FinalCtaSection startTo={startTo} startLabel={startLabel} />
+        </main>
+        <LandingFooter />
+        <BackToTop />
+      </LandingDemoProvider>
     </div>
   )
 }

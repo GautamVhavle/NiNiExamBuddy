@@ -2,9 +2,10 @@
 // dusk stage, audience, study modes, local-first, steps and FAQ. Everything is
 // original NiNi copy and art; Dusk's editorial rhythm (big type, soft cards,
 // staged scenes) is only used as layout inspiration.
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import {
   ArrowRightIcon,
   ArrowUpRightIcon,
@@ -24,7 +25,7 @@ import { LandingDayScene, LandingDuskScene } from './LandingScenes'
 import { PersonaAvatar } from '@/features/personas/PersonaAvatar'
 import { BUILT_IN_PERSONAS } from '@shared/personas'
 import type { PersonaConfig } from '@shared/types'
-import { useMotionPrefs } from '@/lib/motion'
+import { haptic, useMotionPrefs } from '@/lib/motion'
 import { PixelFlower, PixelSparkle, SquiggleDoodle } from './LandingBits'
 
 const PERSONA_BY_ID = new Map(BUILT_IN_PERSONAS.map((persona) => [persona.id, persona]))
@@ -35,7 +36,7 @@ function builtInPersona(id: string): PersonaConfig {
   return persona
 }
 
-function Reveal({
+export function Reveal({
   children,
   className,
   delay = 0,
@@ -62,7 +63,7 @@ function Reveal({
   )
 }
 
-function SectionHead({
+export function SectionHead({
   kicker,
   title,
   description,
@@ -101,6 +102,19 @@ function SectionHead({
 
 export function StatementSection() {
   const s = copy.landing.statement
+  const { reduced } = useMotionPrefs()
+  const container = {
+    hidden: {},
+    show: { transition: { staggerChildren: reduced ? 0 : 0.085, delayChildren: reduced ? 0 : 0.04 } },
+  }
+  const item = {
+    hidden: { opacity: 0, y: 18 },
+    show: {
+      opacity: 1,
+      y: 0,
+      transition: { duration: reduced ? 0 : 0.42, ease: [0.22, 1, 0.36, 1] as const },
+    },
+  }
   return (
     <section aria-labelledby="landing-statement-title" className="ld-section">
       <div className="ld-wrap relative">
@@ -109,304 +123,48 @@ export function StatementSection() {
         <SquiggleDoodle tone="var(--ld-lemon)" className="absolute top-4 right-14 hidden h-3 w-20 rotate-6 lg:block" />
         <Reveal className="mx-auto flex max-w-5xl flex-col items-center text-center">
           <span className="ld-kicker">{s.eyebrow}</span>
-          <p
+          <motion.p
             id="landing-statement-title"
+            variants={reduced ? undefined : container}
+            initial={reduced ? false : 'hidden'}
+            whileInView={reduced ? undefined : 'show'}
+            viewport={{ once: true, margin: '0px 0px -12% 0px' }}
             className="mt-7 text-[clamp(34px,5.3vw,72px)] leading-[1.02] font-semibold tracking-[-0.055em] text-ld-ink"
           >
-            <span>{s.lineA}</span>{' '}
-            <span className="mx-1 inline-flex h-[0.86em] w-[0.86em] shrink-0 align-[-0.12em] items-center justify-center rounded-full border-[0.05em] border-ld-ink bg-ld-lemon shadow-[0.04em_0.04em_0_var(--ld-ink)]">
+            <motion.span variants={reduced ? undefined : item} className="inline-block">
+              {s.lineA}
+            </motion.span>{' '}
+            <motion.span
+              variants={reduced ? undefined : item}
+              className="mx-1 inline-flex h-[0.86em] w-[0.86em] shrink-0 align-[-0.12em] items-center justify-center rounded-full border-[0.05em] border-ld-ink bg-ld-lemon shadow-[0.04em_0.04em_0_var(--ld-ink)]"
+            >
               <Mascot
                 size="xl"
                 mood="smug"
                 decorative
                 className="size-full rounded-full border-0 bg-transparent shadow-none after:hidden"
               />
-            </span>{' '}
-            <span className="ld-underline-swipe">{s.lineB}</span>{' '}
-            <span className="block sm:inline">{s.lineC}</span>{' '}
-            <span className="block text-ld-muted sm:inline">{s.lineD}</span>
-          </p>
+            </motion.span>{' '}
+            <motion.span
+              variants={reduced ? undefined : item}
+              className="ld-underline-swipe inline-block"
+            >
+              {s.lineB}
+            </motion.span>{' '}
+            <motion.span variants={reduced ? undefined : item} className="inline-block">
+              {s.lineC}
+            </motion.span>{' '}
+            <motion.span
+              variants={reduced ? undefined : item}
+              className="inline-block text-ld-muted"
+            >
+              {s.lineD}
+            </motion.span>
+          </motion.p>
           <p className="mt-6 font-hand text-base font-bold text-ld-muted sm:text-lg">
             {s.note}
           </p>
         </Reveal>
-      </div>
-    </section>
-  )
-}
-
-function ToolCardHead({
-  title,
-  body,
-  tag,
-}: {
-  title: string
-  body: string
-  tag: string
-}) {
-  return (
-    <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-      <div className="max-w-xl min-w-0">
-        <h3 className="text-xl leading-tight font-semibold tracking-[-0.03em] sm:text-2xl">
-          {title}
-        </h3>
-        <p className="mt-2 text-sm leading-relaxed text-ld-muted sm:text-[15px]">{body}</p>
-      </div>
-      <span className="inline-flex shrink-0 items-center self-start rounded-full border border-ld-line bg-white px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wide text-ld-muted uppercase">
-        {tag}
-      </span>
-    </div>
-  )
-}
-
-export function ToolsSection() {
-  const t = copy.landing.tools
-  const m = t.mocks
-  const sharma = builtInPersona('sharma-ji-ka-beta')
-  const jugaadu = builtInPersona('jugaadu-senior')
-  const dadi = builtInPersona('dadi')
-  const filmy = builtInPersona('filmy-bhai')
-  return (
-    <section id="tools" aria-labelledby="landing-tools-title" className="ld-section">
-      <div className="ld-wrap">
-        <Reveal>
-          <SectionHead
-            kicker={t.eyebrow}
-            title={t.title}
-            description={t.description}
-            id="landing-tools-title"
-          />
-        </Reveal>
-
-        <div className="mt-10 grid min-w-0 gap-4 lg:grid-cols-12">
-          <Reveal className="lg:col-span-7">
-            <article
-              data-slot="landing-tool-card"
-              data-tool="doubt"
-              className="ld-card flex h-full min-w-0 flex-col gap-5 p-5 sm:p-7"
-            >
-              <ToolCardHead
-                title={t.cards.doubt.title}
-                body={t.cards.doubt.body}
-                tag={t.tags.doubt}
-              />
-              <div className="mt-auto rounded-[22px] border border-ld-line bg-white p-3.5 sm:p-4">
-                <div className="flex justify-end">
-                  <p className="ld-sticky max-w-[86%] px-2.5 py-1.5 text-xs leading-snug font-semibold sm:text-[13px]">
-                    {m.doubt.user}
-                  </p>
-                </div>
-                <div className="mt-3 flex min-w-0 items-start gap-2.5 rounded-2xl bg-ld-card/70 p-3">
-                  <Mascot
-                    size="sm"
-                    mood="default"
-                    decorative
-                    className="mt-0.5 shrink-0"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs leading-relaxed font-medium sm:text-[13px]">
-                      {m.doubt.answer}
-                    </p>
-                    <p className="mt-2 inline-flex items-center gap-1.5 rounded-md border-2 border-ld-ink bg-ld-lemon px-2 py-0.5 font-mono text-[11px] font-bold shadow-[2px_2px_0_var(--ld-ink)]">
-                      <span className="font-hand text-[10px] font-bold">
-                        {t.tags.formulaTag}
-                      </span>
-                      {m.doubt.hook}
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  <span className="ld-stamp bg-ld-mint">{m.doubt.chips[0]}</span>
-                  <span className="ld-stamp bg-ld-sky">{m.doubt.chips[1]}</span>
-                </div>
-              </div>
-            </article>
-          </Reveal>
-
-          <Reveal className="lg:col-span-5" delay={0.05}>
-            <article
-              data-slot="landing-tool-card"
-              data-tool="quiz"
-              className="ld-card flex h-full min-w-0 flex-col gap-5 p-5 sm:p-7"
-            >
-              <ToolCardHead
-                title={t.cards.quiz.title}
-                body={t.cards.quiz.body}
-                tag={t.tags.quiz}
-              />
-              <div className="mt-auto rounded-[22px] border border-ld-line bg-white p-3.5 sm:p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="inline-flex items-center gap-1.5 font-hand text-xs font-bold text-[#8b2032]">
-                    <SparklesIcon aria-hidden="true" className="size-3.5" />
-                    {m.quiz.meta}
-                  </p>
-                  <span className="rounded-full border border-[#2b8b5e]/30 bg-[#dff5e8] px-2.5 py-1 font-mono text-[11px] font-bold text-[#145737]">
-                    {m.quiz.pct}
-                  </span>
-                </div>
-                <div className="mt-3 flex items-center gap-1.5" aria-hidden="true">
-                  {[0, 1, 2, 3, 4].map((dot) => (
-                    <span
-                      key={dot}
-                      className={cn(
-                        'h-2 flex-1 rounded-full',
-                        dot < 5 ? 'bg-ld-blue' : 'bg-ld-ink/10',
-                      )}
-                    />
-                  ))}
-                </div>
-                <div className="mt-3 flex items-center gap-3 rounded-2xl bg-ld-card p-3">
-                  <span className="flex size-12 shrink-0 items-center justify-center rounded-full border-2 border-ld-ink bg-ld-lemon font-mono text-sm font-bold shadow-[2px_2px_0_var(--ld-ink)]">
-                    5/5
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm leading-snug font-semibold">
-                      {t.tags.scoreLine}
-                    </p>
-                    <p className="mt-0.5 text-xs leading-snug text-ld-muted">
-                      {m.quiz.note}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 flex-col items-center gap-0.5">
-                    <PersonaAvatar persona={sharma} size="sm" interactive />
-                    <span className="font-hand text-[9px] leading-none font-bold whitespace-nowrap text-ld-muted">
-                      Sharma Ji
-                    </span>
-                  </div>
-                </div>
-                <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-ld-ink">
-                  {m.quiz.title}
-                  <ArrowRightIcon aria-hidden="true" className="size-3.5" />
-                </p>
-              </div>
-            </article>
-          </Reveal>
-
-          <Reveal className="lg:col-span-5" delay={0.05}>
-            <article
-              data-slot="landing-tool-card"
-              data-tool="game"
-              className="ld-card flex h-full min-w-0 flex-col gap-5 p-5 sm:p-7"
-            >
-              <ToolCardHead
-                title={t.cards.game.title}
-                body={t.cards.game.body}
-                tag={t.tags.game}
-              />
-              <div className="mt-auto overflow-hidden rounded-[22px] border-2 border-ld-ink/15 bg-[linear-gradient(135deg,#fff4c7_0%,#ffffff_55%,#dff3ff_100%)] p-3.5 sm:p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 flex-1 items-center gap-2">
-                    <PersonaAvatar persona={jugaadu} size="sm" interactive className="shrink-0" />
-                    <div className="min-w-0">
-                      <p className="font-mono text-[9px] leading-none font-semibold tracking-wide text-ld-muted uppercase">
-                        Jugaadu Senior
-                      </p>
-                      <p className="mt-1 min-w-0 font-hand text-sm leading-tight font-bold wrap-break-word">
-                        {m.game.title}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="shrink-0 rounded-full border-2 border-ld-ink bg-ld-pink px-2.5 py-1 font-mono text-[10px] font-bold">
-                    {m.game.round}
-                  </span>
-                </div>
-                <p className="mt-3 text-base leading-snug font-bold tracking-tight sm:text-lg">
-                  {m.game.prompt}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <span className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border-2 border-[#1d7a50] bg-[#c9f1dc] px-3 text-sm font-bold text-[#114d33] shadow-[2px_2px_0_#1d7a50]">
-                    <CheckIcon aria-hidden="true" className="size-4" />
-                    {m.game.option}
-                  </span>
-                  <span className="ld-stamp self-center bg-white">{t.tags.streak}</span>
-                </div>
-                <p className="mt-3 rounded-xl border border-[#1d7a50]/25 bg-[#effaf4] px-3 py-2 text-xs leading-relaxed text-[#114d33] sm:text-[13px]">
-                  {m.game.good}
-                </p>
-              </div>
-            </article>
-          </Reveal>
-
-          <Reveal className="lg:col-span-7" delay={0.08}>
-            <article
-              data-slot="landing-tool-card"
-              data-tool="revision"
-              className="ld-card flex h-full min-w-0 flex-col gap-5 p-5 sm:p-7"
-            >
-              <ToolCardHead
-                title={t.cards.revision.title}
-                body={t.cards.revision.body}
-                tag={t.tags.revision}
-              />
-              <div className="mt-auto grid min-w-0 gap-3 sm:grid-cols-2">
-                <div className="min-w-0 rounded-[20px] border border-ld-line bg-white p-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="min-w-0 font-hand text-xs leading-tight font-bold text-ld-muted">
-                      {m.revision.cheatTitle}
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1">
-                      <span className="font-hand text-[9px] font-bold text-ld-muted">
-                        Dadi Maa
-                      </span>
-                      <PersonaAvatar persona={dadi} size="sm" interactive />
-                    </span>
-                  </div>
-                  <ul className="mt-2.5 flex flex-col gap-1.5">
-                    {m.revision.cheatLines.map((line) => (
-                      <li
-                        key={line}
-                        className="flex items-start gap-1.5 rounded-md bg-ld-card/70 px-2 py-1 font-mono text-[11px] leading-snug font-semibold"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="mt-1 size-1.5 shrink-0 rounded-full bg-ld-blue"
-                        />
-                        <span className="min-w-0 wrap-break-word">{line}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="mt-2.5 font-hand text-[11px] font-bold text-ld-muted">
-                    {t.tags.cheatsheetTag} · compact
-                  </p>
-                </div>
-                <div className="min-w-0 rounded-[20px] border-2 border-ld-ink bg-[linear-gradient(135deg,#dff3ff_0%,#fffdf5_55%,#ffeeb0_100%)] p-3.5 shadow-[3px_3px_0_var(--ld-ink)]">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="min-w-0 font-hand text-xs leading-tight font-bold text-ld-muted">
-                      {m.revision.visualTitle}
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1">
-                      <span className="font-hand text-[9px] font-bold text-ld-muted">
-                        Filmy
-                      </span>
-                      <PersonaAvatar persona={filmy} size="sm" interactive />
-                    </span>
-                  </div>
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    {m.revision.visualLines.map((line, index) => (
-                      <span
-                        key={line}
-                        className={cn(
-                          'rounded-lg border border-ld-ink/15 px-2 py-1 font-mono text-[11px] font-bold',
-                          index === 0 && 'bg-ld-sky/70',
-                          index === 1 && 'bg-ld-pink/70',
-                          index === 2 && 'bg-ld-mint/80',
-                        )}
-                      >
-                        {line}
-                      </span>
-                    ))}
-                  </div>
-                  <p className="mt-2.5 rounded-lg border border-dashed border-ld-ink/30 bg-white/80 px-2 py-1.5 text-[11px] leading-snug font-medium">
-                    {copy.landing.demo.visual.trap}
-                  </p>
-                  <p className="mt-2 font-hand text-[11px] font-bold text-ld-muted">
-                    {t.tags.visualTag} · 16:9
-                  </p>
-                </div>
-              </div>
-            </article>
-          </Reveal>
-        </div>
       </div>
     </section>
   )
@@ -440,13 +198,13 @@ export function TeachersSection() {
                     <div
                       key={persona.id}
                       data-slot="landing-teacher"
-                      className="flex min-w-0 items-start gap-3 rounded-2xl border border-transparent p-2.5 transition-colors duration-150 hover:border-ld-line hover:bg-ld-card/70 sm:gap-3.5"
+                      className="group/teacher flex min-w-0 items-start gap-3 rounded-2xl border border-transparent p-2.5 transition-[transform,background-color,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-ld-line hover:bg-ld-card/70 hover:shadow-[0_12px_24px_-22px_rgba(16,34,82,0.45)] sm:gap-3.5"
                     >
                       <PersonaAvatar
                         persona={persona}
                         size="lg"
                         interactive
-                        className="mt-0.5 shrink-0"
+                        className="mt-0.5 shrink-0 transition-transform duration-200 group-hover/teacher:-rotate-3"
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -473,7 +231,7 @@ export function TeachersSection() {
                               <span
                                 key={dot}
                                 className={cn(
-                                  'h-1.5 w-4 rounded-full',
+                                  'h-1.5 w-4 rounded-full transition-transform duration-200 group-hover/teacher:scale-y-125',
                                   dot < persona.sarcasm
                                     ? 'bg-ld-ink'
                                     : 'bg-ld-ink/12',
@@ -545,7 +303,7 @@ export function AudienceSection() {
               {a.items.map((item) => (
                 <li
                   key={item}
-                  className="inline-flex min-h-9 items-center rounded-full border-2 border-ld-ink bg-white px-3.5 py-1.5 text-[13px] font-semibold tracking-[-0.01em] shadow-[2px_2px_0_var(--ld-ink)] sm:text-sm"
+                  className="inline-flex min-h-9 cursor-default items-center rounded-full border-2 border-ld-ink bg-white px-3.5 py-1.5 text-[13px] font-semibold tracking-[-0.01em] shadow-[2px_2px_0_var(--ld-ink)] transition-[transform,background-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:-rotate-1 hover:bg-ld-lemon/40 hover:shadow-[3px_3px_0_var(--ld-ink)] sm:text-sm"
                 >
                   {item}
                 </li>
@@ -588,8 +346,8 @@ export function ModesSection() {
 
         <div className="mt-10 grid min-w-0 gap-6 md:grid-cols-3 md:gap-5">
           <Reveal>
-            <article data-slot="landing-mode-card" data-mode="type" className="min-w-0">
-              <div className="ld-sky-day relative h-[250px] overflow-hidden rounded-[26px] border-2 border-ld-ink sm:h-[280px]">
+            <article data-slot="landing-mode-card" data-mode="type" className="group/mode min-w-0">
+              <div className="ld-sky-day relative h-[250px] overflow-hidden rounded-[26px] border-2 border-ld-ink transition-[transform,box-shadow] duration-300 group-hover/mode:-translate-y-1 group-hover/mode:shadow-[0_22px_40px_-28px_rgba(16,34,82,0.5)] sm:h-[280px]">
                 <LandingDayScene className="pointer-events-none absolute inset-0 h-full w-full" />
                 <div className="absolute inset-x-4 bottom-4 rounded-[20px] border-2 border-ld-ink bg-white p-3 shadow-[4px_4px_0_var(--ld-ink)]">
                   <div className="flex items-center gap-2">
@@ -619,8 +377,8 @@ export function ModesSection() {
           </Reveal>
 
           <Reveal delay={0.06}>
-            <article data-slot="landing-mode-card" data-mode="photo" className="min-w-0">
-              <div className="relative h-[250px] overflow-hidden rounded-[26px] border-2 border-ld-ink bg-[linear-gradient(180deg,#ffe27a_0%,#fff3bd_55%,#ffd2ae_100%)] sm:h-[280px]">
+            <article data-slot="landing-mode-card" data-mode="photo" className="group/mode min-w-0">
+              <div className="relative h-[250px] overflow-hidden rounded-[26px] border-2 border-ld-ink bg-[linear-gradient(180deg,#ffe27a_0%,#fff3bd_55%,#ffd2ae_100%)] transition-[transform,box-shadow] duration-300 group-hover/mode:-translate-y-1 group-hover/mode:shadow-[0_22px_40px_-28px_rgba(16,34,82,0.5)] sm:h-[280px]">
                 <span
                   aria-hidden="true"
                   className="absolute top-5 right-6 size-14 rounded-full border-2 border-ld-ink bg-[#ffb3ca] shadow-[3px_3px_0_var(--ld-ink)]"
@@ -662,8 +420,8 @@ export function ModesSection() {
           </Reveal>
 
           <Reveal delay={0.12}>
-            <article data-slot="landing-mode-card" data-mode="stash" className="min-w-0">
-              <div className="relative h-[250px] overflow-hidden rounded-[26px] border-2 border-ld-ink bg-[linear-gradient(180deg,#ffb3ca_0%,#ffd9e6_55%,#d9ccff_100%)] sm:h-[280px]">
+            <article data-slot="landing-mode-card" data-mode="stash" className="group/mode min-w-0">
+              <div className="relative h-[250px] overflow-hidden rounded-[26px] border-2 border-ld-ink bg-[linear-gradient(180deg,#ffb3ca_0%,#ffd9e6_55%,#d9ccff_100%)] transition-[transform,box-shadow] duration-300 group-hover/mode:-translate-y-1 group-hover/mode:shadow-[0_22px_40px_-28px_rgba(16,34,82,0.5)] sm:h-[280px]">
                 <span
                   aria-hidden="true"
                   className="absolute top-6 left-7 text-2xl"
@@ -751,7 +509,7 @@ export function PrivacySection() {
                 key={stat.label}
                 data-slot="landing-stat"
                 className={cn(
-                  'flex min-w-0 flex-col items-center justify-center rounded-[28px] border border-ld-line px-5 py-7 text-center',
+                  'flex min-w-0 flex-col items-center justify-center rounded-[28px] border border-ld-line px-5 py-7 text-center transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:rotate-[-0.4deg] hover:shadow-[0_16px_28px_-22px_rgba(16,34,82,0.5)]',
                   statTones[index % statTones.length],
                 )}
               >
@@ -779,7 +537,7 @@ export function PrivacySection() {
                 {p.points.map((point) => (
                   <li
                     key={point}
-                    className="flex min-w-0 items-start gap-2 rounded-2xl border border-ld-line bg-white/60 px-3 py-2.5 text-sm leading-snug font-medium"
+                    className="flex min-w-0 items-start gap-2 rounded-2xl border border-ld-line bg-white/60 px-3 py-2.5 text-sm leading-snug font-medium transition-colors duration-150 hover:border-ld-ink/20 hover:bg-white"
                   >
                     <span
                       aria-hidden="true"
@@ -794,7 +552,7 @@ export function PrivacySection() {
             </div>
           </Reveal>
           <Reveal delay={0.06}>
-            <div className="h-full min-w-0 rounded-[30px] border-2 border-ld-ink bg-white p-5 shadow-[5px_5px_0_var(--ld-ink)] sm:p-7">
+            <div className="h-full min-w-0 rounded-[30px] border-2 border-ld-ink bg-white p-5 shadow-[5px_5px_0_var(--ld-ink)] transition-transform duration-200 hover:-translate-y-0.5 sm:p-7">
               <div className="flex items-center gap-2.5">
                 <Mascot size="default" mood="smug" interactive className="shrink-0" />
                 <p className="min-w-0 font-mono text-[10px] font-semibold tracking-wide text-ld-muted uppercase">
@@ -812,7 +570,7 @@ export function PrivacySection() {
                 {p.panelRows.map((row) => (
                   <div
                     key={row.label}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-ld-line bg-ld-card/60 px-3 py-2.5"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-ld-line bg-ld-card/60 px-3 py-2.5 transition-[background-color,transform] duration-150 hover:-translate-x-0.5 hover:bg-white"
                   >
                     <span className="min-w-0 text-sm leading-snug font-semibold">
                       {row.label}
@@ -855,10 +613,10 @@ export function StepsSection() {
                 <div
                   key={item.title}
                   data-slot="landing-step"
-                  className="relative flex min-w-0 flex-col gap-3 rounded-[24px] border border-ld-line bg-white p-5 sm:p-6"
+                  className="group/step relative flex min-w-0 flex-col gap-3 rounded-[24px] border border-ld-line bg-white p-5 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-1 hover:border-ld-ink/25 hover:shadow-[0_16px_30px_-24px_rgba(16,34,82,0.45)] sm:p-6"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-ld-ink bg-ld-lemon font-mono text-base font-bold shadow-[2px_2px_0_var(--ld-ink)]">
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-ld-ink bg-ld-lemon font-mono text-base font-bold shadow-[2px_2px_0_var(--ld-ink)] transition-transform duration-200 group-hover/step:-rotate-6 group-hover/step:scale-110">
                       {index + 1}
                     </span>
                     <span
@@ -877,7 +635,7 @@ export function StepsSection() {
             </div>
             <div
               data-slot="landing-step-tip"
-              className="mt-5 flex min-w-0 flex-col gap-3 rounded-[24px] border-2 border-ld-ink bg-[#fffdf8] p-4 shadow-[4px_4px_0_var(--ld-ink)] sm:flex-row sm:items-center sm:p-5"
+              className="mt-5 flex min-w-0 flex-col gap-3 rounded-[24px] border-2 border-ld-ink bg-[#fffdf8] p-4 shadow-[4px_4px_0_var(--ld-ink)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_var(--ld-ink)] sm:flex-row sm:items-center sm:p-5"
             >
               <PersonaAvatar persona={kota} size="lg" interactive className="shrink-0 -rotate-3" />
               <div className="min-w-0 flex-1">
@@ -901,6 +659,19 @@ export function StepsSection() {
 
 export function FaqSection() {
   const f = copy.landing.faq
+  const { reduced } = useMotionPrefs()
+  const [openIndexes, setOpenIndexes] = useState<Set<number>>(() => new Set([0]))
+
+  const toggle = (index: number) => {
+    setOpenIndexes((previous) => {
+      const next = new Set(previous)
+      if (next.has(index)) next.delete(index)
+      else next.add(index)
+      return next
+    })
+    haptic('tap')
+  }
+
   return (
     <section id="faq" aria-labelledby="landing-faq-title" className="ld-section">
       <div className="ld-wrap">
@@ -912,7 +683,7 @@ export function FaqSection() {
                 {f.title}
               </h2>
               <p className="ld-body mt-4 text-base">{f.outro}</p>
-              <div className="mt-6 flex max-w-sm items-center gap-3 rounded-[22px] border-2 border-ld-ink bg-ld-lemon p-3 shadow-[4px_4px_0_var(--ld-ink)]">
+              <div className="mt-6 flex max-w-sm items-center gap-3 rounded-[22px] border-2 border-ld-ink bg-ld-lemon p-3 shadow-[4px_4px_0_var(--ld-ink)] transition-transform duration-200 hover:-rotate-1 hover:scale-[1.015]">
                 <Mascot size="default" mood="curious" interactive className="shrink-0" />
                 <p className="min-w-0 font-hand text-sm leading-snug font-bold">
                   {f.sticky}
@@ -922,27 +693,66 @@ export function FaqSection() {
           </Reveal>
           <Reveal delay={0.05}>
             <div className="flex min-w-0 flex-col gap-2.5">
-              {f.items.map((item, index) => (
-                <details
-                  key={item.q}
-                  data-slot="landing-faq-item"
-                  className="ld-faq group rounded-2xl border border-ld-line bg-white px-4 open:bg-ld-card/65 sm:px-5"
-                  open={index === 0}
-                >
-                  <summary className="flex min-h-14 items-center justify-between gap-3 py-3.5 text-left text-[15px] leading-snug font-semibold tracking-[-0.015em] sm:text-base">
-                    <span className="min-w-0">{item.q}</span>
-                    <span
-                      aria-hidden="true"
-                      className="ld-faq-plus flex size-7 shrink-0 items-center justify-center rounded-full border border-ld-ink/20 bg-white transition-transform duration-200"
+              {f.items.map((item, index) => {
+                const isOpen = openIndexes.has(index)
+                return (
+                  <div
+                    key={item.q}
+                    data-slot="landing-faq-item"
+                    data-open={isOpen ? 'true' : 'false'}
+                    className={cn(
+                      'ld-faq group rounded-2xl border bg-white px-4 transition-[transform,border-color,background-color,box-shadow] duration-200 sm:px-5',
+                      isOpen
+                        ? 'border-ld-ink/25 bg-ld-card/65 shadow-[0_16px_30px_-26px_rgba(16,34,82,0.45)]'
+                        : 'border-ld-line hover:-translate-y-0.5 hover:border-ld-ink/20 hover:bg-ld-card/35',
+                    )}
+                  >
+                    <button
+                      type="button"
+                      id={`landing-faq-trigger-${index}`}
+                      aria-expanded={isOpen}
+                      aria-controls={`landing-faq-panel-${index}`}
+                      onClick={() => toggle(index)}
+                      className="flex min-h-14 w-full items-center justify-between gap-3 py-3.5 text-left text-[15px] leading-snug font-semibold tracking-[-0.015em] sm:text-base"
                     >
-                      <PlusIcon className="size-4" />
-                    </span>
-                  </summary>
-                  <p className="pb-4 text-sm leading-relaxed text-ld-muted sm:pr-8">
-                    {item.a}
-                  </p>
-                </details>
-              ))}
+                      <span className="min-w-0">{item.q}</span>
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'flex size-7 shrink-0 items-center justify-center rounded-full border transition-[transform,background-color,border-color] duration-200',
+                          isOpen
+                            ? 'rotate-45 border-ld-ink bg-ld-lemon'
+                            : 'border-ld-ink/20 bg-white group-hover:border-ld-ink/45 group-hover:bg-ld-lemon/60',
+                        )}
+                      >
+                        <PlusIcon className="size-4" />
+                      </span>
+                    </button>
+                    <AnimatePresence initial={false}>
+                      {isOpen ? (
+                        <motion.div
+                          key="answer"
+                          id={`landing-faq-panel-${index}`}
+                          role="region"
+                          aria-labelledby={`landing-faq-trigger-${index}`}
+                          initial={reduced ? false : { height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                          transition={{
+                            duration: reduced ? 0 : 0.24,
+                            ease: [0.22, 1, 0.36, 1],
+                          }}
+                          className="overflow-hidden"
+                        >
+                          <p className="pb-4 text-sm leading-relaxed text-ld-muted sm:pr-8">
+                            {item.a}
+                          </p>
+                        </motion.div>
+                      ) : null}
+                    </AnimatePresence>
+                  </div>
+                )
+              })}
             </div>
           </Reveal>
         </div>
@@ -961,7 +771,7 @@ export function FinalCtaSection({
   const f = copy.landing.final
   return (
     <section aria-labelledby="landing-final-title" className="mt-20 sm:mt-28">
-      <div className="ld-sky-dusk relative overflow-hidden">
+      <div className="ld-sky-dusk ld-final-sky relative overflow-hidden">
         <LandingDuskScene className="pointer-events-none absolute inset-0 h-full w-full" />
         <PixelSparkle tone="lemon" className="ld-float absolute top-14 left-[8%] hidden size-5 md:block" />
         <PixelFlower tone="pink" center="lemon" className="ld-float ld-float-slow absolute right-[7%] bottom-24 hidden size-8 lg:block" />
@@ -1001,7 +811,7 @@ export function FinalCtaSection({
                   <li
                     key={persona.id}
                     data-slot="landing-roster-item"
-                    className="flex min-h-11 items-center gap-2 rounded-full border border-white/25 bg-white/15 py-1 pr-3.5 pl-1.5 text-xs font-semibold text-white backdrop-blur-sm transition-colors duration-150 hover:bg-white/25 sm:text-sm"
+                    className="flex min-h-11 items-center gap-2 rounded-full border border-white/25 bg-white/15 py-1 pr-3.5 pl-1.5 text-xs font-semibold text-white backdrop-blur-sm transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-white/25 sm:text-sm"
                   >
                     <PersonaAvatar persona={persona} size="default" interactive />
                     <span className="min-w-0 whitespace-nowrap">{persona.name}</span>

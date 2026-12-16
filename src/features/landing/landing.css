@@ -106,8 +106,11 @@
 }
 
 .ld-btn {
+  position: relative;
   display: inline-flex;
   min-height: 52px;
+  overflow: hidden;
+  isolation: isolate;
   align-items: center;
   justify-content: center;
   gap: 8px;
@@ -238,22 +241,8 @@
   display: none;
 }
 
-.ld-faq summary {
-  list-style: none;
-  cursor: pointer;
-}
-
-.ld-faq summary::-webkit-details-marker {
-  display: none;
-}
-
-.ld-faq[open] .ld-faq-plus {
-  transform: rotate(45deg);
-}
-
 .ld-underline-swipe {
   position: relative;
-  display: inline;
   background-image: linear-gradient(transparent 60%, var(--ld-lemon) 60%, var(--ld-lemon) 92%, transparent 92%);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
@@ -335,4 +324,152 @@
   animation-duration: 0.001ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
+}
+
+/* Interactive polish: pointer tilt, card spotlight, sparkles and motion hooks. */
+.ld-tilt {
+  transform: perspective(1400px) rotateX(var(--ld-tilt-x, 0deg)) rotateY(var(--ld-tilt-y, 0deg));
+  transition: transform 0.18s ease-out;
+  will-change: transform;
+}
+
+.ld-spot-glow {
+  background: radial-gradient(
+    420px circle at var(--ld-mx, 50%) var(--ld-my, 50%),
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(255, 255, 255, 0) 68%
+  );
+}
+
+.ld-stamp-btn {
+  min-height: 38px;
+  cursor: pointer;
+  background-image: none;
+  transition:
+    transform 0.15s var(--ld-spring),
+    box-shadow 0.15s ease,
+    outline-color 0.15s ease;
+}
+
+.ld-stamp-btn:hover {
+  transform: translateY(-2px) rotate(-1deg);
+}
+
+.ld-stamp-btn:active {
+  transform: translateY(1px) scale(0.96);
+}
+
+.ld-stamp-btn[aria-pressed='true'] {
+  transform: translateY(-2px) rotate(-1.5deg);
+  box-shadow:
+    0 0 0 2px #fffdf8,
+    0 0 0 4px var(--ld-ink);
+}
+
+.ld-stamp-on {
+  transform: translateY(-1px) rotate(-2deg);
+}
+
+.ld-btn svg {
+  transition: transform 0.18s ease-out;
+}
+
+.ld-btn:hover svg {
+  transform: translateX(2px);
+}
+
+.ld-btn:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.ld-btn::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  top: -30%;
+  bottom: -30%;
+  left: -65%;
+  width: 45%;
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0),
+    rgba(255, 255, 255, 0.4),
+    rgba(255, 255, 255, 0)
+  );
+  transform: skewX(-18deg);
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ld-btn:hover::after {
+  transform: skewX(-18deg) translateX(390%);
+}
+
+@keyframes ld-spark {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--ld-dx)), calc(-50% + var(--ld-dy))) scale(1);
+  }
+}
+
+.ld-spark {
+  animation: ld-spark 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+@keyframes ld-demo-pulse {
+  0% {
+    outline: 4px solid rgba(255, 226, 122, 0.95);
+    outline-offset: 0;
+  }
+  100% {
+    outline: 4px solid rgba(255, 226, 122, 0);
+    outline-offset: 18px;
+  }
+}
+
+.ld-demo-pulse {
+  animation: ld-demo-pulse 0.95s ease-out;
+}
+
+@keyframes ld-sky-shift {
+  0%,
+  100% {
+    background-position: 50% 0%;
+  }
+  50% {
+    background-position: 50% 35%;
+  }
+}
+
+.ld-final-sky {
+  background-size: 100% 140%;
+  animation: ld-sky-shift 16s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.landing) {
+    scroll-behavior: smooth;
+  }
+}
+
+html[data-motion='reduced']:has(.landing) {
+  scroll-behavior: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-tilt {
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+html[data-motion='reduced'] .ld-tilt {
+  transform: none !important;
+  transition: none !important;
 }
