@@ -405,18 +405,18 @@ export const GAME_THEMES = [
 ] as const
 
 const GamePlanOptionSchema = z.object({
-  text: z.string().trim().min(1).max(140),
-  feedback: z.string().trim().max(220),
+  text: z.string().trim().min(1).max(120),
+  feedback: z.string().trim().max(160),
 })
 
 const GamePlanRoundSchema = z
   .object({
     scene: z.string().trim().max(8),
-    prompt: z.string().trim().min(1).max(260),
-    hint: z.string().trim().max(140),
+    prompt: z.string().trim().min(1).max(220),
+    hint: z.string().trim().max(120),
     options: z.array(GamePlanOptionSchema).min(3).max(4),
     correctIndex: z.number().int().min(0).max(3),
-    explanation: z.string().trim().min(1).max(260),
+    explanation: z.string().trim().min(1).max(200),
   })
   .superRefine((round, ctx) => {
     if (round.correctIndex >= round.options.length) {
@@ -431,20 +431,20 @@ const GamePlanRoundSchema = z
 export const GamePlanSchema = z.object({
   title: z.string().trim().min(1).max(TITLE_MAX),
   topic: z.string().trim().min(1).max(LIMITS.memory.text),
-  description: z.string().trim().min(1).max(260),
+  description: z.string().trim().min(1).max(220),
   theme: z.enum(GAME_THEMES),
   coachName: z.string().trim().min(1).max(40),
   coachEmoji: z.string().trim().max(8),
   sceneEmoji: z.string().trim().max(8),
-  battleCry: z.string().trim().min(1).max(120),
-  hook: z.string().trim().min(1).max(220),
-  explanation: z.string().trim().min(20).max(2800),
-  formula: z.string().trim().max(160).optional(),
-  traps: StudioListSchema(1, 4, 180),
-  howToPlay: StudioListSchema(3, 5, 180),
-  rounds: z.array(GamePlanRoundSchema).min(5).max(8),
-  winMessage: z.string().trim().min(1).max(180),
-  loseMessage: z.string().trim().min(1).max(180),
+  battleCry: z.string().trim().min(1).max(100),
+  hook: z.string().trim().min(1).max(180),
+  explanation: z.string().trim().min(20).max(2000),
+  formula: z.string().trim().max(140).optional(),
+  traps: StudioListSchema(1, 3, 140),
+  howToPlay: StudioListSchema(3, 5, 140),
+  rounds: z.array(GamePlanRoundSchema).min(5).max(6),
+  winMessage: z.string().trim().min(1).max(140),
+  loseMessage: z.string().trim().min(1).max(140),
 })
 export type GamePlan = z.infer<typeof GamePlanSchema>
 

@@ -73,7 +73,7 @@ function formatBlock(format: StudioPromptFormat | undefined, kind: 'game' | 'che
     return [
       'Return ONLY a valid JSON object (no markdown code fence, no extra text) matching this exact shape:',
       '{ "title": "...", "topic": "...", "description": "...", "theme": "stadium", "coachName": "...", "coachEmoji": "🦉", "sceneEmoji": "🏏", "battleCry": "...", "hook": "...", "explanation": "...", "formula": "...", "traps": ["..."], "howToPlay": ["...", "...", "..."], "rounds": [{ "scene": "🏏", "prompt": "...", "hint": "...", "options": [{ "text": "...", "feedback": "..." }], "correctIndex": 0, "explanation": "..." }], "winMessage": "...", "loseMessage": "..." }',
-      'Use 5 to 8 rounds, 3 or 4 options per round, exactly one correct correctIndex, and include every field above (formula may be omitted if none).',
+      'Use 5 or 6 rounds, 3 or 4 options per round, exactly one correct correctIndex, and include every field above (formula may be omitted if none). Keep feedback, hints and explanations compact.',
     ].join('\n')
   }
   if (kind === 'cheatsheet') {
@@ -118,8 +118,8 @@ export type GamePromptInput = {
 const GAME_RULES = [
   '<game_plan>',
   'The app already renders the game shell, scenes, scoring, progress, animations, How to play overlay and Concept panel. You ONLY provide the game plan content as structured data. Never write HTML, CSS or JavaScript.',
-  '- Create 5 to 8 rounds. Each round is one concrete situation, decision or numerical challenge that applies the concept. 3 or 4 options per round, exactly one correct, pointed to by correctIndex (0 based).',
-  '- Every option has feedback: explain why that option is right, or the specific trap/misconception if wrong. Each round also has a one-line hint and an explanation stating the actual rule/formula.',
+  '- Create 5 or 6 rounds (prefer 6). Each round is one concrete situation, decision or numerical challenge that applies the concept. 3 or 4 options per round, exactly one correct, pointed to by correctIndex (0 based).',
+  '- Every option has crisp feedback (one line): explain why that option is right, or the specific trap/misconception if wrong. Each round also has a one-line hint and a short explanation stating the actual rule/formula. Keep every field tight so the final JSON stays compact.',
   '- Cover the whole concept across rounds: core idea, rules/formulas with units, at least one worked example, key cases, edge cases and common exam traps. Follow any metaphor, analogy or hypothetical scenario in the learner request.',
   '- Keep prompts and options clear, plausible and short. No trick wording, no duplicate options, no "all of the above", no ambiguous correct answers.',
   '- Pick one theme that fits the concept and character style: stadium (sports), space (astronomy/physics), ocean (biology/geography/fluids), candy (light/fun topics), forest (environment/biology), comic (bold/funny).',
@@ -134,16 +134,16 @@ const GAME_OUTPUT = [
   'Return an object with these fields:',
   '- title: specific catchy Hinglish title naming the concept (3-7 words, <= 80 chars, max 1 emoji, no quotes or trailing punctuation).',
   '- topic: short topic label (<= 60 chars).',
-  '- description: one Hinglish line about what the learner will practise (<= 260 chars).',
+  '- description: one Hinglish line about what the learner will practise (<= 220 chars).',
   '- theme: one of stadium, space, ocean, candy, forest, comic.',
-  '- coachName (<= 40 chars), coachEmoji (one emoji), sceneEmoji (one emoji), battleCry (short hook, <= 120 chars).',
-  '- hook: one memorable core-idea line (<= 220 chars).',
-  '- explanation: complete Hinglish explanation for revision (<= 2500 chars, plain text with simple line breaks): core idea, rules/formulas with units, a worked example, key cases and traps.',
-  '- formula: main formula or rule in plain text if useful (<= 160 chars); omit when there is none.',
-  '- traps: 1 to 4 short exam traps (each <= 180 chars).',
-  '- howToPlay: 3 to 5 short Hinglish steps (each <= 180 chars) explaining what to tap, the goal, retry after wrong, hint button and scoring.',
-  '- rounds: 5 to 8 objects { scene (one emoji), prompt (<= 260 chars), hint (<= 140 chars), options (3-4 objects { text (<= 140 chars), feedback (<= 220 chars) }), correctIndex (0 based integer), explanation (<= 260 chars) }.',
-  '- winMessage and loseMessage: one motivating Hinglish line each (<= 180 chars).',
+  '- coachName (<= 40 chars), coachEmoji (one emoji), sceneEmoji (one emoji), battleCry (short hook, <= 100 chars).',
+  '- hook: one memorable core-idea line (<= 180 chars).',
+  '- explanation: complete but tight Hinglish explanation for revision (<= 1800 chars, plain text with simple line breaks): core idea, rules/formulas with units, one worked example, key cases and traps.',
+  '- formula: main formula or rule in plain text if useful (<= 140 chars); omit when there is none.',
+  '- traps: 1 to 3 short exam traps (each <= 140 chars).',
+  '- howToPlay: 3 to 5 short Hinglish steps (each <= 140 chars) explaining what to tap, the goal, retry after wrong, hint button and scoring.',
+  '- rounds: 5 to 6 objects { scene (one emoji), prompt (<= 220 chars), hint (<= 120 chars), options (3-4 objects { text (<= 120 chars), feedback (<= 160 chars) }), correctIndex (0 based integer), explanation (<= 200 chars) }.',
+  '- winMessage and loseMessage: one motivating Hinglish line each (<= 140 chars).',
   '</output_rules>',
 ].join('\n')
 

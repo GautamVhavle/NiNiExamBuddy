@@ -180,28 +180,28 @@ function cleanEmoji(value: string, fallback: string): string {
 
 function shapeGame(draft: GamePlan, device: StudioFormFactor): GamePayload | null {
   const title = cleanText(draft.title, LIMITS.persona.tagline)
-  const topic = cleanText(draft.topic, 80)
-  const description = cleanText(draft.description, 260)
+  const topic = cleanText(draft.topic, 60)
+  const description = cleanText(draft.description, 220)
   const coachName = cleanText(draft.coachName, 40)
   const coachEmoji = cleanEmoji(draft.coachEmoji, '🦉')
   const sceneEmoji = cleanEmoji(draft.sceneEmoji, '🎮')
-  const battleCry = cleanText(draft.battleCry, 120)
-  const hook = cleanText(draft.hook, 220)
-  const explanation = cleanMultiline(draft.explanation, 2500)
-  const formula = draft.formula ? cleanText(draft.formula, 160) : ''
+  const battleCry = cleanText(draft.battleCry, 100)
+  const hook = cleanText(draft.hook, 180)
+  const explanation = cleanMultiline(draft.explanation, 2000)
+  const formula = draft.formula ? cleanText(draft.formula, 140) : ''
   if (!title || !topic || !description || !coachName || !battleCry || !hook || explanation.length < 20) {
     return null
   }
-  const traps = cleanList(draft.traps, 4, 180, 1)
-  const howToPlay = cleanList(draft.howToPlay, 5, 180, 3)
+  const traps = cleanList(draft.traps, 3, 140, 1)
+  const howToPlay = cleanList(draft.howToPlay, 5, 140, 3)
   if (traps.length === 0 || howToPlay.length < 3) return null
   const rounds: GamePlan['rounds'] = []
   for (const round of draft.rounds) {
-    const roundExplanation = cleanText(round.explanation, 260)
-    const prompt = cleanText(round.prompt, 240)
+    const roundExplanation = cleanText(round.explanation, 200)
+    const prompt = cleanText(round.prompt, 220)
     const options = round.options.map((option) => ({
       text: cleanText(option.text, 120),
-      feedback: cleanText(option.feedback, 200) || roundExplanation,
+      feedback: cleanText(option.feedback, 160) || roundExplanation,
     }))
     if (
       !prompt ||
@@ -217,15 +217,15 @@ function shapeGame(draft: GamePlan, device: StudioFormFactor): GamePayload | nul
     rounds.push({
       scene: cleanEmoji(round.scene, sceneEmoji),
       prompt,
-      hint: cleanText(round.hint, 140) || 'Rule yaad karo aur dhyaan se socho.',
+      hint: cleanText(round.hint, 120) || 'Rule yaad karo aur dhyaan se socho.',
       options,
       correctIndex: round.correctIndex,
       explanation: roundExplanation,
     })
   }
-  if (rounds.length < 5 || rounds.length > 8) return null
-  const winMessage = cleanText(draft.winMessage, 180)
-  const loseMessage = cleanText(draft.loseMessage, 180)
+  if (rounds.length < 5 || rounds.length > 6) return null
+  const winMessage = cleanText(draft.winMessage, 140)
+  const loseMessage = cleanText(draft.loseMessage, 140)
   if (!winMessage || !loseMessage) return null
   const plan: GamePlan = {
     title,
@@ -473,8 +473,9 @@ async function runStructured<TDraft, TResult>({
             console.error(`[studio] ${purpose} ${code}`)
             throw new ApiError(code)
           }
+          const errorName = error instanceof Error ? error.name : 'unknown'
           console.error(
-            `[studio] ${purpose} attempt=${attempt} ${method} failed (${Date.now() - callStartedAt}ms)`,
+            `[studio] ${purpose} attempt=${attempt} ${method} failed (${Date.now() - callStartedAt}ms) ${errorName}`,
           )
         }
       }
