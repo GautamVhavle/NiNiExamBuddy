@@ -37,9 +37,9 @@
 13. **Settings page** — full control: profile/soul, memory, characters, levels, look & feel (6 themes, font size, density, width, motion, haptics), chat behaviour, goals, data & privacy.
 14. **Fluid & addictive** — instant feedback on every action, physical micro-interactions, celebratory moments (design-system §3).
 15. **Responsive** — phones (360 px) are first-class.
-16. **No landing page** for now. **Commit after every task, push after every phase. Never commit secrets.**
+16. **Public landing page at `/`, app chat at `/chat`.** **Commit after every task, push after every phase. Never commit secrets.**
 
-**Out of scope until asked:** accounts, server DB, sync, payments, landing page, push notifications, tests.
+**Out of scope until asked:** accounts, server DB, sync, payments, push notifications, tests.
 
 ---
 
@@ -406,7 +406,7 @@ type Settings = {
 
 ### Task 2.3: App shell, routing & responsive layout
 **Files:** Create `src/app/router.tsx`, `src/app/providers.tsx`, `src/features/shell/{AppSidebar,AppHeader}.tsx` · Modify `src/App.tsx`, `src/main.tsx`
-**Produces:** routes `/`, `/c/:threadId`, `/welcome`, `/library`, `/characters`, `/characters/:id`, `/progress`, `/settings/:section?`, `/dev/kitchen-sink` (DEV) — lazy route modules with placeholder `PageShell`s; a route-level error boundary rendering `ErrorState`; `<AppHeader title actions />`.
+**Produces:** routes `/` (public landing), `/chat`, `/c/:threadId`, `/welcome`, `/library`, `/characters`, `/characters/:id`, `/progress`, `/settings/:section?`, `/dev/kitchen-sink` (DEV) — lazy route modules with placeholder `PageShell`s; a route-level error boundary rendering `ErrorState`; `<AppHeader title actions />`.
 - [x] `AppFrame` with shadcn `Sidebar` (`offcanvas` on phones, `icon` collapse on desktop), `SidebarTrigger` in header, `Toaster`, `MotionConfig` driven by `useMotionPrefs`, React Router `viewTransition` cross-fade (design-system §3.7).
 - [x] Sidebar placeholders: logo, points chip slot, Naya chat, search (⌘K), Notebooks, Loose chats, footer (Mera Stash, Progress, Characters, Settings).
 - [x] Verify at 360/390/768/1440: no horizontal scroll, sidebar sheet on phones, Esc closes, focus order sane, throwing a test error in a route shows `ErrorState` (remove the throw).
@@ -491,7 +491,7 @@ Repos: `createThread(init)` · `updateThread(id, patch)` · `softDeleteThread` /
 `selectSoulPayload(input: { query: string; budget: number }): Promise<SoulPayload>` (stub: `{ profile: await getSoul(), memories: [], struggles: [] }`; full in 7.4) ·
 `createChatTransport(): DefaultChatTransport<NiniUIMessage>` (`api: '/api/chat'`, `prepareSendMessagesRequest` → `{ body: await buildChatRequest(...) }`; intent via `sendMessage(msg, { body: { intent } })`) ·
 `ChatView({ threadId, initialMessages })` owning `useChat<NiniUIMessage>({ id, messages, transport, onData, onFinish })` with render throttling (`experimental_throttle` ≈ 50 ms — verify the v7 option name).
-- [x] `ChatRoute`: `/` mints `nanoid()`; first send creates the thread (`titleStatus: 'pending'`, current persona/tier) then `navigate('/c/' + id, { replace: true })`; `ChatView` keyed by id so it doesn't remount. `/c/:id` loads messages (skeleton) or "Ye chat exist hi nahi karta" empty state. `/` redirects to `/welcome` when `settings.onboarding === 'pending'` (route exists from 2.3; flow in 7.3).
+- [x] `ChatRoute`: `/chat` mints `nanoid()`; first send creates the thread (`titleStatus: 'pending'`, current persona/tier) then `navigate('/c/' + id, { replace: true })`; `ChatView` keyed by id so it doesn't remount. `/c/:id` loads messages (skeleton) or "Ye chat exist hi nahi karta" empty state. `/chat` redirects to `/welcome` when `settings.onboarding === 'pending'` (route exists from 2.3; flow in 7.3).
 - [x] One active stream per thread; switching threads aborts the old stream (which then persists as interrupted).
 - [x] Persist the user message on send; `onFinish({ message, isAbort, isError })` → `saveMessages`, `metadata.interrupted` on abort/error (Review Focus 3), bump `updatedAt`, `userTurns`.
 - [x] Verify: `/` → send → `/c/<id>` without flicker; reload restores; Stop keeps partial text; a 60 KB paste is middle-truncated in older turns and the request stays < cap.

@@ -177,7 +177,7 @@ export function AppSidebar() {
   }, [navigate, setOpenMobile])
 
   const isActive = (to: string) =>
-    to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`)
+    to === '/chat' ? pathname === '/chat' : pathname === to || pathname.startsWith(`${to}/`)
 
   return (
     <>
@@ -191,10 +191,10 @@ export function AppSidebar() {
 
           <SidebarMenu className="gap-1.5">
             <SidebarNavLink
-              to="/"
+              to="/chat"
               label={copy.sidebar.newChat}
               icon={<PlusIcon />}
-              active={isActive('/')}
+              active={isActive('/chat')}
               onNavigate={closeSheet}
               emphasis
             />

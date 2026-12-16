@@ -126,7 +126,7 @@ export const ThreadItem = memo(function ThreadItem({
   const handleDelete = () => {
     void deleteThreadWithUndo(thread).then((deleted) => {
       // The deleted chat's own route must not stay open while it's soft-deleted.
-      if (deleted && window.location.pathname === `/c/${thread.id}`) navigate('/')
+      if (deleted && window.location.pathname === `/c/${thread.id}`) navigate('/chat')
     })
   }
 

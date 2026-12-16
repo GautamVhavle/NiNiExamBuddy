@@ -17,7 +17,7 @@ export default function NotFoundRoute() {
         mood="sleepy"
         title={copy.empty.notFound}
         actions={
-          <Link to="/" className={buttonVariants({ className: 'min-h-11 px-4' })}>
+          <Link to="/chat" className={buttonVariants({ className: 'min-h-11 px-4' })}>
             {copy.empty.notFoundCta}
           </Link>
         }

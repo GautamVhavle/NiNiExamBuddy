@@ -26,6 +26,14 @@ Pools are `readonly string[]` with the plain line first.
 
 ## 3. The deck (seed lines — extend in the same voice)
 
+### Landing page (`/`)
+- Home is `/`, app chat is `/chat`; onboarding still lands on `/chat`.
+- Hero: `Tera Hinglish study buddy` · `Tere device pe · No signup · Free`; H1 `padhai, but make it a roast.`; body `NiNi concept ko desi analogy, highlighter aur ek chhoti si roast se samjhati hai. Phir quiz, game ya chit notes se pakka karwati hai.`; for-everyone line `Class 6 se college, JEE, NEET, CAT, GATE ya job ke beech ka doubt: sab yahin clear.`
+- Hero CTAs: `Intro shuru karo` (pending onboarding, to `/welcome`) or `Chat shuru karo` (returning, to `/chat`); secondary `Tools dekho`; hint `60 second ka intro · Free · Koi signup nahi`; demo hint `Tab pe click karke ghum le`.
+- Demo tabs: `Doubt`, `Quiz`, `Mini game`, `Cheat sheet`, `1-page visual`; window title `NiNiExamBuddy`; sidebar note `Live demo · real app mein sab kuch live`.
+- Section voice: statement `Doubt poochho. NiNi samjhati hai. Tu samajh jaata hai. Exam mein yaad aata hai.`; tools `Ek buddy, pura study kit.`; teachers `Ek se chhe teachers. Mood ke hisaab se chun le.` with `Apna teacher bhi bana sakta hai.` → `Characters studio kholo`; audience `Sirf school walon ke liye nahi.`; modes `Type kare, photo khinche ya PDF phenke.`; privacy `Tera data, tere device pe.` with `₹0 / 0 / 1` stats; steps `60 second ka intro, phir seedha padhai.`; FAQ `Jo sab poochte hain.`; final CTA `Aaj ka doubt, NiNi ke saath clear.`
+- Footer note: `Sab kuch tere browser mein rehta hai.` All landing strings live in `copy.landing` (`src/copy/index.ts`).
+
 ### Composer placeholder (deterministic, soul-aware)
 - Default: Apna doubt likh…
 - With a scary subject: {subject} se darr lagta hai? Yahin likh, saath mein nipatenge.

@@ -138,12 +138,13 @@ function RouteLoading() {
 
 const shellRoutes: RouteObject[] = [
   {
-    // Shared layout route for `/` and `/c/:threadId`: ChatRoute reads the leaf
-    // `threadId` param itself and stays mounted across the first-send replace
-    // navigation, so ChatView (keyed by its stable thread id) doesn't remount.
+    // Shared layout route for `/chat` and `/c/:threadId`: ChatRoute reads the
+    // leaf `threadId` param itself and stays mounted across the first-send
+    // replace navigation, so ChatView (keyed by its stable thread id) doesn't
+    // remount.
     lazy: lazyPage(() => import('@/features/chat/ChatRoute')),
     children: [
-      { index: true, element: null },
+      { path: 'chat', element: null },
       { path: 'c/:threadId', element: null },
     ],
     ErrorBoundary: RouteError,
@@ -218,6 +219,13 @@ const shellRoutes: RouteObject[] = [
 ]
 
 const routes: RouteObject[] = [
+  {
+    // Public marketing landing page; the app lives at `/chat` and `/c/:id`.
+    path: '/',
+    lazy: lazyPage(() => import('@/features/landing/LandingRoute')),
+    ErrorBoundary: RouteError,
+    hydrateFallbackElement: <RouteLoading />,
+  },
   {
     path: 'quiz',
     lazy: lazyPage(() => import('@/features/quiz/QuizPlayRoute')),

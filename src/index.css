@@ -67,6 +67,21 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
 
+  /* Landing page palette (src/features/landing/landing.css) */
+  --color-ld-bg: var(--ld-bg);
+  --color-ld-ink: var(--ld-ink);
+  --color-ld-muted: var(--ld-muted);
+  --color-ld-card: var(--ld-card);
+  --color-ld-card2: var(--ld-card2);
+  --color-ld-line: var(--ld-line);
+  --color-ld-blue: var(--ld-blue);
+  --color-ld-sky: var(--ld-sky);
+  --color-ld-lemon: var(--ld-lemon);
+  --color-ld-pink: var(--ld-pink);
+  --color-ld-mint: var(--ld-mint);
+  --color-ld-lilac: var(--ld-lilac);
+  --color-ld-peach: var(--ld-peach);
+
   /* Tailwind easing utilities mirror src/lib/motion.ts `ease` (strong curves). */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);

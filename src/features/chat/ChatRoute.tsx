@@ -1,5 +1,5 @@
-// src/features/chat/ChatRoute.tsx, `/` (new draft chat) and `/c/:threadId` (saved chat).
-// The route is a shared layout route in router.tsx so `/` → `/c/<id>` (replace)
+// src/features/chat/ChatRoute.tsx: `/chat` (new draft chat) and `/c/:threadId` (saved chat).
+// The route is a shared layout route in router.tsx so `/chat` → `/c/<id>` (replace)
 // keeps the same ChatView instance mounted: same draft id, same React key.
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -241,7 +241,7 @@ export default function ChatRoute() {
           title={copy.empty.threadNotFoundTitle}
           description={copy.empty.threadNotFoundDescription}
           actions={
-            <Link to="/" className={buttonVariants({ className: 'min-h-11 px-4' })}>
+            <Link to="/chat" className={buttonVariants({ className: 'min-h-11 px-4' })}>
               {copy.sidebar.newChat}
             </Link>
           }

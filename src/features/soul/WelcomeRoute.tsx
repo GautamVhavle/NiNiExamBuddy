@@ -122,12 +122,12 @@ export default function WelcomeRoute() {
 
   const handleSkip = useCallback(() => {
     useSettings.getState().set({ onboarding: 'skipped' })
-    navigate('/', { replace: true })
+    navigate('/chat', { replace: true })
   }, [navigate])
 
   // Already done: Settings › Tu "Intro dobara de" reuses OnboardingFlow directly.
   if (onboarding === 'done' && !finishing) {
-    return <Navigate to="/" replace />
+    return <Navigate to="/chat" replace />
   }
 
   return <OnboardingFlow onDone={handleDone} onSkip={handleSkip} />

@@ -840,7 +840,7 @@ export default function ProgressRoute() {
             title={copy.progress.emptyTitle}
             description={copy.empty.progress}
             actions={
-              <Link to="/" className={buttonVariants({ className: 'min-h-11 px-4' })}>
+              <Link to="/chat" className={buttonVariants({ className: 'min-h-11 px-4' })}>
                 {copy.progress.emptyCta}
               </Link>
             }

@@ -4,7 +4,7 @@
   "description": "Hinglish study buddy: padhai, but make it a roast. Concepts desi analogies se samjho, yaad rakhne do aur quiz do.",
   "lang": "hi-Latn",
   "dir": "ltr",
-  "start_url": "/",
+  "start_url": "/chat",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",

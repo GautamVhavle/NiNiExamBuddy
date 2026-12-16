@@ -430,7 +430,7 @@ function ExamSession({ draft, quiz, onAnotherRound }: ExamSessionProps) {
       // ignore
     }
     window.setTimeout(() => {
-      if (!window.closed) navigate('/', { replace: true })
+      if (!window.closed) navigate('/chat', { replace: true })
     }, 120)
   }, [navigate])
 
@@ -796,7 +796,7 @@ export default function QuizPlayRoute() {
       // ignore
     }
     window.setTimeout(() => {
-      if (!window.closed) navigate('/', { replace: true })
+      if (!window.closed) navigate('/chat', { replace: true })
     }, 120)
   }, [navigate])
 

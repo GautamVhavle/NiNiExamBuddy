@@ -173,7 +173,7 @@ export default function AboutSection() {
             variant="outline"
             className="min-h-11"
             nativeButton={false}
-            render={<Link to="/" />}
+            render={<Link to="/chat" />}
           >
             {section.links.home}
           </Button>

@@ -126,7 +126,15 @@ Rules:
 
 ## 7. Screen specs
 
-### Chat (`/`, `/c/:id`)
+### Landing (`/`)
+- Public, app-free route (no sidebar or shell) with its own `.landing` scope and `data-theme="rough-copy"` so it stays on the warm paper palette regardless of the saved app theme. A copy of the app lives at `/chat`; `/c/:threadId` remains a shared `ChatRoute` layout.
+- Header: sticky translucent paper bar, NiNi cat logo + `NiNi ExamBuddy` wordmark, anchors `#kaise`, `#tools`, `#teachers`, `#faq`, **Chat kholo** CTA; phones get a menu sheet with Escape/resize/link-tap close.
+- Hero: status pill, giant Figtree `clamp(42px, 7.8vw, 106px)` headline with inline tappable NiNi cat and highlighter swipe, primary CTA (`/welcome` when onboarding is pending, else `/chat`), **Tools dekho** anchor, mono hint; then a bright pixel day scene stage containing the interactive demo window.
+- Interactive demo: five tabs (`Doubt`, `Quiz`, `Mini game`, `Cheat sheet`, `1-page visual`) with a shared `role="tabpanel"` (`#landing-demo-panel`). Arrow/Home/End keys move between tabs; quiz and game options are clickable, lock when solved and show live feedback. Desktop gets a vertical tab rail; phones get a horizontally scrollable tab strip.
+- Sections below: statement, tools bento (Doubt, Quiz, Mini game, Cheat sheet + 1-page visual), teachers on a dusk scene with paper card and six built-in personas, yellow audience panel, three input modes, local-first privacy with real stat cards and an honest context note, three steps, eight native `<details>` FAQs, dusk final CTA with roster chips, and footer link columns. All scenes are original inline SVG pixel art (`LandingScenes.tsx`); copy lives under `copy.landing`.
+- Motion: hero stage enters once, sections reveal with `whileInView`, reduced motion disables movement. Check 320, 390, 768 and 1440 px widths with no horizontal overflow; all interactive demo states and both CTA destinations stay keyboard reachable.
+
+### Chat (`/chat`, `/c/:id`)
 - Header: sidebar trigger · title (tap to rename) · **Shortcuts** button (desktop only: opens the Mac + Windows cheat sheet; `?` toggles it anywhere) · **Quiz le mera** · `⋯` (rename, move to notebook, export as Markdown, delete). No character chip here — character selection lives in the chatbox.
 - Body: `RuledSheet` column; user turns are sticky notes on the right; assistant turns on the ruled page with the character's avatar in the red margin (phone: avatar above the turn, margin line stays).
 - Below the latest reply: feedback stamps → memory chip (if any) → suggestion chips (horizontal scroll on phones).

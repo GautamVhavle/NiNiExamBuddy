@@ -34,6 +34,8 @@
 
 Open a doubt and NiNi, the ginger pixel cat, teaches it with the **NiNi Ladder**: a desi analogy from your own interests, a step-by-step breakdown, a mnemonic you will actually remember, and one check question. Photo doubts, PDFs and DOCX files work out of the box. Feedback stamps reshape the next explanation, long-term memory remembers what tripped you up, and quizzes hunt down misconceptions. Six built-in characters, a character studio, six Rough Copy themes and a full-screen exam centre keep the whole thing feeling like a rough copy at 11 pm, not a form.
 
+The live link opens on the public landing page at `/`, with an interactive product demo you can click around. **Chat kholo** or **Intro shuru karo** takes you into the app at `/chat`.
+
 > **Riya:** Newton ka second law cricket analogy se samjha de, formula bhi dikha, aur ek quick check question bhi pooch.
 >
 > **NiNi:** Bat marte hi ball boundary pe, aur bowler ka mooh utar jaata hai. Bas yahi Newton ka second law hai, bas matching jersey pehna ke.
@@ -72,6 +74,7 @@ Open a doubt and NiNi, the ginger pixel cat, teaches it with the **NiNi Ladder**
 
 | Feature | What it does |
 | --- | --- |
+| **Landing page** | Public home at `/` with a giant Hinglish headline, an interactive five-tab product demo (chat, quiz, mini game, cheat sheet, 1-page visual), tools bento, teachers, audience, local-first privacy, steps and FAQ. Original pixel day and dusk scenes in the Rough Copy palette, responsive down to 320 px. |
 | **NiNi Ladder chat** | Streams reasoning and answers built as desi analogy, steps, mnemonic and one check question. Markdown renders KaTeX math, Shiki code, GFM tables and Mermaid diagrams; bold terms get a highlighter swipe. Threads auto-title, long chats compact into a rolling summary with rewind markers, and a Dimaag meter shows context use. |
 | **Feedback stamps** | *Samajh aa gaya*, *Thoda simple karo* and *Bouncer gaya* re-explain in a new way, update mastery and feed progress. Partial or aborted replies stay saved and marked interrupted. |
 | **Photos and study material** | Camera, gallery, paste or drag-and-drop up to four compressed photos per message. PDF, DOCX, TXT and MD files are parsed in the browser, chunked and searched for per-turn retrieval with inline `[S#]` citations. Scanned PDFs get a one-tap "pages ko photo bana ke bhej" shortcut. |
