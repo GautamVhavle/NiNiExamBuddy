@@ -11,6 +11,7 @@ export type TierInfo = {
   budgets: {
     soulTokens: number
     threadMemoryTokens: number
+    folderBriefTokens: number
     contextTokens: number
     historyTokens: number
     maxOutputTokens: number
@@ -29,6 +30,7 @@ export const TIERS: Record<TierId, TierInfo> = {
     budgets: {
       soulTokens: 400,
       threadMemoryTokens: 500,
+      folderBriefTokens: 240,
       contextTokens: 4_000,
       historyTokens: 8_000,
       maxOutputTokens: 2_000,
@@ -44,6 +46,7 @@ export const TIERS: Record<TierId, TierInfo> = {
     budgets: {
       soulTokens: 600,
       threadMemoryTokens: 800,
+      folderBriefTokens: 240,
       contextTokens: 12_000,
       historyTokens: 24_000,
       maxOutputTokens: 6_000,
@@ -59,6 +62,7 @@ export const TIERS: Record<TierId, TierInfo> = {
     budgets: {
       soulTokens: 800,
       threadMemoryTokens: 1_000,
+      folderBriefTokens: 240,
       contextTokens: 16_000,
       historyTokens: 32_000,
       maxOutputTokens: 8_000,
@@ -74,6 +78,7 @@ export const TIERS: Record<TierId, TierInfo> = {
     budgets: {
       soulTokens: 800,
       threadMemoryTokens: 1_200,
+      folderBriefTokens: 240,
       contextTokens: 24_000,
       historyTokens: 48_000,
       maxOutputTokens: 12_000,
@@ -89,6 +94,7 @@ export const TIERS: Record<TierId, TierInfo> = {
     budgets: {
       soulTokens: 1_000,
       threadMemoryTokens: 1_500,
+      folderBriefTokens: 240,
       contextTokens: 48_000,
       historyTokens: 96_000,
       maxOutputTokens: 16_000,

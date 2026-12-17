@@ -183,9 +183,10 @@ Rules:
 ### Folder workspace (`/f/:folderId`)
 - `PageShell` header: folder icon + name and a `⋯` menu with **Folder badal** (`NotebookDialog`), **Subfolder** (child create) and **Folder uda de** (`DeleteNotebookDialog`; after deletion lands on `/chats`, chats unfiled). Unknown or deleted ids show a not-found `EmptyState` with a **Saari chats** link.
 - Body top row: parent breadcrumb link (`← {parent name}`, from `parentId`) and the primary **Is folder mein naya chat** CTA to `/chat?folder=<id>`.
-- Tabs (`Tabs`, Base UI arrow-key navigation, `aria-label="Folder ke sections"`): **Chats** and **Files**.
+- Tabs (`Tabs`, Base UI arrow-key navigation, `aria-label="Folder ke sections"`): **Chats**, **Files** and **Brief**.
   - Chats: **Subfolders** cards (icon, name, `{count} chats`) then the folder's chats newest first as `Item` rows (pin or folder-colour dot, title, character name, relative time, shared `ThreadActionsMenu`). Empty folder gets a sticky-note style hint (`copy.folders.empty`) with **Is folder mein naya chat** and **Files daal de** (switches to Files). Subfolders with no chats show `copy.folders.noChats`.
   - Files (`FolderFiles`): upload button + drop-in list of that folder's Stash docs (`DocCard`), using the shared `useDocUpload`, `DocUploadStatus`, `DocPreviewSheet`, `DeleteDocConfirm` (also used by Mera Stash) and the same chat/quiz/delete actions. Uploads save with `notebookId` set to the folder.
+  - Brief: optional **Folder brief** textarea (≤ 600 chars, live counter, helper line, Save button disabled until edited). Saved with `setNotebookBrief`; NiNi follows it in every chat of that folder. The edit-folder `NotebookDialog` also carries the same Brief field in edit mode.
 - Sidebar: folder name links here (`data-active` on the row), separate chevron toggles inline chats, `+` starts `/chat?folder=<id>`.
 
 ### Library — Mera Stash (`/library`)

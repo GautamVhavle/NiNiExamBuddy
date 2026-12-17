@@ -144,6 +144,8 @@ export type ChatRequestBody = {
   persona: PersonaConfig
   soul: SoulPayload
   intent: ChatIntent
+  /** Optional folder brief (stable per thread); learner-authored study context. */
+  folderBrief?: string
   threadMemory?: ThreadMemory
   compact?: NiniUIMessage[]
   context: ContextChunk[]

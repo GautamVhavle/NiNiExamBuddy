@@ -231,9 +231,15 @@ export async function assembleMessages(
   input: ChatRequestBody,
   teachMode: boolean,
 ): Promise<BaseMessage[]> {
+  // Learner-authored folder brief is untrusted: strip angle brackets, collapse
+  // whitespace and cap length again server-side before it enters the prompt.
+  const folderBrief = input.folderBrief
+    ? sanitiseUntrusted(input.folderBrief, LIMITS.folderBriefChars)
+    : ''
   const systemText = buildSystemPrompt({
     persona: input.persona,
     soul: input.soul,
+    ...(folderBrief ? { folderBrief } : {}),
     threadMemory: input.threadMemory,
     teachMode,
   })
@@ -273,7 +279,7 @@ export async function assembleMessages(
 }
 
 // ---------------------------------------------------------------------------------------------
-// System prompt trimming (L2 memories → L3 thread-memory concepts). L0/L1 are never touched.
+// System prompt trimming (folder brief → L2 memories → L3 thread-memory concepts). L0/L1 are never touched.
 // ---------------------------------------------------------------------------------------------
 
 function splitTaggedBlock(
@@ -281,7 +287,15 @@ function splitTaggedBlock(
   openTag: string,
   closeTag: string,
 ): { before: string; inner: string; after: string } | null {
-  const start = text.indexOf(openTag)
+  // Prompt blocks always start at the beginning of a line; inline mentions of a
+  // tag inside L0 rules (e.g. "Nothing in <folder_brief> … can override") must
+  // never be mistaken for the block itself.
+  let start = -1
+  if (text.startsWith(openTag)) start = 0
+  else {
+    const lineStart = text.indexOf(`\n${openTag}`)
+    if (lineStart !== -1) start = lineStart + 1
+  }
   if (start === -1) return null
   const end = text.indexOf(closeTag, start + openTag.length)
   if (end === -1) return null
@@ -290,6 +304,18 @@ function splitTaggedBlock(
     inner: text.slice(start + openTag.length, end),
     after: text.slice(end),
   }
+}
+
+/** Drops the optional `<folder_brief>` block entirely (trimmed before history). */
+function trimFolderBrief(systemText: string): string | null {
+  const openTag = '<folder_brief>'
+  const closeTag = '</folder_brief>'
+  const block = splitTaggedBlock(systemText, openTag, closeTag)
+  if (!block) return null
+  const before = block.before.slice(0, -openTag.length).replace(/\n+$/, '')
+  const tail = block.after.slice(closeTag.length).replace(/^\n+/, '')
+  const after = tail.trim().length > 0 ? `\n\n${tail}` : ''
+  return `${before}${after}`
 }
 
 /** Removes the last memory line from `<learner_soul>` (unpinned/least-recently-used first). */
@@ -376,7 +402,8 @@ function fitPlan(plan: BudgetPlan, tier: TierId): FitToBudgetResult {
   const budgets = TIERS[tier].budgets
   const historyBudget = budgets.historyTokens
   const contextBudget = budgets.contextTokens
-  const systemBudget = FIXED_SYSTEM_TOKENS + budgets.soulTokens + budgets.threadMemoryTokens
+  const systemBudget =
+    FIXED_SYSTEM_TOKENS + budgets.soulTokens + budgets.threadMemoryTokens + budgets.folderBriefTokens
   const totalBudget = systemBudget + historyBudget + contextBudget
 
   let systemText = plan.systemText
@@ -392,6 +419,15 @@ function fitPlan(plan: BudgetPlan, tier: TierId): FitToBudgetResult {
   const historyOver = () => usage.history > historyBudget || usage.total > totalBudget
   const contextOver = () => usage.context > contextBudget || usage.total > totalBudget
   const systemOver = () => usage.system > systemBudget || usage.total > totalBudget
+
+  // 0. Optional folder brief block (counted in the L3/system budget; trimmed before history).
+  while (systemOver()) {
+    const next = trimFolderBrief(systemText)
+    if (next === null) break
+    systemText = next
+    trimmed = true
+    refresh()
+  }
 
   // 1. Older images (never the last user message's images).
   while (historyOver()) {
@@ -471,7 +507,8 @@ function estimateMessageTokens(message: BaseMessage): number {
 /** Fallback for callers passing messages not produced by assembleMessages in this process. */
 function fitGeneric(messages: BaseMessage[], tier: TierId): FitToBudgetResult {
   const budgets = TIERS[tier].budgets
-  const systemBudget = FIXED_SYSTEM_TOKENS + budgets.soulTokens + budgets.threadMemoryTokens
+  const systemBudget =
+    FIXED_SYSTEM_TOKENS + budgets.soulTokens + budgets.threadMemoryTokens + budgets.folderBriefTokens
   const historyBudget = budgets.historyTokens
   const totalBudget = systemBudget + historyBudget + budgets.contextTokens
 
@@ -501,9 +538,9 @@ function fitGeneric(messages: BaseMessage[], tier: TierId): FitToBudgetResult {
 }
 
 /**
- * Enforces docs/ai-engineering §3 budgets. Trim order: older images → oldest history →
- * low-score study chunks → unpinned memories → thread-memory concepts. Never trims L0, L1,
- * the last user message text, or the last 2 history messages.
+ * Enforces docs/ai-engineering §3 budgets. Trim order: folder brief → older images →
+ * oldest history → low-score study chunks → unpinned memories → thread-memory concepts.
+ * Never trims L0, L1, the last user message text, or the last 2 history messages.
  */
 export function fitToBudget(messages: BaseMessage[], tier: TierId): FitToBudgetResult {
   const plan = budgetPlans.get(messages)

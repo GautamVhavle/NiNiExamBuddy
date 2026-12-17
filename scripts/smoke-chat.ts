@@ -2,6 +2,7 @@
 // Run while `vercel dev` is serving the API:
 //   npx tsx scripts/smoke-chat.ts            # the 8 §12 cases
 //   npx tsx scripts/smoke-chat.ts --matrix   # 6 built-in personas × 3 representative cases
+//   npx tsx scripts/smoke-chat.ts --brief    # one chat with a folder brief (Task 3B)
 // Server reads OPENCODE_API_KEY from env; this script never touches secrets.
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '../shared/personas.ts'
 import type {
@@ -49,7 +50,10 @@ function assistantMessage(id: string, text: string): NiniUIMessage {
 }
 
 type RequestExtras = Partial<
-  Pick<ChatRequestBody, 'persona' | 'soul' | 'intent' | 'context' | 'messages' | 'tier'>
+  Pick<
+    ChatRequestBody,
+    'persona' | 'soul' | 'intent' | 'context' | 'messages' | 'tier' | 'folderBrief'
+  >
 >
 
 function makeRequest(id: string, text: string, extras: RequestExtras = {}): ChatRequestBody {
@@ -61,6 +65,7 @@ function makeRequest(id: string, text: string, extras: RequestExtras = {}): Chat
     soul: extras.soul ?? baseSoul,
     intent: extras.intent ?? 'chat',
     context: extras.context ?? [],
+    ...(extras.folderBrief ? { folderBrief: extras.folderBrief } : {}),
     wantTitle: false,
     wantMemoryOps: false,
   }
@@ -542,7 +547,33 @@ async function runMatrix(): Promise<void> {
   }
 }
 
+/** One-turn check that a folder brief reaches the prompt and steers the reply. */
+async function runBriefCase(): Promise<void> {
+  console.log('\n=== Folder brief: JEE Physics, PYQ style, SI units, diagram idea ===')
+  const body = makeRequest('smoke-brief', 'Newton ke laws samjha', {
+    folderBrief:
+      'JEE Physics. PYQ style sawaal, SI units, har jawab mein ek diagram idea.',
+  })
+  try {
+    const result = await requestChat(body)
+    if (!result.ok) {
+      console.log(result.text)
+      process.exitCode = 1
+      return
+    }
+    console.log(result.text || '(no text-delta chunks received)')
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    console.log(`Request failed: ${message}`)
+    process.exitCode = 1
+  }
+}
+
 async function run(): Promise<void> {
+  if (process.argv.includes('--brief')) {
+    await runBriefCase()
+    return
+  }
   if (process.argv.includes('--matrix')) {
     await runMatrix()
     return

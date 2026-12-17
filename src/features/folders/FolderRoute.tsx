@@ -2,7 +2,7 @@
 // notebook header with parent breadcrumb, ⋯ menu (edit, subfolder, delete),
 // primary "Is folder mein naya chat" and Chats / Files tabs. Chats lists the
 // folder's threads with subfolder cards; Files is the shared FolderFiles tab.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
   ArrowLeftIcon,
@@ -15,6 +15,7 @@ import {
   Trash2Icon,
   UploadIcon,
 } from 'lucide-react'
+import { toast } from 'sonner'
 import { BUILT_IN_PERSONAS } from '@shared/personas'
 import { stripEmDashes } from '@shared/text'
 import { NotebookIcon } from '@/components/brand/NotebookIcon'
@@ -29,6 +30,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Item, ItemActions, ItemGroup } from '@/components/ui/item'
+import { Textarea } from '@/components/ui/textarea'
 import { SidebarTrigger } from '@/components/ui/sidebar-core'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -36,14 +38,79 @@ import { copy } from '@/copy'
 import { DeleteNotebookDialog, NotebookDialog } from '@/features/shell/NotebookDialog'
 import { ThreadActionsMenu } from '@/features/shell/ThreadActionsMenu'
 import { FolderFiles } from '@/features/study/FolderFiles'
+import { LIMITS } from '@shared/limits'
 import { notebookAccent } from '@/lib/notebook-style'
 import { notebookChildren } from '@/lib/notebook-tree'
-import { getNotebook, useNotebooksState } from '@/lib/repos/notebooks'
+import { getNotebook, setNotebookBrief, useNotebooksState } from '@/lib/repos/notebooks'
 import { useCustomPersonas } from '@/lib/repos/personas'
 import { useThreads } from '@/lib/repos/threads'
 import { formatAgo } from '@/lib/time-ago'
 
-type FolderTab = 'chats' | 'files'
+type FolderTab = 'chats' | 'files' | 'brief'
+
+function FolderBriefPanel({
+  folderId,
+  initialBrief,
+}: {
+  folderId: string
+  initialBrief: string
+}) {
+  const [brief, setBrief] = useState(initialBrief)
+  const [saving, setSaving] = useState(false)
+  const textareaId = useId()
+  const helpId = useId()
+  const dirty = brief.trim() !== initialBrief.trim()
+
+  const save = async () => {
+    if (saving || !dirty) return
+    setSaving(true)
+    try {
+      const saved = await setNotebookBrief(folderId, brief.trim() || null)
+      if (saved) toast(copy.folders.briefSaved)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div data-slot="folder-brief" className="flex min-w-0 flex-col gap-2">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <label htmlFor={textareaId} className="text-sm font-medium text-foreground">
+          {copy.folders.briefLabel}
+        </label>
+        <span
+          className="shrink-0 text-xs tabular-nums text-muted-foreground"
+          aria-hidden="true"
+        >
+          {brief.length}/{LIMITS.folderBriefChars}
+        </span>
+      </div>
+      <Textarea
+        id={textareaId}
+        value={brief}
+        onChange={(event) => setBrief(event.target.value)}
+        maxLength={LIMITS.folderBriefChars}
+        placeholder={copy.folders.briefPlaceholder}
+        rows={4}
+        aria-describedby={helpId}
+        className="min-h-24 text-base md:text-sm"
+      />
+      <p id={helpId} className="min-w-0 text-xs text-muted-foreground wrap-break-word">
+        {copy.folders.briefHelp}
+      </p>
+      <div className="flex min-w-0 items-center justify-end">
+        <Button
+          type="button"
+          className="min-h-11 px-4"
+          disabled={!dirty || saving}
+          onClick={() => void save()}
+        >
+          {copy.notebooks.save}
+        </Button>
+      </div>
+    </div>
+  )
+}
 
 export default function FolderRoute() {
   const { folderId } = useParams()
@@ -211,7 +278,7 @@ export default function FolderRoute() {
         <Tabs
           value={tab}
           onValueChange={(value) => {
-            if (value === 'chats' || value === 'files') setTab(value)
+            if (value === 'chats' || value === 'files' || value === 'brief') setTab(value)
           }}
           className="min-w-0 gap-3"
         >
@@ -231,6 +298,12 @@ export default function FolderRoute() {
               className="min-h-11 flex-none px-3 font-hand text-sm font-bold md:pointer-fine:min-h-9"
             >
               {copy.folders.tabFiles}
+            </TabsTrigger>
+            <TabsTrigger
+              value="brief"
+              className="min-h-11 flex-none px-3 font-hand text-sm font-bold md:pointer-fine:min-h-9"
+            >
+              {copy.folders.tabBrief}
             </TabsTrigger>
           </TabsList>
 
@@ -369,6 +442,14 @@ export default function FolderRoute() {
 
           <TabsContent value="files" className="min-w-0">
             <FolderFiles notebookId={folder.id} />
+          </TabsContent>
+
+          <TabsContent value="brief" className="min-w-0">
+            <FolderBriefPanel
+              key={`${folder.id}:${folder.brief ?? ''}`}
+              folderId={folder.id}
+              initialBrief={folder.brief ?? ''}
+            />
           </TabsContent>
         </Tabs>
       </PageShell>

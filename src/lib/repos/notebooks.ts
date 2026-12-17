@@ -1,5 +1,6 @@
 // src/lib/repos/notebooks.ts, notebook (Stash folder) CRUD + live list.
 import { nanoid } from 'nanoid'
+import { LIMITS } from '@shared/limits'
 import { copy } from '@/copy'
 import { db, persist, useLive, withStorage } from '@/lib/db'
 import type { Notebook } from '@/lib/db'
@@ -86,6 +87,25 @@ export async function updateNotebook(
           if (!isDescendant(all, id, parentId)) next.parentId = parentId
         }
       }
+      await db.notebooks.put(next)
+      return next
+    })
+  }, null)
+}
+
+/** Saves (or clears, with null/empty) a folder's optional brief. */
+export async function setNotebookBrief(
+  id: string,
+  brief: string | null,
+): Promise<Notebook | null> {
+  return withStorage<Notebook | null>(async () => {
+    return db.transaction('rw', db.notebooks, async (): Promise<Notebook | null> => {
+      const existing = await db.notebooks.get(id)
+      if (!existing) return null
+      const next: Notebook = { ...existing, updatedAt: Date.now() }
+      const trimmed = brief?.trim().slice(0, LIMITS.folderBriefChars) ?? ''
+      if (trimmed) next.brief = trimmed
+      else delete next.brief
       await db.notebooks.put(next)
       return next
     })

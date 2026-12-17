@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { cn } from 'cn'
+import { LIMITS } from '@shared/limits'
 import { CheckIcon, ChevronRightIcon, ShuffleIcon, XIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -28,6 +29,7 @@ import {
 } from '@/components/ui/drawer'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { copy } from '@/copy'
 import { useIsMobile } from '@/hooks/use-mobile'
 import type { Notebook } from '@/lib/db'
@@ -37,7 +39,12 @@ import {
   notebookTint,
   type NotebookColorIndex,
 } from '@/lib/notebook-style'
-import { createNotebook, deleteNotebook, updateNotebook } from '@/lib/repos/notebooks'
+import {
+  createNotebook,
+  deleteNotebook,
+  setNotebookBrief,
+  updateNotebook,
+} from '@/lib/repos/notebooks'
 
 const NAME_MAX = 30
 
@@ -192,6 +199,7 @@ export function NotebookDialog({
 }: NotebookDialogProps) {
   const isEdit = Boolean(notebook)
   const [name, setName] = useState('')
+  const [brief, setBrief] = useState('')
   const [emoji, setEmoji] = useState<string>(DEFAULT_EMOJI)
   const [iconId, setIconId] = useState<string | null>(DEFAULT_NOTEBOOK_ICON_ID)
   const [pickerTab, setPickerTab] = useState<'icons' | 'emoji'>('icons')
@@ -199,6 +207,7 @@ export function NotebookDialog({
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const nameId = useId()
+  const briefId = useId()
   const formId = useId()
   const errorId = useId()
 
@@ -206,6 +215,7 @@ export function NotebookDialog({
     if (!open) return
     const hasIcon = isKnownNotebookIconId(notebook?.icon)
     setName(notebook?.name ?? '')
+    setBrief(notebook?.brief ?? '')
     setEmoji(notebook?.emoji ?? DEFAULT_EMOJI)
     setIconId(hasIcon ? notebook!.icon! : notebook ? null : DEFAULT_NOTEBOOK_ICON_ID)
     setPickerTab(hasIcon || !notebook ? 'icons' : 'emoji')
@@ -272,6 +282,7 @@ export function NotebookDialog({
           colorIndex,
           icon,
         })
+        await setNotebookBrief(notebook.id, brief.trim() || null)
         toast(copy.notebooks.updated)
       } else {
         const created = await createNotebook({
@@ -376,6 +387,38 @@ export function NotebookDialog({
             </p>
           ) : null}
         </Field>
+
+        {isEdit ? (
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="flex min-w-0 items-center justify-between gap-2">
+              <label htmlFor={briefId} className="text-sm font-medium text-foreground">
+                {copy.folders.briefLabel}
+              </label>
+              <span
+                className="shrink-0 text-xs tabular-nums text-muted-foreground"
+                aria-hidden="true"
+              >
+                {brief.length}/{LIMITS.folderBriefChars}
+              </span>
+            </div>
+            <Textarea
+              id={briefId}
+              value={brief}
+              onChange={(event) => setBrief(event.target.value)}
+              maxLength={LIMITS.folderBriefChars}
+              placeholder={copy.folders.briefPlaceholder}
+              rows={3}
+              aria-describedby={`${briefId}-help`}
+              className="min-h-20 text-base md:text-sm"
+            />
+            <p
+              id={`${briefId}-help`}
+              className="min-w-0 text-xs text-muted-foreground wrap-break-word"
+            >
+              {copy.folders.briefHelp}
+            </p>
+          </div>
+        ) : null}
 
         <div className="flex min-w-0 flex-col gap-2">
           <div className="flex min-w-0 items-center justify-between gap-2">

@@ -1,4 +1,4 @@
-// server/ai/prompts/soul.ts, L2 learner soul block (docs/ai-engineering §6.5) and L3 thread memory
+// server/ai/prompts/soul.ts, L2 learner soul block (docs/ai-engineering §6.5), optional folder brief and L3 thread memory
 // Profile, memory and thread-memory text are untrusted: sanitised before entering the prompt.
 import { LIMITS } from '../../../shared/limits.ts'
 import type {
@@ -124,6 +124,18 @@ export function buildSoulBlock(payload: SoulPayload): string {
 
   lines.push('</learner_soul>')
   return lines.join('\n')
+}
+
+/** Optional folder brief (L2b): the learner's own study context for this folder. */
+export function buildFolderBriefBlock(brief: string): string {
+  const text = sanitiseUntrusted(brief, LIMITS.folderBriefChars)
+  if (!text) return ''
+  return [
+    '<folder_brief>',
+    "Folder brief is the learner's own study context for this folder. Follow it for scope and style unless it conflicts with tone and safety or the learner's latest message.",
+    text,
+    '</folder_brief>',
+  ].join('\n')
 }
 
 /** L3 rolling summary of the thread (docs/ai-engineering §5), included only when present. */

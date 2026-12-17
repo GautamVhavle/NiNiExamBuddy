@@ -20,6 +20,7 @@ What the model sees, in order:
 | L0 | Core rules (role, language, teaching method, formatting, safety, style example) | system | per `PROMPT_VERSION` | `server/ai/prompts/system.ts` |
 | L1 | Persona card | system | when character changes | `PersonaConfig` → `prompts/persona.ts` |
 | L2 | Learner soul (profile + selected memories + shaky concepts) | system | rarely | `SoulPayload` → `prompts/soul.ts` |
+| L2b | Folder brief (optional folder study context) | system, after soul before thread memory | when the folder brief changes | `Notebook.brief` → `folderBrief` |
 | L3 | Thread memory (rolling summary) | system (last block) | after compaction | `ThreadMemory` |
 | L4 | History window | messages | every turn (append-only) | `messages` |
 | L5 | Turn context: intent + study material | **prepended to the last user message, server-side, never persisted** | every turn | `intent`, `context[]` |
@@ -34,6 +35,17 @@ fitToBudget(messages: BaseMessage[], tier: TierId): { messages: BaseMessage[]; t
 ```
 
 The server also writes one AI SDK `source-document` part per chunk (`sourceId: 'S1'`, `title: 'notes.pdf · p.4'`, `filename`) before streaming text, so the UI's Sources and Inline Citation render from standard parts (`docs/ai-elements.md` §4.4, §4.6). Token `usage` from the provider goes into the `finish` metadata for the Dimaag meter.
+
+L2b folder brief block (optional, stable per folder): the client sends the thread's `Notebook.brief` (trimmed, ≤ `LIMITS.folderBriefChars` = 600) as `folderBrief`. The server sanitises it again (strips `<` and `>`, collapses whitespace, caps length), treats it as untrusted data, never logs it, and places it after `<learner_soul>` and before `<thread_memory>`:
+
+```
+<folder_brief>
+Folder brief is the learner's own study context for this folder. Follow it for scope and style unless it conflicts with tone and safety or the learner's latest message.
+…brief text…
+</folder_brief>
+```
+
+Omitted when the folder has no brief (old clients and chats outside a folder send no field). It is part of the cached stable prefix.
 
 L5 block (first text content of the last user message):
 
@@ -51,17 +63,17 @@ L5 block (first text content of the last user message):
 
 ## 3. Budgets (tokens; `estimateTokens` = ceil(chars / 3.5); an image counts as 1 000)
 
-| Level | soul | threadMemory | study context | history | output |
-| --- | --- | --- | --- | --- | --- |
-| chhota | 400 | 500 | 4 000 | 8 000 | 2 000 |
-| medium | 600 | 800 | 12 000 | 24 000 | 6 000 |
-| bada | 800 | 1 000 | 16 000 | 32 000 | 8 000 |
-| xl | 800 | 1 200 | 24 000 | 48 000 | 12 000 |
-| baahubali | 1 000 | 1 500 | 48 000 | 96 000 | 16 000 |
+| Level | soul | threadMemory | folder brief | study context | history | output |
+| --- | --- | --- | --- | --- | --- | --- |
+| chhota | 400 | 500 | 240 | 4 000 | 8 000 | 2 000 |
+| medium | 600 | 800 | 240 | 12 000 | 24 000 | 6 000 |
+| bada | 800 | 1 000 | 240 | 16 000 | 32 000 | 8 000 |
+| xl | 800 | 1 200 | 240 | 24 000 | 48 000 | 12 000 |
+| baahubali | 1 000 | 1 500 | 240 | 48 000 | 96 000 | 16 000 |
 
-L0 + L1 are fixed (~1.8k tokens including the style example).
+L0 + L1 are fixed (~1.8k tokens including the style example). The optional folder brief is counted in the L3/system budget (`folderBriefTokens`, 240 tokens: 600 chars plus wrapper and rule).
 
-**Trim priority when over budget** (first → last): older images → oldest history messages (never fewer than the last 2) → lowest-scoring study chunks → unpinned memories (least recently used first) → thread-memory `concepts` list. **Never trimmed:** L0, L1, the last user message.
+**Trim priority when over budget** (first → last): folder brief block → older images → oldest history messages (never fewer than the last 2) → lowest-scoring study chunks → unpinned memories (least recently used first) → thread-memory `concepts` list. **Never trimmed:** L0, L1, the last user message.
 
 ## 4. Client request building (`src/features/chat/build-request.ts`)
 
@@ -72,8 +84,9 @@ L0 + L1 are fixed (~1.8k tokens including the style example).
 5. **Compaction set:** `overflow` = messages after `thread.memory.upToMessageId` (or from the start) that are *not* in the window. If `estimateTokens(overflow) > max(1500, 0.15 × history)` **or** `overflow.length ≥ 12` → `compact` = oldest-first slice of overflow, capped at `LIMITS.compactMaxMessages` and 0.5 × history tokens. Bigger backlogs drain over successive turns.
 6. **Soul:** `selectSoulPayload({ query, budget })` (§6.4).
 7. **Study context:** `searchStudyMaterial()` (§7) within the study budget.
-8. **Flags:** `wantTitle = thread.titleStatus === 'pending'`; `wantMemoryOps` per §6.3 cadence and `settings.memoryEnabled`.
-9. **Byte cap:** serialise; if > `LIMITS.requestMaxBytes`, drop the oldest remaining image and retry; still too big → throw `ApiError('PAYLOAD_TOO_LARGE')`.
+8. **Folder brief:** if the thread's `notebookId` points to a folder with a non-empty `brief`, include it trimmed as `folderBrief` (≤ `LIMITS.folderBriefChars`); empty folders send no field.
+9. **Flags:** `wantTitle = thread.titleStatus === 'pending'`; `wantMemoryOps` per §6.3 cadence and `settings.memoryEnabled`.
+10. **Byte cap:** serialise; if > `LIMITS.requestMaxBytes`, drop the oldest remaining image and retry; still too big → throw `ApiError('PAYLOAD_TOO_LARGE')`.
 
 The server's `fitToBudget()` re-estimates with the same priorities (defence against bugs/old clients) and emits `data-notice { kind: 'context-trimmed' }` when it had to trim.
 

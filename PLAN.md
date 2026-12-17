@@ -782,7 +782,8 @@ Placeholders are created in Task 2.2 at these paths (under `public/assets/`); re
 - Phase 3 · `src/features/shell/ThreadList.tsx` — bucket "today" boundary is captured only when threads/notebooks change; midnight rollover in a long-lived tab won't re-bucket.
 - Phase 3 · `src/features/shell/StorageBanner.tsx:85` — `role="status"` wraps the interactive Export button; move live-region role to the text block.
 - Phase 3 · `src/features/dev/KitchenSink.tsx:650-740` — demo `ThreadItem`s use ids not in Dexie (rename/delete no-op in sink); add an in-memory demo wrapper or real seeded rows.
-- Phase 4 · `server/ai/context.ts` — `splitTaggedBlock` matches first occurrence of `<learner_soul>`/`<thread_memory>` (inside L0 prose); match the block tag at line start or use lastIndexOf.
+- Sidebar · `src/features/chat/EmptyState.tsx` — the "Pichli chat continue kar" card still shows the legacy owl emoji (NiNi's persona emoji) instead of NiNi the cat.
+- Sidebar · `src/lib/repos/notebooks.ts` — new users get two seeded empty folders; consider seeding only when the learner first opens Folders.
 - Phase 4 · `server/ai/chat-stream.ts` — `finishReason` hardcoded to `'stop'`; capture provider finish reason (`length` etc.) and pass to final finish chunk.
 - Phase 4 · `server/ai/model.ts` — ai-engineering §9 footnote: retry once without `temperature` on provider 400 when reasoning is on (needed for 7.1 side-calls too).
 - Phase 4 · `server/ai/chat-stream.ts` — timeout classification relies on error text; also map HTTP 408/504 statuses to `UPSTREAM_TIMEOUT`.

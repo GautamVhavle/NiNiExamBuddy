@@ -25,6 +25,8 @@ export const LIMITS = {
     avatarBytes: 200_000,
   },
   soul: { name: 30, examGoal: 60, listItems: 8 },
+  /** Optional folder brief (Notebook.brief) shown in the system prompt. */
+  folderBriefChars: 600,
   memory: { text: 120, maxItems: 60 },
   quizCount: { min: 3, max: 10, default: 5 },
   quizPromptChars: 200,

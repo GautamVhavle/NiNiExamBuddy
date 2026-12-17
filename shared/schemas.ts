@@ -260,6 +260,7 @@ export const ChatRequestSchema = z.object({
   persona: PersonaConfigSchema,
   soul: SoulPayloadSchema,
   intent: z.enum(CHAT_INTENTS),
+  folderBrief: z.string().max(LIMITS.folderBriefChars).optional(),
   threadMemory: ThreadMemorySchema.optional(),
   compact: z.array(ChatMessageSchema).max(LIMITS.compactMaxMessages).optional(),
   context: z.array(ContextChunkSchema).max(CONTEXT_MAX_CHUNKS),

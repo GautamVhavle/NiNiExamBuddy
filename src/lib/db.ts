@@ -1,3 +1,4 @@
+import { LIMITS } from '@shared/limits'
 // src/lib/db.ts, Dexie database (v1), storage resilience bus, live-query helper
 // and JSON backup / restore. Repositories in src/lib/repos/* own table-specific reads.
 import { SoulSchema } from '@shared/schemas'
@@ -26,6 +27,8 @@ export type Notebook = {
   /** Parent folder for nested Stash folders; null/undefined = top level. */
   parentId?: string | null
   name: string
+  /** Optional folder brief following NiNi in every chat of this folder. */
+  brief?: string
   /** Legacy emoji (also the fallback when no react-icons `icon` is set). */
   emoji: string
   /** User-picked icon id from `NOTEBOOK_ICONS`; absent means use `emoji`. */
@@ -580,6 +583,8 @@ const isNotebook = (value: unknown): value is Notebook =>
   isString(value.id) &&
   (value.parentId === undefined || isNullableString(value.parentId)) &&
   isString(value.name) &&
+  (value.brief === undefined ||
+    (isString(value.brief) && value.brief.length <= LIMITS.folderBriefChars)) &&
   isString(value.emoji) &&
   (value.icon === undefined || (isString(value.icon) && value.icon.length <= 32)) &&
   isNotebookColorIndex(value.colorIndex) &&

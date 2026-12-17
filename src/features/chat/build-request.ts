@@ -16,6 +16,7 @@ import { copy } from '@/copy'
 import { selectSoulPayload } from '@/features/memory/select'
 import { getPersona } from '@/lib/repos/personas'
 import { getThread } from '@/lib/repos/threads'
+import { getNotebook } from '@/lib/repos/notebooks'
 import type { Thread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
 
@@ -554,6 +555,12 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
     }
   }
 
+  let folderBrief: string | undefined
+  if (notebookId) {
+    const folder = await getNotebook(notebookId)
+    const brief = folder?.brief?.trim()
+    if (brief) folderBrief = brief.slice(0, LIMITS.folderBriefChars)
+  }
   const body: ChatRequestBody = {
     id: input.threadId,
     messages: windowMessages,
@@ -561,6 +568,7 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
     persona,
     soul,
     intent: input.intent,
+    ...(folderBrief ? { folderBrief } : {}),
     context,
     // Step 8: a pending-titled thread asks for a title (first exchange);
     // memory-ops cadence from docs/ai-engineering §6.3 + settings.memoryEnabled.
