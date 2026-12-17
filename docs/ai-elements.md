@@ -77,7 +77,7 @@ CSS (`src/index.css`, in this order): `@import "tailwindcss";` → `@import "sha
 ### 4.3 AssistantTurn
 ```
 Message
-├─ MessageAvatar → Mascot (character avatar; mood = thinking while streaming)
+├─ MessageAvatar → Mascot (character avatar; stays idle while streaming so the circular bubble never crops the thinking mood)
 └─ MessageContent (RuledSheet skin: ruled background, red margin line)
    ├─ MessageHeader → character name (font-display, sm) · ThreadMarker-like timestamp
    ├─ WorkTrace (Chain of Thought, §4.4)
@@ -86,7 +86,7 @@ Message
    ├─ MemoryChip
    └─ MessageFooter → FeedbackStamps · Copy · Retry · ⋯ (Rewind here)
 ```
-Consecutive assistant turns from the same character sit in a `MessageGroup` with empty `MessageAvatar`s on earlier ones.
+Consecutive assistant turns from the same character sit in a `MessageGroup` with empty `MessageAvatar`s on earlier ones. While waiting for the first chunk, the pending thinking row renders the same `RuledSheet` with an empty margin spacer (no character avatar) and the rotating thinking label.
 
 ### 4.4 WorkTrace (Chain of Thought + Reasoning + Sources)
 One `Trace` per assistant turn. While streaming it shows live lines; when done it collapses into a single summary line (Chain of Thought pattern) whose title counts the steps: *"3 kadam mein socha"*.

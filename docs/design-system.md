@@ -23,7 +23,7 @@ Components use **only** tokens — never raw hex, never ad-hoc pixel values outs
 | Shadows | `shadow-ink` = `3px 3px 0 var(--ink-shadow)` (playful objects only) · `shadow-soft` (popovers/sheets) · nothing else. |
 | Z-index | `z-base 0` · `z-header 20` · `z-composer 30` · `z-nudge 40` · `z-overlay 50` (sheet/drawer) · `z-dialog 60` · `z-toast 70` · `z-confetti 80`. Define in `@theme`; never use arbitrary z values. |
 | Breakpoints | phone < 640 · tablet 640–1023 · desktop ≥ 1024 · wide ≥ 1440. Use container queries (`@container`) inside messages and cards. |
-| Widths | Message column: `focused` 720 px, `wide` 920 px (setting). Composer matches column. Settings/library content max 760 px. |
+| Widths | Message column: `wide` 920 px (default), `focused` 720 px (opt-in setting). Composer matches column. Settings/library content max 760 px. |
 
 ## 3. Motion system (`src/lib/motion.ts`)
 
@@ -55,7 +55,7 @@ Rules:
 | Moment | Motion |
 | --- | --- |
 | Send message | Sticky note `slap`: from scale 1.06, rotate −2°, y 8 → rest with `bouncy`; `haptic('tap')` |
-| NiNi thinking | Margin mascot swaps to `thinking`, reasoning line shimmer |
+| NiNi thinking | Reasoning line shimmer; thinking row drops its margin avatar, streaming avatars stay idle (no clipped thought bubble) |
 | Bold term streams in | Highlighter swipe: `background-size 0% → 100%` 350 ms `ease.out`, once per element |
 | Reply finishes | Feedback stamps `pop` in, stagger 40 ms |
 | Stamp pressed | `stampPress` (scale 1.12 → 1 with `bouncy`, rotate −4°), ink-splat SVG fades out 300 ms, `haptic('success')` |
@@ -157,7 +157,7 @@ Rules:
 
 ### Chat (`/chat`, `/c/:id`)
 - Header: sidebar trigger (desktop: only when the sidebar is collapsed, with a `Sidebar khol` tooltip; phone: opens the sidebar sheet) · `{folder} /` link to `/f/:id` before the title when the chat lives in a folder (folder name capped to 18ch on phones) · title (tap to rename) · **Shortcuts** button (desktop only: opens the platform-tailored cheat sheet; `?` toggles it on desktop, while phones and tablets open it from the profile menu) · **Quiz le mera** · `⋯` (rename, move to notebook, export as Markdown, delete). No character chip here — character selection lives in the chatbox.
-- Body: `RuledSheet` column; user turns are sticky notes on the right; assistant turns on the ruled page with the character's avatar in the red margin (phone: avatar above the turn, margin line stays).
+- Body: `RuledSheet` column; user turns are sticky notes on the right; assistant turns on the ruled page with the character's avatar in the red margin (phone: avatar above the turn, margin line stays). While waiting, the thinking row shows the sheet and rotating thinking label with an empty margin spacer (no character avatar); streaming reply avatars stay idle so the circular bubble never crops the character's thinking mood.
 - Below the latest reply: feedback stamps → memory chip (if any) → suggestion chips (horizontal scroll on phones).
 - Composer: attach (+) · textarea · desktop shows character + level chips inline; the character chip opens a dropdown of every character with a live animated avatar (breathing, blinking, cursor-tracking eyes) plus *Naya character bana*; phones collapse both pickers into one chip "NiNi · M" · send ↔ stop. Draft chats opened at `/chat?folder=<id>` show a tinted `{folder} mein save hoga` chip with a 44 px remove button (dismisses the folder for that draft without changing the URL), and their uploaded docs inherit that folder.
 - Empty state: live interactive NiNi mascot on a pair of sticky notes, deterministic welcome headline and description personalised from the soul (name, stage, goal/focus, scary/strong subject, interest) with profile chips, a "Pichli chat continue kar" card for the last thread, and no starter suggestion cards. Follow-up suggestions only appear under an actual assistant reply.

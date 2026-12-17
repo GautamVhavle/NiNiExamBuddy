@@ -19,7 +19,6 @@ import {
   MessageScrollerViewport,
 } from '@/components/ui/message-scroller'
 import { copy } from '@/copy'
-import { PersonaAvatar } from '@/features/personas/PersonaAvatar'
 import { usePersonas } from '@/features/personas/usePersonas'
 import { haptic, presets, useMotionPrefs } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
@@ -92,9 +91,10 @@ function PendingTurn({ persona }: { persona: PersonaConfig }) {
       data-role="assistant"
       data-pending="true"
     >
-      <MessageAvatar className="mt-4 self-start translate-y-0!">
-        <PersonaAvatar persona={persona} thinking interactive />
-      </MessageAvatar>
+      <MessageAvatar
+        aria-hidden="true"
+        className="mt-4 hidden size-11 min-w-11 self-start translate-y-0! bg-transparent! sm:flex"
+      />
       <RuledSheet className="min-w-0 gap-2">
         <MessageHeader className="flex min-w-0 items-center gap-2">
           <span className="font-display text-sm leading-none text-foreground">

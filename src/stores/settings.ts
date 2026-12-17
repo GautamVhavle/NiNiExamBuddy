@@ -45,7 +45,7 @@ export const DEFAULT_SETTINGS: SettingsData = {
   theme: 'rough-copy',
   fontScale: 'md',
   density: 'cozy',
-  chatWidth: 'focused',
+  chatWidth: 'wide',
   motion: 'system',
   haptics: true,
   highlighter: true,
@@ -153,7 +153,7 @@ export const useSettings = create<Settings>()(
     {
       name: 'nini:settings',
       storage: createJSONStorage(createScopedStateStorage),
-      version: 4,
+      version: 5,
       partialize: toData,
       migrate: (persisted, version) => {
         const next = sanitizeSettings(persisted)
@@ -163,6 +163,8 @@ export const useSettings = create<Settings>()(
         if (version < 3) next.browserNotifications = false
         // v4: light mode is the default until the learner explicitly picks a theme.
         if (version < 4 && next.theme === 'system') next.theme = 'rough-copy'
+        // v5: Wide is the default chat column; the old default Focused follows.
+        if (version < 5 && next.chatWidth === 'focused') next.chatWidth = 'wide'
         return next
       },
       merge: (persisted, current) => ({ ...current, ...sanitizeSettings(persisted) }),

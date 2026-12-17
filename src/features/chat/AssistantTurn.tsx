@@ -96,17 +96,13 @@ function resolvePersona(message: NiniUIMessage, fallback?: PersonaConfig): Perso
   return fallbackPersona ?? BUILT_IN_PERSONAS[0]
 }
 
-function CharacterAvatar({
-  persona,
-  thinking,
-}: {
-  persona: PersonaConfig
-  thinking: boolean
-}) {
+function CharacterAvatar({ persona }: { persona: PersonaConfig }) {
   const { reduced } = useMotionPrefs()
 
   // Switching character swaps the margin avatar with `fadeSwap`
-  // (docs/design-system.md §3); reduced motion skips the mount fade.
+  // (docs/design-system.md §3); reduced motion skips the mount fade. Keep the
+  // avatar idle while streaming: the circular MessageAvatar clips the thinking
+  // mood's thought-bubble props, so thinking is shown by the trace line instead.
   return (
     <AnimatePresence mode="wait">
       <motion.span
@@ -120,7 +116,7 @@ function CharacterAvatar({
         exit="exit"
         className="inline-flex shrink-0"
       >
-        <PersonaAvatar persona={persona} thinking={thinking} interactive />
+        <PersonaAvatar persona={persona} interactive />
       </motion.span>
     </AnimatePresence>
   )
@@ -241,7 +237,7 @@ function AssistantTurnImpl({
     >
       {showAvatar ? (
         <MessageAvatar className="mt-4 self-start translate-y-0!">
-          <CharacterAvatar persona={activePersona} thinking={streaming} />
+          <CharacterAvatar persona={activePersona} />
         </MessageAvatar>
       ) : (
         <MessageAvatar aria-hidden="true" className="mt-4 self-start translate-y-0!" />

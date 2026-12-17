@@ -94,7 +94,8 @@
         root.classList.toggle('dark', meta.dark)
         root.dataset.fontScale = state.fontScale === 'sm' || state.fontScale === 'lg' ? state.fontScale : 'md'
         root.dataset.density = state.density === 'compact' ? 'compact' : 'cozy'
-        root.dataset.chatWidth = state.chatWidth === 'wide' ? 'wide' : 'focused'
+        root.dataset.chatWidth =
+          state.chatWidth === 'focused' && settingsVersion >= 5 ? 'focused' : 'wide'
         root.dataset.paperStyle = state.paperStyle === 'plain' ? 'plain' : 'ruled'
         var themeMeta = document.querySelector('meta[name="theme-color"]')
         if (themeMeta) themeMeta.setAttribute('content', meta.paper)

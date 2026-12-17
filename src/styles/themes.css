@@ -26,7 +26,7 @@
 
   /* Type scale + layout widths */
   --message-size: 1rem;
-  --chat-width: 720px;
+  --chat-width: 920px;
   --content-width: 760px;
 
   /* Radius + density */
@@ -61,8 +61,8 @@
   --density-section-gap: 1.125rem;
 }
 
-:root[data-chat-width='wide'] {
-  --chat-width: 920px;
+:root[data-chat-width='focused'] {
+  --chat-width: 720px;
 }
 
 /* Rough Copy, default light theme */
