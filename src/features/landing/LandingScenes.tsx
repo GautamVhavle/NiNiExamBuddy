@@ -1,8 +1,26 @@
 // Original pixel-art backdrop scenes for the landing page. Pure SVG, no
 // external art: crisp pixel blocks in the Rough Copy palette, drawn to sit
 // behind product windows and cards (decorative only).
+import { useId } from 'react'
+import type { CSSProperties } from 'react'
 
 type SceneProps = { className?: string }
+
+const SCENE_WIDTH = 1200
+const CLOUD_ART_WIDTH = 152
+const CLOUD_EDGE_MARGIN = 28
+
+type PixelCloudProps = {
+  x: number
+  y: number
+  scale?: number
+  body?: string
+  shade?: string
+  rim?: string
+  /** Seconds for one full left-to-right pass. Omit to keep the cloud still. */
+  duration?: number
+  opacity?: number
+}
 
 function PixelCloud({
   x,
@@ -11,15 +29,13 @@ function PixelCloud({
   body = '#ffffff',
   shade = '#d7ecff',
   rim = '#ffd0e1',
-}: {
-  x: number
-  y: number
-  scale?: number
-  body?: string
-  shade?: string
-  rim?: string
-}) {
-  return (
+  duration,
+  opacity,
+}: PixelCloudProps) {
+  const width = CLOUD_ART_WIDTH * scale
+  const distance = SCENE_WIDTH + width + CLOUD_EDGE_MARGIN * 2
+  const offset = x + width + CLOUD_EDGE_MARGIN
+  const cloud = (
     <g transform={`translate(${x} ${y}) scale(${scale})`} shapeRendering="crispEdges">
       <rect x="0" y="40" width="152" height="8" fill={rim} opacity="0.9" />
       <rect x="16" y="0" width="64" height="8" fill={body} />
@@ -28,6 +44,21 @@ function PixelCloud({
       <rect x="0" y="24" width="152" height="16" fill={body} />
       <rect x="16" y="40" width="136" height="8" fill={shade} />
       <rect x="128" y="24" width="24" height="16" fill={body} />
+    </g>
+  )
+  if (duration === undefined) return cloud
+  const style = {
+    '--ld-cloud-from': `${-offset}px`,
+    '--ld-cloud-to': `${SCENE_WIDTH - x + CLOUD_EDGE_MARGIN}px`,
+    animationDuration: `${duration}s`,
+    // Negative delay starts the loop with the cloud at its designed x, so the
+    // first painted frame matches the original static composition.
+    animationDelay: `${-(offset / distance) * duration}s`,
+    ...(opacity !== undefined ? { opacity } : {}),
+  } as CSSProperties
+  return (
+    <g className="ld-cloud" style={style}>
+      {cloud}
     </g>
   )
 }
@@ -68,10 +99,26 @@ export function LandingDayScene({ className }: SceneProps) {
       className={className}
       focusable="false"
     >
-      <g className="ld-drift">
-        <PixelCloud x={44} y={82} scale={1.15} />
-      </g>
-      <PixelCloud x={892} y={44} scale={0.72} body="#fff8df" shade="#ffe2a6" rim="#ffd0e1" />
+      <PixelCloud x={44} y={82} scale={1.15} duration={60} />
+      <PixelCloud
+        x={892}
+        y={44}
+        scale={0.72}
+        body="#fff8df"
+        shade="#ffe2a6"
+        rim="#ffd0e1"
+        duration={82}
+      />
+      <PixelCloud
+        x={470}
+        y={152}
+        scale={0.48}
+        body="#f7fcff"
+        shade="#d9efff"
+        rim="#ffe2ee"
+        duration={112}
+        opacity={0.85}
+      />
       <g transform="translate(1022 128)" shapeRendering="crispEdges">
         <rect x="48" y="0" width="32" height="8" fill="#ffe37a" />
         <rect x="32" y="8" width="64" height="8" fill="#ffe37a" />
@@ -118,6 +165,9 @@ export function LandingDayScene({ className }: SceneProps) {
 
 /** Twilight sky for teacher cards and the closing CTA: moon, stars and soft clouds. */
 export function LandingDuskScene({ className }: SceneProps) {
+  // Clouds stay bold at the sides and soften while drifting through the
+  // centred copy column so white text stays readable.
+  const maskId = `ld-dusk-cloud-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   return (
     <svg
       aria-hidden="true"
@@ -126,6 +176,19 @@ export function LandingDuskScene({ className }: SceneProps) {
       className={className}
       focusable="false"
     >
+      <defs>
+        <linearGradient id={`${maskId}-grad`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#fff" />
+          <stop offset="0.2" stopColor="#fff" />
+          <stop offset="0.37" stopColor="#fff" stopOpacity="0.36" />
+          <stop offset="0.63" stopColor="#fff" stopOpacity="0.36" />
+          <stop offset="0.8" stopColor="#fff" />
+          <stop offset="1" stopColor="#fff" />
+        </linearGradient>
+        <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="380" width="1200" height="180">
+          <rect x="0" y="380" width="1200" height="180" fill={`url(#${maskId}-grad)`} />
+        </mask>
+      </defs>
       <PixelStar x={118} y={92} size={6} color="#ffe37a" />
       <PixelStar x={246} y={168} size={4} color="#ffffff" delay />
       <PixelStar x={382} y={72} size={5} color="#ffb3ca" delay />
@@ -155,22 +218,26 @@ export function LandingDuskScene({ className }: SceneProps) {
         <rect x="56" y="56" width="32" height="8" fill="#ffe37a" />
       </g>
 
-      <PixelCloud
-        x={60}
-        y={414}
-        scale={1.4}
-        body="#e5d8ff"
-        shade="#c7b1f4"
-        rim="#ffb3ca"
-      />
-      <PixelCloud
-        x={866}
-        y={438}
-        scale={1.15}
-        body="#ffd9ea"
-        shade="#f3b3d1"
-        rim="#ffd8a8"
-      />
+      <g mask={`url(#${maskId})`}>
+        <PixelCloud
+          x={60}
+          y={414}
+          scale={1.4}
+          body="#e5d8ff"
+          shade="#c7b1f4"
+          rim="#ffb3ca"
+          duration={84}
+        />
+        <PixelCloud
+          x={866}
+          y={438}
+          scale={1.15}
+          body="#ffd9ea"
+          shade="#f3b3d1"
+          rim="#ffd8a8"
+          duration={100}
+        />
+      </g>
       {/* dark pixel hill line */}
       <g shapeRendering="crispEdges">
         <rect x="0" y="604" width="1200" height="96" fill="#2a2474" />

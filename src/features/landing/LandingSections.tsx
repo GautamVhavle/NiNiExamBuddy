@@ -799,11 +799,11 @@ export function FinalCtaSection({
                 {f.open}
               </Link>
             </div>
-            <p className="mt-4 font-mono text-xs font-medium tracking-wide text-white/80">
+            <p className="ld-final-copy mt-4 font-mono text-xs font-medium tracking-wide text-white/85">
               {f.note}
             </p>
             <div className="mt-9 flex flex-col items-center gap-3">
-              <p className="font-hand text-sm font-bold text-white/90">
+              <p className="ld-final-copy font-hand text-sm font-bold text-white/90">
                 {f.rosterLabel}
               </p>
               <ul className="flex max-w-3xl flex-wrap items-center justify-center gap-2">

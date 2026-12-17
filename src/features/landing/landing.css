@@ -233,6 +233,12 @@
   background: linear-gradient(180deg, #2c2f8f 0%, #5b48c7 40%, #b465d9 68%, #ff9bc6 100%);
 }
 
+.ld-final-copy {
+  text-shadow:
+    0 1px 18px rgba(20, 14, 68, 0.65),
+    0 1px 2px rgba(20, 14, 68, 0.5);
+}
+
 .ld-scrollbar-none {
   scrollbar-width: none;
 }
@@ -259,13 +265,12 @@
   }
 }
 
-@keyframes ld-drift {
-  0%,
-  100% {
-    transform: translateX(0);
+@keyframes ld-cloud-pass {
+  from {
+    transform: translateX(var(--ld-cloud-from, 0px));
   }
-  50% {
-    transform: translateX(14px);
+  to {
+    transform: translateX(var(--ld-cloud-to, 1400px));
   }
 }
 
@@ -304,8 +309,8 @@
   animation-duration: 7.4s;
 }
 
-.ld-drift {
-  animation: ld-drift 9s ease-in-out infinite;
+.ld-cloud {
+  animation: ld-cloud-pass 90s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -324,6 +329,19 @@
   animation-duration: 0.001ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
+}
+
+/* Drifting clouds rest at their painted positions instead of flying off. */
+@media (prefers-reduced-motion: reduce) {
+  .landing .ld-cloud {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+[data-motion='reduced'] .landing .ld-cloud {
+  animation: none !important;
+  transform: none !important;
 }
 
 /* Interactive polish: pointer tilt, card spotlight, sparkles and motion hooks. */
