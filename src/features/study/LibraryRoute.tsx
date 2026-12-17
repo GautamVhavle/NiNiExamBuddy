@@ -678,7 +678,7 @@ export default function LibraryRoute() {
         />
       ) : showEmpty ? (
         <EmptyState
-          art="/assets/empty/library.svg"
+          mood="curious"
           title={copy.empty.library}
           description={copy.library.emptyDescription}
           actions={

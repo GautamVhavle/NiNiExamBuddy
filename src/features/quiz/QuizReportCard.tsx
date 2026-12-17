@@ -1,36 +1,45 @@
 // src/features/quiz/QuizReportCard.tsx, the rough-copy report card
-// (design-system §3/§7): red-pen circled score, rank rubber stamp with
-// public/assets/quiz/stamp-*.svg art, missed concepts, per-question review and
-// the *Galtiyan samjha* / *Ek aur round* / *Share* actions.
+// (design-system §3/§7): red-pen circled score, pixel-character rank stamp,
+// missed concepts, per-question review and the *Galtiyan samjha* / *Ek aur
+// round* / *Share* actions.
 import { motion } from 'motion/react'
 import { Share2Icon } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from 'cn'
 import type { Quiz } from '@shared/types'
+import { PixelBuddy } from '@/components/brand/PixelBuddy'
 import { Button } from '@/components/ui/button'
 import { copy, pickLine } from '@/copy'
 import { Markdown } from '@/features/chat/Markdown'
 import { duration, ease, presets, useMotionPrefs } from '@/lib/motion'
+import type { BuddyMood, PixelCharacterId } from '@/lib/pixel-buddies/types'
 import type { QuizQuestionRun, QuizQuestionResult } from './useQuizRun'
 
 export type QuizRankBand = 'backbencher' | 'average' | 'topper' | 'sharma'
 
-export const QUIZ_RANK_BANDS: Record<QuizRankBand, { label: string; art: string }> = {
+export const QUIZ_RANK_BANDS: Record<
+  QuizRankBand,
+  { label: string; character: PixelCharacterId; mood: BuddyMood }
+> = {
   backbencher: {
     label: copy.quiz.reportRanks.backbencher,
-    art: '/assets/quiz/stamp-backbencher.svg',
+    character: 'cloud',
+    mood: 'sleeping',
   },
   average: {
     label: copy.quiz.reportRanks.average,
-    art: '/assets/quiz/stamp-average.svg',
+    character: 'chai',
+    mood: 'idle',
   },
   topper: {
     label: copy.quiz.reportRanks.topper,
-    art: '/assets/quiz/stamp-topper.svg',
+    character: 'tara',
+    mood: 'celebrating',
   },
   sharma: {
     label: copy.quiz.reportRanks.sharma,
-    art: '/assets/quiz/stamp-sharma.svg',
+    character: 'sharma-ji-ka-beta',
+    mood: 'celebrating',
   },
 }
 
@@ -246,14 +255,18 @@ export function QuizReportCard({
               animate="animate"
               className="flex min-w-0 flex-wrap items-center gap-2"
             >
-              <img
-                src={bandInfo.art}
-                alt=""
-                aria-hidden="true"
-                width={80}
-                height={80}
-                className="size-20 shrink-0 object-contain sm:size-24"
-              />
+              <span
+                data-slot="quiz-band-stamp"
+                className="inline-flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-double border-margin bg-paper shadow-ink sm:size-28"
+              >
+                <PixelBuddy
+                  body={bandInfo.character}
+                  mood={bandInfo.mood}
+                  fluid
+                  track
+                  decorative
+                />
+              </span>
               <span className="inline-block -rotate-3 rounded-full border-2 border-foreground/80 bg-hl-3 px-3 py-1 text-center font-hand text-sm font-bold text-hl-ink shadow-ink">
                 {bandInfo.label}
               </span>

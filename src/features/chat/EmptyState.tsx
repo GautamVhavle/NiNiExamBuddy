@@ -274,14 +274,22 @@ export function ChatEmptyState({
       <EmptyHeader className="max-w-xl min-w-0 gap-2">
         {showIntroCard ? null : (
           <EmptyMedia className="mb-1">
-            <img
-              src="/assets/empty/desk.svg"
-              alt=""
-              aria-hidden="true"
-              className="h-28 w-auto max-w-full object-contain sm:h-36"
-              loading="lazy"
-              decoding="async"
-            />
+            <span className="relative inline-flex items-center justify-center">
+              <span
+                aria-hidden="true"
+                className="absolute top-3 -left-4 z-0 size-7 -rotate-6 rounded-[4px] border-2 border-foreground/70 bg-sticky shadow-ink sm:-left-5 sm:size-8"
+              />
+              <span
+                aria-hidden="true"
+                className="absolute -right-4 bottom-2 z-0 size-6 rotate-6 rounded-[4px] border-2 border-foreground/70 bg-hl-2 shadow-ink sm:-right-5 sm:size-7"
+              />
+              <Mascot
+                mood="curious"
+                size="xl"
+                interactive
+                className="relative z-10 size-24 sm:size-28"
+              />
+            </span>
           </EmptyMedia>
         )}
         <EmptyTitle className="min-w-0 font-display text-2xl leading-snug wrap-break-word text-foreground sm:text-3xl">

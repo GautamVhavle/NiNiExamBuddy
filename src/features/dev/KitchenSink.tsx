@@ -559,7 +559,7 @@ const ksChat = createChat<NiniUIMessage>({
     files: [
       {
         mediaType: 'image/svg+xml',
-        url: '/assets/personas/dadi.svg',
+        url: '/favicon.svg',
         filename: 'bio-photo.svg',
       },
     ],
@@ -2832,7 +2832,7 @@ export function KitchenSink() {
               >
                 <div className="grid min-w-0 gap-4 lg:grid-cols-2">
                   <EmptyState
-                    art="/assets/empty/desk.svg"
+                    mood="curious"
                     title={copy.empty.welcome.namedHeadline.replace('{name}', SAMPLE_NAME)}
                     description={copy.memory.empty}
                     actions={

@@ -160,7 +160,7 @@ Rules:
 - Body: `RuledSheet` column; user turns are sticky notes on the right; assistant turns on the ruled page with the character's avatar in the red margin (phone: avatar above the turn, margin line stays).
 - Below the latest reply: feedback stamps → memory chip (if any) → suggestion chips (horizontal scroll on phones).
 - Composer: attach (+) · textarea · desktop shows character + level chips inline; the character chip opens a dropdown of every character with a live animated avatar (breathing, blinking, cursor-tracking eyes) plus *Naya character bana*; phones collapse both pickers into one chip "NiNi · M" · send ↔ stop. Draft chats opened at `/chat?folder=<id>` show a tinted `{folder} mein save hoga` chip with a 44 px remove button (dismisses the folder for that draft without changing the URL), and their uploaded docs inherit that folder.
-- Empty state: mascot, deterministic welcome headline and description personalised from the soul (name, stage, goal/focus, scary/strong subject, interest) with profile chips, a "Pichli chat continue kar" card for the last thread, and no starter suggestion cards. Follow-up suggestions only appear under an actual assistant reply.
+- Empty state: live interactive NiNi mascot on a pair of sticky notes, deterministic welcome headline and description personalised from the soul (name, stage, goal/focus, scary/strong subject, interest) with profile chips, a "Pichli chat continue kar" card for the last thread, and no starter suggestion cards. Follow-up suggestions only appear under an actual assistant reply.
 
 ### First run: "Pehle intro" (`/welcome`, full screen, outside the app shell)
 - Concept: an *admission interview with NiNi*. She interviews the learner like a desi coaching-centre admission desk and fills a live **Admit card** field by field. When a soul already exists `/welcome` redirects to `/chat` (`onboarding-gate.ts`); `/chat` heals a stale `pending` flag from the saved soul.
@@ -181,12 +181,12 @@ Rules:
 ### Characters studio (`/characters`, `/characters/:id`)
 - Grid of character cards (avatar, name, tagline, roast meter, accent band). First card: **Apna character bana**.
 - Built-in personas (Sharma Ji Ka Beta, Kota Wale Bhaiya, Dadi Maa, Jugaadu Senior, Filmy Director) use original pixel sprites; NiNi uses her hero pixel cat. All pixel sprites (including the glasses sprites) track the pointer with their eyes. Chat-message avatars are tappable: NiNi plays a trick, pixel personas poke.
-- Editor: desktop two-pane (form left, live preview chat right); phone tabs *Banao* / *Test kar*. Sections: Basics · Soul · Teaching · Signature. Unsaved-changes guard. Custom avatar presets are the 8 original pixel study buddies (`pixel:<buddyId>`); uploaded images and legacy `/assets/personas/*` still work.
+- Editor: desktop two-pane (form left, live preview chat right); phone tabs *Banao* / *Test kar*. Sections: Basics · Soul · Teaching · Signature. Unsaved-changes guard. Custom avatar presets are the 8 original pixel study buddies (`pixel:<buddyId>`); uploaded images work, and legacy `/assets/personas/*` avatar paths resolve to their matching pixel sprite.
 
 ### Progress (`/progress`)
 - Top: streak flame + days, today's points ring vs daily goal, current rank stamp + bar to next rank.
 - Mastery map: concepts grouped by subject as highlighter-coloured pills (shaky `hl-2`, learning `hl-1`, solid `hl-3`); tap → "Isko revise kar" (new chat with re-explain) or "Iska quiz".
-- Quiz history list with report-card thumbnails.
+- Quiz history list with report-card thumbnails showing the band's pixel character (Baadal sleeping, Chai, Tara celebrating or Sharma Ji Ka Beta).
 
 ### Saari chats (`/chats`)
 - `PageShell` with title **Saari chats** and subtitle `{count} chats, sab tere device pe.` Toolbar: search input (120 ms debounce, matches titles), sort menu (Naya pehle, Purana pehle, Naam se; newest/oldest group into Aaj / Kal / Is hafte / Pehle, name sort is one flat list) and **Select kar** toggle.
@@ -209,6 +209,7 @@ Rules:
 
 ### Quiz (overlay)
 - Phone bottom `Drawer` (full height), desktop right `Sheet` (480 px). One question per view; options as paper cards A–D; sticky action bar (Hint, Next).
+- Report card and quiz history rank stamps render live pixel characters in a double-ring paper stamp: Backbencher `cloud` (sleeping), Average `chai`, Topper `tara` (celebrating), Sharma Ji Ka Beta his pixel persona. No static stamp SVGs.
 
 ### Exam centre (`/quiz`)
 - Viewport-height exam sheet (`h-dvh`) with its own scroll region; paper sits in a `max-w-6xl` grid (hall ticket + card on `lg`) and Cheater Buddy lives in a bottom dock in normal flow (full width on phones, right-aligned under the card from `sm`). Nothing floats over Next or options. The action row keeps Chit/Hint and Next on one row on phones and the footer flows with the paper.

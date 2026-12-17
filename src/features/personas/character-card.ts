@@ -118,8 +118,8 @@ export function avatarByteLength(avatar: string): number {
 
 /**
  * Avatar rules: one of the original pixel buddies (`pixel:<buddyId>`), a legacy
- * `/assets/personas/*` preset, or an uploaded base64 image data URL within
- * `LIMITS.persona.avatarBytes`.
+ * `/assets/personas/*` preset (resolved to a pixel sprite), or an uploaded
+ * base64 image data URL within `LIMITS.persona.avatarBytes`.
  */
 export function validateAvatar(avatar: string | undefined): string | null {
   if (avatar === undefined || avatar.length === 0) return null

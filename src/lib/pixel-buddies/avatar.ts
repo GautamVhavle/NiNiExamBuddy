@@ -8,6 +8,23 @@ import type { PixelCharacterId } from './types'
  */
 export const PIXEL_AVATAR_PREFIX = 'pixel:'
 
+const LEGACY_AVATAR_PREFIX = '/assets/personas/'
+
+/** Old hand-drawn presets resolve to the closest current pixel character. */
+const LEGACY_AVATAR_CHARACTERS: Record<string, PixelCharacterId> = {
+  'sharma-ji-ka-beta.svg': 'sharma-ji-ka-beta',
+  'kota-bhaiya.svg': 'kota-bhaiya',
+  'dadi.svg': 'dadi',
+  'jugaadu-senior.svg': 'jugaadu-senior',
+  'filmy-bhai.svg': 'filmy-bhai',
+  'custom-1.svg': 'pencil',
+  'custom-2.svg': 'tara',
+  'custom-3.svg': 'bulb',
+  'custom-4.svg': 'book',
+  'custom-5.svg': 'chai',
+  'custom-6.svg': 'cloud',
+}
+
 export function pixelAvatarValue(id: PixelCharacterId): string {
   return `${PIXEL_AVATAR_PREFIX}${id}`
 }
@@ -21,11 +38,25 @@ export function pixelCharacterIdFromAvatar(
   return null
 }
 
-/** Pixel sprite for a persona: built-in pixel personas win, then `pixel:` avatars. */
+export function legacyPersonaAvatarCharacter(
+  avatar: string | undefined,
+): PixelCharacterId | null {
+  if (!avatar?.startsWith(LEGACY_AVATAR_PREFIX)) return null
+  return LEGACY_AVATAR_CHARACTERS[avatar.slice(LEGACY_AVATAR_PREFIX.length)] ?? null
+}
+
+export function isLegacyPersonaAvatar(avatar: string | undefined): boolean {
+  return Boolean(avatar?.startsWith(LEGACY_AVATAR_PREFIX))
+}
+
+/** Pixel sprite for a persona: built-in sprites win, then `pixel:` and legacy presets. */
 export function personaPixelCharacter(persona: {
   id: string
   avatar?: string
 }): PixelCharacterId | null {
   if (isPixelPersonaId(persona.id)) return persona.id
-  return pixelCharacterIdFromAvatar(persona.avatar)
+  return (
+    pixelCharacterIdFromAvatar(persona.avatar) ??
+    legacyPersonaAvatarCharacter(persona.avatar)
+  )
 }

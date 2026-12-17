@@ -9,7 +9,7 @@ import type { NiniCatHandle } from '@/components/brand/NiniCat'
 import { PixelBuddy } from '@/components/brand/PixelBuddy'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { copy } from '@/copy'
-import { personaPixelCharacter } from '@/lib/pixel-buddies/avatar'
+import { personaPixelCharacter, isLegacyPersonaAvatar } from '@/lib/pixel-buddies/avatar'
 
 export type PersonaAvatarProps = {
   persona: PersonaConfig
@@ -30,8 +30,8 @@ const PIXEL_SIZE: Record<NonNullable<PersonaAvatarProps['size']>, string> = {
 
 /**
  * Character art: NiNi is the interactive hero pixel cat; the five teaching
- * personas and custom `pixel:<buddy>` avatars animate with the pixel engine;
- * other customs use `avatar` (uploaded data URL or legacy preset path) with an
+ * personas, custom `pixel:<buddy>` avatars and legacy `/assets/personas/*`
+ * presets animate with the pixel engine; uploaded images use `avatar` with an
  * emoji fallback.
  */
 export function PersonaAvatar({
@@ -84,8 +84,7 @@ export function PersonaAvatar({
     )
   }
 
-  const src =
-    persona.avatar ?? (persona.builtIn ? `/assets/personas/${persona.id}.svg` : undefined)
+  const src = persona.avatar && !isLegacyPersonaAvatar(persona.avatar) ? persona.avatar : undefined
 
   return (
     <Avatar size={size} className={cn('bg-paper after:border-foreground/30', className)}>

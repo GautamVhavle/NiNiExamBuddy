@@ -424,7 +424,7 @@ export function MemoryManager({ className }: MemoryManagerProps) {
       {count === 0 ? (
         !adding ? (
           <EmptyState
-            art="/assets/empty/memory.svg"
+            mood="thinking"
             title={manager.emptyTitle}
             description={manager.emptyDescription}
             actions={

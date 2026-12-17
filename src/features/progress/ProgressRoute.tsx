@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { cn } from 'cn'
 import type { NiniUIMessage } from '@shared/types'
+import { PixelBuddy } from '@/components/brand/PixelBuddy'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { PageSection } from '@/components/layout/PageSection'
 import { PageShell } from '@/components/layout/PageShell'
@@ -405,14 +406,13 @@ export function QuizHistoryItem({ record }: { record: QuizRecord }) {
         variant="image"
         className="size-11 shrink-0 rounded-md border border-rule/60 bg-background/60"
       >
-        <img
-          src={info.art}
-          alt=""
-          aria-hidden="true"
-          width={44}
-          height={44}
-          className="size-full object-contain p-1"
-          loading="lazy"
+        <PixelBuddy
+          body={info.character}
+          mood={info.mood}
+          fluid
+          track={false}
+          decorative
+          className="scale-125"
         />
       </ItemMedia>
       <ItemContent className="min-w-0">
@@ -818,7 +818,7 @@ export default function ProgressRoute() {
         {!gamification ? (
           <>
             <EmptyState
-              art="/assets/empty/progress.svg"
+              mood="sleepy"
               title={copy.progress.gamificationOffTitle}
               description={copy.progress.gamificationOffBody}
               actions={
@@ -836,7 +836,7 @@ export default function ProgressRoute() {
           <ProgressSkeleton />
         ) : !hasAnyActivity ? (
           <EmptyState
-            art="/assets/empty/progress.svg"
+            mood="creating"
             title={copy.progress.emptyTitle}
             description={copy.empty.progress}
             actions={
