@@ -38,8 +38,8 @@ export function createChatModel(opts: CreateChatModelOptions): ChatModelResult {
     maxTokens: resolved.maxOutputTokens,
     streamUsage: true,
     timeout: resolved.timeoutMs,
-    // Installed @langchain/openai 1.8.8 drops `reasoning.effort` for non-OpenAI model
-    // names (its isReasoningModel() only matches o*/gpt-5/gpt-6), so forward it via
+    // @langchain/openai drops `reasoning.effort` for non-OpenAI model names
+    // (its isReasoningModel() only matches o*/gpt-5/gpt-6), so forward it via
     // modelKwargs, which invocationParams() spreads straight into the request. This is
     // also how studio HTML writers send `reasoning_effort: 'none'` (plan Task 1).
     modelKwargs: { reasoning_effort: resolved.effort },
@@ -65,7 +65,7 @@ export type SessionCallOptions = {
  * Call options for ChatDeepSeek.stream()/invoke() so the thread id travels as
  * `x-opencode-session` on every request (prompt-cache affinity, docs/ai-engineering §1).
  *
- * LangChain 1.8.8 quirk: the streaming path reads top-level `headers` (ChatDeepSeekCallOptions),
+ * LangChain quirk: the streaming path reads top-level `headers` (ChatDeepSeekCallOptions),
  * while invoke() reads nested `options.headers`; `configuration.defaultHeaders['User-Agent']` is
  * overwritten by LangChain's own UA helper. We therefore send both shapes plus the User-Agent.
  * When LangSmith tracing is enabled, `trace` adds run tags/metadata (docs/ai-engineering §11).

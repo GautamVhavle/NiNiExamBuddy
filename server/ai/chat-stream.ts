@@ -96,12 +96,12 @@ function readUsage(chunk: AIMessageChunk): NiniMetadata['usage'] | undefined {
  * Maps LangChain `AIMessageChunk`s to AI SDK UI message chunks (reasoning + text).
  *
  * We intentionally do the mapping here instead of importing `toUIMessageStream` from
- * `@ai-sdk/langchain`: the installed `@ai-sdk/langchain@3.0.196` statically imports the
- * optional peer `@langchain/langgraph/remote`, which is not a dependency of this project
- * (and package.json is frozen), so importing the package crashes the Vercel function at
- * runtime. This mapper also guarantees DeepSeek's `additional_kwargs.reasoning_content`
- * deltas become `reasoning-start/delta/end` chunks (the adapter only reads contentBlocks /
- * OpenAI Responses summaries).
+ * `@ai-sdk/langchain`: that package statically imports the optional peer
+ * `@langchain/langgraph/remote`, which is not a dependency of this project, so importing
+ * the package crashes the Vercel function at runtime. This mapper also guarantees
+ * DeepSeek's `additional_kwargs.reasoning_content` deltas become
+ * `reasoning-start/delta/end` chunks (the adapter only reads contentBlocks / OpenAI
+ * Responses summaries).
  */
 function extractReasoningText(chunk: AIMessageChunk): string {
   const direct = (chunk.additional_kwargs as Record<string, unknown> | undefined)
