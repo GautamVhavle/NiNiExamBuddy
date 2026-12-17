@@ -55,7 +55,6 @@ export type AddressOption = {
 export type StageOption = {
   value: StudyStage
   label: string
-  emoji: string
 }
 
 export type InterestOption = {
@@ -335,7 +334,6 @@ export const ADDRESS_OPTIONS: readonly AddressOption[] = ADDRESS_ORDER.map((valu
 export const STAGE_OPTIONS: readonly StageOption[] = STAGE_ORDER.map((value) => ({
   value,
   label: copy.onboarding.stageOptions[value].label,
-  emoji: copy.onboarding.stageOptions[value].emoji,
 }))
 
 export const STYLE_OPTIONS: readonly StyleOption[] = STYLE_ORDER.map((value) => ({

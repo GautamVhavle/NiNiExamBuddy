@@ -1,4 +1,5 @@
 import { QuestionnaireChoices } from '@/components/ui/questionnaire'
+import { StageArt } from '@/components/brand/StageArt'
 import { REACTION_HOLD_MS, reactionFor } from '../reactions'
 import type { StageStep as StageStepConfig } from '../../onboarding-steps'
 import {
@@ -35,11 +36,7 @@ export function StageStep({
                 }
               }}
               reduced={reduced}
-              leading={
-                <span aria-hidden="true" className="shrink-0 text-base leading-none">
-                  {option.emoji}
-                </span>
-              }
+              leading={<StageArt stage={option.value} size={32} />}
               title={option.label}
               className="items-center"
             />

@@ -9,6 +9,7 @@ import { LIMITS } from '@shared/limits'
 import { SoulSchema } from '@shared/schemas'
 import type { HinglishMix, Soul, StudyStage, TeachingStyle } from '@shared/types'
 import { EmptyState } from '@/components/layout/EmptyState'
+import { StageArt } from '@/components/brand/StageArt'
 import { PageSection } from '@/components/layout/PageSection'
 import { SettingRow } from '@/components/layout/SettingRow'
 import { Button } from '@/components/ui/button'
@@ -391,11 +392,7 @@ export default function ProfileSection() {
   const stageOptions = STAGE_OPTIONS.map((option) => ({
     value: option.value,
     label: option.label,
-    leading: (
-      <span aria-hidden="true" className="text-base leading-none">
-        {option.emoji}
-      </span>
-    ),
+    leading: <StageArt stage={option.value} size={32} />,
   }))
   const styleOptions = STYLE_OPTIONS.map((option) => ({
     value: option.value,

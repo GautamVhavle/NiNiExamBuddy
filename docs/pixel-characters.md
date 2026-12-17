@@ -182,10 +182,46 @@ at 16, 32, 48 and 64 px downscaled from the vector — not just full size.
 - Finish with `npm run typecheck && npm run lint && npm run build` and a quick
   look at the rendered frames (including a slow-motion check of one trick).
 
-## 8. Licensing & etiquette
+## 8. Stage art (onboarding study stages)
 
-All masks, palettes, prop sprites and animations in `src/lib/nini-cat/` and
-`src/lib/pixel-buddies/` are original work for this project. Study other
-products for *patterns* (cursor following, prop interactions, pack opening),
-but never copy sprites, character names, or code from third-party sites or
-repositories. When in doubt, draw it on the grid yourself.
+The onboarding stage step (`src/features/soul/onboarding/steps/StageStep.tsx`)
+and Settings › Tu use twelve small pixel objects instead of emojis, one per
+`StudyStage`:
+
+| Stage | Object | Stage | Object |
+| --- | --- | --- | --- |
+| `class-6-8` | school bag | `neet` | heart with medical cross |
+| `class-9-10` | notebook | `college` | graduation cap |
+| `class-11-12-science` | microscope | `govt-exams` | government building |
+| `class-11-12-commerce` | bar chart | `other-exam` | bullseye target |
+| `class-11-12-arts` | paint palette and brush | `working` | briefcase |
+| `jee` | rocket | `curious` | sparkles |
+
+- **Files:** `src/lib/stage-art/sprites.ts` (masks + palettes, 16×16, `.` is
+  transparent), `src/lib/stage-art/types.ts`, and
+  `src/components/brand/StageArt.tsx`.
+- **Rendering:** `StageArt` turns each colour's cells into horizontal runs and
+  emits a few `<path>` elements in one crisp-edge SVG (`shape-rendering:
+  crispEdges`). It is decorative (`aria-hidden`) because the option label next
+  to it carries the meaning. Use **32 px** in cards and chips so every cell is
+  an exact 2 px square; 16, 32, 48 and 64 px are safe sizes.
+- **Style:** same rules as the pixel buddies: 1-cell outline (`#161A33`), one
+  flat colour per cell, a light highlight and a dark shade per material, and
+  saturated fills that stay readable on the dark theme cards. No theme
+  switching is needed; the icons are static art so the live characters remain
+  the animated heroes.
+- **Adding or swapping an object:** keep the palette keys local to the sprite
+  (letters are not shared across sprites), validate every row is 16 characters
+  and every key exists in the palette, then check the result at 32 px on light
+  and dark cards. The stage step is visible in `/dev/kitchen-sink` (embedded
+  onboarding) or by walking `/welcome` to step 2; Settings › Tu shows the same
+  art in the stage chips.
+
+## 9. Licensing & etiquette
+
+All masks, palettes, prop sprites and animations in `src/lib/nini-cat/`,
+`src/lib/pixel-buddies/` and `src/lib/stage-art/` are original work for this
+project. Study other products for *patterns* (cursor following, prop
+interactions, pack opening), but never copy sprites, character names, or code
+from third-party sites or repositories. When in doubt, draw it on the grid
+yourself.
