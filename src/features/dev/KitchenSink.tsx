@@ -92,8 +92,10 @@ import { WorkTrace } from '@/features/chat/WorkTrace'
 import { SourcesLine } from '@/features/chat/SourcesLine'
 import { CheatSheetSheet } from '@/features/studio/CheatSheetViewer'
 import { ArtifactFrame } from '@/features/studio/ArtifactFrame'
+import { FlashcardPreview } from '@/features/studio/FlashcardPreview'
+import { FlashcardViewer } from '@/features/studio/FlashcardViewer'
 import { VisualSheet } from '@/features/studio/VisualSheet'
-import type { CheatSheetRecord, VisualRecord } from '@/lib/db'
+import type { CheatSheetRecord, FlashcardDeckRecord, VisualRecord } from '@/lib/db'
 import type { SourceDocumentPart } from '@/features/chat/SourcesLine'
 import { SuggestionChips } from '@/features/chat/SuggestionChips'
 import { ThreadMarker } from '@/features/chat/ThreadMarker'
@@ -407,6 +409,27 @@ const KS_STUDIO_VISUAL: VisualRecord = {
     quickRecall: ['F = m a', 'W = m g'],
     takeaway: 'Net force dhoondho, motion samjho.',
   },
+}
+
+const KS_FLASHCARD: FlashcardDeckRecord = {
+  id: 'ks-flashcard',
+  folderId: null,
+  title: 'Newton Laws: Flip Deck',
+  topic: 'Newton Laws',
+  description: 'Inertia se action-reaction tak, ek flip mein revise karo.',
+  prompt: 'Newton laws ke flashcards',
+  personaId: 'nini',
+  model: 'auto',
+  device: 'desktop',
+  sourceThreadId: null,
+  createdAt: 1,
+  updatedAt: 1,
+  cards: [
+    { question: 'Newton ka first law kya kehta hai?', answer: 'Object apni rest ya uniform motion ki state tab tak rakhta hai jab tak net external force na lage. Isko **inertia** ka law bhi kehte hain.', tag: 'Law', hint: 'Bas ka seatbelt socho.' },
+    { question: 'Second law ka formula?', answer: '`F = m a`. Net force mass aur acceleration ke product ke barabar hota hai, direction force ki hogi.', tag: 'Formula' },
+    { question: 'Third law ka classic example?', answer: 'Har action ka equal aur opposite reaction hota hai. Rocket gases ko neeche phenkta hai, gases rocket ko upar dhakelte hain.', tag: 'Example', hint: 'Dono forces alag bodies par lagti hain.' },
+    { question: 'Mass aur weight mein farq?', answer: 'Mass matter ki quantity hai (kg), weight gravitational force hai (`W = m g`, newton mein).', tag: 'Trap' },
+  ],
 }
 
 const KS_GAME_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui;background:#fff3c4;color:#1f2937}button{min-height:48px;padding:0 18px;border:2px solid #1f2937;border-radius:12px;background:#a5f3fc;font-weight:700;font-size:16px;box-shadow:3px 3px 0 #1f2937}button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #1f2937}</style></head><body><main style="text-align:center"><p id="s" style="font-family:monospace;font-weight:700">Runs: 0</p><button id="b">Hit</button></main><script>let n=0;document.getElementById('b').addEventListener('click',()=>{n+=1;document.getElementById('s').textContent='Runs: '+n;});</script></body></html>`
@@ -2144,6 +2167,38 @@ function AuthStatesSample() {
   )
 }
 
+
+function FlashcardsSinkSample() {
+  const [open, setOpen] = useState(false)
+  const t = copy.studio.flashcards
+  const tv = copy.studio.flashcardViewer
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex w-full max-w-sm min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-3">
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <span className="min-w-0 truncate font-display text-base text-foreground">
+            {KS_FLASHCARD.title}
+          </span>
+          <Badge variant="secondary" className="shrink-0 font-hand">
+            {t.cardsBadge.replace('{n}', String(KS_FLASHCARD.cards.length))}
+          </Badge>
+        </div>
+        <FlashcardPreview cards={KS_FLASHCARD.cards} />
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11 w-fit gap-1.5"
+        onClick={() => setOpen(true)}
+      >
+        {tv.viewerAria} khol
+      </Button>
+      {open ? <FlashcardViewer deck={KS_FLASHCARD} onOpenChange={setOpen} /> : null}
+    </div>
+  )
+}
+
+
 export function KitchenSink() {
   const theme = useSettings((state) => state.theme)
   const motionPref = useSettings((state) => state.motion)
@@ -2961,6 +3016,7 @@ export function KitchenSink() {
                   <div className="visual-sheet-wrap visual-sheet-wrap-portrait mx-auto w-full">
                     <VisualSheet visual={KS_STUDIO_VISUAL} />
                   </div>
+                  <FlashcardsSinkSample />
                 </div>
               </PageSection>
 

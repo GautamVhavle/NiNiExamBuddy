@@ -59,10 +59,28 @@ function renderStudyMaterial(chunks: ContextChunk[]): string {
   return lines.join('\n')
 }
 
+const CARD_COUNT_PATTERN =
+  /\b(\d{1,2})\s+(?:[a-z]+\s+){0,2}(?:flash\s?cards?|cards?|sawaal|sawal|questions?)\b/i
+
+/** Card count the learner asked for in the prompt, when it falls in the allowed range. */
+function requestedCardCount(prompt: string): number | null {
+  const match = prompt.match(CARD_COUNT_PATTERN)
+  if (!match) return null
+  const count = Number.parseInt(match[1], 10)
+  if (
+    !Number.isFinite(count) ||
+    count < LIMITS.flashcardCount.min ||
+    count > LIMITS.flashcardCount.max
+  ) {
+    return null
+  }
+  return count
+}
+
 const FLASHCARD_RULES = [
   '<flashcard_rules>',
   '- Build one deck of flip cards that helps the learner actively recall the concept: question on the front, answer on the back.',
-  `- Card count: ${LIMITS.flashcardCount.default} cards by default. If the learner request asks for a specific number between ${LIMITS.flashcardCount.min} and ${LIMITS.flashcardCount.max}, follow that number.`,
+  `- Card count is a hard requirement: output exactly the "Target card count" stated in <request> (between ${LIMITS.flashcardCount.min} and ${LIMITS.flashcardCount.max}). It is ${LIMITS.flashcardCount.default} unless the learner asked for a specific number.`,
   '- Source priority, in order:',
   '  1. When <transcript> contains a real study conversation, build the deck on that conversation.',
   '  2. When the conversation is not enough (or <transcript> is (empty)), use <study_material> (uploaded files or notes) and prefer it when relevant. Never invent facts that contradict the study material.',
@@ -83,7 +101,7 @@ const FLASHCARD_RULES = [
   `- title: a short Hinglish deck label, <= ${LIMITS.flashcardTitleChars} chars, no quotes, no trailing punctuation.`,
   `- topic: a short topic label, <= ${LIMITS.flashcardTopicChars} chars; use the requested topic when given, otherwise derive it from the conversation or material.`,
   `- description: one Hinglish line, <= ${LIMITS.flashcardDescriptionChars} chars, saying what the deck covers.`,
-  `- cards: between ${LIMITS.flashcardCount.min} and ${LIMITS.flashcardCount.max} cards (default ${LIMITS.flashcardCount.default}). Every card has question and answer; tag is always present; hint is optional.`,
+  `- cards: exactly the Target card count from <request> (${LIMITS.flashcardCount.min} to ${LIMITS.flashcardCount.max}). Every card has question and answer; tag is always present; hint is optional.`,
   `- Caps: question <= ${LIMITS.flashcardQuestionChars} chars, answer <= ${LIMITS.flashcardAnswerChars} chars, hint <= ${LIMITS.flashcardHintChars} chars, tag <= ${LIMITS.flashcardTagChars} chars.`,
   'Use double quotes for JSON strings and escape any inner double quotes.',
   '</output_rules>',
@@ -110,11 +128,14 @@ export function buildFlashcardPrompt(input: FlashcardPromptInput): FlashcardProm
   ])
 
   const topic = input.topic ? cleanField(input.topic, LIMITS.memory.text) : ''
+  const cleanedPrompt = cleanField(input.prompt, LIMITS.studioPromptChars)
+  const askedCount = requestedCardCount(cleanedPrompt)
+  const cardCount = askedCount ?? LIMITS.flashcardCount.default
   const lines = [
     '<request>',
-    `Learner request: ${cleanField(input.prompt, LIMITS.studioPromptChars)}`,
+    `Learner request: ${cleanedPrompt}`,
     `Topic: ${topic.length > 0 ? topic : '(not given, derive it from the conversation, material or request)'}`,
-    `Card count: ${LIMITS.flashcardCount.default} (follow a specific number in the request when it asks for ${LIMITS.flashcardCount.min} to ${LIMITS.flashcardCount.max} cards)`,
+    `Target card count: ${cardCount}${askedCount !== null ? ' (asked in the request)' : ' (default)'}`,
     '</request>',
     '<transcript>',
     renderTranscript(input.transcript),

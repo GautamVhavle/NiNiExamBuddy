@@ -55,6 +55,7 @@ import {
   useVisualsState,
 } from '@/lib/repos/studio'
 import { useStudioViewer } from '@/stores/studio-viewer'
+import { FlashcardPreview } from './FlashcardPreview'
 import { downloadArtifactHtml } from './game-export'
 import { StudioCreateDialog } from './StudioCreateDialog'
 import { StudioExplorer } from './StudioExplorer'
@@ -518,7 +519,6 @@ function FlashcardDeckCard({
 }) {
   const t = copy.studio.flashcards
   const openAria = t.openAria.replace('{name}', deck.title)
-  const first = deck.cards[0]
   const menuItems: MenuItem[] = [
     { label: t.open, icon: <SquareStackIcon aria-hidden="true" />, onClick: onOpen },
     {
@@ -564,16 +564,7 @@ function FlashcardDeckCard({
         </button>
         <StudioCardMenu title={deck.title} items={menuItems} />
       </div>
-      {deck.description ? (
-        <p className="min-w-0 line-clamp-2 text-xs leading-snug font-medium text-muted-foreground wrap-break-word">
-          {deck.description}
-        </p>
-      ) : null}
-      {first ? (
-        <p className="min-w-0 line-clamp-2 rounded-md border-l-4 border-margin bg-hl-1/35 px-2 py-1.5 text-xs leading-snug font-medium text-foreground wrap-break-word">
-          {t.firstQuestion.replace('{question}', first.question)}
-        </p>
-      ) : null}
+      <FlashcardPreview cards={deck.cards} className="mt-0.5" />
       <div className="mt-auto flex min-w-0 flex-col gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <Badge variant="secondary" className="shrink-0 font-hand">

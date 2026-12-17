@@ -130,6 +130,13 @@ Pools are `readonly string[]` with the plain line first.
 - Rank lines: Koi na, ab galtiyon se dosti karte hain. · Theek hai, par aur ho sakta hai. · Bas thoda aur aur tu legend. · Ghar pe frame karwa le ye score.
 - Close mid-quiz confirm: Quiz beech mein chhod raha hai? Progress chala jayega. · Buttons: Haan, chhod · Nahi, khelna hai
 
+### Studio tools and flashcards
+- Composer tools row: `Flashcards banao` / `Is chat ke concept se flip cards`.
+- Create dialog: title `Flashcards banao`, description `Colorful flip cards: ek taraf sawaal, doosri taraf jawaab.`, placeholder `Jaise: Thermodynamics ke 8 flashcards banao: laws, formulas aur common traps…`, note `Flip cards banenge aur Flashcards library mein save honge.`, submit `Flashcards banao`, saved `Flashcards ban gaye aur save ho gaye`, open library `Flashcards khol`.
+- Library (`/flashcards`): eyebrow `Flip karke yaad karo`, title `Flashcards`, description `Thick, colorful cards: sawaal ek taraf, jawaab doosri taraf. Flip karo, khud ko test karo.`, action `Naye flashcards`, empty title `Abhi koi flashcard deck nahi`, empty description `Chat ke tools se ya yahan se pehla deck banao. Sawaal ek taraf, jawaab doosri taraf.`, empty CTA `Pehla deck banao`, open `Khol`, count badge `{n} cards`, first question `Pehla sawaal: {question}`, labels `Sawaal` / `Jawaab`.
+- Viewer: kickers `Sawaal` / `Jawaab`, flip hints `Tap karke jawaab dekh` / `Wapas sawaal dekhne ke liye tap kar`, flip buttons `Jawaab dekh` / `Sawaal dekh`, steps `Pichla` / `Agla`, shuffle `Ulta karo`, reset `Phir se`, marks `Yaad hai` / `Dobara`, statuses `Yaad` / `Dobara` / `Baaki`, hint label `Hint`, counter `{current} / {total}`, card aria `Card {current} / {total}: {question}. Tap karke jawaab dekh.`, live `Card {current} / {total}: {question}`.
+- Completion card: title `Deck khatam!`, summary `{known} yaad, {again} dobara`, all-known `Sab {known} yaad! Ekdum solid revision.`, re-queue `Dobara karo ({n})`, restart `Poora deck phir se`, close `Band kar`, progress aria `Deck ka progress`, dot status `Card {current} / {total}: {status}`, study hint `Tap = flip, arrows = aage piche, S = shuffle, R = reset`.
+
 ### Progress
 - Points chip tooltip: Streak aur Dimaag Points, tera padhai ka hisaab
 - Daily missions: Aaj ke 3 kaam · Ek doubt poochh · Samajh aa gaya stamp · Ek quiz sawaal sahi kar · Teeno done pe +15 bonus · Teeno done! +15 Dimaag Points bonus mil gaya.

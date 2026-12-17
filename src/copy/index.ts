@@ -3541,6 +3541,7 @@ export const copy = {
       restart: 'Poora deck phir se',
       close: 'Band kar',
       progressAria: 'Deck ka progress',
+      progressDotAria: 'Card {current} / {total}: {status}',
       studyHint: 'Tap = flip, arrows = aage piche, S = shuffle, R = reset',
       backTag: 'Jawaab',
     },

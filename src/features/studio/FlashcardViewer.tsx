@@ -6,9 +6,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
+  CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   LightbulbIcon,
+  RefreshCwIcon,
   RotateCcwIcon,
   RotateCwIcon,
   ShuffleIcon,
@@ -17,6 +19,7 @@ import {
 } from 'lucide-react'
 import { cn } from 'cn'
 import type { FlashcardCard } from '@shared/types'
+import { Mascot } from '@/components/brand/Mascot'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -26,6 +29,7 @@ import {
 } from '@/components/ui/dialog'
 import { copy } from '@/copy'
 import { Markdown } from '@/features/chat/Markdown'
+import { fireConfetti, themeConfettiColors } from '@/lib/confetti'
 import type { FlashcardDeckRecord } from '@/lib/db'
 import { duration, ease, haptic, presets, spring, useMotionPrefs } from '@/lib/motion'
 import { flashcardToneAt } from './flashcard-tones'
@@ -42,6 +46,8 @@ export type FlashcardViewerProps = {
 
 const FLIP_SPRING = { type: 'spring', stiffness: 280, damping: 24, mass: 0.9 } as const
 
+type CardStatus = 'known' | 'again'
+
 function counterLabel(current: number, total: number): string {
   return copy.studio.flashcardViewer.counter
     .replace('{current}', String(current))
@@ -54,6 +60,30 @@ function cardLabel(question: string, current: number, total: number, flipped: bo
     .replace('{current}', String(current))
     .replace('{total}', String(total))
     .replace('{question}', question)
+}
+
+function DeskBackdrop() {
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-70"
+        style={{
+          backgroundImage:
+            'radial-gradient(color-mix(in oklab, var(--rule) 55%, transparent) 1.1px, transparent 1.1px)',
+          backgroundSize: '18px 18px',
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          backgroundImage:
+            'radial-gradient(ellipse 60% 45% at 12% 8%, color-mix(in oklab, var(--hl-1) 22%, transparent), transparent 70%), radial-gradient(ellipse 55% 45% at 90% 92%, color-mix(in oklab, var(--hl-2) 18%, transparent), transparent 70%)',
+        }}
+      />
+    </>
+  )
 }
 
 function CardFront({
@@ -287,10 +317,14 @@ export function FlashcardViewer({ deck, onOpenChange }: FlashcardViewerProps) {
   const [step, setStep] = useState(0)
   const [flipped, setFlipped] = useState(false)
   const [direction, setDirection] = useState(1)
+  const [statuses, setStatuses] = useState<Record<number, CardStatus>>({})
+  const [completed, setCompleted] = useState(false)
   const cardRef = useRef<HTMLButtonElement>(null)
+  const celebratedRef = useRef(false)
 
   const cardIndex = order[step] ?? 0
   const card = cards[cardIndex]
+  const roundTotal = order.length
 
   useEffect(() => {
     cardRef.current?.focus({ preventScroll: true })
@@ -303,14 +337,14 @@ export function FlashcardViewer({ deck, onOpenChange }: FlashcardViewerProps) {
 
   const go = useCallback(
     (delta: number) => {
-      const next = Math.min(total - 1, Math.max(0, step + delta))
+      const next = Math.min(order.length - 1, Math.max(0, step + delta))
       if (next === step) return
       setDirection(delta)
       setFlipped(false)
       setStep(next)
       haptic('tap')
     },
-    [step, total],
+    [order.length, step],
   )
 
   const shuffle = useCallback(() => {
@@ -323,6 +357,7 @@ export function FlashcardViewer({ deck, onOpenChange }: FlashcardViewerProps) {
       }
       return next
     })
+    setCompleted(false)
     setDirection(1)
     setFlipped(false)
     setStep(0)
@@ -331,14 +366,63 @@ export function FlashcardViewer({ deck, onOpenChange }: FlashcardViewerProps) {
 
   const reset = useCallback(() => {
     setOrder(cards.map((_, index) => index))
+    setStatuses({})
+    setCompleted(false)
     setDirection(1)
     setFlipped(false)
     setStep(0)
     haptic('tap')
   }, [cards])
 
+  const mark = useCallback(
+    (status: CardStatus) => {
+      const nextStatuses = { ...statuses, [cardIndex]: status }
+      setStatuses(nextStatuses)
+      if (step >= order.length - 1) {
+        setCompleted(true)
+        return
+      }
+      haptic('tap')
+      setDirection(1)
+      setFlipped(false)
+      setStep(step + 1)
+    },
+    [cardIndex, order.length, statuses, step],
+  )
+
+  const requeue = useCallback(() => {
+    const again = order.filter((index) => statuses[index] === 'again')
+    if (again.length === 0) return
+    setOrder(again)
+    setStatuses({})
+    setCompleted(false)
+    setDirection(1)
+    setFlipped(false)
+    setStep(0)
+    haptic('tap')
+  }, [order, statuses])
+
+  useEffect(() => {
+    if (!completed) {
+      celebratedRef.current = false
+      return
+    }
+    if (celebratedRef.current) return
+    celebratedRef.current = true
+    haptic('success')
+    if (!reduced) {
+      void fireConfetti({
+        particleCount: 120,
+        spread: 80,
+        origin: { y: 0.62 },
+        colors: themeConfettiColors(),
+      })
+    }
+  }, [completed, reduced])
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (completed) return
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
       const target = event.target
       if (
@@ -382,17 +466,27 @@ export function FlashcardViewer({ deck, onOpenChange }: FlashcardViewerProps) {
     // Capture phase: Base UI's dialog focus trap stops keydowns bubbling past the dialog.
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [flip, go, reset, shuffle])
+  }, [completed, flip, go, reset, shuffle])
 
   if (!card || total === 0) return null
 
   const tone = flashcardToneAt(cardIndex)
   const stackOne = flashcardToneAt(order[step + 1] ?? cardIndex + 1)
   const stackTwo = flashcardToneAt(order[step + 2] ?? cardIndex + 2)
-  const liveText = t.liveCard
-    .replace('{current}', String(step + 1))
-    .replace('{total}', String(total))
-    .replace('{question}', card.question)
+  const knownCount = order.filter((index) => statuses[index] === 'known').length
+  const againCount = order.filter((index) => statuses[index] === 'again').length
+  const summary =
+    againCount === 0
+      ? t.completeAllKnown.replace('{known}', String(knownCount))
+      : t.completeBody
+          .replace('{known}', String(knownCount))
+          .replace('{again}', String(againCount))
+  const liveText = completed
+    ? `${t.completeTitle} ${summary}`
+    : t.liveCard
+        .replace('{current}', String(step + 1))
+        .replace('{total}', String(roundTotal))
+        .replace('{question}', card.question)
 
   const stepVariants = reduced
     ? presets.fadeSwap
@@ -422,6 +516,9 @@ export function FlashcardViewer({ deck, onOpenChange }: FlashcardViewerProps) {
         className="fixed top-0 left-0 flex h-dvh max-h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-background p-0 data-[pseudo-fullscreen]:z-[999] sm:max-w-none"
       >
         <DialogDescription className="sr-only">{deck.description}</DialogDescription>
+        <p className="sr-only" role="status" aria-live="polite">
+          {liveText}
+        </p>
         <header className="flex shrink-0 items-center gap-2 border-b-2 border-foreground/80 bg-paper px-2 pt-[max(env(safe-area-inset-top),0.5rem)] pb-2 sm:px-4">
           <Button
             type="button"
@@ -455,27 +552,64 @@ export function FlashcardViewer({ deck, onOpenChange }: FlashcardViewerProps) {
           />
         </header>
 
+        {completed ? (
+          <div
+            data-slot="flashcard-desk"
+            className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background"
+          >
+            <DeskBackdrop />
+            <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 py-4">
+              <section
+                data-slot="flashcard-complete"
+                className="flex w-full max-w-md min-w-0 flex-col items-center gap-3.5 rounded-[1.5rem] border-[3px] border-foreground/85 bg-paper px-5 py-6 text-center text-foreground shadow-[6px_6px_0_var(--ink-shadow)] sm:gap-4 sm:px-8 sm:py-8 [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:py-4"
+              >
+                <Mascot mood="celebrating" size="xl" />
+                <h2 className="min-w-0 font-display text-2xl leading-tight text-foreground wrap-break-word sm:text-3xl">
+                  {t.completeTitle}
+                </h2>
+                <p className="min-w-0 font-hand text-base leading-snug text-foreground/90 wrap-break-word sm:text-lg">
+                  {summary}
+                </p>
+                <div className="flex w-full min-w-0 flex-col gap-2 pt-1">
+                  {againCount > 0 ? (
+                    <Button
+                      type="button"
+                      variant="stamp"
+                      data-tone="redo"
+                      className="min-h-12 w-full justify-center gap-1.5 px-4 text-base"
+                      onClick={requeue}
+                    >
+                      <RefreshCwIcon aria-hidden="true" />
+                      {t.requeue.replace('{n}', String(againCount))}
+                    </Button>
+                  ) : null}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-12 w-full gap-1.5 border-2 border-foreground/80 bg-background text-foreground shadow-ink hover:bg-sticky"
+                    onClick={reset}
+                  >
+                    <RotateCcwIcon aria-hidden="true" />
+                    {t.restart}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="min-h-11 w-full gap-1.5"
+                    onClick={() => onOpenChange(false)}
+                  >
+                    {t.close}
+                  </Button>
+                </div>
+              </section>
+            </div>
+          </div>
+        ) : (
         <div
           data-slot="flashcard-desk"
           className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background"
         >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-70"
-            style={{
-              backgroundImage:
-                'radial-gradient(color-mix(in oklab, var(--rule) 55%, transparent) 1.1px, transparent 1.1px)',
-              backgroundSize: '18px 18px',
-            }}
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0"
-            style={{
-              backgroundImage:
-                'radial-gradient(ellipse 60% 45% at 12% 8%, color-mix(in oklab, var(--hl-1) 22%, transparent), transparent 70%), radial-gradient(ellipse 55% 45% at 90% 92%, color-mix(in oklab, var(--hl-2) 18%, transparent), transparent 70%)',
-            }}
-          />
+          <DeskBackdrop />
 
           <div className="relative mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-4 [@media(max-height:520px)]:gap-1.5 [@media(max-height:520px)]:py-1.5">
             <div className="mx-auto flex w-full max-w-xl shrink-0 items-center gap-2">
@@ -485,18 +619,37 @@ export function FlashcardViewer({ deck, onOpenChange }: FlashcardViewerProps) {
               >
                 {order.map((originalIndex, index) => {
                   const active = index === step
+                  const status = statuses[originalIndex]
+                  const statusLabel =
+                    status === 'known'
+                      ? t.statusKnown
+                      : status === 'again'
+                        ? t.statusAgain
+                        : t.statusUnseen
                   return (
                     <li key={originalIndex} className="shrink-0">
                       <span
                         aria-hidden="true"
                         data-slot="flashcard-dot"
                         data-active={active || undefined}
+                        data-status={status}
                         className={cn(
                           'block rounded-full border-2 border-foreground/80 transition-all',
-                          active ? 'h-3.5 w-6' : 'size-2.5 opacity-55',
-                          flashcardToneAt(originalIndex).bar,
+                          active ? 'h-3.5 w-6' : 'size-2.5',
+                          status === 'known'
+                            ? 'bg-hl-3'
+                            : status === 'again'
+                              ? 'bg-hl-2'
+                              : flashcardToneAt(originalIndex).bar,
+                          !active && !status && 'opacity-55',
                         )}
                       />
+                      <span className="sr-only">
+                        {t.progressDotAria
+                          .replace('{current}', String(index + 1))
+                          .replace('{total}', String(roundTotal))
+                          .replace('{status}', statusLabel)}
+                      </span>
                     </li>
                   )
                 })}
@@ -561,7 +714,7 @@ export function FlashcardViewer({ deck, onOpenChange }: FlashcardViewerProps) {
                         card={card}
                         tone={tone}
                         current={step + 1}
-                        total={total}
+                        total={roundTotal}
                         flipped={flipped}
                         reduced={reduced}
                         onFlip={flip}
@@ -573,45 +726,68 @@ export function FlashcardViewer({ deck, onOpenChange }: FlashcardViewerProps) {
               </div>
             </div>
 
-            <p className="sr-only" role="status" aria-live="polite">
-              {liveText}
-            </p>
-
-            <footer className="mx-auto flex w-full max-w-xl shrink-0 items-center justify-center gap-2 pb-[max(env(safe-area-inset-bottom),0.35rem)]">
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 min-w-11 shrink-0 gap-1 border-2 border-foreground/80 bg-paper px-2.5 text-foreground shadow-ink hover:bg-sticky sm:px-3"
-                aria-label={t.prevAria}
-                disabled={step === 0}
-                onClick={() => go(-1)}
-              >
-                <ChevronLeftIcon aria-hidden="true" />
-                <span className="hidden sm:inline">{t.prev}</span>
-              </Button>
-              <Button
-                type="button"
-                className="min-h-12 min-w-0 flex-1 gap-2 border-2 border-foreground/80 bg-primary text-base font-bold text-primary-foreground shadow-[4px_4px_0_var(--ink-shadow)] transition-[color,background-color,border-color,box-shadow,transform] hover:bg-primary active:translate-x-0.5 active:translate-y-0.5 active:shadow-none sm:max-w-xs"
-                aria-pressed={flipped}
-                onClick={flip}
-              >
-                <RotateCwIcon aria-hidden="true" />
-                <span className="truncate">{flipped ? t.showQuestion : t.showAnswer}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 min-w-11 shrink-0 gap-1 border-2 border-foreground/80 bg-paper px-2.5 text-foreground shadow-ink hover:bg-sticky sm:px-3"
-                aria-label={t.nextAria}
-                disabled={step === total - 1}
-                onClick={() => go(1)}
-              >
-                <span className="hidden sm:inline">{t.next}</span>
-                <ChevronRightIcon aria-hidden="true" />
-              </Button>
+            <footer className="mx-auto flex w-full max-w-xl shrink-0 flex-col gap-2 pb-[max(env(safe-area-inset-bottom),0.35rem)] [@media(max-height:520px)]:flex-row [@media(max-height:520px)]:items-center">
+              <div className="flex items-center gap-2 [@media(max-height:520px)]:shrink-0">
+                <Button
+                  type="button"
+                  variant="stamp"
+                  data-tone="ok"
+                  className="min-h-12 flex-1 justify-center gap-1.5 px-3 [@media(max-height:520px)]:min-h-11 [@media(max-height:520px)]:flex-none"
+                  aria-label={t.knownAria}
+                  onClick={() => mark('known')}
+                >
+                  <CheckIcon data-icon="inline-start" aria-hidden="true" />
+                  {t.known}
+                </Button>
+                <Button
+                  type="button"
+                  variant="stamp"
+                  data-tone="fail"
+                  className="min-h-12 flex-1 justify-center gap-1.5 px-3 [@media(max-height:520px)]:min-h-11 [@media(max-height:520px)]:flex-none"
+                  aria-label={t.againAria}
+                  onClick={() => mark('again')}
+                >
+                  <RefreshCwIcon data-icon="inline-start" aria-hidden="true" />
+                  {t.again}
+                </Button>
+              </div>
+              <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 min-w-11 shrink-0 gap-1 border-2 border-foreground/80 bg-paper px-2.5 text-foreground shadow-ink hover:bg-sticky sm:px-3 [@media(max-height:520px)]:min-h-11"
+                  aria-label={t.prevAria}
+                  disabled={step === 0}
+                  onClick={() => go(-1)}
+                >
+                  <ChevronLeftIcon aria-hidden="true" />
+                  <span className="hidden sm:inline">{t.prev}</span>
+                </Button>
+                <Button
+                  type="button"
+                  className="min-h-12 min-w-0 flex-1 gap-2 border-2 border-foreground/80 bg-primary text-base font-bold text-primary-foreground shadow-[4px_4px_0_var(--ink-shadow)] transition-[color,background-color,border-color,box-shadow,transform] hover:bg-primary active:translate-x-0.5 active:translate-y-0.5 active:shadow-none sm:max-w-xs [@media(max-height:520px)]:min-h-11"
+                  aria-pressed={flipped}
+                  onClick={flip}
+                >
+                  <RotateCwIcon aria-hidden="true" />
+                  <span className="truncate">{flipped ? t.showQuestion : t.showAnswer}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 min-w-11 shrink-0 gap-1 border-2 border-foreground/80 bg-paper px-2.5 text-foreground shadow-ink hover:bg-sticky sm:px-3 [@media(max-height:520px)]:min-h-11"
+                  aria-label={t.nextAria}
+                  disabled={step === roundTotal - 1}
+                  onClick={() => go(1)}
+                >
+                  <span className="hidden sm:inline">{t.next}</span>
+                  <ChevronRightIcon aria-hidden="true" />
+                </Button>
+              </div>
             </footer>
           </div>
         </div>
+        )}
       </DialogContent>
     </Dialog>
   )
