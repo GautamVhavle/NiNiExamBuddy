@@ -26,6 +26,7 @@ import { copy } from '@/copy'
 import type { Thread } from '@/lib/db'
 import { presets, useMotionPrefs } from '@/lib/motion'
 import { useSoul } from '@/lib/repos/soul'
+import { scopedKey } from '@/lib/user-scope'
 import { useThreads } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
 
@@ -34,7 +35,7 @@ const INTRO_CARD_DISMISSED_KEY = 'nini:onboarding-intro-card-dismissed'
 function readIntroCardDismissed(): boolean {
   if (typeof window === 'undefined') return false
   try {
-    return window.localStorage.getItem(INTRO_CARD_DISMISSED_KEY) === '1'
+    return window.localStorage.getItem(scopedKey(INTRO_CARD_DISMISSED_KEY)) === '1'
   } catch {
     return false
   }
@@ -43,7 +44,7 @@ function readIntroCardDismissed(): boolean {
 function persistIntroCardDismissed(): void {
   if (typeof window === 'undefined') return
   try {
-    window.localStorage.setItem(INTRO_CARD_DISMISSED_KEY, '1')
+    window.localStorage.setItem(scopedKey(INTRO_CARD_DISMISSED_KEY), '1')
   } catch {
     // Dismissal is best-effort when storage is blocked.
   }

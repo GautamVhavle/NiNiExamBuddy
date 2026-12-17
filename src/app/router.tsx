@@ -150,11 +150,6 @@ const shellRoutes: RouteObject[] = [
     ErrorBoundary: RouteError,
   },
   {
-    path: 'welcome',
-    lazy: lazyPage(() => import('@/features/soul/WelcomeRoute')),
-    ErrorBoundary: RouteError,
-  },
-  {
     path: 'library',
     lazy: lazyPage(() => import('@/features/study/LibraryRoute')),
     ErrorBoundary: RouteError,
@@ -236,27 +231,62 @@ const routes: RouteObject[] = [
     hydrateFallbackElement: <RouteLoading />,
   },
   {
-    path: 'quiz',
-    lazy: lazyPage(() => import('@/features/quiz/QuizPlayRoute')),
+    // Auth0 SDK layout (lazy so the landing/entry chunks stay SDK-free):
+    // `/login`, `/callback` and every protected app route render under it.
+    lazy: lazyPage(() => import('@/features/auth/AuthLayout')),
     ErrorBoundary: RouteError,
     hydrateFallbackElement: <RouteLoading />,
-  },
-  {
-    // Studio artifact opened in its own tab (still sandboxed in ArtifactFrame).
-    path: 'studio/:kind/:id',
-    lazy: lazyPage(() =>
-      import('@/features/studio/StudioOpenRoute').then((module) => ({
-        default: module.StudioOpenRoute,
-      })),
-    ),
-    ErrorBoundary: RouteError,
-    hydrateFallbackElement: <RouteLoading />,
-  },
-  {
-    element: <ShellLayout />,
-    ErrorBoundary: RouteError,
-    hydrateFallbackElement: <RouteLoading />,
-    children: shellRoutes,
+    children: [
+      {
+        path: 'login',
+        lazy: lazyPage(() => import('@/features/auth/LoginRoute')),
+        ErrorBoundary: RouteError,
+      },
+      {
+        path: 'callback',
+        lazy: lazyPage(() => import('@/features/auth/CallbackRoute')),
+        ErrorBoundary: RouteError,
+      },
+      {
+        // Protected layout: waits for the session, redirects guests to `/login`.
+        lazy: lazyPage(() => import('@/features/auth/RequireAuth')),
+        ErrorBoundary: RouteError,
+        hydrateFallbackElement: <RouteLoading />,
+        children: [
+          {
+            path: 'quiz',
+            lazy: lazyPage(() => import('@/features/quiz/QuizPlayRoute')),
+            ErrorBoundary: RouteError,
+            hydrateFallbackElement: <RouteLoading />,
+          },
+          {
+            // Studio artifact opened in its own tab (still sandboxed in ArtifactFrame).
+            path: 'studio/:kind/:id',
+            lazy: lazyPage(() =>
+              import('@/features/studio/StudioOpenRoute').then((module) => ({
+                default: module.StudioOpenRoute,
+              })),
+            ),
+            ErrorBoundary: RouteError,
+            hydrateFallbackElement: <RouteLoading />,
+          },
+          {
+            element: <ShellLayout />,
+            ErrorBoundary: RouteError,
+            hydrateFallbackElement: <RouteLoading />,
+            children: shellRoutes,
+          },
+          {
+            // First-run "Pehle intro" lives outside the app shell: full screen,
+            // no sidebar inviting the learner to wander off mid-flow.
+            path: 'welcome',
+            lazy: lazyPage(() => import('@/features/soul/WelcomeRoute')),
+            ErrorBoundary: RouteError,
+            hydrateFallbackElement: <RouteLoading />,
+          },
+        ],
+      },
+    ],
   },
   ...(import.meta.env.DEV
     ? [

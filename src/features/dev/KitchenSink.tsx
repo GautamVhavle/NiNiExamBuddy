@@ -37,6 +37,9 @@ import { RuledSheet } from '@/components/brand/RuledSheet'
 import { Stamp, type StampTone } from '@/components/brand/Stamp'
 import { StickyNote } from '@/components/brand/StickyNote'
 import { AppFrame } from '@/components/layout/AppFrame'
+import { AuthConfigMissing } from '@/features/auth/AuthConfigMissing'
+import { AuthLoading } from '@/features/auth/AuthLoading'
+import { LoginCard } from '@/features/auth/LoginCard'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { ErrorState } from '@/components/layout/ErrorState'
 import { PageSection } from '@/components/layout/PageSection'
@@ -2041,6 +2044,30 @@ function ProgressSamples() {
   )
 }
 
+function AuthStatesSample() {
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="mx-auto w-full max-w-md rounded-[1.75rem] border border-border bg-background px-4 py-8">
+        <LoginCard
+          handlers={{
+            google: async () => undefined,
+            email: async () => undefined,
+            signup: async () => undefined,
+          }}
+        />
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="h-80 overflow-hidden rounded-xl border border-border [&_[data-slot=auth-loading]]:min-h-full">
+          <AuthLoading />
+        </div>
+        <div className="h-80 overflow-hidden rounded-xl border border-border [&_[data-slot=auth-config-missing]]:min-h-full">
+          <AuthConfigMissing />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function KitchenSink() {
   const theme = useSettings((state) => state.theme)
   const motionPref = useSettings((state) => state.motion)
@@ -2214,6 +2241,14 @@ export function KitchenSink() {
                 description={copy.kitchen.pixelPersonasDescription}
               >
                 <PersonaPixelShowcase />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Auth"
+                title="Login & session states"
+                description="Branded login card, full-screen auth loading and the missing-config panel (docs/design-system.md §7)."
+              >
+                <AuthStatesSample />
               </PageSection>
 
               <PageSection

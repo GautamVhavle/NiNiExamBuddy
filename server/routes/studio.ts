@@ -22,6 +22,7 @@ import type {
   StudioArtifactStreamInput,
   StudioStreamEmitter,
 } from '../ai/studio-artifact.ts'
+import { requireUser } from '../auth.ts'
 import { readJsonBody } from '../http/body.ts'
 import { ApiError } from '../http/errors.ts'
 import { guardModelRequest } from '../http/guard.ts'
@@ -123,36 +124,41 @@ function logArtifactRequest(
 studio.post('/generate', async (c) => {
   const blocked = guardModelRequest(c.req.raw)
   if (blocked) return blocked
+  const user = await requireUser(c.req.raw)
   const parsed = await readJsonBody(c.req.raw, LIMITS.requestMaxBytes)
   const result = StudioRequestSchema.safeParse(parsed)
   if (!result.success) throw new ApiError('BAD_REQUEST')
   const input: StudioArtifactStreamInput = result.data
   logArtifactRequest('generate', input)
-  return sseResponse(c.req.raw.signal, (emit, signal) => streamStudioArtifact(input, emit, signal))
+  return sseResponse(c.req.raw.signal, (emit, signal) =>
+    streamStudioArtifact(input, emit, signal, user),
+  )
 })
 
 studio.post('/revise', async (c) => {
   const blocked = guardModelRequest(c.req.raw)
   if (blocked) return blocked
+  const user = await requireUser(c.req.raw)
   const parsed = await readJsonBody(c.req.raw, LIMITS.requestMaxBytes)
   const result = StudioReviseRequestSchema.safeParse(parsed)
   if (!result.success) throw new ApiError('BAD_REQUEST')
   const input: StudioArtifactReviseInput = result.data
   logArtifactRequest('revise', input)
   return sseResponse(c.req.raw.signal, (emit, signal) =>
-    streamReviseStudioArtifact(input, emit, signal),
+    streamReviseStudioArtifact(input, emit, signal, user),
   )
 })
 
 studio.post('/repair', async (c) => {
   const blocked = guardModelRequest(c.req.raw)
   if (blocked) return blocked
+  const user = await requireUser(c.req.raw)
   const parsed = await readJsonBody(c.req.raw, LIMITS.requestMaxBytes)
   const result = StudioRepairRequestSchema.safeParse(parsed)
   if (!result.success) throw new ApiError('BAD_REQUEST')
   const input: StudioArtifactRepairInput = result.data
   logArtifactRequest('repair', input)
   return sseResponse(c.req.raw.signal, (emit, signal) =>
-    streamRepairStudioArtifact(input, emit, signal),
+    streamRepairStudioArtifact(input, emit, signal, user),
   )
 })

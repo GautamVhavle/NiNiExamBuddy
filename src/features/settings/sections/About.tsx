@@ -2,6 +2,7 @@
 // safe fallback), read-only PROMPT_VERSION, credits, links and shortcuts.
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { useAuth0 } from '@auth0/auth0-react'
 import {
   ArrowUpRightIcon,
   BookOpenIcon,
@@ -9,6 +10,7 @@ import {
   InfoIcon,
   SparklesIcon,
   TrendingUpIcon,
+  UserIcon,
   UsersIcon,
 } from 'lucide-react'
 import { PROMPT_VERSION } from '@shared/prompt-version'
@@ -41,6 +43,8 @@ function readVersion(value: unknown): string | null {
 
 export default function AboutSection() {
   const section = copy.settings.about
+  const { user } = useAuth0()
+  const accountEmail = user?.email?.trim() || null
   const [version, setVersion] = useState<string | null>(null)
   const [unavailable, setUnavailable] = useState(false)
 
@@ -94,6 +98,19 @@ export default function AboutSection() {
               ) : (
                 <span className="font-mono text-sm font-semibold text-foreground">{version}</span>
               )
+            }
+          />
+          <SettingRow
+            icon={<UserIcon />}
+            title={section.accountLabel}
+            description={section.accountHelper}
+            actions={
+              <span
+                className="min-w-0 max-w-full truncate text-sm font-semibold text-foreground"
+                title={accountEmail ?? undefined}
+              >
+                {accountEmail ?? copy.auth.account.fallbackEmail}
+              </span>
             }
           />
           <SettingRow

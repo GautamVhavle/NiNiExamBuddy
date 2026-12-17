@@ -16,6 +16,7 @@ import {
 import { toast } from 'sonner'
 import { cn } from 'cn'
 import { localDateStamp } from '@/lib/utils'
+import { scopedKey } from '@/lib/user-scope'
 import { PageSection } from '@/components/layout/PageSection'
 import { SettingRow } from '@/components/layout/SettingRow'
 import { Button } from '@/components/ui/button'
@@ -214,7 +215,7 @@ export default function DataSection() {
       // restored backup behind the first-run onboarding redirect).
       settings.set({ onboarding: previousOnboarding === 'pending' ? 'skipped' : previousOnboarding })
       try {
-        window.localStorage.removeItem(INTRO_CARD_KEY)
+        window.localStorage.removeItem(scopedKey(INTRO_CARD_KEY))
       } catch {
         // localStorage can be blocked in private windows.
       }

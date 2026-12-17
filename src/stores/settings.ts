@@ -2,7 +2,8 @@ import type { ThemeId, TierId } from '@shared/types'
 import { DEFAULT_PERSONA_ID } from '@shared/personas'
 import { DEFAULT_TIER, TIERS } from '@shared/tiers'
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { createScopedStateStorage } from '@/lib/user-scope'
 
 export type FontScale = 'sm' | 'md' | 'lg'
 export type Density = 'cozy' | 'compact'
@@ -151,6 +152,7 @@ export const useSettings = create<Settings>()(
     }),
     {
       name: 'nini:settings',
+      storage: createJSONStorage(createScopedStateStorage),
       version: 4,
       partialize: toData,
       migrate: (persisted, version) => {

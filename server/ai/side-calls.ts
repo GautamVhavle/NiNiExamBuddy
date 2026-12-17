@@ -21,6 +21,7 @@ import type {
   SoulPayload,
   ThreadMemory,
 } from '../../shared/types.ts'
+import type { AuthUser } from '../auth.ts'
 import { createChatModel, sessionCallOptions } from './model.ts'
 import type { SessionCallOptions } from './model.ts'
 import { resolveModelChoice } from './models.ts'
@@ -85,6 +86,8 @@ export type SideCallArgs = {
   history?: DigestHistoryTurn[]
   memories: SoulPayload['memories']
   signal: AbortSignal
+  /** Verified caller identity, carried into LangSmith run metadata. */
+  user: AuthUser
 }
 
 export type SideCallResults = {
@@ -142,6 +145,7 @@ async function callStructured(
   threadId: string,
   personaId: string,
   signal: AbortSignal,
+  user: AuthUser,
   invoke: StructuredInvoke,
 ): Promise<unknown> {
   let model: ChatDeepSeek
@@ -180,6 +184,7 @@ async function callStructured(
             purpose,
             tier: SIDE_CALL_TIER,
             personaId,
+            user,
           }),
         )
         if (result !== undefined && result !== null) return result
@@ -239,6 +244,7 @@ async function runTitleTask(args: SideCallArgs): Promise<string | undefined> {
     args.threadId,
     args.persona.id,
     args.signal,
+    args.user,
     async (model, method, callOptions) => {
       const prompt = buildTitlePrompt({
         personaName: args.persona.name,
@@ -266,6 +272,7 @@ async function runDigestTask(args: SideCallArgs): Promise<DigestResult | undefin
     args.threadId,
     args.persona.id,
     args.signal,
+    args.user,
     async (model, method, callOptions) => {
       const prompt = buildDigestPrompt({
         personaName: args.persona.name,
@@ -338,6 +345,7 @@ async function runCompactionTask(args: SideCallArgs): Promise<ThreadMemory | und
     args.threadId,
     args.persona.id,
     args.signal,
+    args.user,
     async (model, method, callOptions) => {
       const prompt = buildCompactionPrompt({
         threadMemory: args.threadMemory,
@@ -401,6 +409,7 @@ async function runMemoryOpsTask(args: SideCallArgs): Promise<MemoryOps | undefin
     args.threadId,
     args.persona.id,
     args.signal,
+    args.user,
     async (model, method, callOptions) => {
       const prompt = buildMemoryOpsPrompt({
         personaName: args.persona.name,

@@ -12,12 +12,13 @@ import {
   type NotifyPermission,
 } from '@/lib/notifications'
 import { useSettings } from '@/stores/settings'
+import { scopedKey } from '@/lib/user-scope'
 
 const ASK_KEY = 'nini:notification-ask-v1'
 
 function wasAsked(): boolean {
   try {
-    return window.localStorage.getItem(ASK_KEY) === '1'
+    return window.localStorage.getItem(scopedKey(ASK_KEY)) === '1'
   } catch {
     return false
   }
@@ -25,7 +26,7 @@ function wasAsked(): boolean {
 
 function markAsked(): void {
   try {
-    window.localStorage.setItem(ASK_KEY, '1')
+    window.localStorage.setItem(scopedKey(ASK_KEY), '1')
   } catch {
     // ignore
   }

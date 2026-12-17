@@ -69,20 +69,22 @@ Side-calls (`server/ai/side-calls.ts`) use `deepseek-v4.1-flash` with reasoning 
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/health` | Liveness and app version: `{ "ok": true, "version": "0.1.0" }`. Needs no provider key. |
-| `POST` | `/api/chat` | Streams a UI message response: reasoning, text, `source-document` parts, data parts, finish metadata. Requires JSON content-type and same-origin. |
-| `POST` | `/api/quiz` | Generates a validated multiple-choice quiz (3 to 10 questions) and returns JSON. Same guard as `/api/chat`. |
-| `POST` | `/api/studio/generate` | Streams SSE events for a cheat sheet, mini game or one-page visualisation: `progress`, `done` (artifact with HTML) or `error`. |
-| `POST` | `/api/studio/revise` | Streams a revised artifact from a follow-up instruction. |
-| `POST` | `/api/studio/repair` | Streams a repaired artifact after the static check or the in-frame runtime reports a bug. |
+| `GET` | `/api/health` | Liveness and app version: `{ "ok": true, "version": "0.1.0" }`. Public, needs no provider key. |
+| `POST` | `/api/chat` | Streams a UI message response: reasoning, text, `source-document` parts, data parts, finish metadata. Requires a bearer token, JSON content-type and same-origin. |
+| `POST` | `/api/quiz` | Generates a validated multiple-choice quiz (3 to 10 questions) and returns JSON. Same guard and auth as `/api/chat`. |
+| `POST` | `/api/studio/generate` | Streams SSE events for a cheat sheet, mini game or one-page visualisation: `progress`, `done` (artifact with HTML) or `error`. Same auth. |
+| `POST` | `/api/studio/revise` | Streams a revised artifact from a follow-up instruction. Same auth. |
+| `POST` | `/api/studio/repair` | Streams a repaired artifact after the static check or the in-frame runtime reports a bug. Same auth. |
 
-Errors are returned as typed `ApiErrorBody` `{ error: { code, message } }` with user-safe Hinglish messages. Stack traces and upstream details never leave the function. Request logs contain ids, tier, persona id, image presence and counts only; never message text, attachments, soul, memories or keys.
+Every model route calls `requireUser` (`server/auth.ts`) before reading the body: it verifies the `Authorization: Bearer <token>` Auth0 access token against the tenant JWKS (`RS256`, issuer and audience), reads the namespaced `email` and `name` claims and returns `{ sub, email, name }`. Missing or invalid tokens answer `401 UNAUTHORIZED`; the verified user travels into every model call and LangSmith run metadata.
+
+Errors are returned as typed `ApiErrorBody` `{ error: { code, message } }` with user-safe Hinglish messages. Stack traces and upstream details never leave the function. Request logs contain ids, tier, persona id, image presence and counts only; never message text, attachments, soul, memories, keys, tokens or email.
 
 ## Data and privacy
 
-- **Local-first by design:** IndexedDB (Dexie: notebooks, threads, messages, study docs and chunks, quizzes, concepts, progress events, memories, personas, soul, cheat sheets, games, visuals, studio folders) plus `localStorage` for settings. There are no accounts, auth or server database.
+- **Local-first by design:** IndexedDB (Dexie: notebooks, threads, messages, study docs and chunks, quizzes, concepts, progress events, memories, personas, soul, cheat sheets, games, visuals, studio folders) plus `localStorage` for settings. There is no server database. Sign-in is handled by Auth0 (Universal Login, Authorization Code + PKCE, refresh token rotation); the first account on a browser keeps the legacy `nini` database and unscoped keys, and every other account gets its own database and key prefix (`src/lib/user-scope.ts`, `docs/operations.md`).
 - **Export, import and wipe:** Settings › Data & privacy exports a JSON backup (`DATA_SCHEMA_VERSION = 1`), imports with a validated merge, deletes chats, docs or memories, and wipes everything behind a typed confirmation. If storage is full or blocked (private mode), the app keeps working in memory and shows a persistent banner with an export shortcut instead of white-screening.
-- **What leaves the device:** only the request body of model routes (`/api/chat`, `/api/quiz`, `/api/studio/*`): the current history window, soul payload, selected memories, retrieved study chunks and attachments needed for that turn. Nothing is stored server-side. Vercel Web Analytics records cookieless page-view events for the public site; it never receives chats, documents, memories or soul data.
+- **What leaves the device:** the Auth0 access token on every API call, and the request body of model routes (`/api/chat`, `/api/quiz`, `/api/studio/*`): the current history window, soul payload, selected memories, retrieved study chunks and attachments needed for that turn. Nothing is stored server-side. Auth0 handles login (the app never sees your password). When LangSmith tracing is enabled, run metadata includes the account id, email and name, while inputs and outputs stay hidden. Vercel Web Analytics records cookieless page-view events for the public site; it never receives chats, documents, memories or soul data.
 - **Memory hygiene:** the prompt forbids storing sensitive categories, the server runs a deny-list regex over memory `add` and `update` text, and learners can view, edit, pin, pause, delete or wipe everything NiNi remembers. The app never asks for age, school, location, contact details or sensitive categories.
 - **Tracing is off by default** and, when enabled, hides inputs and outputs so message content is not captured.
 

@@ -8,6 +8,7 @@ import { POINTS, RANKS, STREAK_DAY_MIN_POINTS } from '@shared/progress'
 import type { DailyGoal } from '@/stores/settings'
 import { useSettings } from '@/stores/settings'
 import { addProgressEvent, listProgressEvents, localDay } from '@/lib/repos/progress'
+import { scopedKey } from '@/lib/user-scope'
 import type { ProgressEvent } from '@/lib/repos/progress'
 import { announceRankUp } from './rank-up'
 
@@ -256,7 +257,7 @@ function localStorageSafe(): Storage | null {
 
 function readSnapshot(): StreakSnapshot | null {
   try {
-    const raw = localStorageSafe()?.getItem(STREAK_SNAPSHOT_KEY)
+    const raw = localStorageSafe()?.getItem(scopedKey(STREAK_SNAPSHOT_KEY))
     if (!raw) return null
     const parsed: unknown = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object') return null
@@ -275,7 +276,7 @@ function readSnapshot(): StreakSnapshot | null {
 
 function writeSnapshot(snapshot: StreakSnapshot): void {
   try {
-    localStorageSafe()?.setItem(STREAK_SNAPSHOT_KEY, JSON.stringify(snapshot))
+    localStorageSafe()?.setItem(scopedKey(STREAK_SNAPSHOT_KEY), JSON.stringify(snapshot))
   } catch {
     // Snapshot persistence is best-effort; streaks still work from events.
   }
@@ -347,7 +348,7 @@ export function consumeStreakBrokenNotice(): boolean {
 
 export function clearStreakSnapshot(): void {
   try {
-    localStorageSafe()?.removeItem(STREAK_SNAPSHOT_KEY)
+    localStorageSafe()?.removeItem(scopedKey(STREAK_SNAPSHOT_KEY))
   } catch {
     // Ignore blocked storage.
   }
@@ -366,7 +367,7 @@ const memoryDedupe = new Map<string, Set<string>>()
 
 function readStoredList(key: string): string[] {
   try {
-    const raw = localStorageSafe()?.getItem(key)
+    const raw = localStorageSafe()?.getItem(scopedKey(key))
     if (!raw) return []
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
@@ -395,7 +396,7 @@ function claimDedupe(key: string, id: string): boolean {
     if (typeof oldest === 'string') set.delete(oldest)
   }
   try {
-    localStorageSafe()?.setItem(key, JSON.stringify([...set]))
+    localStorageSafe()?.setItem(scopedKey(key), JSON.stringify([...set]))
   } catch {
     // Memory set still dedupes for this session.
   }
@@ -416,8 +417,8 @@ export function claimGotIt(messageId: string): boolean {
 export function resetProgressClaims(): void {
   memoryDedupe.clear()
   try {
-    localStorageSafe()?.removeItem(LEARNED_TURNS_KEY)
-    localStorageSafe()?.removeItem(GOT_IT_KEY)
+    localStorageSafe()?.removeItem(scopedKey(LEARNED_TURNS_KEY))
+    localStorageSafe()?.removeItem(scopedKey(GOT_IT_KEY))
   } catch {
     // Ignore blocked storage.
   }

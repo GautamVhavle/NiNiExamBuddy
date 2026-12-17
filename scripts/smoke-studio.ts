@@ -5,6 +5,10 @@
 //   npx tsx scripts/smoke-studio.ts --kind visual --prompt "Gravity ka poster banao"
 //   npx tsx scripts/smoke-studio.ts --out /tmp/studio-out  # also save each HTML
 // Server reads OPENCODE_API_KEY from env; this script never touches secrets.
+// Every request needs a signed-in access token (the API rejects guests with 401):
+//   SMOKE_AUTH_TOKEN="<token>" npx tsx scripts/smoke-studio.ts
+// Get a token with `auth0 test token --audience https://niniexambuddy.vercel.app/api`
+// (docs/operations.md, Authentication).
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '../shared/personas.ts'
@@ -19,6 +23,7 @@ import type {
 
 const BASE_URL = (process.env.SMOKE_API_URL ?? 'http://localhost:3000').replace(/\/+$/, '')
 const ENDPOINT = `${BASE_URL}/api/studio/generate`
+const AUTH_TOKEN = process.env.SMOKE_AUTH_TOKEN?.trim() ?? ''
 
 const nini: PersonaConfig =
   BUILT_IN_PERSONAS.find((persona) => persona.id === DEFAULT_PERSONA_ID) ??
@@ -180,7 +185,11 @@ async function generate(
   const startedAt = Date.now()
   const response = await fetch(ENDPOINT, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+      authorization: `Bearer ${AUTH_TOKEN}`,
+    },
     body: JSON.stringify(body),
   })
   if (!response.ok || !response.body) {
@@ -288,6 +297,15 @@ function parseArgs(argv: string[]): {
 }
 
 async function run(): Promise<void> {
+  if (!AUTH_TOKEN) {
+    console.error(
+      'SMOKE_AUTH_TOKEN is not set. The API needs a signed-in bearer token.\n' +
+        'Get one with: auth0 test token --audience https://niniexambuddy.vercel.app/api\n' +
+        'Then run: SMOKE_AUTH_TOKEN="<access token>" npx tsx scripts/smoke-studio.ts',
+    )
+    process.exitCode = 1
+    return
+  }
   const args = parseArgs(process.argv.slice(2))
   const customKind: StudioArtifactKind = args.kind ?? 'game'
   const items: SmokePrompt[] =

@@ -21,6 +21,7 @@ import type {
 import Dexie, { type Table } from 'dexie'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { copy } from '@/copy'
+import { activeDbName } from '@/lib/user-scope'
 
 export type Notebook = {
   id: string
@@ -206,7 +207,9 @@ export class NiniDatabase extends Dexie {
   visuals!: Table<VisualRecord, string>
 
   constructor() {
-    super('nini')
+    // Active DB name is resolved per signed-in account (src/lib/user-scope.ts);
+    // the first account keeps the legacy `nini` database.
+    super(activeDbName())
     // v1 is frozen once shipped: add `this.version(2).stores(...).upgrade(...)` for changes.
     this.version(1).stores({
       notebooks: 'id, pinned, updatedAt',

@@ -15,6 +15,7 @@
   "dependencies": {
     "@ai-sdk/langchain": "^3.0.201",
     "@ai-sdk/react": "^4.0.206",
+    "@auth0/auth0-react": "^2.31.0",
     "@base-ui/react": "^1.9.0",
     "@fontsource-variable/figtree": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
@@ -38,6 +39,7 @@
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "hono": "^5.0.3",
+    "jose": "^6.3.1",
     "katex": "^0.19.1",
     "lucide-react": "^1.91.0",
     "mammoth": "^1.13.1",

@@ -29,6 +29,7 @@ import { selectSoulPayload } from '@/features/memory/select'
 import { searchStudyMaterial } from '@/features/study/search'
 import { useSettings } from '@/stores/settings'
 import { copy } from '@/copy'
+import { scopedKey } from '@/lib/user-scope'
 
 const DRAFT_PREFIX = 'nini:quiz-draft:'
 const DRAFT_TTL_MS = 6 * 60 * 60 * 1000
@@ -82,7 +83,7 @@ export type BuildQuizDraftOptions = {
 }
 
 function draftKey(id: string): string {
-  return `${DRAFT_PREFIX}${id}`
+  return scopedKey(`${DRAFT_PREFIX}${id}`)
 }
 
 export function writeQuizDraft(id: string, draft: QuizLaunchDraft): boolean {
@@ -177,7 +178,7 @@ export function clearQuizDrafts(): void {
     const keys: string[] = []
     for (let index = 0; index < window.localStorage.length; index += 1) {
       const key = window.localStorage.key(index)
-      if (key?.startsWith(DRAFT_PREFIX)) keys.push(key)
+      if (key?.startsWith(scopedKey(DRAFT_PREFIX))) keys.push(key)
     }
     for (const key of keys) window.localStorage.removeItem(key)
   } catch {
@@ -190,9 +191,10 @@ export function pruneQuizDrafts(): void {
   try {
     const now = Date.now()
     const stale: string[] = []
+    const prefix = scopedKey(DRAFT_PREFIX)
     for (let index = 0; index < window.localStorage.length; index += 1) {
       const key = window.localStorage.key(index)
-      if (!key || !key.startsWith(DRAFT_PREFIX)) continue
+      if (!key || !key.startsWith(prefix)) continue
       try {
         const parsed: unknown = JSON.parse(window.localStorage.getItem(key) ?? '')
         const createdAt =

@@ -10,6 +10,7 @@
 // with a literal 'false' on either alias.
 import { PROMPT_VERSION } from '../shared/prompt-version.ts'
 import type { TierId } from '../shared/types.ts'
+import type { AuthUser } from './auth.ts'
 
 export const DEFAULT_LANGSMITH_PROJECT = 'niniexambuddy'
 
@@ -19,6 +20,8 @@ export type TraceContext = {
   purpose: string
   tier: TierId
   personaId: string
+  /** Verified caller identity (docs/operations.md, Authentication). */
+  user?: AuthUser
 }
 
 export type TraceRunConfig = {
@@ -101,16 +104,26 @@ export function ensureTracingFromEnv(): TracingState {
   return { enabled: true, project }
 }
 
-/** Tags/metadata for LangSmith runs (docs/ai-engineering §11). */
+/**
+ * Tags/metadata for LangSmith runs (docs/ai-engineering §11). When the call
+ * came from an authenticated request, the caller's account id, email and name
+ * ride along as run metadata (never as tags, never inputs/outputs).
+ */
 export function traceRunConfig(trace: TraceContext): TraceRunConfig {
+  const metadata: Record<string, string> = {
+    purpose: trace.purpose,
+    tier: trace.tier,
+    personaId: trace.personaId,
+    promptVersion: PROMPT_VERSION,
+  }
+  if (trace.user) {
+    metadata.userId = trace.user.sub
+    if (trace.user.email) metadata.userEmail = trace.user.email
+    if (trace.user.name) metadata.userName = trace.user.name
+  }
   return {
     runName: trace.purpose,
     tags: [trace.purpose, trace.tier, trace.personaId, PROMPT_VERSION],
-    metadata: {
-      purpose: trace.purpose,
-      tier: trace.tier,
-      personaId: trace.personaId,
-      promptVersion: PROMPT_VERSION,
-    },
+    metadata,
   }
 }

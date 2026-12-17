@@ -28,8 +28,8 @@ Pools are `readonly string[]` with the plain line first.
 
 ### Landing page (`/`)
 - Home is `/`, app chat is `/chat`; onboarding still lands on `/chat`.
-- Hero: `Tera Hinglish study buddy` · `Tere device pe · No signup · Free`; H1 `padhai, but make it a roast.`; body `NiNi concept ko desi analogy, highlighter aur ek chhoti si roast se samjhati hai. Phir quiz, game ya chit notes se pakka karwati hai.`; for-everyone line `Class 6 se college, JEE, NEET, CAT, GATE ya job ke beech ka doubt: sab yahin clear.`
-- Hero CTAs: `Intro shuru karo` (pending onboarding, to `/welcome`) or `Chat shuru karo` (returning, to `/chat`); secondary `Tools dekho`; hint `60 second intro • Free • Koi signup nahi`; demo hint `Tab pe click karke ghum le`; mobile hint `Tab pe tap karke ghum le`.
+- Hero: `Tera Hinglish study buddy` · `Tere device pe · Free · No ads`; H1 `padhai, but make it a roast.`; body `NiNi concept ko desi analogy, highlighter aur ek chhoti si roast se samjhati hai. Phir quiz, game ya chit notes se pakka karwati hai.`; for-everyone line `Class 6 se college, JEE, NEET, CAT, GATE ya job ke beech ka doubt: sab yahin clear.`
+- Hero CTAs: `Intro shuru karo` (pending onboarding, to `/welcome`) or `Chat shuru karo` (returning, to `/chat`); secondary `Tools dekho`; hint `60 second intro • Free • Data tere device pe`; demo hint `Tab pe click karke ghum le`; mobile hint `Tab pe tap karke ghum le`.
 - Header CTA: `GitHub pe star do` (to `github.com/GautamVhavle/NiNiExamBuddy`) + `Chat kholo`; mobile uses the same aria label. Footer creator pill: `Banaya Gautam Vhavle ne` + `gautamvhavle.xyz`; footer note `Sab kuch tere browser mein rehta hai.` Back-to-top button `Upar chalo`.
 - Demo workspace: `Padhai workspace` sidebar label, window title `NiNiExamBuddy`, breadcrumb `Live preview / {tab}`, sidebar note `Asli app mein sab kuch live`. Tab hints: `Doubt solve`, `Exam centre`, `Khel ke samjho`, `Chit notes`, `Ek page poster`.
 - Doubt demo: context chips `Class 11 · Physics`, `Hinglish mode`; badge `NiNi Ladder`; formula copy action `Formula copy karo` -> `Copy` -> `Copy ho gaya`; check reveal `Jawab dekho` / `Jawab chhupa de` with answer `Deewar pe bhi force lagti hai, tu pe bhi. Dono alag cheezein hain.`; stamps `Samajh aa gaya · Thoda simple karo · Bouncer gaya` with replies `Shabaash! Agle concept pe chalte hain.` / `Theek hai, aur chhote examples mein todte hain.` / `Koi na, ekdum shuru se samjhate hain.`
@@ -40,6 +40,11 @@ Pools are `readonly string[]` with the plain line first.
 - FAQ accordion wording: `Kya ye sirf school students ke liye hai?`, `Quiz aur mini game kaise banate hain?` with answer `Chat ke tools menu se ya upar Quiz le mera button se bana le. Quiz full-screen exam tab mein khulta hai aur report card deta hai. Mini game mobile ya desktop ke hisaab se banta hai.` (kept in sync with JSON-LD).
 - All landing strings live in `copy.landing` (`src/copy/index.ts`).
 - Settings › About creator block: `Banaya kisne` / `Creator` / `Gautam Vhavle ne banaya` / `Idea, design aur code sab Gautam ka. Feedback ho ya sirf hello bolna ho, website pe milo.` with `gautamvhavle.xyz` and `GitHub pe star do` buttons.
+
+### Login (`/login`)
+- Entry page for guests: headline `Copy kholne se pehle, ek chhota login` (`login` on a highlighter swipe); subtitle `Google se ek tap, ya email se. Tera data tere browser mein hi rahega.`; Google button `Google se aage badho`; divider `ya email se`; email label `Email`, placeholder `naam@example.com`, invalid `Email thoda theek karke daal, jaise naam@site.com.`, note `Password Auth0 ke secure page pe lagega.`, submit `Email se aage badho`; signup line `Pehli baar yahan?` + `Naya account bana`; `Ghar wapas`; redirecting `Login khol rahe hain…`.
+- States: error strip `Login mein dikkat aayi` + `Phir se try kar. Phir bhi na ho toh page refresh kar de.`; full-screen loading `Copy khol rahe hain…` + `Ek second, tera study desk set kar rahe hain.`; missing build config `Login abhi configure nahi hai` + env names + `Landing page pe jao`.
+- Profile menu account: label `Account`, signed-in email (or `Email available nahi`), `Log out` (`Log out ho raha hai…`). API 401 copy: `Login karna padega. Phir se sign in karke try kar.`
 
 ### Composer placeholder (deterministic, soul-aware)
 - Default: Apna doubt likh…
@@ -126,7 +131,7 @@ Pools are `readonly string[]` with the plain line first.
 
 ### Onboarding ("Pehle intro")
 - Intro: Oye! Pehle intro ho jaaye? 60 second, promise.
-- Privacy line: Sab kuch sirf tere device pe save hota hai. Koi signup nahi, koi drama nahi.
+- Privacy line: Sab kuch sirf tere device pe save hota hai, tere account ke andar. Koi drama nahi.
 - Name: Tera naam kya hai? Ya koi cool nickname?
 - Address: Tujhe kaise bulaun? (Hinglish grammar ke liye zaroori hai, warna main confuse ho jaata hoon)
 - Stage: Tera scene kya hai aajkal? Options: Class 6-8 · Class 9-10 · Class 11-12 Science / Commerce / Arts · JEE prep · NEET prep · College / University · Govt exams · Koi aur exam (CAT, GATE…) · Working professional · General, koi focus nahi.

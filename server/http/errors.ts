@@ -2,6 +2,7 @@ import type { ApiErrorBody, ApiErrorCode } from '../../shared/types.ts'
 
 const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
   BAD_REQUEST: 400,
+  UNAUTHORIZED: 401,
   PAYLOAD_TOO_LARGE: 413,
   RATE_LIMITED: 429,
   UPSTREAM_ERROR: 502,
@@ -12,6 +13,7 @@ const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
 // User-facing Hinglish copy. Everything here must stay safe to show as-is.
 const MESSAGE_BY_CODE: Record<ApiErrorCode, string> = {
   BAD_REQUEST: 'Request mein kuch theek nahi hai. Check karke phir se bhej.',
+  UNAUTHORIZED: 'Login karna padega. Phir se sign in karke try kar.',
   PAYLOAD_TOO_LARGE: 'Bhejne wala data bahut bada hai. Thoda chhota karke phir se bhej.',
   RATE_LIMITED: 'Itne sawaal? Thoda saans le, 1 minute mein phir try kar.',
   UPSTREAM_ERROR: 'Dimaag thoda hang hai. Phir se bhej, ho jayega.',

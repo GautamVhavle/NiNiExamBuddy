@@ -1,9 +1,11 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { useAuth0 } from '@auth0/auth0-react'
 import {
   ChevronsUpDownIcon,
   DownloadIcon,
   KeyboardIcon,
+  LogOutIcon,
   SettingsIcon,
   SparklesIcon,
 } from 'lucide-react'
@@ -22,6 +24,7 @@ import { SidebarMenu, SidebarMenuItem } from '@/components/ui/sidebar'
 import { copy } from '@/copy'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useSoul } from '@/lib/repos/soul'
+import { clearActiveScope } from '@/lib/user-scope'
 import { PointsChip } from '@/features/progress/PointsChip'
 import { useShortcuts } from '@/stores/shortcuts'
 
@@ -46,6 +49,9 @@ export function SidebarProfile({ onNavigate }: SidebarProfileProps) {
   const isMobile = useIsMobile()
   const soul = useSoul()
   const isApple = useMemo(() => isApplePlatform(), [])
+  const { user, logout } = useAuth0()
+  const [loggingOut, setLoggingOut] = useState(false)
+  const accountEmail = user?.email?.trim() || null
 
   const name = soul?.name?.trim() ?? ''
   const hasSoul = name.length > 0
@@ -60,6 +66,19 @@ export function SidebarProfile({ onNavigate }: SidebarProfileProps) {
   const openShortcuts = () => {
     onNavigate()
     useShortcuts.getState().setOpen(true)
+  }
+
+  const handleLogout = async () => {
+    if (loggingOut) return
+    setLoggingOut(true)
+    onNavigate()
+    clearActiveScope()
+    try {
+      await logout({ logoutParams: { returnTo: `${window.location.origin}/login` } })
+    } catch {
+      // Auth0 logout did not navigate: reload so RequireAuth re-syncs the scope.
+      window.location.reload()
+    }
   }
 
   return (
@@ -108,6 +127,18 @@ export function SidebarProfile({ onNavigate }: SidebarProfileProps) {
               />
             </DropdownMenuTrigger>
             <DropdownMenuContent side="top" align="start" sideOffset={6} className="min-w-56">
+              <div className="flex min-w-0 flex-col gap-0.5 px-2 py-1.5">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {copy.auth.account.label}
+                </span>
+                <span
+                  className="truncate text-sm text-foreground"
+                  title={accountEmail ?? undefined}
+                >
+                  {accountEmail ?? copy.auth.account.fallbackEmail}
+                </span>
+              </div>
+              <DropdownMenuSeparator />
               <DropdownMenuItem className="min-h-11 sm:min-h-9" onClick={() => go('/settings')}>
                 <SettingsIcon aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">{copy.sidebar.profile.settings}</span>
@@ -133,6 +164,17 @@ export function SidebarProfile({ onNavigate }: SidebarProfileProps) {
               <DropdownMenuItem className="min-h-11 sm:min-h-9" onClick={() => go('/settings/data')}>
                 <DownloadIcon aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">{copy.sidebar.profile.backup}</span>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="min-h-11 sm:min-h-9"
+                disabled={loggingOut}
+                onClick={() => void handleLogout()}
+              >
+                <LogOutIcon aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">
+                  {loggingOut ? copy.auth.account.logoutBusy : copy.auth.account.logout}
+                </span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

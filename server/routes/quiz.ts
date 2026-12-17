@@ -20,6 +20,8 @@ import type {
   QuizRequestBody,
 } from '../../shared/types.ts'
 import { createChatModel, sessionCallOptions } from '../ai/model.ts'
+import { requireUser } from '../auth.ts'
+import type { AuthUser } from '../auth.ts'
 import { resolveModelChoice } from '../ai/models.ts'
 import { buildQuizPrompt } from '../ai/prompts/quiz.ts'
 import type { QuizPromptFormat } from '../ai/prompts/quiz.ts'
@@ -45,6 +47,7 @@ const OPTION_IDS = ['a', 'b', 'c', 'd'] as const
 quiz.post('/', async (c) => {
   const blocked = guardModelRequest(c.req.raw)
   if (blocked) return blocked
+  const user = await requireUser(c.req.raw)
 
   const parsed = await readJsonBody(c.req.raw, LIMITS.requestMaxBytes)
   const result = QuizRequestSchema.safeParse(parsed)
@@ -57,7 +60,7 @@ quiz.post('/', async (c) => {
   )
 
   const startedAt = Date.now()
-  const generated = await generateQuiz(input, c.req.raw.signal)
+  const generated = await generateQuiz(input, c.req.raw.signal, user)
   console.info(`[quiz] generated ms=${Date.now() - startedAt} count=${generated.questions.length}`)
   return c.json(generated)
 })
@@ -314,6 +317,7 @@ async function invokeStructuredQuizDraft(
   model: ChatDeepSeek,
   method: QuizPromptFormat,
   signal: AbortSignal,
+  user: AuthUser,
 ): Promise<unknown> {
   const prompt = buildQuizPrompt({
     persona: input.persona,
@@ -339,6 +343,7 @@ async function invokeStructuredQuizDraft(
       purpose: 'quiz',
       tier: input.tier,
       personaId: input.persona.id,
+      user,
     }),
   )
 }
@@ -347,7 +352,11 @@ async function invokeStructuredQuizDraft(
  * Generates a validated `Quiz` for the request (docs/ai-engineering §9, §10.5).
  * Model: quiz purpose (flash for chhota/medium, pro for bada+, effort high, 270 s timeout).
  */
-export async function generateQuiz(input: QuizRequestBody, signal: AbortSignal): Promise<Quiz> {
+export async function generateQuiz(
+  input: QuizRequestBody,
+  signal: AbortSignal,
+  user: AuthUser,
+): Promise<Quiz> {
   const { model } = createChatModel({ tier: input.tier, purpose: 'quiz', hasImages: false })
   const timeoutMs = resolveModelChoice({
     tier: input.tier,
@@ -358,7 +367,7 @@ export async function generateQuiz(input: QuizRequestBody, signal: AbortSignal):
 
   try {
     const draft = await obtainQuizDraft(
-      (method) => invokeStructuredQuizDraft(input, model, method, timeout.signal),
+      (method) => invokeStructuredQuizDraft(input, model, method, timeout.signal, user),
       {
         expectedCount: input.count,
         signal: timeout.signal,

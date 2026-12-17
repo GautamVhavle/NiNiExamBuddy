@@ -16,9 +16,11 @@ import type {
   StudioStreamEvent,
 } from '@shared/types'
 import { copy } from '@/copy'
+import { authFetch } from '@/features/auth/token'
 
 const ERROR_CODES: readonly ApiErrorCode[] = [
   'BAD_REQUEST',
+  'UNAUTHORIZED',
   'PAYLOAD_TOO_LARGE',
   'RATE_LIMITED',
   'UPSTREAM_ERROR',
@@ -31,6 +33,7 @@ const OPTION_IDS: readonly QuizOption['id'][] = ['a', 'b', 'c', 'd']
 
 const CODE_MESSAGES: Record<ApiErrorCode, string> = {
   BAD_REQUEST: copy.errors.badRequest,
+  UNAUTHORIZED: copy.errors.unauthorized,
   PAYLOAD_TOO_LARGE: copy.errors.requestTooLarge,
   RATE_LIMITED: copy.errors.rateLimit,
   UPSTREAM_ERROR: copy.errors.upstream,
@@ -61,6 +64,7 @@ function isNonEmptyString(value: unknown): value is string {
 
 /** Status-only fallback when a proxy/HTML response has no ApiErrorBody. */
 export function codeFromStatus(status: number): ApiErrorCode {
+  if (status === 401) return 'UNAUTHORIZED'
   if (status === 429) return 'RATE_LIMITED'
   if (status === 413) return 'PAYLOAD_TOO_LARGE'
   if (status === 408 || status === 504) return 'UPSTREAM_TIMEOUT'
@@ -129,7 +133,7 @@ export async function postJson<T>(
 ): Promise<T> {
   let response: Response
   try {
-    response = await fetch(path, {
+    response = await authFetch(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(body),
@@ -286,7 +290,7 @@ export async function streamStudio(
 ): Promise<StudioArtifact> {
   let response: Response
   try {
-    response = await fetch(path, {
+    response = await authFetch(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
       body: JSON.stringify(body),

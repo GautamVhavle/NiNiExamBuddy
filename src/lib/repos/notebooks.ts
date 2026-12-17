@@ -3,6 +3,7 @@ import { nanoid } from 'nanoid'
 import { LIMITS } from '@shared/limits'
 import { copy } from '@/copy'
 import { db, persist, useLive, withStorage } from '@/lib/db'
+import { scopedKey } from '@/lib/user-scope'
 import type { Notebook } from '@/lib/db'
 
 export type { Notebook }
@@ -180,7 +181,7 @@ const EMPTY_NOTEBOOKS: Notebook[] = []
 
 function markStartersSeeded(): void {
   try {
-    window.localStorage.setItem(STARTER_FLAG_KEY, '1')
+    window.localStorage.setItem(scopedKey(STARTER_FLAG_KEY), '1')
   } catch {
     // Storage blocked: starter folders still seed in-memory if possible.
   }
@@ -195,7 +196,7 @@ export async function ensureStarterFolders(): Promise<void> {
   if (starterPromise) return starterPromise
   starterPromise = (async () => {
     try {
-      if (window.localStorage.getItem(STARTER_FLAG_KEY)) return
+      if (window.localStorage.getItem(scopedKey(STARTER_FLAG_KEY))) return
     } catch {
       // Ignore blocked localStorage and check the DB below.
     }

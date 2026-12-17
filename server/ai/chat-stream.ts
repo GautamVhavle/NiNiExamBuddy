@@ -22,6 +22,7 @@ import { PROMPT_VERSION } from './prompts/version.ts'
 import { runSideCalls } from './side-calls.ts'
 import type { SideCallResults } from './side-calls.ts'
 import type { DigestHistoryTurn } from './prompts/side-calls.ts'
+import type { AuthUser } from '../auth.ts'
 
 const TIER_FALLBACK_NOTICE =
   'Ye level text-only hai, isliye photo wala sawaal Chhota/Medium level pe solve kiya.'
@@ -253,7 +254,7 @@ function streamErrorText(error: unknown, signal: AbortSignal): string {
  */
 const CHAT_IDLE_TIMEOUT_MS = 60_000
 
-export function streamChat(input: ChatRequestBody, signal: AbortSignal): Response {
+export function streamChat(input: ChatRequestBody, signal: AbortSignal, user: AuthUser): Response {
   const hasImages = hasImageInLastTwoUserMessages(input.messages)
   const { model, fellBack, teachMode } = createChatModel({
     tier: input.tier,
@@ -356,6 +357,7 @@ export function streamChat(input: ChatRequestBody, signal: AbortSignal): Respons
             purpose: 'chat',
             tier: input.tier,
             personaId: input.persona.id,
+            user,
           }),
         )
 
@@ -435,6 +437,7 @@ export function streamChat(input: ChatRequestBody, signal: AbortSignal): Respons
           history: recentHistory(input.messages),
           memories: input.soul.memories,
           signal,
+          user,
         })
       } catch {
         // Side-calls are best-effort and must never fail the main reply (docs/ai-engineering §1).

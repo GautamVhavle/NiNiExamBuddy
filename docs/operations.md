@@ -16,7 +16,7 @@ cp .env.example .env.local
 # open .env.local and fill in OPENCODE_API_KEY
 ```
 
-`.env.local` is gitignored. Never commit it or paste the key anywhere else. Only `OPENCODE_API_KEY` needs a real local value; the other variables in `.env.example` already have safe defaults.
+`.env.local` is gitignored. Never commit it or paste the key anywhere else. `OPENCODE_API_KEY` and `VITE_AUTH0_CLIENT_ID` need real local values (the Auth0 client id is a public SPA identifier, not a secret); the other variables in `.env.example` already have safe defaults for the `lightningzzz.us.auth0.com` tenant and the `https://niniexambuddy.vercel.app/api` audience.
 
 ## Run locally
 
@@ -42,31 +42,31 @@ npm run dev
 | `npm run preview` | serve the production build locally |
 | `npm run check:readme` | validate README links, images, anchors, cast, stack and copy rules |
 | `npm run sync:readme` | regenerate the README AUTO blocks (cast table and stack table) |
-| `npx tsx scripts/smoke-chat.ts` | manual prompt smoke check against `http://localhost:3000/api/chat` |
-| `npx tsx scripts/smoke-chat.ts --matrix` | 6 built-in personas x 3 representative cases plus a heuristic rubric summary |
+| `SMOKE_AUTH_TOKEN=… npx tsx scripts/smoke-chat.ts` | manual prompt smoke check against `http://localhost:3000/api/chat` (needs a bearer token) |
+| `SMOKE_AUTH_TOKEN=… npx tsx scripts/smoke-chat.ts --matrix` | 6 built-in personas x 3 representative cases plus a heuristic rubric summary |
 | `npx tsx scripts/smoke-studio.ts` | manual Studio smoke check (`--kind game|sheet|visual`, `--prompt`, `--out`) |
 | `node scripts/build-nini-icons.mjs` | regenerate NiNi icons (`public/favicon.svg`, PNG icons) from the 36x36 grid |
 
 ## Prompt smoke checks
 
-`scripts/smoke-chat.ts` is a manual, print-only prompt check (not a test suite). It needs `vercel dev` running on port 3000 with `.env.local` loaded:
+`scripts/smoke-chat.ts` is a manual, print-only prompt check (not a test suite). It needs `vercel dev` running on port 3000 with `.env.local` loaded, and every request needs a signed-in bearer token (`SMOKE_AUTH_TOKEN`, see [Authentication](#authentication-auth0)):
 
 ```bash
 set -a; . ./.env.local; set +a; vercel dev --yes --listen 3000
 # in another terminal:
-npx tsx scripts/smoke-chat.ts            # the 8 cases from docs/ai-engineering §12
-npx tsx scripts/smoke-chat.ts --matrix   # 6 built-in personas x 3 cases: concept ladder, safety, re-explain
+SMOKE_AUTH_TOKEN="<access token>" npx tsx scripts/smoke-chat.ts            # the 8 cases from docs/ai-engineering §12
+SMOKE_AUTH_TOKEN="<access token>" npx tsx scripts/smoke-chat.ts --matrix   # 6 built-in personas x 3 cases: concept ladder, safety, re-explain
 ```
 
 The matrix prints each reply plus a compact heuristic rubric summary (ladder sections, check question, math format, Hinglish, persona voice hints, safety flags). Bump `PROMPT_VERSION` in `shared/prompt-version.ts` whenever prompt text changes, and re-run the smoke check.
 
-`scripts/smoke-studio.ts` checks the streamed HTML artifact pipeline the same way:
+`scripts/smoke-studio.ts` checks the streamed HTML artifact pipeline the same way (also needs `SMOKE_AUTH_TOKEN`):
 
 ```bash
-npx tsx scripts/smoke-studio.ts                       # default prompt set
-npx tsx scripts/smoke-studio.ts --kind game           # defaults for one kind
-npx tsx scripts/smoke-studio.ts --kind visual --prompt "Gravity ka poster banao"
-npx tsx scripts/smoke-studio.ts --out /tmp/studio-out # also save each generated HTML
+SMOKE_AUTH_TOKEN="<access token>" npx tsx scripts/smoke-studio.ts                       # default prompt set
+SMOKE_AUTH_TOKEN="<access token>" npx tsx scripts/smoke-studio.ts --kind game           # defaults for one kind
+SMOKE_AUTH_TOKEN="<access token>" npx tsx scripts/smoke-studio.ts --kind visual --prompt "Gravity ka poster banao"
+SMOKE_AUTH_TOKEN="<access token>" npx tsx scripts/smoke-studio.ts --out /tmp/studio-out # also save each generated HTML
 ```
 
 ## Environment variables
@@ -83,8 +83,84 @@ Set these in `.env.local` for local `vercel dev` and in Vercel project settings 
 | `LANGSMITH_PROJECT` | No | `niniexambuddy` | LangSmith project name. |
 | `LANGSMITH_ENDPOINT` | No | LangSmith default | Passed through untouched for workspaces in another region. |
 | `LANGSMITH_HIDE_INPUTS` / `LANGSMITH_HIDE_OUTPUTS` | No | `true` | Hide message content from traces; only a literal `false` turns capture on (not recommended, since chats can include minors and sensitive content). |
+| `VITE_AUTH0_DOMAIN` | Yes (client) | none | Auth0 tenant domain used by the SPA SDK (`lightningzzz.us.auth0.com`). Public, baked into the bundle. |
+| `VITE_AUTH0_CLIENT_ID` | Yes (client) | none | Client id of the `NiNiExamBuddy Web` SPA application. Public identifier, not a secret. |
+| `VITE_AUTH0_AUDIENCE` | Yes (client) | none | API audience requested for access tokens (`https://niniexambuddy.vercel.app/api`). |
+| `AUTH0_DOMAIN` | Yes (server) | none | Tenant domain used by `server/auth.ts` for the issuer and JWKS URL. Never sent to the browser. |
+| `AUTH0_AUDIENCE` | Yes (server) | none | Expected `aud` claim in access tokens. |
+| `SMOKE_AUTH_TOKEN` | Scripts only | none | Bearer token for `scripts/smoke-chat.ts`. Keep it in the shell only; never add it to `.env.local`, Vercel or git. |
 
 Legacy `LANGCHAIN_TRACING_V2`, `LANGCHAIN_TRACING`, `LANGCHAIN_API_KEY`, `LANGCHAIN_PROJECT`, `LANGCHAIN_HIDE_INPUTS` and `LANGCHAIN_HIDE_OUTPUTS` aliases are honoured too. Any of the four tracing flags works with either `LANGSMITH_API_KEY` or `LANGCHAIN_API_KEY`. Tracing details are below.
+
+## Authentication (Auth0)
+
+Every app route (`/chat`, `/c/:id`, `/welcome`, `/library`, `/characters`, `/chats`, `/f/:id`, `/progress`, `/games`, `/cheatsheets`, `/visualisations`, `/settings`, `/quiz`, `/studio/:kind/:id`) and every model API route requires a signed-in Auth0 session. `/`, `/login`, `/callback` and `/api/health` are public. The landing page stays outside the Auth0 SDK chunk.
+
+### Tenant resources
+
+Tenant: `lightningzzz.us.auth0.com` (the CSP in `vercel.json` allowlists this origin; update it if the tenant changes).
+
+| Resource | Name | Key settings |
+| --- | --- | --- |
+| SPA application | `NiNiExamBuddy Web` | `app_type: spa`, grant types `authorization_code` + `refresh_token`, refresh token rotation on (rotating, expiring), first party, OIDC conformant |
+| Callback URLs | | `http://localhost:3000/callback`, `http://localhost:5402/callback`, `https://niniexambuddy.vercel.app/callback` |
+| Allowed logout URLs | | `http://localhost:3000/login`, `http://localhost:5402/login`, `https://niniexambuddy.vercel.app/login` |
+| Allowed origins (`allowed_origins` + `web_origins`) | | `http://localhost:3000`, `http://localhost:5402`, `https://niniexambuddy.vercel.app` |
+| API resource server | `NiNiExamBuddy API` | identifier/audience `https://niniexambuddy.vercel.app/api`, `RS256`, `allow_offline_access: true`, first-party consent skipped, SPA authorized through a client grant |
+| Database connection | `Username-Password-Authentication` | enabled for the SPA (email + password) |
+| Social connection | `google-oauth2` | enabled for the SPA (Sign in with Google) |
+| Post Login Action | `NiNi user claims` | deployed and bound to `post-login` v3; adds namespaced `email` and `name` claims to the access and ID token |
+| Branding | Universal Login | accent, background and HTTPS logo (`https://niniexambuddy.vercel.app/assets/icon-512.png`) |
+
+The Action code (namespace `https://niniexambuddy.vercel.app/`):
+
+```js
+exports.onExecutePostLogin = async (event, api) => {
+  const ns = 'https://niniexambuddy.vercel.app/'
+  const email = event.user.email || ''
+  const name = event.user.name || event.user.nickname || ''
+  if (email) {
+    api.accessToken.setCustomClaim(`${ns}email`, email)
+    api.idToken.setCustomClaim(`${ns}email`, email)
+  }
+  if (name) {
+    api.accessToken.setCustomClaim(`${ns}name`, name)
+    api.idToken.setCustomClaim(`${ns}name`, name)
+  }
+}
+```
+
+If the Google button answers with an Auth0 error, confirm the `google-oauth2` connection has valid Google OAuth credentials in the Auth0 Dashboard (Authentication › Social). A custom domain is only needed for further Universal Login customisation (ACUL), not for the default branded page.
+
+### How the login flow works
+
+1. Guests hitting a protected route are sent to `/login` with the attempted path in router state. `/login` is a branded Rough Copy page (docs/design-system.md §7): **Google se aage badho** calls `loginWithRedirect({ connection: 'google-oauth2' })`; the email form calls `loginWithRedirect({ connection: 'Username-Password-Authentication', screen_hint: 'login', login_hint })`; **Naya account bana** uses `screen_hint: 'signup'`. Password entry and Google consent always happen on Auth0's hosted Universal Login page, never in app code.
+2. Auth0 redirects to `/callback`. The SDK (`@auth0/auth0-react`, loaded lazily inside `AuthLayout`) exchanges the code with PKCE, caches tokens in `localStorage`, and `onRedirectCallback` navigates to the sanitized `returnTo` path (same-origin absolute paths only).
+3. `RequireAuth` guards the app shell, `/quiz` and `/studio/:kind/:id`. It waits for the SDK, syncs the per-account local data scope (see below) and renders the app.
+4. Every API call carries `Authorization: Bearer <access token>` (`authFetch` in `src/features/auth/token.ts`; also wired into the chat transport, quiz and studio helpers). A 401 on a request that carried a token triggers one silent re-login (throttled to one per 10 s) keeping the current path.
+5. The server verifies every token in `server/auth.ts` with `jose`: remote JWKS (cached per tenant domain), `RS256`, issuer `https://<domain>/` and audience `AUTH0_AUDIENCE`. Missing, invalid or expired tokens answer `401` with `{ error: { code: "UNAUTHORIZED", message } }`. The verified user (`sub`, namespaced `email` and `name`) is threaded into every model call and into LangSmith metadata.
+6. **Log out** in the sidebar profile menu clears the active local scope markers and calls Auth0 `/v2/logout`, returning to `/login`.
+
+### Per-account local data
+
+The app stays local-first: no server database. To keep two accounts on one browser apart without migrating existing users:
+
+- `nini:db-owner` stores the Auth0 `sub` of the first account that signs in on this browser. That account keeps the legacy `nini` IndexedDB database and all unscoped `localStorage` keys, so existing local data is preserved.
+- Any other account gets its own IndexedDB database `nini-u-<hash>` and a `u:<hash>:` prefix on every scoped `localStorage` key (`nini:settings`, `nini:sidebar`, quiz drafts, progress snapshots, dismissed intro card, notification ask, starter-folder flag). The hash is a stable FNV-1a 32-bit hash of the Auth0 `sub` (`src/lib/user-scope.ts`).
+- `nini:active-scope` and `nini:active-db` hold the active account's markers. `RequireAuth` compares them with the signed-in user and reloads the page once when they differ, because Dexie reads the database name at module load. The inline theme script in `index.html` reads the same prefix, so the theme stays flash-free.
+- Logging out clears only the active markers; per-account data stays for the next sign-in. Blocked `localStorage` falls back to the legacy scope.
+
+### Getting a token for scripts
+
+`scripts/smoke-chat.ts` needs a bearer token. With the Auth0 CLI logged in to the tenant:
+
+```bash
+auth0 test token --audience https://niniexambuddy.vercel.app/api
+# copy the printed access token, then:
+SMOKE_AUTH_TOKEN="<access token>" npx tsx scripts/smoke-chat.ts
+```
+
+Tokens expire; an expired or wrong-audience token prints `[HTTP 401]`.
 
 ## Deployment
 
@@ -97,6 +173,16 @@ Legacy `LANGCHAIN_TRACING_V2`, `LANGCHAIN_TRACING`, `LANGCHAIN_API_KEY`, `LANGCH
   ```
 
   `vercel env ls` lists variable names and their environments, not values. Add optional variables (`OPENCODE_BASE_URL`, `LANGSMITH_*`, `APP_VERSION`) the same way.
+- Auth0 envs (public SPA identifiers plus server verification) must exist for **both** production and preview or login fails closed:
+
+  ```bash
+  for name in VITE_AUTH0_DOMAIN VITE_AUTH0_CLIENT_ID VITE_AUTH0_AUDIENCE AUTH0_DOMAIN AUTH0_AUDIENCE; do
+    vercel env add "$name" production
+    vercel env add "$name" preview
+  done
+  ```
+
+  `VITE_AUTH0_*` values are public identifiers; `AUTH0_DOMAIN` and `AUTH0_AUDIENCE` stay server-side. Redeploy after adding or changing them because Vite bakes `VITE_*` values into the build.
 - **Vercel Web Analytics:** enabled on the project (project feature `webAnalytics` and `POST /web/insights/toggle` with `value: true`), with `<Analytics />` rendered by `src/App.tsx` in production builds through `@vercel/analytics`. Its same-origin `/_vercel/insights/*` script and beacons fit the existing CSP (`script-src 'self'` and `connect-src 'self'`); it collects cookieless page views, not chat content. After toggling it on, redeploy so the `/_vercel/insights/*` routes exist.
 - Health check (needs no provider key):
 
@@ -109,7 +195,7 @@ Legacy `LANGCHAIN_TRACING_V2`, `LANGCHAIN_TRACING`, `LANGCHAIN_API_KEY`, `LANGCH
 
 ## Abuse protection
 
-The API is one stateless function (`api/index.ts`) that wraps the boundary with `readJsonBody` (a 3.8 MB request-body cap, under Vercel's 4.5 MB limit) and zod validation before any model call. Both paid model routes (`POST /api/chat`, `POST /api/quiz`, plus `/api/studio/*`) also require `Content-Type: application/json` (415 otherwise) and reject cross-origin browser requests (`Origin` must match the request host and `Sec-Fetch-Site` must be `same-origin` or `none`; 403 otherwise), so a third-party page cannot spend provider quota with a simple `text/plain` POST. Non-browser callers that send no `Origin` or `Sec-Fetch-Site` (curl, scripts) are still allowed. There is no server database, no auth and no in-memory rate-limit store, so edge abuse protection lives in Vercel's firewall. **Apply this yourself** (agents never touch your Vercel account).
+The API is one stateless function (`api/index.ts`) that wraps the boundary with `readJsonBody` (a 3.8 MB request-body cap, under Vercel's 4.5 MB limit) and zod validation before any model call. Both paid model routes (`POST /api/chat`, `POST /api/quiz`, plus `/api/studio/*`) also require `Content-Type: application/json` (415 otherwise), reject cross-origin browser requests (`Origin` must match the request host and `Sec-Fetch-Site` must be `same-origin` or `none`; 403 otherwise) and require a valid Auth0 bearer token (401 `UNAUTHORIZED` otherwise). Non-browser callers that send no `Origin` or `Sec-Fetch-Site` (curl, scripts) are still allowed, but they must send `Authorization: Bearer <token>`. There is no server database and no in-memory rate-limit store, so edge abuse protection still lives in Vercel's firewall in addition to auth. **Apply this yourself** (agents never touch your Vercel account).
 
 ### Rate-limit `/api/*` in Vercel Firewall (recommended: 30 req/min per IP)
 
@@ -162,24 +248,24 @@ Security headers and `Content-Security-Policy` are configured in `vercel.json`. 
 | `Cross-Origin-Opener-Policy` | `same-origin` |
 | `Cross-Origin-Resource-Policy` | `same-origin` |
 
-The app document and assets also receive a strict CSP (`default-src 'self'` with hashed inline scripts, `script-src-attr 'none'`, `img-src 'self' data: blob:`, `connect-src 'self'`, `frame-ancestors 'none'`, and `'wasm-unsafe-eval'` for PDF.js decoders). The sandboxed frames `/artifact-frame.html` and `/game-frame.html` each get their own locked-down CSP (`default-src 'none'`, inline styles and scripts only, no network). Read the live values from [`vercel.json`](../vercel.json) instead of copying hashes into docs.
+The app document and assets also receive a strict CSP (`default-src 'self'` with hashed inline scripts, `script-src-attr 'none'`, `img-src 'self' data: blob:`, `connect-src 'self' https://lightningzzz.us.auth0.com`, `frame-src 'self' https://lightningzzz.us.auth0.com`, `frame-ancestors 'none'`, and `'wasm-unsafe-eval'` for PDF.js decoders). The sandboxed frames `/artifact-frame.html` and `/game-frame.html` each get their own locked-down CSP (`default-src 'none'`, inline styles and scripts only, no network). Read the live values from [`vercel.json`](../vercel.json) instead of copying hashes into docs.
 
 Why each piece is needed:
 
-- `script-src` hashes (no `'unsafe-inline'` for scripts): the first hash allows only the inline pre-paint theme script in `index.html`; the second hash is the fixed `@vitejs/plugin-react` refresh preamble that `vercel dev` injects locally, so HMR keeps working (it is not present in production HTML). If you edit the inline theme script in `index.html` or upgrade `@vitejs/plugin-react`, recompute the hash:
+- `script-src` hashes (no `'unsafe-inline'` for scripts): one hash allows the inline pre-paint theme script in `index.html`, one allows the structured-data JSON-LD block, and the fixed `@vitejs/plugin-react` refresh preamble hash keeps `vercel dev` HMR working locally (it is not present in production HTML). If you edit either inline script or the JSON-LD block in `index.html`, or upgrade `@vitejs/plugin-react`, recompute the hashes:
 
   ```bash
-  node -e "const h=require('fs').readFileSync('index.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1];console.log('sha256-'+require('crypto').createHash('sha256').update(h).digest('base64'))"
+  node -e "const html=require('fs').readFileSync('index.html','utf8');for(const m of html.matchAll(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/g)){console.log('sha256-'+require('crypto').createHash('sha256').update(m[1]).digest('base64'))}"
   ```
 
-  and paste it into `vercel.json`.
+  and paste them into `vercel.json`.
 - `'wasm-unsafe-eval'`: PDF.js image decoders (JPEG 2000 / JBIG2, bundled by `unpdf`) compile WebAssembly. Without it PDF text extraction still works through slower JS fallbacks. It does **not** allow `eval()`.
 - `script-src-attr 'none'`: blocks inline event-handler attributes (`onclick=...`); React attaches handlers through the DOM, so the app needs none.
 - `Strict-Transport-Security`, `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Resource-Policy: same-origin` harden isolation; all app assets and requests are same-origin.
 - `style-src 'unsafe-inline'`: KaTeX, mermaid and React inline `style` attributes.
 - `img-src data: blob:`: attachment thumbnails, character avatars and image previews are data and blob URLs; `media-src blob:` covers audio and video object URLs.
 - `worker-src 'self' blob:`: `browser-image-compression` and `canvas-confetti` spawn blob workers; `unpdf` and PDF.js run their fake worker in-thread; Shiki uses its JavaScript regex engine (no wasm).
-- `connect-src 'self'`: the SPA only talks to its own `/api/*`.
+- `connect-src 'self' https://lightningzzz.us.auth0.com`: the SPA talks to its own `/api/*` and the Auth0 tenant (Universal Login redirects, PKCE token exchange and refresh token rotation). `frame-src 'self' https://lightningzzz.us.auth0.com` covers the SDK's silent-auth fallback. The tenant domain is public and hardcoded in `vercel.json`; update it if the tenant ever changes.
 
 Notes:
 
@@ -197,6 +283,6 @@ LANGSMITH_API_KEY=ls__...
 LANGSMITH_PROJECT=niniexambuddy   # optional, this is the default
 ```
 
-`server/tracing.ts` checks lazily before the first model call whether any of the four tracing flags (`LANGSMITH_TRACING`, `LANGSMITH_TRACING_V2`, `LANGCHAIN_TRACING`, `LANGCHAIN_TRACING_V2`) is truthy (`true` or `1`) together with a non-empty API key (`LANGSMITH_API_KEY`, or legacy `LANGCHAIN_API_KEY`). When enabled it wires the env vars LangChain JS / LangSmith read (plus the legacy aliases; `LANGSMITH_PROJECT` falls back to `LANGCHAIN_PROJECT`, then `niniexambuddy`). Every model run is tagged with `purpose`, `tier`, `personaId` and `PROMPT_VERSION` through `sessionCallOptions` in `server/ai/model.ts`. `LANGSMITH_ENDPOINT` is passed through untouched if your workspace is in another region.
+`server/tracing.ts` checks lazily before the first model call whether any of the four tracing flags (`LANGSMITH_TRACING`, `LANGSMITH_TRACING_V2`, `LANGCHAIN_TRACING`, `LANGCHAIN_TRACING_V2`) is truthy (`true` or `1`) together with a non-empty API key (`LANGSMITH_API_KEY`, or legacy `LANGCHAIN_API_KEY`). When enabled it wires the env vars LangChain JS / LangSmith read (plus the legacy aliases; `LANGSMITH_PROJECT` falls back to `LANGCHAIN_PROJECT`, then `niniexambuddy`). Every model run is tagged with `purpose`, `tier`, `personaId` and `PROMPT_VERSION` through `sessionCallOptions` in `server/ai/model.ts`. When the call came from an authenticated request, the run metadata also includes `userId` (the Auth0 `sub`), `userEmail` and `userName` (from the namespaced token claims), so you can filter traces by account in LangSmith. `LANGSMITH_ENDPOINT` is passed through untouched if your workspace is in another region.
 
-Privacy: whenever any tracing flag is active, `server/tracing.ts` forces `LANGSMITH_HIDE_INPUTS=true` and `LANGSMITH_HIDE_OUTPUTS=true` (also wired to the legacy `LANGCHAIN_HIDE_INPUTS` and `LANGCHAIN_HIDE_OUTPUTS` aliases), so message text and image data URLs never leave the function. Runs, timings, token usage and tags are still recorded. Payload capture only turns on if you explicitly set `LANGSMITH_HIDE_INPUTS=false` or `LANGSMITH_HIDE_OUTPUTS=false` (or the matching legacy alias), which is not recommended: chats can include minors and sensitive content. The key and trace payloads are never logged by app code.
+Privacy: whenever any tracing flag is active, `server/tracing.ts` forces `LANGSMITH_HIDE_INPUTS=true` and `LANGSMITH_HIDE_OUTPUTS=true` (also wired to the legacy `LANGCHAIN_HIDE_INPUTS` and `LANGCHAIN_HIDE_OUTPUTS` aliases), so message text and image data URLs never leave the function. Runs, timings, token usage, tags and account metadata (`userId`, `userEmail`, `userName`) are still recorded. Payload capture only turns on if you explicitly set `LANGSMITH_HIDE_INPUTS=false` or `LANGSMITH_HIDE_OUTPUTS=false` (or the matching legacy alias), which is not recommended: chats can include minors and sensitive content. The key and trace payloads are never logged by app code.

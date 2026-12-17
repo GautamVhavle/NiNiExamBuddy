@@ -21,6 +21,7 @@ import type {
   TierId,
   VisualMode,
 } from '../../shared/types.ts'
+import type { AuthUser } from '../auth.ts'
 import { createChatModel, sessionCallOptions } from './model.ts'
 import { resolveModelChoice } from './models.ts'
 import type { ModelPurpose } from './models.ts'
@@ -273,6 +274,7 @@ async function runHtmlStream(opts: {
   prompt: StudioPrompt
   emit: StudioStreamEmitter
   signal: AbortSignal
+  user: AuthUser
 }): Promise<StreamRun> {
   const { model, timeoutMs } = modelFor(opts.input, opts.purpose)
   const guard = createStreamGuard(opts.signal, timeoutMs, IDLE_TIMEOUT_MS)
@@ -286,6 +288,7 @@ async function runHtmlStream(opts: {
         purpose: opts.purpose,
         tier: opts.input.tier,
         personaId: opts.input.persona.id,
+        user: opts.user,
       }),
     )
     for await (const chunk of rawStream) {
@@ -542,6 +545,7 @@ async function repairOnce(opts: {
   errors: string[]
   emit: StudioStreamEmitter
   signal: AbortSignal
+  user: AuthUser
 }): Promise<{ html: string; meta: StudioArtifactMeta } | null> {
   const prompt = buildRepairPrompt({ kind: opts.kind, html: opts.html.slice(0, LIMITS.studioHtmlMaxChars), errors: opts.errors })
   const run = await runHtmlStream({
@@ -551,6 +555,7 @@ async function repairOnce(opts: {
     prompt,
     emit: opts.emit,
     signal: opts.signal,
+    user: opts.user,
   })
   if (run.clientAborted || run.errorCode || run.finishReason === 'length') return null
   const check = checkArtifactHtml(run.text, opts.kind, { topic: opts.input.topic })
@@ -582,6 +587,7 @@ export async function streamStudioArtifact(
   input: StudioArtifactStreamInput,
   emit: StudioStreamEmitter,
   signal: AbortSignal,
+  user: AuthUser,
 ): Promise<void> {
   const startedAt = Date.now()
   const prompt = buildPromptFor(input)
@@ -593,6 +599,7 @@ export async function streamStudioArtifact(
     prompt,
     emit,
     signal,
+    user,
   })
   const buildMs = Date.now() - buildStartedAt
   if (run.clientAborted || signal.aborted) return
@@ -640,6 +647,7 @@ export async function streamStudioArtifact(
     errors: [check.reason],
     emit,
     signal,
+    user,
   })
   if (signal.aborted) return
   if (!repaired) {
@@ -665,6 +673,7 @@ export async function streamReviseStudioArtifact(
   input: StudioArtifactReviseInput,
   emit: StudioStreamEmitter,
   signal: AbortSignal,
+  user: AuthUser,
 ): Promise<void> {
   const startedAt = Date.now()
   const prompt = buildReviseHtmlPrompt({
@@ -687,6 +696,7 @@ export async function streamReviseStudioArtifact(
     prompt,
     emit,
     signal,
+    user,
   })
   if (run.clientAborted || signal.aborted) return
   if (run.errorCode) {
@@ -725,6 +735,7 @@ export async function streamReviseStudioArtifact(
     errors: [check.reason],
     emit,
     signal,
+    user,
   })
   if (signal.aborted) return
   if (!repaired) {
@@ -739,6 +750,7 @@ export async function streamRepairStudioArtifact(
   input: StudioArtifactRepairInput,
   emit: StudioStreamEmitter,
   signal: AbortSignal,
+  user: AuthUser,
 ): Promise<void> {
   const startedAt = Date.now()
   const repaired = await repairOnce({
@@ -749,6 +761,7 @@ export async function streamRepairStudioArtifact(
     errors: input.errors,
     emit,
     signal,
+    user,
   })
   if (signal.aborted) return
   if (!repaired) {

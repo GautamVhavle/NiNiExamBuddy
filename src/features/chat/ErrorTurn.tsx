@@ -31,6 +31,7 @@ type ResolvedErrorCopy = { code?: ApiErrorCode; message: string }
 
 const API_CODES: readonly ApiErrorCode[] = [
   'BAD_REQUEST',
+  'UNAUTHORIZED',
   'PAYLOAD_TOO_LARGE',
   'RATE_LIMITED',
   'UPSTREAM_ERROR',
@@ -40,6 +41,7 @@ const API_CODES: readonly ApiErrorCode[] = [
 
 const COPY_BY_CODE: Record<ApiErrorCode, string> = {
   BAD_REQUEST: copy.errors.badRequest,
+  UNAUTHORIZED: copy.errors.unauthorized,
   PAYLOAD_TOO_LARGE: copy.errors.requestTooLarge,
   RATE_LIMITED: copy.errors.rateLimit,
   UPSTREAM_ERROR: copy.errors.upstream,
@@ -50,6 +52,7 @@ const COPY_BY_CODE: Record<ApiErrorCode, string> = {
 // Server stream errors already arrive as these exact Hinglish strings.
 const KNOWN_COPY = new Map<string, ApiErrorCode>([
   [copy.errors.badRequest, 'BAD_REQUEST'],
+  [copy.errors.unauthorized, 'UNAUTHORIZED'],
   [copy.errors.requestTooLarge, 'PAYLOAD_TOO_LARGE'],
   [copy.errors.rateLimit, 'RATE_LIMITED'],
   [copy.errors.upstream, 'UPSTREAM_ERROR'],
@@ -68,6 +71,7 @@ function isApiErrorCode(value: unknown): value is ApiErrorCode {
 
 function codeFromStatus(status: number): ApiErrorCode | undefined {
   if (status === 400) return 'BAD_REQUEST'
+  if (status === 401) return 'UNAUTHORIZED'
   if (status === 413) return 'PAYLOAD_TOO_LARGE'
   if (status === 429) return 'RATE_LIMITED'
   if (status === 504) return 'UPSTREAM_TIMEOUT'

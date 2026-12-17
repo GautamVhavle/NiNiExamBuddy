@@ -16,7 +16,7 @@
 
 <p align="center">
   <a href="https://niniexambuddy.vercel.app"><img src="https://img.shields.io/badge/Live-niniexambuddy.vercel.app-2743D6?style=for-the-badge&amp;logo=vercel&amp;logoColor=white" alt="Live app: niniexambuddy.vercel.app"></a>
-  <img src="https://img.shields.io/badge/Local--first-IndexedDB%20%C2%B7%20no%20signup-1E9E73?style=for-the-badge" alt="Local-first: IndexedDB, no signup">
+  <img src="https://img.shields.io/badge/Local--first-IndexedDB%20%C2%B7%20per%20account-1E9E73?style=for-the-badge" alt="Local-first: IndexedDB, scoped per account">
   <img src="https://img.shields.io/badge/Stack-React%2019%20%C2%B7%20AI%20SDK%207%20%C2%B7%20Vercel-161A33?style=for-the-badge" alt="Built with React 19, AI SDK 7 and Vercel">
 </p>
 
@@ -30,11 +30,11 @@
 </p>
 
 > [!NOTE]
-> **Local-first by design.** Chats, documents, your learner soul, memories, quizzes and progress live in your browser's IndexedDB. No account, no signup, no server database.
+> **Local-first by design.** Sign in once with Google or email, then your chats, documents, learner soul, memories, quizzes and progress live in your browser's IndexedDB, scoped to your account. No server database.
 
 Open a doubt and NiNi, the ginger pixel cat, teaches it with the **NiNi Ladder**: a desi analogy from your own interests, a step-by-step breakdown, a mnemonic you will actually remember, and one check question. Photo doubts, PDFs and DOCX files work out of the box. Feedback stamps reshape the next explanation, long-term memory remembers what tripped you up, and quizzes hunt down misconceptions. Six built-in characters, a character studio, six Rough Copy themes and a full-screen exam centre keep the whole thing feeling like a rough copy at 11 pm, not a form.
 
-The live link opens on the public landing page at `/`, with an interactive product demo you can click around. **Chat kholo** or **Intro shuru karo** takes you into the app at `/chat`.
+The live link opens on the public landing page at `/`, with an interactive product demo you can click around. **Chat kholo** or **Intro shuru karo** takes you to `/login` for a quick Auth0 sign in (Google or email and password), then into the app at `/chat`.
 
 > **Riya:** Newton ka second law cricket analogy se samjha de, formula bhi dikha, aur ek quick check question bhi pooch.
 >
@@ -68,12 +68,13 @@ The live link opens on the public landing page at `/`, with an interactive produ
 
 - **It teaches, it does not just answer.** Every reply climbs the NiNi Ladder with a cricket, Bollywood, anime, chai or hostel analogy picked from your interests, then checks if the concept actually landed.
 - **It remembers like a friend.** "Pehle intro" writes a learner soul shared by every character. Transparent memory chips, **Bhool ja**, pin, pause and wipe keep you in control of what is remembered.
-- **It stays on your device.** No accounts, no server database. Export a JSON backup, import it on another device, or wipe everything behind a typed confirmation.
+- **It stays on your device.** After a quick Google or email login, everything is saved in this browser per account. No server database. Export a JSON backup, import it on another device, or wipe everything behind a typed confirmation.
 
 ## What you get
 
 | Feature | What it does |
 | --- | --- |
+| **Login and accounts** | Auth0 sign-in at `/login` with **Google se aage badho** or email and password (the password is entered on Auth0's hosted page, never in app code). Every app route and model API needs a signed-in session; guests are sent to `/login` and return to the page they wanted. Sessions survive reloads with refresh token rotation, the profile menu shows the account email and has **Log out**, and each account gets its own local IndexedDB and settings on a shared browser (the first account keeps existing local data). |
 | **Landing page** | Public home at `/` with a giant Hinglish headline and a live workspace-style preview: interactive Doubt, Quiz, Mini game, Cheat sheet and 1-page visual tabs with copyable formulas, reveal answers, clickable stamps, OMR/report card rail, fraction pizzas, tickable chits and selectable law cards. Bento tool cards jump straight into their demo tab; floating paper header with scroll-spy nav, **GitHub pe star do** CTA, hover highlights, scroll progress, back-to-top, animated teacher roster, creator credit and original pixel day and dusk scenes with drifting clouds. Responsive down to 320 px. |
 | **NiNi Ladder chat** | Streams reasoning and answers built as desi analogy, steps, mnemonic and one check question. Markdown renders KaTeX math, Shiki code, GFM tables and Mermaid diagrams; bold terms get a highlighter swipe. Threads auto-title, long chats compact into a rolling summary with rewind markers, and a Dimaag meter shows context use. |
 | **Feedback stamps** | *Samajh aa gaya*, *Thoda simple karo* and *Bouncer gaya* re-explain in a new way, update mastery and feed progress. Partial or aborted replies stay saved and marked interrupted. |
@@ -88,7 +89,7 @@ The live link opens on the public landing page at `/`, with an interactive produ
 | **Progress that celebrates** | Optional gamification with streaks, Dimaag Points, five ranks (Backbencher, Class Monitor, Topper, Sharma Ji Ka Beta Level, Aryabhatta Mode), a daily goal ring, a concept mastery map and quiz history. Gamification is off by default. |
 | **Look, feel and themes** | Six themes: Rough Copy, Raat 2 Baje, Chalk & Duster, Bubblegum Backbencher, Mango Lassi and Diwali Dhamaka. Starts in light Rough Copy; System follows the OS only after you pick it. Font size, density, chat width, ruled or plain paper, highlighter toggle, motion (respects reduced motion), haptics and copy tone (Masti or Seedha). |
 | **Phones first and keyboard friendly** | 44 px touch targets, safe areas and responsive layouts down to 360 px. Desktop gets a Mac and Windows shortcuts sheet (`?`), a `⌘K` / `Ctrl K` command palette, `⌘B` / `Ctrl B` sidebar toggle, `⌘,` / `Ctrl ,` settings and quiz keys `1` to `4`, `H` and `Enter`. |
-| **Privacy and backup** | IndexedDB is the only store; Vercel Web Analytics collects only cookieless page views, never chat or study content. Export JSON backup, validated merge import, delete chats, docs or memories, and a typed-confirmation wipe. If storage fills or is blocked, the app keeps working in memory and shows a banner with an export shortcut. |
+| **Privacy and backup** | IndexedDB is the only store for study data, scoped per signed-in account; Auth0 handles login and Vercel Web Analytics collects only cookieless page views, never chat or study content. When LangSmith tracing is enabled, runs carry the account id, email and name while inputs and outputs stay hidden. Export JSON backup, validated merge import, delete chats, docs or memories, and a typed-confirmation wipe. If storage fills or is blocked, the app keeps working in memory and shows a banner with an export shortcut. |
 
 <p align="center">
   <picture>
@@ -138,6 +139,7 @@ Every built-in can be remixed, and **Apna character bana** opens a two-pane edit
 | UI | shadcn/ui + Base UI (`@base-ui/react` 1.9) · Streamdown 2.8 (KaTeX, Shiki, Mermaid) · Sonner 2.0 |
 | Backend | One Vercel Function · Hono 5.0 · zod 4.6 · AI SDK 7.1 |
 | AI | LangChain.js 1.5 · `@langchain/deepseek` 1.1 · optional LangSmith tracing |
+| Auth | Auth0 SPA SDK (`@auth0/auth0-react` 2.31) · `jose` 6.3 JWT verification |
 | Local data and retrieval | Dexie 4.4 (IndexedDB) · Zustand 5.1 · MiniSearch 7.2 · unpdf 3.1 · mammoth 1.13 · browser-image-compression 2.0 |
 <!-- AUTO:stack:end -->
 
@@ -147,7 +149,7 @@ Every built-in can be remixed, and **Apna character bana** opens a two-pane edit
 
 ```bash
 npm install
-cp .env.example .env.local   # then add OPENCODE_API_KEY
+cp .env.example .env.local   # then add OPENCODE_API_KEY and VITE_AUTH0_CLIENT_ID
 set -a; . ./.env.local; set +a
 vercel dev --yes --listen 3000
 ```
@@ -159,17 +161,17 @@ npm run typecheck
 npm run lint
 npm run build
 npm run check:readme
-npx tsx scripts/smoke-chat.ts --matrix
+SMOKE_AUTH_TOKEN="<access token>" npx tsx scripts/smoke-chat.ts --matrix
 ```
 
-Full setup, every environment variable, deployment, abuse protection, security headers, CSP and optional LangSmith tracing live in [`docs/operations.md`](docs/operations.md).
+`VITE_AUTH0_DOMAIN`, `VITE_AUTH0_AUDIENCE`, `AUTH0_DOMAIN` and `AUTH0_AUDIENCE` already ship with working defaults in `.env.example`; `VITE_AUTH0_CLIENT_ID` is the public id of the `NiNiExamBuddy Web` Auth0 SPA application. Full setup, Auth0 tenant resources, every environment variable, deployment, abuse protection, security headers, CSP and optional LangSmith tracing live in [`docs/operations.md`](docs/operations.md).
 
 ## Docs
 
 | Doc | What is inside |
 | --- | --- |
 | [`docs/architecture.md`](docs/architecture.md) | Runtime shape, chat lifecycle, context layers, budgets, endpoints and data flow |
-| [`docs/operations.md`](docs/operations.md) | Local setup, scripts, env vars, deployment, rate limiting, security headers, CSP and tracing |
+| [`docs/operations.md`](docs/operations.md) | Local setup, scripts, env vars, Auth0 authentication, deployment, rate limiting, security headers, CSP and tracing |
 | [`docs/design-system.md`](docs/design-system.md) | Rough Copy tokens, motion system, signature interactions, layout rules and screen specs |
 | [`docs/ai-engineering.md`](docs/ai-engineering.md) | Prompt architecture, compaction, soul and memory, retrieval, model routing and safety |
 | [`docs/copy-deck.md`](docs/copy-deck.md) | The Hinglish humour system and every screen's copy |

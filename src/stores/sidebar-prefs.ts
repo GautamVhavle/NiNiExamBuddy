@@ -2,7 +2,8 @@
 // folder expand state) kept out of `nini:settings` so they never touch the
 // settings migration. Bad or missing storage resets to defaults silently.
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { createScopedStateStorage } from '@/lib/user-scope'
 
 export type SidebarSectionId = 'pinned' | 'folders' | 'recent' | 'studio'
 
@@ -90,6 +91,7 @@ export const useSidebarPrefs = create<SidebarPrefs>()(
     }),
     {
       name: 'nini:sidebar',
+      storage: createJSONStorage(createScopedStateStorage),
       version: 1,
       partialize: toData,
       migrate: (persisted) => sanitize(persisted),

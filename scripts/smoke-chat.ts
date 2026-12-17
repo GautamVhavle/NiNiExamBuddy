@@ -4,6 +4,10 @@
 //   npx tsx scripts/smoke-chat.ts --matrix   # 6 built-in personas × 3 representative cases
 //   npx tsx scripts/smoke-chat.ts --brief    # one chat with a folder brief (Task 3B)
 // Server reads OPENCODE_API_KEY from env; this script never touches secrets.
+// Every request needs a signed-in access token (the API rejects guests with 401):
+//   SMOKE_AUTH_TOKEN="<token>" npx tsx scripts/smoke-chat.ts
+// Get a token with `auth0 test token --audience https://niniexambuddy.vercel.app/api`
+// (docs/operations.md, Authentication).
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '../shared/personas.ts'
 import type {
   ChatRequestBody,
@@ -15,6 +19,7 @@ import type {
 } from '../shared/types.ts'
 
 const ENDPOINT = 'http://localhost:3000/api/chat'
+const AUTH_TOKEN = process.env.SMOKE_AUTH_TOKEN?.trim() ?? ''
 
 const nini: PersonaConfig =
   BUILT_IN_PERSONAS.find((persona) => persona.id === DEFAULT_PERSONA_ID) ??
@@ -458,11 +463,18 @@ async function readFinalText(response: Response): Promise<string> {
 async function requestChat(body: ChatRequestBody): Promise<{ ok: boolean; text: string }> {
   const response = await fetch(ENDPOINT, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${AUTH_TOKEN}`,
+    },
     body: JSON.stringify(body),
   })
   if (!response.ok) {
-    return { ok: false, text: `[HTTP ${response.status}] ${await response.text()}` }
+    const hint =
+      response.status === 401
+        ? '\n(SMOKE_AUTH_TOKEN missing, expired or wrong audience: get a fresh token with `auth0 test token --audience https://niniexambuddy.vercel.app/api`.)'
+        : ''
+    return { ok: false, text: `[HTTP ${response.status}] ${await response.text()}${hint}` }
   }
   return { ok: true, text: await readFinalText(response) }
 }
@@ -570,6 +582,15 @@ async function runBriefCase(): Promise<void> {
 }
 
 async function run(): Promise<void> {
+  if (!AUTH_TOKEN) {
+    console.error(
+      'SMOKE_AUTH_TOKEN is not set. The API needs a signed-in bearer token.\n' +
+        'Get one with: auth0 test token --audience https://niniexambuddy.vercel.app/api\n' +
+        'Then run: SMOKE_AUTH_TOKEN="<access token>" npx tsx scripts/smoke-chat.ts',
+    )
+    process.exitCode = 1
+    return
+  }
   if (process.argv.includes('--brief')) {
     await runBriefCase()
     return
