@@ -177,6 +177,8 @@ export type NotebookDialogProps = {
   parentId?: string | null
   parentName?: string | null
   onOpenChange: (open: boolean) => void
+  /** Called with the freshly created folder (e.g. to move chats into it right away). */
+  onCreated?: (notebook: Notebook) => void
 }
 
 /** Create/edit folder: name ≤ 30, react-icons icon or emoji, 7 theme colours. */
@@ -186,6 +188,7 @@ export function NotebookDialog({
   parentId = null,
   parentName = null,
   onOpenChange,
+  onCreated,
 }: NotebookDialogProps) {
   const isEdit = Boolean(notebook)
   const [name, setName] = useState('')
@@ -271,7 +274,7 @@ export function NotebookDialog({
         })
         toast(copy.notebooks.updated)
       } else {
-        await createNotebook({
+        const created = await createNotebook({
           name: trimmed,
           emoji,
           colorIndex,
@@ -279,6 +282,7 @@ export function NotebookDialog({
           ...(parentId ? { parentId } : {}),
         })
         toast(copy.notebooks.created)
+        onCreated?.(created)
       }
       onOpenChange(false)
     } finally {

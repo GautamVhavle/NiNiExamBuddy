@@ -175,6 +175,11 @@ const shellRoutes: RouteObject[] = [
     ErrorBoundary: RouteError,
   },
   {
+    path: 'chats',
+    lazy: lazyPage(() => import('@/features/chats/AllChatsRoute')),
+    ErrorBoundary: RouteError,
+  },
+  {
     path: 'progress',
     lazy: lazyPage(() => import('@/features/progress/ProgressRoute')),
     ErrorBoundary: RouteError,

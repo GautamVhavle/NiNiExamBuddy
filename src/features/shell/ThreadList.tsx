@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { DragEvent, ReactNode } from 'react'
 import { AnimatePresence, LayoutGroup } from 'motion/react'
 import { ChevronRightIcon, PlusIcon } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
@@ -16,11 +16,13 @@ import { buildNotebookTree } from '@/lib/notebook-tree'
 import type { NotebookNode } from '@/lib/notebook-tree'
 import { listDeletedThreads, purgeDeleted, useThreads } from '@/lib/repos/threads'
 import { useSidebarPrefs } from '@/stores/sidebar-prefs'
+import { moveThreadIdToFolder } from './move-threads'
 import { DeleteNotebookDialog, NotebookDialog } from './NotebookDialog'
 import { NotebookGroup } from './NotebookGroup'
 import { SidebarSection } from './SidebarSection'
 import { ThreadItem } from './ThreadItem'
-import { buildSidebarSections, visibleFolderIds } from './sidebar-sections'
+import { buildSidebarSections, RECENT_LIMIT, visibleFolderIds } from './sidebar-sections'
+import { isThreadDrag, THREAD_DRAG_MIME, useFinePointer } from './thread-dnd'
 import { PURGE_GRACE_MS, schedulePendingPurges, UNDO_WINDOW_MS } from './thread-delete'
 
 /** Top-level folders shown before the "Saare folders" link. */
@@ -48,6 +50,28 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
   )
   const [deleteTarget, setDeleteTarget] = useState<Notebook | null>(null)
   const setFolderExpanded = useSidebarPrefs((state) => state.setFolderExpanded)
+  const finePointer = useFinePointer()
+  const [recentDropActive, setRecentDropActive] = useState(false)
+
+  const handleRecentDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (!finePointer || !isThreadDrag(event)) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+    if (!recentDropActive) setRecentDropActive(true)
+  }
+
+  const handleRecentDragLeave = (event: DragEvent<HTMLDivElement>) => {
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+    setRecentDropActive(false)
+  }
+
+  const handleRecentDrop = (event: DragEvent<HTMLDivElement>) => {
+    if (!finePointer || !isThreadDrag(event)) return
+    event.preventDefault()
+    setRecentDropActive(false)
+    const threadId = event.dataTransfer.getData(THREAD_DRAG_MIME)
+    if (threadId) void moveThreadIdToFolder(threadId, null)
+  }
 
   // Reload safety: purge chats past their undo window + grace, then reschedule
   // timers for those still inside it so each purges after its own remaining window.
@@ -114,6 +138,8 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
       ),
     [sections.recent, inlineFolderIds],
   )
+
+  const visibleRecent = useMemo(() => recentThreads.slice(0, RECENT_LIMIT), [recentThreads])
 
   const openCreate = useCallback(() => setNotebookDialog({ notebook: null }), [])
   const openEdit = useCallback(
@@ -240,11 +266,24 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
           </SidebarSection>
 
           {recentThreads.length > 0 ? (
-            <SidebarSection id="recent" label={copy.sidebar.recent}>
+            <SidebarSection
+              id="recent"
+              label={copy.sidebar.recent}
+              dropActive={recentDropActive}
+              headerProps={
+                finePointer
+                  ? {
+                      onDragOver: handleRecentDragOver,
+                      onDragLeave: handleRecentDragLeave,
+                      onDrop: handleRecentDrop,
+                    }
+                  : undefined
+              }
+            >
               <div className="px-2">
                 <SidebarMenu>
                   <AnimatePresence initial={false}>
-                    {recentThreads.map((thread) => (
+                    {visibleRecent.map((thread) => (
                       <ThreadItem
                         key={thread.id}
                         thread={thread}
@@ -255,6 +294,22 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
                     ))}
                   </AnimatePresence>
                 </SidebarMenu>
+                {recentThreads.length > RECENT_LIMIT ? (
+                  <SidebarMenu>
+                    <SidebarMenuItem>
+                      <SidebarMenuButton
+                        render={<Link to="/chats" onClick={onNavigate} />}
+                        size="default"
+                        className="sidebar-row rounded-xl text-sidebar-foreground/80"
+                      >
+                        <ChevronRightIcon aria-hidden="true" className="size-3.5" />
+                        <span className="min-w-0 flex-1 truncate text-xs font-medium">
+                          {copy.sidebar.seeAllChats.replace('{count}', String(threads.length))}
+                        </span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  </SidebarMenu>
+                ) : null}
               </div>
             </SidebarSection>
           ) : null}

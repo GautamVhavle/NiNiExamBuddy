@@ -1,5 +1,5 @@
-import { memo, useMemo } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
+import { memo, useMemo, useState } from 'react'
+import type { CSSProperties, DragEvent, ReactNode } from 'react'
 import { cn } from 'cn'
 import { AnimatePresence } from 'motion/react'
 import { ChevronRightIcon, MoreHorizontalIcon, PencilIcon, Trash2Icon } from 'lucide-react'
@@ -22,6 +22,8 @@ import type { Notebook, Thread } from '@/lib/db'
 import { useMotionPrefs } from '@/lib/motion'
 import { notebookAccent, notebookTint } from '@/lib/notebook-style'
 import { useSidebarPrefs } from '@/stores/sidebar-prefs'
+import { moveThreadIdToFolder } from './move-threads'
+import { isThreadDrag, THREAD_DRAG_MIME, useFinePointer } from './thread-dnd'
 import { ThreadItem } from './ThreadItem'
 
 export type NotebookGroupProps = {
@@ -62,6 +64,28 @@ export const NotebookGroup = memo(function NotebookGroup({
   const containsActive = threads.some((thread) => thread.id === activeThreadId)
   const style = { '--folder-accent': accent } as CSSProperties
   const inlineThreads = useMemo(() => threads.filter((thread) => !thread.pinned), [threads])
+  const finePointer = useFinePointer()
+  const [dropActive, setDropActive] = useState(false)
+
+  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (!finePointer || !isThreadDrag(event)) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+    if (!dropActive) setDropActive(true)
+  }
+
+  const handleDragLeave = (event: DragEvent<HTMLDivElement>) => {
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+    setDropActive(false)
+  }
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    if (!finePointer || !isThreadDrag(event)) return
+    event.preventDefault()
+    setDropActive(false)
+    const threadId = event.dataTransfer.getData(THREAD_DRAG_MIME)
+    if (threadId) void moveThreadIdToFolder(threadId, notebook.id)
+  }
 
   return (
     <Collapsible
@@ -72,8 +96,12 @@ export const NotebookGroup = memo(function NotebookGroup({
       <div
         data-slot="folder-row"
         data-active={containsActive ? 'true' : undefined}
+        data-drop-active={dropActive ? 'true' : undefined}
         style={style}
-        className="sidebar-folder-row group/folder-row relative flex min-w-0 items-center gap-0.5 rounded-xl"
+        className="sidebar-folder-row sidebar-drop-target sidebar-drop-scale group/folder-row relative flex min-w-0 items-center gap-0.5 rounded-xl"
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
       >
         <CollapsibleTrigger
           render={<button type="button" />}

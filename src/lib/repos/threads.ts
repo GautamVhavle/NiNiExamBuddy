@@ -75,12 +75,12 @@ export async function softDeleteThread(id: string): Promise<boolean> {
   }, false)
 }
 
-export async function restoreThread(id: string): Promise<boolean> {
+export async function restoreThread(id: string, updatedAt?: number): Promise<boolean> {
   return withStorage(async () => {
     return db.transaction('rw', db.threads, async (): Promise<boolean> => {
       const existing = await db.threads.get(id)
       if (!existing) return false
-      const next: Thread = { ...existing, updatedAt: Date.now() }
+      const next: Thread = { ...existing, updatedAt: updatedAt ?? Date.now() }
       delete next.deletedAt
       await db.threads.put(next)
       return true

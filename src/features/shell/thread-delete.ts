@@ -42,7 +42,7 @@ export async function deleteThreadWithUndo(thread: Thread): Promise<boolean> {
       label: copy.toasts.undo,
       onClick: () => {
         clearPurgeTimer(thread.id)
-        void restoreThread(thread.id)
+        void restoreThread(thread.id, thread.updatedAt)
           .then((restored) => {
             if (restored) return
             schedulePurge(thread.id, PURGE_GRACE_MS)
@@ -66,4 +66,49 @@ export function schedulePendingPurges(threads: readonly Thread[]): void {
     if (purgeTimers.has(thread.id)) continue
     schedulePurge(thread.id, thread.deletedAt + UNDO_WINDOW_MS + PURGE_GRACE_MS - now)
   }
+}
+
+/**
+ * Soft-deletes many threads with one Undo toast. Every thread keeps the same
+ * undo window + grace as a single delete; one Undo click cancels every timer
+ * and restores them all.
+ */
+export async function deleteThreadsWithUndo(threads: readonly Thread[]): Promise<number> {
+  const targets = threads.filter((thread) => thread.deletedAt === undefined)
+  if (targets.length === 0) return 0
+  const deletedIds: string[] = []
+  const updatedAtById = new Map(targets.map((thread) => [thread.id, thread.updatedAt]))
+  for (const thread of targets) {
+    const deleted = await softDeleteThread(thread.id)
+    if (!deleted) continue
+    deletedIds.push(thread.id)
+    schedulePurge(thread.id, UNDO_WINDOW_MS + PURGE_GRACE_MS)
+  }
+  if (deletedIds.length === 0) return 0
+  const message =
+    deletedIds.length === 1
+      ? copy.chats.bulkDeletedOne
+      : copy.chats.bulkDeleted.replace('{count}', String(deletedIds.length))
+  toast(message, {
+    duration: UNDO_WINDOW_MS,
+    action: {
+      label: copy.chats.undo,
+      onClick: () => {
+        for (const id of deletedIds) clearPurgeTimer(id)
+        void Promise.all(
+          deletedIds.map((id) => restoreThread(id, updatedAtById.get(id))),
+        )
+          .then((results) => {
+            if (results.every(Boolean)) return
+            for (const id of deletedIds) schedulePurge(id, PURGE_GRACE_MS)
+            toast.error(copy.toasts.undoFailed)
+          })
+          .catch(() => {
+            for (const id of deletedIds) schedulePurge(id, PURGE_GRACE_MS)
+            toast.error(copy.toasts.undoFailed)
+          })
+      },
+    },
+  })
+  return deletedIds.length
 }

@@ -87,6 +87,14 @@ function SearchContent({ query, onQueryChange, onDone }: SearchContentProps) {
           </CommandItem>
           <CommandItem
             className="min-h-11"
+            value={`${copy.chats.title} action all chats history list`}
+            onSelect={() => go('/chats')}
+          >
+            <MessageSquareIcon aria-hidden="true" />
+            <span>{copy.chats.title}</span>
+          </CommandItem>
+          <CommandItem
+            className="min-h-11"
             value={`${copy.nav.settings} action settings`}
             onSelect={() => go('/settings')}
           >

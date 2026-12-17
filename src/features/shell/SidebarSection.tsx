@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { cn } from 'cn'
 import { AnimatePresence, motion } from 'motion/react'
 import { ChevronRightIcon } from 'lucide-react'
@@ -15,6 +15,10 @@ export type SidebarSectionProps = {
   action?: ReactNode
   children: ReactNode
   className?: string
+  /** Extra props for the header row (e.g. drag-and-drop handlers). */
+  headerProps?: Omit<ComponentProps<'div'>, 'children' | 'className'>
+  /** Highlights the header row while a dragged chat hovers over it. */
+  dropActive?: boolean
 }
 
 /**
@@ -22,7 +26,15 @@ export type SidebarSectionProps = {
  * header with `aria-expanded`, remembered open state and a fast height collapse
  * (opacity only under reduced motion).
  */
-export function SidebarSection({ id, label, action, children, className }: SidebarSectionProps) {
+export function SidebarSection({
+  id,
+  label,
+  action,
+  children,
+  className,
+  headerProps,
+  dropActive = false,
+}: SidebarSectionProps) {
   const collapsed = useSidebarPrefs((state) => isSectionCollapsed(state.collapsedSections, id))
   const toggleSection = useSidebarPrefs((state) => state.toggleSection)
   const { reduced } = useMotionPrefs()
@@ -35,7 +47,14 @@ export function SidebarSection({ id, label, action, children, className }: Sideb
       data-collapsed={collapsed ? 'true' : undefined}
       className={cn('flex min-w-0 flex-col', className)}
     >
-      <div className="flex min-w-0 items-center gap-1 px-2 pt-0.5 md:pointer-fine:pt-0">
+      <div
+        {...headerProps}
+        data-drop-active={dropActive ? 'true' : undefined}
+        className={cn(
+          'flex min-w-0 items-center gap-1 px-2 pt-0.5 md:pointer-fine:pt-0',
+          dropActive && 'sidebar-drop-target rounded-lg',
+        )}
+      >
         <button
           type="button"
           aria-expanded={!collapsed}
