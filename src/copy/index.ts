@@ -1500,6 +1500,7 @@ export const copy = {
     allFolders: 'Saare folders ({count})',
     seeAllChats: 'Saari chats dekh ({count})',
     expand: 'Sidebar khol',
+    collapse: 'Sidebar band kar',
     moved: '"{title}" ab {folder} mein.',
     movedMany: '{count} chats ab {folder} mein.',
     removedFromFolder: '"{title}" folder se bahar.',

@@ -32,7 +32,7 @@ export function PageShell({
         data-slot="page-shell-header"
         className="sticky top-0 z-header flex min-h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-4 sm:px-6"
       >
-        {back ? <div className="flex shrink-0 items-center">{back}</div> : null}
+        {back ? <div className="flex shrink-0 items-center empty:hidden">{back}</div> : null}
         <h1
           title={typeof title === 'string' ? title : undefined}
           className="min-w-0 flex-1 truncate font-display text-xl leading-tight text-foreground"
