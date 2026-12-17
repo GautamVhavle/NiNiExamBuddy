@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useMemo } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { cn } from 'cn'
 import { AnimatePresence } from 'motion/react'
@@ -21,10 +21,12 @@ import { copy } from '@/copy'
 import type { Notebook, Thread } from '@/lib/db'
 import { useMotionPrefs } from '@/lib/motion'
 import { notebookAccent, notebookTint } from '@/lib/notebook-style'
+import { useSidebarPrefs } from '@/stores/sidebar-prefs'
 import { ThreadItem } from './ThreadItem'
 
 export type NotebookGroupProps = {
   notebook: Notebook
+  /** Every chat in this folder (pinned included, so the count stays truthful). */
   threads: readonly Thread[]
   notebooks: readonly Notebook[]
   activeThreadId: string | null
@@ -35,7 +37,12 @@ export type NotebookGroupProps = {
   children?: ReactNode
 }
 
-/** Collapsible folder section: colored icon tile + name + chat count, then its chats. */
+/**
+ * One folder row: colored icon tile + name + chat count, collapsed by default
+ * and remembered in `useSidebarPrefs`. Expands inline to its chats (pinned
+ * chats stay in Dil ke kareeb only). Phase 3 turns the row itself into a link
+ * to the folder workspace `/f/:id`.
+ */
 export const NotebookGroup = memo(function NotebookGroup({
   notebook,
   threads,
@@ -47,14 +54,21 @@ export const NotebookGroup = memo(function NotebookGroup({
   children,
 }: NotebookGroupProps) {
   const { reduced } = useMotionPrefs()
+  const open = useSidebarPrefs((state) => state.expandedFolders[notebook.id] ?? false)
+  const setFolderExpanded = useSidebarPrefs((state) => state.setFolderExpanded)
   const count = threads.length
   const countLabel = copy.notebooks.countLabel.replace('{count}', String(count))
   const accent = notebookAccent(notebook.colorIndex)
   const containsActive = threads.some((thread) => thread.id === activeThreadId)
   const style = { '--folder-accent': accent } as CSSProperties
+  const inlineThreads = useMemo(() => threads.filter((thread) => !thread.pinned), [threads])
 
   return (
-    <Collapsible defaultOpen className="group/collapsible min-w-0">
+    <Collapsible
+      open={open}
+      onOpenChange={(next) => setFolderExpanded(notebook.id, next)}
+      className="group/collapsible min-w-0"
+    >
       <div
         data-slot="folder-row"
         data-active={containsActive ? 'true' : undefined}
@@ -64,7 +78,7 @@ export const NotebookGroup = memo(function NotebookGroup({
         <CollapsibleTrigger
           render={<button type="button" />}
           title={notebook.name}
-          className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-xl px-1.5 text-left text-sm font-medium text-sidebar-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          className="sidebar-row flex min-w-0 flex-1 items-center gap-1.5 rounded-xl px-1.5 text-left text-sm font-medium text-sidebar-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
           <ChevronRightIcon
             aria-hidden="true"
@@ -99,7 +113,7 @@ export const NotebookGroup = memo(function NotebookGroup({
                 type="button"
                 variant="ghost"
                 size="icon-lg"
-                className="size-11 shrink-0 text-sidebar-foreground/85 opacity-100 transition-opacity md:pointer-fine:absolute md:pointer-fine:top-1/2 md:pointer-fine:right-0 md:pointer-fine:size-8 md:pointer-fine:-translate-y-1/2 md:pointer-fine:opacity-0 md:pointer-fine:group-hover/folder-row:opacity-100 md:pointer-fine:group-focus-within/folder-row:opacity-100 md:pointer-fine:aria-expanded:opacity-100"
+                className="size-11 shrink-0 text-sidebar-foreground/85 opacity-100 transition-opacity md:pointer-fine:absolute md:pointer-fine:top-1/2 md:pointer-fine:right-0 md:pointer-fine:size-7 md:pointer-fine:-translate-y-1/2 md:pointer-fine:opacity-0 md:pointer-fine:group-hover/folder-row:opacity-100 md:pointer-fine:group-focus-within/folder-row:opacity-100 md:pointer-fine:aria-expanded:opacity-100"
                 aria-label={`${copy.notebooks.actionsLabel}: ${notebook.name}`}
               />
             }
@@ -107,13 +121,13 @@ export const NotebookGroup = memo(function NotebookGroup({
             <MoreHorizontalIcon aria-hidden="true" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-48">
-            <DropdownMenuItem className="min-h-11" onClick={() => onEdit(notebook)}>
+            <DropdownMenuItem className="min-h-11 sm:min-h-9" onClick={() => onEdit(notebook)}>
               <PencilIcon aria-hidden="true" />
               {copy.notebooks.edit}
             </DropdownMenuItem>
             <DropdownMenuItem
               variant="destructive"
-              className="min-h-11"
+              className="min-h-11 sm:min-h-9"
               onClick={() => onDelete(notebook)}
             >
               <Trash2Icon aria-hidden="true" />
@@ -132,10 +146,10 @@ export const NotebookGroup = memo(function NotebookGroup({
             <p className="min-w-0 px-2 py-1.5 font-hand text-xs text-sidebar-foreground/80 wrap-break-word">
               {copy.notebooks.empty}
             </p>
-          ) : count > 0 ? (
+          ) : inlineThreads.length > 0 ? (
             <SidebarMenu>
               <AnimatePresence initial={false}>
-                {threads.map((thread) => (
+                {inlineThreads.map((thread) => (
                   <ThreadItem
                     key={thread.id}
                     thread={thread}

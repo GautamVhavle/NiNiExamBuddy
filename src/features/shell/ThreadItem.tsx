@@ -136,6 +136,7 @@ export const ThreadItem = memo(function ThreadItem({
       data-active={active ? 'true' : undefined}
       data-folder-color={notebook?.colorIndex}
       layout={reduced ? false : 'position'}
+      layoutId={reduced ? undefined : `thread-row-${thread.id}`}
       transition={spring.gentle}
       variants={presets.listItem}
       initial={reduced ? false : 'hidden'}
@@ -170,7 +171,7 @@ export const ThreadItem = memo(function ThreadItem({
             }
             title={pending ? undefined : displayTitle}
             size="default"
-            className="sidebar-thread-row min-h-11 min-w-0 rounded-xl pr-12 pl-2.5 md:pointer-fine:pr-2.5"
+            className="sidebar-thread-row sidebar-row min-w-0 rounded-xl pr-12 pl-2.5 md:pointer-fine:pr-2.5"
           >
             {thread.pinned ? (
               <PinIcon
@@ -216,7 +217,7 @@ export const ThreadItem = memo(function ThreadItem({
                   variant="ghost"
                   size="icon-lg"
                   className={cn(
-                    'thread-menu absolute top-1/2 right-0 size-11 -translate-y-1/2 rounded-xl text-sidebar-foreground/85 transition-opacity',
+                    'thread-menu absolute top-1/2 right-0 size-11 -translate-y-1/2 rounded-xl text-sidebar-foreground/85 transition-opacity md:pointer-fine:size-7',
                     'opacity-100',
                     'md:pointer-fine:opacity-0 md:pointer-fine:group-hover/thread-item:opacity-100 md:pointer-fine:group-focus-within/thread-item:opacity-100 md:pointer-fine:aria-expanded:opacity-100',
                   )}

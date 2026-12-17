@@ -1,105 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AnimatePresence, LayoutGroup } from 'motion/react'
-import { PlusIcon } from 'lucide-react'
-import { useLocation } from 'react-router'
-import { NotebookIcon } from '@/components/brand/NotebookIcon'
+import { ChevronRightIcon, PlusIcon } from 'lucide-react'
+import { Link, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
 import {
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  useSidebar,
 } from '@/components/ui/sidebar'
 import { copy } from '@/copy'
-import type { Notebook, Thread } from '@/lib/db'
+import type { Notebook } from '@/lib/db'
 import { useNotebooksState } from '@/lib/repos/notebooks'
 import { buildNotebookTree } from '@/lib/notebook-tree'
 import type { NotebookNode } from '@/lib/notebook-tree'
 import { listDeletedThreads, purgeDeleted, useThreads } from '@/lib/repos/threads'
+import { useSidebarPrefs } from '@/stores/sidebar-prefs'
 import { DeleteNotebookDialog, NotebookDialog } from './NotebookDialog'
 import { NotebookGroup } from './NotebookGroup'
+import { SidebarSection } from './SidebarSection'
 import { ThreadItem } from './ThreadItem'
+import { buildSidebarSections, visibleFolderIds } from './sidebar-sections'
 import { PURGE_GRACE_MS, schedulePendingPurges, UNDO_WINDOW_MS } from './thread-delete'
 
-type LooseBucket = 'today' | 'yesterday' | 'week' | 'older'
-
-const LOOSE_BUCKETS: readonly LooseBucket[] = ['today', 'yesterday', 'week', 'older']
-
-const startOfLocalDay = (ms: number): number => {
-  const date = new Date(ms)
-  date.setHours(0, 0, 0, 0)
-  return date.getTime()
-}
-
-const localDaysAgo = (todayStart: number, days: number): number => {
-  const date = new Date(todayStart)
-  date.setDate(date.getDate() - days)
-  return date.getTime()
-}
-
-/** Local-day buckets: Aaj, Kal, last 7 days (Is hafte), Pehle. */
-const looseBucket = (updatedAt: number, todayStart: number): LooseBucket => {
-  if (updatedAt >= todayStart) return 'today'
-  if (updatedAt >= localDaysAgo(todayStart, 1)) return 'yesterday'
-  if (updatedAt >= localDaysAgo(todayStart, 8)) return 'week'
-  return 'older'
-}
-
-type Sections = {
-  pinned: Thread[]
-  notebookGroups: { notebook: Notebook; threads: Thread[] }[]
-  loose: Record<LooseBucket, Thread[]>
-}
-
-/**
- * Pinned is a quick-access cross-section list; pinned chats also stay in their
- * home notebook / loose bucket so notebook counts and grouping stay truthful.
- */
-const buildSections = (
-  threads: readonly Thread[],
-  notebooks: readonly Notebook[],
-  notebooksLoaded: boolean,
-  todayStart: number,
-): Sections => {
-  const notebookIds = new Set(notebooks.map((notebook) => notebook.id))
-  const pinned: Thread[] = []
-  const byNotebook = new Map<string, Thread[]>()
-  const loose: Record<LooseBucket, Thread[]> = {
-    today: [],
-    yesterday: [],
-    week: [],
-    older: [],
-  }
-
-  for (const thread of threads) {
-    if (thread.pinned) pinned.push(thread)
-    if (thread.notebookId === null) {
-      loose[looseBucket(thread.updatedAt, todayStart)].push(thread)
-    } else if (notebookIds.has(thread.notebookId)) {
-      const list = byNotebook.get(thread.notebookId)
-      if (list) list.push(thread)
-      else byNotebook.set(thread.notebookId, [thread])
-    } else if (notebooksLoaded) {
-      // Dangling folder reference (hand-edited import): never hide the chat;
-      // show it under loose chats instead. While notebooks are still loading,
-      // wait a tick so folder chats don't flash as loose.
-      loose[looseBucket(thread.updatedAt, todayStart)].push(thread)
-    }
-  }
-
-  return {
-    pinned,
-    notebookGroups: notebooks.map((notebook) => ({
-      notebook,
-      threads: byNotebook.get(notebook.id) ?? [],
-    })),
-    loose,
-  }
-}
+/** Top-level folders shown before the "Saare folders" link. */
+const TOP_LEVEL_FOLDER_LIMIT = 5
 
 export type ThreadListProps = {
   /** Closes the mobile sidebar sheet after navigating. */
@@ -107,9 +32,10 @@ export type ThreadListProps = {
 }
 
 /**
- * Sidebar "copy shelf": Pinned · Folders (collapsible groups with custom icon +
- * colour) · Loose chats bucketed by local day. Collapsed desktop rail keeps the
- * folder icons one tap away.
+ * Sidebar chat shelf: Dil ke kareeb (pinned, never repeated) · Folders
+ * (collapsed rows that expand inline) · Recent (every other chat, flat and
+ * newest first, folder-coloured dots). Backs both the desktop sidebar and the
+ * phone sheet; the /chats page owns search, filters, day buckets and bulk actions.
  */
 export function ThreadList({ onNavigate }: ThreadListProps) {
   const threads = useThreads()
@@ -117,12 +43,11 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
   const notebooks = useMemo(() => notebooksState ?? [], [notebooksState])
   const notebooksLoaded = notebooksState !== undefined
   const { pathname } = useLocation()
-  const { setOpen } = useSidebar()
-  const [todayStart, setTodayStart] = useState(() => startOfLocalDay(Date.now()))
   const [notebookDialog, setNotebookDialog] = useState<{ notebook: Notebook | null } | null>(
     null,
   )
   const [deleteTarget, setDeleteTarget] = useState<Notebook | null>(null)
+  const setFolderExpanded = useSidebarPrefs((state) => state.setFolderExpanded)
 
   // Reload safety: purge chats past their undo window + grace, then reschedule
   // timers for those still inside it so each purges after its own remaining window.
@@ -133,21 +58,12 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
     })()
   }, [])
 
-  // Re-bucket the loose chat timeline when the local day rolls over in a long-lived tab.
+  // Forget expand state for folders that no longer exist.
+  const notebookIds = useMemo(() => new Set(notebooks.map((notebook) => notebook.id)), [notebooks])
   useEffect(() => {
-    const refresh = () => {
-      const next = startOfLocalDay(Date.now())
-      setTodayStart((current) => (current === next ? current : next))
-    }
-    const timer = window.setInterval(refresh, 60_000)
-    window.addEventListener('focus', refresh)
-    document.addEventListener('visibilitychange', refresh)
-    return () => {
-      window.clearInterval(timer)
-      window.removeEventListener('focus', refresh)
-      document.removeEventListener('visibilitychange', refresh)
-    }
-  }, [])
+    if (!notebooksLoaded) return
+    useSidebarPrefs.getState().pruneFolders(notebooks.map((notebook) => notebook.id))
+  }, [notebooks, notebooksLoaded])
 
   const activeThreadId = useMemo(() => {
     if (!pathname.startsWith('/c/')) return null
@@ -161,14 +77,42 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
     }
   }, [pathname])
 
+  // Opening a chat inside a folder expands that folder and its ancestors once;
+  // the learner can still collapse it afterwards.
+  useEffect(() => {
+    if (activeThreadId === null || !notebooksLoaded) return
+    const active = threads.find((thread) => thread.id === activeThreadId)
+    let cursor = active?.notebookId ?? null
+    const byId = new Map(notebooks.map((notebook) => [notebook.id, notebook]))
+    const seen = new Set<string>()
+    while (cursor && !seen.has(cursor)) {
+      seen.add(cursor)
+      const notebook = byId.get(cursor)
+      if (!notebook) break
+      if (!useSidebarPrefs.getState().expandedFolders[notebook.id]) {
+        setFolderExpanded(notebook.id, true)
+      }
+      cursor = notebook.parentId ?? null
+    }
+  }, [activeThreadId, threads, notebooks, notebooksLoaded, setFolderExpanded])
+
   const sections = useMemo(
-    () => buildSections(threads, notebooks, notebooksLoaded, todayStart),
-    [threads, notebooks, notebooksLoaded, todayStart],
+    () => buildSidebarSections(threads, notebookIds, notebooksLoaded),
+    [threads, notebookIds, notebooksLoaded],
   )
   const notebookTree = useMemo(() => buildNotebookTree(notebooks), [notebooks])
-  const groupByNotebook = useMemo(
-    () => new Map(sections.notebookGroups.map((group) => [group.notebook.id, group])),
-    [sections.notebookGroups],
+  const expandedFolders = useSidebarPrefs((state) => state.expandedFolders)
+  const inlineFolderIds = useMemo(
+    () => visibleFolderIds(notebookTree, expandedFolders),
+    [notebookTree, expandedFolders],
+  )
+  // Chats shown inline inside an expanded folder leave Recent while it is open.
+  const recentThreads = useMemo(
+    () =>
+      sections.recent.filter(
+        (thread) => thread.notebookId === null || !inlineFolderIds.has(thread.notebookId),
+      ),
+    [sections.recent, inlineFolderIds],
   )
 
   const openCreate = useCallback(() => setNotebookDialog({ notebook: null }), [])
@@ -179,12 +123,11 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
   const openDelete = useCallback((notebook: Notebook) => setDeleteTarget(notebook), [])
 
   function renderNotebookBranch(node: NotebookNode): ReactNode {
-    const group = groupByNotebook.get(node.notebook.id)
     return (
       <NotebookGroup
         key={node.notebook.id}
         notebook={node.notebook}
-        threads={group?.threads ?? []}
+        threads={sections.folderThreads.get(node.notebook.id) ?? []}
         notebooks={notebooks}
         activeThreadId={activeThreadId}
         onNavigate={onNavigate}
@@ -196,29 +139,48 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
     )
   }
 
-  const looseCount = LOOSE_BUCKETS.reduce(
-    (total, bucket) => total + sections.loose[bucket].length,
-    0,
+  // Folders holding the active chat always render, even past the visible limit.
+  const activeFolderPath = useMemo(() => {
+    const ids = new Set<string>()
+    if (activeThreadId === null) return ids
+    const byId = new Map(notebooks.map((notebook) => [notebook.id, notebook]))
+    for (const [folderId, list] of sections.folderThreads) {
+      if (!list.some((thread) => thread.id === activeThreadId)) continue
+      let cursor: string | null = folderId
+      const seen = new Set<string>()
+      while (cursor && !seen.has(cursor)) {
+        seen.add(cursor)
+        ids.add(cursor)
+        cursor = byId.get(cursor)?.parentId ?? null
+      }
+    }
+    return ids
+  }, [activeThreadId, notebooks, sections.folderThreads])
+
+  const nodeHasActive = (node: NotebookNode): boolean =>
+    activeFolderPath.has(node.notebook.id) || node.children.some(nodeHasActive)
+
+  const visibleRoots = notebookTree.filter(
+    (node, index) => index < TOP_LEVEL_FOLDER_LIMIT || nodeHasActive(node),
   )
+  const hiddenFolders = notebookTree.length > TOP_LEVEL_FOLDER_LIMIT
 
   return (
     <>
-      <div
+      <nav
+        aria-label={copy.sidebar.mobileTitle}
         data-slot="thread-list"
         className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden"
       >
         <LayoutGroup>
           {sections.pinned.length > 0 ? (
-            <SidebarGroup className="px-2 py-1.5" data-section="pinned">
-              <SidebarGroupLabel className="h-auto px-2 py-1 font-hand text-sm font-bold tracking-wide text-sidebar-foreground/80">
-                {copy.sidebar.pinnedHeader}
-              </SidebarGroupLabel>
-              <SidebarGroupContent>
+            <SidebarSection id="pinned" label={copy.sidebar.pinnedHeader}>
+              <div className="px-2">
                 <SidebarMenu>
                   <AnimatePresence initial={false}>
                     {sections.pinned.map((thread) => (
                       <ThreadItem
-                        key={`pinned-${thread.id}`}
+                        key={thread.id}
                         thread={thread}
                         notebooks={notebooks}
                         active={activeThreadId === thread.id}
@@ -227,72 +189,74 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
                     ))}
                   </AnimatePresence>
                 </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
+              </div>
+            </SidebarSection>
           ) : null}
 
-          <SidebarGroup className="px-2 py-1.5" data-section="notebooks">
-            <div className="flex min-w-0 items-center justify-between gap-1.5 px-1">
-              <SidebarGroupLabel className="h-auto min-w-0 flex-1 px-1 py-1 font-hand text-sm font-bold tracking-wide text-sidebar-foreground/80">
-                {copy.sidebar.notebooks}
-              </SidebarGroupLabel>
+          <SidebarSection
+            id="folders"
+            label={copy.sidebar.notebooks}
+            action={
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
-                className="h-11 shrink-0 gap-1 rounded-xl border border-dashed border-sidebar-border/90 px-2.5 text-[0.72rem] font-semibold text-sidebar-foreground/85 hover:border-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                size="icon-lg"
                 aria-label={copy.notebooks.createLabel}
+                title={copy.sidebar.newFolderAction}
                 onClick={openCreate}
+                className="size-11 shrink-0 rounded-lg text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground md:pointer-fine:size-7"
               >
-                <PlusIcon aria-hidden="true" className="size-3.5" />
-                {copy.sidebar.newFolderAction}
+                <PlusIcon aria-hidden="true" className="size-4" />
               </Button>
-            </div>
-            <SidebarGroupContent>
+            }
+          >
+            <div className="min-w-0 px-2">
               {notebookTree.length === 0 ? (
                 <p className="mx-1 my-1 min-w-0 rounded-xl border border-dashed border-sidebar-border/80 px-3 py-2.5 font-hand text-xs leading-relaxed text-sidebar-foreground/80 wrap-break-word">
                   {copy.sidebar.notebooksPlaceholder}
                 </p>
               ) : (
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  {notebookTree.map(renderNotebookBranch)}
+                  {visibleRoots.map(renderNotebookBranch)}
+                  {hiddenFolders ? (
+                    <SidebarMenu>
+                      <SidebarMenuItem>
+                        <SidebarMenuButton
+                          render={<Link to="/library" onClick={onNavigate} />}
+                          size="default"
+                          className="sidebar-row rounded-xl text-sidebar-foreground/80"
+                        >
+                          <ChevronRightIcon aria-hidden="true" className="size-3.5" />
+                          <span className="min-w-0 flex-1 truncate text-xs font-medium">
+                            {copy.sidebar.allFolders.replace('{count}', String(notebooks.length))}
+                          </span>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    </SidebarMenu>
+                  ) : null}
                 </div>
               )}
-            </SidebarGroupContent>
-          </SidebarGroup>
+            </div>
+          </SidebarSection>
 
-          {looseCount > 0 ? (
-            <SidebarGroup className="px-2 py-1.5" data-section="loose">
-              <SidebarGroupLabel className="h-auto px-2 py-1 font-hand text-sm font-bold tracking-wide text-sidebar-foreground/80">
-                {copy.sidebar.looseChats}
-              </SidebarGroupLabel>
-              <SidebarGroupContent>
-                {LOOSE_BUCKETS.map((bucket) => {
-                  const bucketThreads = sections.loose[bucket]
-                  if (bucketThreads.length === 0) return null
-                  return (
-                    <div key={bucket} data-bucket={bucket} className="min-w-0">
-                      <div className="px-2 pt-2 pb-0.5 font-hand text-xs font-bold tracking-wide text-sidebar-foreground/75">
-                        {copy.sidebar.timeBuckets[bucket]}
-                      </div>
-                      <SidebarMenu>
-                        <AnimatePresence initial={false}>
-                          {bucketThreads.map((thread) => (
-                            <ThreadItem
-                              key={thread.id}
-                              thread={thread}
-                              notebooks={notebooks}
-                              active={activeThreadId === thread.id}
-                              onNavigate={onNavigate}
-                            />
-                          ))}
-                        </AnimatePresence>
-                      </SidebarMenu>
-                    </div>
-                  )
-                })}
-              </SidebarGroupContent>
-            </SidebarGroup>
+          {recentThreads.length > 0 ? (
+            <SidebarSection id="recent" label={copy.sidebar.recent}>
+              <div className="px-2">
+                <SidebarMenu>
+                  <AnimatePresence initial={false}>
+                    {recentThreads.map((thread) => (
+                      <ThreadItem
+                        key={thread.id}
+                        thread={thread}
+                        notebooks={notebooks}
+                        active={activeThreadId === thread.id}
+                        onNavigate={onNavigate}
+                      />
+                    ))}
+                  </AnimatePresence>
+                </SidebarMenu>
+              </div>
+            </SidebarSection>
           ) : null}
 
           {threads.length === 0 ? (
@@ -304,49 +268,7 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
             </p>
           ) : null}
         </LayoutGroup>
-      </div>
-
-      <div
-        data-slot="folder-rail"
-        className="hidden min-w-0 flex-col items-center gap-1 px-1 py-2 group-data-[collapsible=icon]:flex"
-      >
-        <SidebarMenu>
-          {notebookTree.slice(0, 6).map(({ notebook }) => (
-            <SidebarMenuItem key={notebook.id}>
-              <SidebarMenuButton
-                type="button"
-                size="lg"
-                onClick={() => setOpen(true)}
-                tooltip={notebook.name}
-                aria-label={notebook.name}
-                className="size-11! justify-center rounded-xl p-0!"
-              >
-                <NotebookIcon
-                  icon={notebook.icon}
-                  emoji={notebook.emoji}
-                  colorIndex={notebook.colorIndex}
-                  size="sm"
-                />
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              type="button"
-              size="lg"
-              onClick={() => {
-                setOpen(true)
-                openCreate()
-              }}
-              tooltip={copy.notebooks.createLabel}
-              aria-label={copy.notebooks.createLabel}
-              className="size-11! justify-center rounded-xl p-0!"
-            >
-              <PlusIcon aria-hidden="true" />
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </div>
+      </nav>
 
       <NotebookDialog
         open={notebookDialog !== null}

@@ -163,6 +163,19 @@
   }
 }
 
+/* Sidebar row density: 44 px touch targets, tighter 36 px rows for desktop
+   mouse users. Tailwind `min-h-*` utilities still override this when a row
+   must always stay 44 px (e.g. the primary Naya chat button). */
+.sidebar-row {
+  min-height: 2.75rem;
+}
+
+@media (min-width: 768px) and (pointer: fine) {
+  .sidebar-row {
+    min-height: 2.25rem;
+  }
+}
+
 .sidebar-folder-row {
   border: 1px solid transparent;
   transition:

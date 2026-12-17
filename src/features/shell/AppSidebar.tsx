@@ -1,21 +1,28 @@
 import { Suspense, lazy, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
 import {
-  ChevronDownIcon,
+  ChevronRightIcon,
   Gamepad2Icon,
   LayersIcon,
   LibraryIcon,
   NotebookPenIcon,
+  PanelLeftOpenIcon,
   PlusIcon,
   PresentationIcon,
   SearchIcon,
-  SettingsIcon,
   TrendingUpIcon,
   UsersIcon,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { cn } from 'cn'
 import { Logo } from '@/components/brand/Logo'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Kbd } from '@/components/ui/kbd'
 import {
   Sidebar,
@@ -25,15 +32,16 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarSeparator,
+  SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar'
 import { copy } from '@/copy'
 import { duration, ease, useMotionPrefs } from '@/lib/motion'
-import { PointsChip } from '@/features/progress/PointsChip'
 import { openCommandSearch, useCommandSearch } from '@/stores/command-search'
+import { isSectionCollapsed, useSidebarPrefs } from '@/stores/sidebar-prefs'
 import { useShortcuts } from '@/stores/shortcuts'
 import { ShortcutsDialog } from './ShortcutsDialog'
+import { SidebarProfile } from './SidebarProfile'
 import { ThreadList } from './ThreadList'
 
 // cmdk + dialog/drawer only load once the palette is opened for the first time.
@@ -41,9 +49,14 @@ const CommandSearch = lazy(() =>
   import('./CommandSearch').then((module) => ({ default: module.CommandSearch })),
 )
 
-/** 44 px touch targets; the icon rail is widened to 60 px in `router.tsx` to fit them. */
+/**
+ * 44 px touch targets, 36 px rows on desktop mouse (`.sidebar-row`); the
+ * collapsed icon rail is widened to 60 px in `router.tsx` so 44 px buttons fit.
+ */
 const MENU_BUTTON =
-  'min-h-11 group-data-[collapsible=icon]:size-11! group-data-[collapsible=icon]:justify-center'
+  'sidebar-row group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-11! group-data-[collapsible=icon]:justify-center'
+
+const STUDIO_ROUTES = ['/games', '/cheatsheets', '/visualisations'] as const
 
 type SidebarNavLinkProps = {
   to: string
@@ -73,10 +86,10 @@ function SidebarNavLink({
         // Tooltips are desktop-only: on phones the hidden TooltipTrigger would
         // swallow the first Escape press meant to close the sidebar sheet.
         tooltip={isMobile ? undefined : label}
-        size="lg"
+        size="default"
         className={
           emphasis
-            ? `${MENU_BUTTON} rounded-xl bg-sidebar-primary text-sidebar-primary-foreground shadow-soft hover:bg-sidebar-primary/90 hover:text-sidebar-primary-foreground active:bg-sidebar-primary/90 data-active:bg-sidebar-primary data-active:text-sidebar-primary-foreground`
+            ? `${MENU_BUTTON} min-h-11 rounded-xl bg-sidebar-primary text-sidebar-primary-foreground shadow-soft hover:bg-sidebar-primary/90 hover:text-sidebar-primary-foreground active:bg-sidebar-primary/90 data-active:bg-sidebar-primary data-active:text-sidebar-primary-foreground`
             : `${MENU_BUTTON} rounded-xl`
         }
       >
@@ -90,17 +103,26 @@ function SidebarNavLink({
 /**
  * Responsive app sidebar (docs/design-system.md §4, PLAN.md §3).
  * Phones (< 768 px) get a left Sheet; desktop collapses to an icon rail.
- * Threads, notebooks and command search are mounted here; the points chip
- * slot is filled by Task 9.3.
+ * Header: NiNi logo + collapse toggle, Naya chat, Search and the compact tools
+ * nav (Mera Stash, Studio group, Characters, Progress). Threads, folders and
+ * command search are mounted here; Settings and Shortcuts live in the profile
+ * menu at the bottom.
  */
 export function AppSidebar() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const { isMobile, state, setOpenMobile } = useSidebar()
+  const { isMobile, state, setOpen, setOpenMobile } = useSidebar()
   const collapsed = !isMobile && state === 'collapsed'
   const searchOpen = useCommandSearch((state) => state.open)
   const [searchRequested, setSearchRequested] = useState(false)
-  const [moreOpen, setMoreOpen] = useState(() => pathname.startsWith('/visualisations'))
+  const studioRouteActive = STUDIO_ROUTES.some(
+    (base) => pathname === base || pathname.startsWith(`${base}/`),
+  )
+  const studioCollapsed = useSidebarPrefs((state) => isSectionCollapsed(state.collapsedSections, 'studio'))
+  const toggleSection = useSidebarPrefs((state) => state.toggleSection)
+  // Visiting a Studio route opens the group once; the learner can still close it.
+  const [studioForcedOpen, setStudioForcedOpen] = useState(studioRouteActive)
+  const studioOpen = studioForcedOpen || !studioCollapsed
   const { reduced } = useMotionPrefs()
 
   const closeSheet = useCallback(() => setOpenMobile(false), [setOpenMobile])
@@ -110,12 +132,21 @@ export function AppSidebar() {
   }, [pathname, setOpenMobile])
 
   useEffect(() => {
-    if (pathname.startsWith('/visualisations')) setMoreOpen(true)
-  }, [pathname])
+    if (studioRouteActive) setStudioForcedOpen(true)
+  }, [studioRouteActive])
 
   useEffect(() => {
     if (searchOpen) setSearchRequested(true)
   }, [searchOpen])
+
+  const toggleStudio = () => {
+    if (studioForcedOpen) {
+      setStudioForcedOpen(false)
+      if (!studioCollapsed) toggleSection('studio')
+      return
+    }
+    toggleSection('studio')
+  }
 
   // `?` toggles the shortcuts cheat sheet from anywhere (ignored while typing).
   useEffect(() => {
@@ -179,17 +210,40 @@ export function AppSidebar() {
   const isActive = (to: string) =>
     to === '/chat' ? pathname === '/chat' : pathname === to || pathname.startsWith(`${to}/`)
 
+  const go = (to: string) => {
+    closeSheet()
+    navigate(to)
+  }
+
   return (
     <>
       <Sidebar collapsible="icon" className="h-dvh border-sidebar-border">
-        <SidebarHeader className="gap-2 px-2 pt-[max(env(safe-area-inset-top),0.5rem)] group-data-[collapsible=icon]:px-1">
-          <div className="flex min-w-0 items-center justify-center px-2 py-1 group-data-[collapsible=icon]:px-0">
+        <SidebarHeader className="gap-1.5 px-2 pt-[max(env(safe-area-inset-top),0.5rem)] pb-1 group-data-[collapsible=icon]:px-1">
+          <div className="flex min-w-0 items-center justify-between gap-1 group-data-[collapsible=icon]:justify-center">
             <Logo showWordmark={!collapsed} className="min-w-0" />
+            {!collapsed && !isMobile ? (
+              <SidebarTrigger
+                aria-label={copy.sidebar.toggle}
+                className="size-8 shrink-0 rounded-lg text-sidebar-foreground/80"
+              />
+            ) : null}
           </div>
 
-          <PointsChip collapsed={collapsed} onNavigate={closeSheet} />
+          {collapsed ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-lg"
+              aria-label={copy.sidebar.expand}
+              title={copy.sidebar.expand}
+              onClick={() => setOpen(true)}
+              className="mx-auto size-11 shrink-0 justify-center rounded-xl p-0 text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            >
+              <PanelLeftOpenIcon aria-hidden="true" />
+            </Button>
+          ) : null}
 
-          <SidebarMenu className="gap-1.5">
+          <SidebarMenu className="gap-1">
             <SidebarNavLink
               to="/chat"
               label={copy.sidebar.newChat}
@@ -201,7 +255,7 @@ export function AppSidebar() {
             <SidebarMenuItem>
               <SidebarMenuButton
                 type="button"
-                size="lg"
+                size="default"
                 data-search-trigger="true"
                 aria-label={copy.sidebar.search}
                 aria-keyshortcuts="Meta+K Control+K"
@@ -221,16 +275,8 @@ export function AppSidebar() {
                 </Kbd>
               </SidebarMenuButton>
             </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarHeader>
 
-        <SidebarContent className={isMobile ? 'flex-none! overflow-visible!' : undefined}>
-          <ThreadList onNavigate={closeSheet} />
-        </SidebarContent>
-
-        <SidebarFooter className="px-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] group-data-[collapsible=icon]:px-1">
-          <SidebarSeparator className="mb-1" />
-          <SidebarMenu className="gap-0.5">
+            {/* Tools nav: Mera Stash · Studio (3 links) · Characters · Progress */}
             <SidebarNavLink
               to="/library"
               label={copy.nav.library}
@@ -238,76 +284,116 @@ export function AppSidebar() {
               active={isActive('/library')}
               onNavigate={closeSheet}
             />
-            <SidebarNavLink
-              to="/games"
-              label={copy.nav.games}
-              icon={<Gamepad2Icon />}
-              active={isActive('/games')}
-              onNavigate={closeSheet}
-            />
-            <SidebarNavLink
-              to="/cheatsheets"
-              label={copy.nav.cheatSheets}
-              icon={<NotebookPenIcon />}
-              active={isActive('/cheatsheets')}
-              onNavigate={closeSheet}
-            />
             <div className="group-data-[collapsible=icon]:hidden">
-              <SidebarMenuItem>
+              <SidebarMenuItem className="min-w-0">
                 <SidebarMenuButton
                   type="button"
-                  size="lg"
-                  aria-expanded={moreOpen}
-                  aria-label={copy.sidebar.moreAria}
-                  aria-controls="sidebar-more-panel"
+                  size="default"
+                  aria-expanded={studioOpen}
+                  aria-label={copy.sidebar.studioAria}
+                  aria-controls="sidebar-studio-panel"
                   className={cn(
                     `${MENU_BUTTON} rounded-xl`,
-                    pathname.startsWith('/visualisations') && 'bg-sidebar-accent text-sidebar-accent-foreground',
+                    studioRouteActive &&
+                      !studioOpen &&
+                      'bg-sidebar-accent text-sidebar-accent-foreground',
                   )}
-                  onClick={() => setMoreOpen((value) => !value)}
+                  onClick={toggleStudio}
                 >
                   <LayersIcon />
-                  <span className="min-w-0 flex-1 truncate text-left">{copy.sidebar.more}</span>
-                  <ChevronDownIcon
+                  <span className="min-w-0 flex-1 truncate text-left">{copy.sidebar.studio}</span>
+                  <ChevronRightIcon
                     aria-hidden="true"
                     className={cn(
-                      'size-4 shrink-0 transition-transform duration-150 motion-reduce:transition-none',
-                      moreOpen && 'rotate-180',
+                      'size-3.5 shrink-0 text-sidebar-foreground/60 transition-transform duration-150 motion-reduce:transition-none',
+                      studioOpen && 'rotate-90',
                     )}
                   />
                 </SidebarMenuButton>
+                <AnimatePresence initial={false}>
+                  {studioOpen ? (
+                    <motion.div
+                      id="sidebar-studio-panel"
+                      key="sidebar-studio-panel"
+                      initial={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                      animate={reduced ? { opacity: 1 } : { height: 'auto', opacity: 1 }}
+                      exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                      transition={{ duration: duration.fast, ease: ease.out }}
+                      className="overflow-hidden"
+                    >
+                      <SidebarMenu className="gap-0.5 pt-0.5 pl-2">
+                        <SidebarNavLink
+                          to="/games"
+                          label={copy.nav.games}
+                          icon={<Gamepad2Icon />}
+                          active={isActive('/games')}
+                          onNavigate={closeSheet}
+                        />
+                        <SidebarNavLink
+                          to="/cheatsheets"
+                          label={copy.nav.cheatSheets}
+                          icon={<NotebookPenIcon />}
+                          active={isActive('/cheatsheets')}
+                          onNavigate={closeSheet}
+                        />
+                        <SidebarNavLink
+                          to="/visualisations"
+                          label={copy.sidebar.visuals}
+                          icon={<PresentationIcon />}
+                          active={isActive('/visualisations')}
+                          onNavigate={closeSheet}
+                        />
+                      </SidebarMenu>
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>
               </SidebarMenuItem>
-              <AnimatePresence initial={false}>
-                {moreOpen ? (
-                  <motion.div
-                    id="sidebar-more-panel"
-                    key="sidebar-more-panel"
-                    initial={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
-                    animate={reduced ? { opacity: 1 } : { height: 'auto', opacity: 1 }}
-                    exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
-                    transition={{ duration: duration.fast, ease: ease.out }}
-                    className="overflow-hidden"
-                  >
-                    <SidebarMenu className="gap-0.5 pt-0.5 pl-2">
-                      <SidebarNavLink
-                        to="/visualisations"
-                        label={copy.nav.visualisations}
-                        icon={<PresentationIcon />}
-                        active={isActive('/visualisations')}
-                        onNavigate={closeSheet}
-                      />
-                    </SidebarMenu>
-                  </motion.div>
-                ) : null}
-              </AnimatePresence>
             </div>
-            <SidebarNavLink
-              to="/progress"
-              label={copy.nav.progress}
-              icon={<TrendingUpIcon />}
-              active={isActive('/progress')}
-              onNavigate={closeSheet}
-            />
+            <div className="hidden group-data-[collapsible=icon]:block">
+              <SidebarMenuItem>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        aria-label={copy.sidebar.studio}
+                        title={copy.sidebar.studio}
+                        className={cn(
+                          'mx-auto size-11 shrink-0 justify-center rounded-xl p-0 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground aria-expanded:bg-sidebar-accent aria-expanded:text-sidebar-accent-foreground',
+                          studioRouteActive && 'bg-sidebar-accent text-sidebar-accent-foreground',
+                        )}
+                      />
+                    }
+                  >
+                    <LayersIcon aria-hidden="true" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent side="right" align="start" sideOffset={8} className="min-w-48">
+                    <DropdownMenuItem
+                      className="min-h-11 sm:min-h-9"
+                      onClick={() => go('/games')}
+                    >
+                      <Gamepad2Icon aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{copy.nav.games}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="min-h-11 sm:min-h-9"
+                      onClick={() => go('/cheatsheets')}
+                    >
+                      <NotebookPenIcon aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{copy.nav.cheatSheets}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="min-h-11 sm:min-h-9"
+                      onClick={() => go('/visualisations')}
+                    >
+                      <PresentationIcon aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{copy.sidebar.visuals}</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </SidebarMenuItem>
+            </div>
             <SidebarNavLink
               to="/characters"
               label={copy.nav.characters}
@@ -316,13 +402,21 @@ export function AppSidebar() {
               onNavigate={closeSheet}
             />
             <SidebarNavLink
-              to="/settings"
-              label={copy.nav.settings}
-              icon={<SettingsIcon />}
-              active={isActive('/settings')}
+              to="/progress"
+              label={copy.nav.progress}
+              icon={<TrendingUpIcon />}
+              active={isActive('/progress')}
               onNavigate={closeSheet}
             />
           </SidebarMenu>
+        </SidebarHeader>
+
+        <SidebarContent className={isMobile ? 'flex-none! overflow-visible!' : undefined}>
+          <ThreadList onNavigate={closeSheet} />
+        </SidebarContent>
+
+        <SidebarFooter className="sticky bottom-0 z-header gap-0 border-t border-sidebar-border bg-sidebar px-2 pt-1 pb-[max(env(safe-area-inset-bottom),0.25rem)] group-data-[collapsible=icon]:px-1 max-md:mt-auto">
+          <SidebarProfile onNavigate={closeSheet} />
         </SidebarFooter>
       </Sidebar>
       {searchRequested ? (

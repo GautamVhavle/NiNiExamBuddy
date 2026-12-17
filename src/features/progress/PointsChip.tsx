@@ -15,6 +15,8 @@ export type PointsChipPreview = { streak: number; totalPoints: number }
 export type PointsChipProps = {
   /** Icon-rail layout (collapsed desktop sidebar). */
   collapsed?: boolean
+  /** Small inline pill for the profile row (no full-width slot padding). */
+  compact?: boolean
   onNavigate?: () => void
   /** Static preview for /dev/kitchen-sink; omitted → live `useProgress()`. */
   preview?: PointsChipPreview
@@ -23,6 +25,7 @@ export type PointsChipProps = {
 
 export function PointsChip({
   collapsed = false,
+  compact = false,
   onNavigate,
   preview,
   className,
@@ -89,16 +92,26 @@ export function PointsChip({
     .replace('{streak}', String(streak))
     .replace('{points}', String(totalPoints))
 
-  const linkClassName = cn(
-    'flex min-h-11 min-w-11 w-full items-center justify-center rounded-lg border border-sidebar-border bg-sidebar-accent/45 px-2 py-1 font-hand font-bold text-sidebar-foreground transition-colors outline-none hover:bg-sidebar-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-sidebar-ring',
-    collapsed ? 'flex-col gap-0 text-xs leading-tight' : 'gap-1.5 text-sm',
-    className,
-  )
+  const iconRail = collapsed && !compact
+  const linkClassName = compact
+    ? cn(
+        'sidebar-row flex min-w-11 shrink-0 items-center justify-center gap-1 rounded-xl border border-sidebar-border bg-sidebar-accent/45 px-2.5 font-hand text-xs font-bold text-sidebar-foreground transition-colors outline-none hover:bg-sidebar-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-sidebar-ring',
+        className,
+      )
+    : cn(
+        'flex min-h-11 min-w-11 w-full items-center justify-center rounded-lg border border-sidebar-border bg-sidebar-accent/45 px-2 py-1 font-hand font-bold text-sidebar-foreground transition-colors outline-none hover:bg-sidebar-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-sidebar-ring',
+        collapsed ? 'flex-col gap-0 text-xs leading-tight' : 'gap-1.5 text-sm',
+        className,
+      )
 
   return (
     <div
       data-slot="points-chip-slot"
-      className="flex min-h-11 min-w-0 items-center justify-center px-2 group-data-[collapsible=icon]:px-0"
+      className={
+        compact
+          ? 'flex min-w-0 items-center justify-center'
+          : 'flex min-h-11 min-w-0 items-center justify-center px-2 group-data-[collapsible=icon]:px-0'
+      }
     >
       <NavLink
         to="/progress"
@@ -111,7 +124,7 @@ export function PointsChip({
         data-collapsed={collapsed ? 'true' : undefined}
         className={linkClassName}
       >
-        {collapsed ? (
+        {iconRail ? (
           <>
             <span aria-hidden="true" className="inline-flex items-center gap-0.5">
               <motion.span animate={flameControls} className="inline-block">

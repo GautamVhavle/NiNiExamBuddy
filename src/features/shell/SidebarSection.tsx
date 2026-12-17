@@ -1,0 +1,77 @@
+import { useId } from 'react'
+import type { ReactNode } from 'react'
+import { cn } from 'cn'
+import { AnimatePresence, motion } from 'motion/react'
+import { ChevronRightIcon } from 'lucide-react'
+import { copy } from '@/copy'
+import { duration, ease, useMotionPrefs } from '@/lib/motion'
+import { isSectionCollapsed, useSidebarPrefs } from '@/stores/sidebar-prefs'
+import type { SidebarSectionId } from '@/stores/sidebar-prefs'
+
+export type SidebarSectionProps = {
+  id: SidebarSectionId
+  label: string
+  /** Optional trailing control on the header row (e.g. the "+" new folder button). */
+  action?: ReactNode
+  children: ReactNode
+  className?: string
+}
+
+/**
+ * One collapsible sidebar section (Pinned · Folders · Recent): quiet Kalam
+ * header with `aria-expanded`, remembered open state and a fast height collapse
+ * (opacity only under reduced motion).
+ */
+export function SidebarSection({ id, label, action, children, className }: SidebarSectionProps) {
+  const collapsed = useSidebarPrefs((state) => isSectionCollapsed(state.collapsedSections, id))
+  const toggleSection = useSidebarPrefs((state) => state.toggleSection)
+  const { reduced } = useMotionPrefs()
+  const bodyId = useId()
+
+  return (
+    <section
+      data-slot="sidebar-section"
+      data-section={id}
+      data-collapsed={collapsed ? 'true' : undefined}
+      className={cn('flex min-w-0 flex-col', className)}
+    >
+      <div className="flex min-w-0 items-center gap-1 px-2 pt-0.5 md:pointer-fine:pt-0">
+        <button
+          type="button"
+          aria-expanded={!collapsed}
+          aria-controls={bodyId}
+          aria-label={copy.sidebar.sectionToggle.replace('{label}', label)}
+          onClick={() => toggleSection(id)}
+          className="group/section-header flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-lg px-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring md:pointer-fine:min-h-6"
+        >
+          <span className="min-w-0 truncate font-hand text-xs font-bold tracking-wide text-sidebar-foreground/70 group-hover/section-header:text-sidebar-foreground">
+            {label}
+          </span>
+          <ChevronRightIcon
+            aria-hidden="true"
+            className={cn(
+              'size-3.5 shrink-0 text-sidebar-foreground/60 transition-[transform,opacity] duration-150 group-hover/section-header:opacity-100 group-focus-visible/section-header:opacity-100 motion-reduce:transition-none md:pointer-fine:opacity-0',
+              !collapsed && 'rotate-90',
+            )}
+          />
+        </button>
+        {action ? <div className="flex shrink-0 items-center">{action}</div> : null}
+      </div>
+      <AnimatePresence initial={false}>
+        {collapsed ? null : (
+          <motion.div
+            id={bodyId}
+            key="sidebar-section-body"
+            initial={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+            animate={reduced ? { opacity: 1 } : { height: 'auto', opacity: 1 }}
+            exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+            transition={{ duration: duration.fast, ease: ease.out }}
+            className="min-w-0 overflow-hidden"
+          >
+            {children}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </section>
+  )
+}

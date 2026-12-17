@@ -115,6 +115,7 @@ import { StashPicker } from '@/features/study/StashPicker'
 import { CommandSearch } from '@/features/shell/CommandSearch'
 import { NotebookDialog } from '@/features/shell/NotebookDialog'
 import { NotebookGroup } from '@/features/shell/NotebookGroup'
+import { SidebarSection } from '@/features/shell/SidebarSection'
 import { StorageBanner } from '@/features/shell/StorageBanner'
 import { ThreadItem } from '@/features/shell/ThreadItem'
 import { PointsChip } from '@/features/progress/PointsChip'
@@ -1951,6 +1952,9 @@ function ProgressSamples() {
           <div className="w-16 min-w-0 rounded-lg border border-sidebar-border bg-sidebar p-1">
             <PointsChip collapsed preview={{ streak, totalPoints: points }} />
           </div>
+          <div className="flex min-w-0 items-center rounded-lg border border-sidebar-border bg-sidebar p-1.5">
+            <PointsChip compact preview={{ streak, totalPoints: points }} />
+          </div>
           <Button
             type="button"
             variant="outline"
@@ -2659,6 +2663,16 @@ export function KitchenSink() {
                             </SidebarMenu>
                           </SidebarGroupContent>
                         </SidebarGroup>
+                        <SidebarSection id="recent" label={copy.sidebar.recent}>
+                          <SidebarMenu className="px-2">
+                            <ThreadItem
+                              thread={DEMO_THREADS[1]}
+                              notebooks={DEMO_NOTEBOOKS}
+                              active={false}
+                              onNavigate={() => {}}
+                            />
+                          </SidebarMenu>
+                        </SidebarSection>
                         <SidebarGroup className="py-1.5">
                           <SidebarGroupLabel>{copy.sidebar.notebooks}</SidebarGroupLabel>
                           <SidebarGroupContent>
