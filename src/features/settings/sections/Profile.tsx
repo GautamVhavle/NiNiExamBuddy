@@ -280,11 +280,15 @@ export default function ProfileSection() {
       setDraftState(toSave)
       setNameError(null)
       useSettings.getState().set({ defaultPersonaId: personaId, onboarding: 'done' })
-      closeIntro()
       flash()
     },
-    [closeIntro, flash],
+    [flash],
   )
+
+  // The flow plays the short ADMITTED ceremony first, then asks the dialog to close.
+  const handleIntroFinished = useCallback(() => {
+    closeIntro()
+  }, [closeIntro])
 
   // Reuses the Base UI Dialog primitive (focus trap, inert background, Esc and
   // focus return to the trigger) styled as a full-screen page on every size.
@@ -324,7 +328,9 @@ export default function ProfileSection() {
           <OnboardingFlow
             initial={draft ?? undefined}
             autoFocusFirst={false}
+            variant="dialog"
             onDone={handleIntroDone}
+            onFinished={handleIntroFinished}
             onSkip={closeIntro}
           />
         </div>

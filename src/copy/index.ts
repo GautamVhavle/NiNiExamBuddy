@@ -2116,53 +2116,49 @@ export const copy = {
   onboarding: {
     eyebrow: 'Pehle intro',
     niniName: 'NiNi',
-    intro: 'Oye! Pehle intro ho jaaye? 60 second, promise.',
     privacy:
       'Sab kuch sirf tere device pe save hota hai, tere account ke andar. Koi drama nahi.',
-    name: 'Tera naam kya hai? Ya koi cool nickname?',
-    address:
-      'Tujhe kaise bulaun? (Hinglish grammar ke liye zaroori hai, warna main confuse ho jaata hoon)',
-    stage: 'Tera scene kya hai aajkal?',
-    scary: 'Kaunse subjects ya topics se darr lagta hai? 😱',
-    strong: 'Aur kisme tu already boss hai?',
-    interests: 'Analogies kis duniya se chahiye?',
-    roastLabels: [
-      'Bilkul seedha 😇',
-      'Halki si chutki',
-      'Thoda teasing',
-      'Normal roast',
-      'Tez roast 🌶️',
-      'Full roast, dil se pyaar 🔥',
-    ],
     skip: 'Baad mein',
-    done: 'Intro ho gaya! Ab asli padhai shuru. 🎉',
+    backAria: 'Pichhle sawaal pe wapas jao',
     next: 'Aage',
-    finish: 'Shuru karo',
+    finish: 'Admit kar do',
+    skipGoal: 'Skip kar',
     progressAria: 'Pehle intro ka progress',
     progressValue: 'Step {current} / {total}',
-    stepLabel: 'Step {current} / {total}',
-    niniLines: {
-      name: 'Oye! Pehle intro ho jaaye? 60 second, promise.',
-      address: 'Naam mil gaya! Ab bata, tujhe kaise bulaun?',
-      stage: 'Chalo, dekh le tera scene kya hai aajkal.',
-      subjects: 'Har kisi se kuch na kuch darr lagta hai. Sach bata.',
-      interests: 'Ab asli masala: tere interests. Inhi se desi analogies banaungi.',
-      style: 'Har dimaag alag tarah se samajhta hai. Tera kaunsa tarika hai?',
-      language: 'Bhasha aur roast ka setting, ekdum tere control mein.',
-      goal: 'Aage ka target hai kuch? Na ho toh bhi chalega.',
-      buddy: 'Bas ek aakhri cheez: aaj se tera study buddy kaun hoga?',
+    stepLabel: '{current} / {total}',
+    questions: {
+      name: 'Pehle naam bata, admission form khaali nahi jaata.',
+      stage: 'Aajkal kis race mein daud raha hai?',
+      scary: 'Kaunse subject se raat ko neend nahi aati?',
+      strong: 'Aur kisme tu already Sharma ji ka beta hai?',
+      interests: 'Tera time kahan jaata hai? Wahi se analogies banaungi.',
+      style: 'Dimaag mein baat kaise ghusti hai?',
+      vibe: 'Bhasha kitni desi, aur roast kitna tez?',
+      goal: 'Koi goal ya deadline sar pe hai?',
+      buddy: 'Ab apna study buddy chun. Main bhi option mein hoon, hint hint.',
     },
-    helper: {
+    asides: {
+      name: 'Nickname bhi chalega. Roll number mat dena.',
+      stage: 'Koi race nahi? General bhi valid jawab hai.',
+      scary: 'Sach bata, yahan koi teacher nahi dekh raha.',
+      strong: 'Thoda flex allowed hai.',
+      interests: 'Cricket, memes, rasoi, sab chalega.',
+      style: 'Galat jawab nahi hai, bas tera tarika.',
+      vibe: 'Slider ghuma, main sample sunati hoon.',
+      goal: 'Nahi hai toh bhi chalega, chill bhi ek goal hai.',
+      buddy: 'Baad mein Settings se badal sakta hai.',
+    },
+    hints: {
       name: 'Bas ek naam ya nickname, 30 akshar tak.',
-      address: 'Sirf grammar ke liye, bhai = "samjha?", behen = "samjhi?", dost/naam = neutral.',
-      subjects: 'Ek se zyada chun sakta hai. List tere scene ke hisaab se hai; apna subject ya topic neeche likh ke jod de.',
-      subjectsGeneral: 'General mode hai, subjects optional hain. Kuch chunna ho toh chun le, warna seedha Aage dab de.',
-      interests: 'Jo pasand hai wahan se analogy banegi. Multi chun le.',
-      style: 'Jo tarika sabse zyada click karta hai, wahi chun le.',
-      language: 'Jitna comfortable lage, utna mix. Slider ghumake live sample dekh le.',
-      goal: 'Exam, skill, kaam, project, kuch bhi jo aajkal focus mein ho. Khaali bhi chhod sakta hai.',
-      buddy: 'Default yahi rahega. Baad mein Settings se badal sakta hai.',
+      address: 'Bhai = "samjha?", behen = "samjhi?", baaki neutral.',
+      subjects: 'Ek se zyada chun sakta hai. Apna subject neeche jod de.',
+      subjectsGeneral:
+        'General mode hai, kuch chunna ho toh chun le, warna seedha Aage dab de.',
+      strongExcluded: 'Jo darr wali list mein hai wo yahan nahi aayega.',
+      interests: 'Ek se zyada chun sakta hai.',
     },
+    nameLabel: 'Tera naam ya nickname',
+    addressLabel: 'Tujhe kaise bulaun?',
     placeholders: {
       name: 'Jaise: Riya, Aarav, Piyush…',
       customSubject: 'Koi aur subject ya topic? Likh de…',
@@ -2192,7 +2188,6 @@ export const copy = {
       working: { label: 'Working professional', emoji: '💼' },
       curious: { label: 'General, koi focus nahi', emoji: '✨' },
     },
-    styleQuestion: 'Kaise samajh aata hai best?',
     styleOptions: {
       analogies: {
         label: 'Desi analogies',
@@ -2215,48 +2210,343 @@ export const copy = {
     hinglishOptions: {
       'hindi-heavy': {
         label: 'Hindi zyada',
-        sample: 'Dekh, current tabhi behta hai jab voltage ka dhakka ho aur resistance rukawat na daale.',
+        sample:
+          'Dekh, current tabhi behta hai jab voltage ka dhakka ho aur resistance rukawat na daale.',
       },
       balanced: {
         label: 'Balanced mix',
-        sample: 'Current tabhi flow karta hai jab voltage push kare aur resistance rukawat na daale.',
+        sample:
+          'Current tabhi flow karta hai jab voltage push kare aur resistance rukawat na daale.',
       },
       'english-heavy': {
         label: 'English zyada',
-        sample: 'Current flows only when voltage pushes it and resistance does not block the way.',
+        sample:
+          'Current flows only when voltage pushes it and resistance does not block the way.',
       },
     },
     roastQuestion: 'Roast kitna sahega?',
     roastSliderAria: 'Roast level, 0 se 5 tak',
+    roastEmojis: ['😇', '🙂', '😏', '😈', '🌶️', '🔥'],
+    roastLabels: [
+      'Bilkul seedha 😇',
+      'Halki si chutki',
+      'Thoda teasing',
+      'Normal roast',
+      'Tez roast 🌶️',
+      'Full roast, dil se pyaar 🔥',
+    ],
     roastSamples: [
       'Bilkul shanti se samjhaungi, ek bhi taana nahi. 😇',
       'Thodi si masti, baaki pura pyaar. Chal shuru karte hain.',
       'Halka sa roast, jaise chai mein adrak, swaad ke liye.',
       'Normal roast: concept ki band bajegi, tu safe rahega.',
-      'Tez roast: Physics ko itna taana mila ki usne transfer certificate le liya. 🌶️',
+      'Tez roast: Physics ko itna taana mila ki usne transfer certificate le li. 🌶️',
       'Full roast, dil se pyaar: concept ko roast karenge, par tujhe chipka ke rakhungi. 🔥',
     ],
-    goalQuestion: 'Koi goal ya focus hai? (optional)',
     goalFields: {
       goalLabel: 'Goal ya focus',
-      goalHint: 'Exam ho ya kaam ka goal, jo bhi ho.',
+      goalHint: 'Exam ho ya kaam ka goal, jo bhi ho. Dono optional hain.',
       monthLabel: 'Deadline ya exam ka mahina',
       monthHint: 'Approx chalega. Na ho toh khaali chhod de.',
     },
-    buddyQuestion: 'Tera study buddy chun',
     buddyGreetingLabel: 'Pehli baat:',
     errors: {
       nameEmpty: 'Naam toh likh de, warna tujhe bulaungi kaise?',
       nameLong: '30 akshar se lamba naam? Koi cool nickname hi rakh le.',
-      address: 'Ek chun le, bhai, behen, dost ya bas naam se.',
+      address: 'Ek chun le: bhai, behen, dost ya bas naam se.',
       stage: 'Apna level toh chun le.',
-      subjects: 'Scary aur strong, dono mein se kam se kam ek chun le ya likh de. General mode hai toh khaali chhod ke Aage dab ja.',
       interests: 'Ek interest toh chun le, warna analogies kahan se laaun?',
       style: 'Ek style chun le.',
       buddy: 'Ek study buddy toh chun le.',
       listMax: 'Ek list mein zyada se zyada {max} cheezein aa sakti hain.',
       customTooLong: 'Itna lamba? Chhota likh de ({max} akshar tak).',
       saveFailed: 'Save nahi ho paya. Storage check kar ke phir se try kar.',
+    },
+    nudges: {
+      nameEmpty: "Naam ke bina admit card pe kya likhun, 'Mr. Mystery'?",
+      nameLong: 'Itna lamba naam? Chhota nickname hi de de.',
+      address: "Ek chun le, warna main confuse hoke 'aap' bolne lagungi.",
+      stage: 'Ek race toh chun, General bhi chalega.',
+      interests: 'Ek interest toh de, warna analogies ghar se laaun?',
+      style: 'Ek tarika chun le, sab valid hain.',
+      buddy: 'Ek buddy toh chun le, akela padhna boring hai.',
+      listMax: 'Bas {max} tak, warna poori copy bhar jayegi.',
+      customTooLong: 'Itna lamba? Chhota likh de ({max} akshar tak).',
+      saveFailed: 'Form atak gaya. Ek baar phir try kar.',
+    },
+    admitCard: {
+      title: 'NiNi Coaching Centre: Admit card',
+      photo: 'Photo',
+      rows: {
+        name: 'Naam',
+        address: 'Bulaun',
+        stage: 'Scene',
+        scary: 'Darr',
+        strong: 'Boss',
+        interests: 'Duniya',
+        style: 'Style',
+        vibe: 'Vibe',
+        goal: 'Goal',
+      },
+      empty: '____',
+      vibe: '{mix} · Roast {level}/5',
+      drawerTitle: 'Tera admit card',
+      view: 'Card dekh',
+      viewAria: 'Admit card khol',
+      ribbonEmpty: 'Form abhi khaali hai',
+      editAria: '{label} badalne ke liye wapas jao',
+    },
+    skipConfirm: {
+      title: 'Intro chhod de?',
+      body: 'Bina intro ke main generic teacher ban jaungi. Baad mein Settings se kabhi bhi kar sakta hai.',
+      confirm: 'Haan, baad mein',
+      cancel: 'Nahi, karte hain',
+    },
+    finale: {
+      admitted: 'ADMITTED',
+      success: 'Admission pakka, {name}! Ab bhaagne ka option nahi hai.',
+      cta: 'Chal padhte hain',
+      saving: 'Form jama ho raha hai...',
+    },
+    reactions: {
+      stage: {
+        'class-6-8': [
+          'Class 6-8? Base strong hai, aage sab aasan lagega.',
+          'Class 6-8? Abhi toh syllabus bhi tujhse chhota hai.',
+        ],
+        'class-9-10': [
+          'Class 9-10? Boards ki taiyari ka sahi time hai.',
+          'Class 9-10? Maths abhi bhi drama karta hai, par sambhal jayega.',
+        ],
+        'class-11-12-science': [
+          'Science stream? Physics, Chemistry, Maths ka daily soap chal raha hoga.',
+          '11-12 Science? PCB aur PCM ka double role, respect.',
+        ],
+        'class-11-12-commerce': [
+          'Commerce? Balance sheet aur business studies, profit yahin se aayega.',
+          'Commerce? Accounts ko balance karte raho, baaki main sambhal lungi.',
+        ],
+        'class-11-12-arts': [
+          'Arts? History aur Psychology se kahaniyan sunane ka kaam mera.',
+          'Arts? Yahan GK aur kahaniyan dono kaam aayengi.',
+        ],
+        jee: [
+          'JEE? Matlab coaching, chai aur 3 baje wali motivation reels. Samajh gayi.',
+          'JEE? Physics, Chemistry, Maths ka triple action. Chai ready rakhna.',
+        ],
+        neet: [
+          'NEET? Biology ke diagrams aur doctor wali feeling. Samajh gayi.',
+          'NEET? Physics, Chemistry, Biology ka full plate. Thoda lamba safar hai.',
+        ],
+        college: [
+          'College? Attendance aur assignments ke beech exam bhi aa jaate hain.',
+          'College? Semester exams aur last-minute notes, classic combo.',
+        ],
+        'govt-exams': [
+          'Govt exams? Reasoning aur GK ka daily gym. Consistency hi asli hero hai.',
+          'Govt exams? Mock tests aur current affairs, dono ko dost bana le.',
+        ],
+        'other-exam': [
+          'CAT, GATE ya koi aur exam? Broad syllabus hai, main tune karke samjhaungi.',
+          'Koi aur exam? Quant, reasoning aur verbal ka tadka, chal jayega.',
+        ],
+        working: [
+          'Office ke baad padhai? Respect. Meeting jitni lambi nahi samjhaungi.',
+          'Working professional? Lunch break mein bhi revision ho sakta hai.',
+        ],
+        curious: [
+          'Bina exam ke padhna? Tu toh asli gyaani nikla.',
+          'Koi focus nahi? Chill, jahan mann kare wahan se shuru karte hain.',
+        ],
+      },
+      subject: {
+        Maths: [
+          'Maths? Formula yaad karne se pehle samajhna zaroori hai, wahi karte hain.',
+          'Maths? Numbers se darna chhod, main step-by-step kholungi.',
+        ],
+        Physics: [
+          'Physics? Newton aur Ohm dono ke saath dosti karni padegi.',
+          'Physics? Concept samajh liya toh numericals gulaam ban jayenge.',
+        ],
+        Chemistry: [
+          'Chemistry? Reactions yaad karne se pehle logic pakadenge.',
+          'Chemistry? Organic ke carbon chains ko kahani bana ke samjhenge.',
+        ],
+        Biology: [
+          'Biology? Diagram aur process, dono ab kahani ki tarah yaad honge.',
+          'Biology? Cells aur systems ko define karne se pehle samjhenge.',
+        ],
+        English: [
+          'English? Grammar ke rules se zyada bolne ka flow aana chahiye.',
+          'English? Words yaad karne ke bajaye sentence mein use karenge.',
+        ],
+        Science: [
+          'Science? Har phenomenon ke peeche ek simple reason hota hai, wahi dhundenge.',
+          'Science? Observation se shuru karke concept tak chalenge.',
+        ],
+        'Computer Science': [
+          'Computer Science? Logic aur loops, dono ko chhote steps mein todenge.',
+          'Computer Science? Code likhne se pehle sochna, wahi asli skill hai.',
+        ],
+        History: [
+          'History? Dates yaad karne se pehle kahani samajhte hain.',
+          'History? Ek event se doosre ka connection bana ke yaad hoga.',
+        ],
+        scaryGeneric: [
+          'Us subject se darr? Koi baat nahi, wahi se shuru karte hain.',
+          'Darr wale subject ko pehle halka karte hain, phir aage badhenge.',
+        ],
+        strongGeneric: [
+          'Isme tu boss hai? Toh yahan se momentum banate hain.',
+          'Strong subject mil gaya, isi ke analogies se baaki bhi samjhaungi.',
+        ],
+        scaryEmpty: [
+          'Kisi se darr nahi? Confidence dekh ke main hi darr gayi.',
+          'Zero darr? Toh chalo, sab subjects ko test karte hain.',
+        ],
+        strongEmpty: [
+          'Koi strong subject nahi? Abhi tak toh bas warm-up hai.',
+          'Koi boss subject nahi? Chalo, milke banate hain.',
+        ],
+      },
+      interest: {
+        Cricket: [
+          'Cricket! Ab har formula ko over aur run mein todungi.',
+          'Cricket? Cover drive aur concept, dono ki practice karwati hoon.',
+        ],
+        Bollywood: [
+          'Bollywood! Dialogues yaad hain toh concepts bhi yaad honge.',
+          'Bollywood? Har chapter ek scene bana denge.',
+        ],
+        Anime: [
+          'Anime! Power-ups aur arcs se concepts samjhaungi.',
+          'Anime? Har chapter ka apna arc, filler skip karke.',
+        ],
+        Gaming: [
+          'Gaming! Levels, XP aur boss fights, sab padhai mein use karenge.',
+          'Gaming? Har concept ek level, exam final boss.',
+        ],
+        Music: [
+          'Music! Beats aur rhythm ke saath yaad karna aasan hoga.',
+          'Music? Har formula ka apna hook bana denge.',
+        ],
+        'K-drama': [
+          'K-drama! Cliffhanger aur twists, concepts mein bhi milenge.',
+          'K-drama? Har chapter ki apni kahani, episode by episode.',
+        ],
+        Food: [
+          'Food! Har concept ko ek recipe ki tarah banayenge.',
+          'Food? Masala aur ingredients, dono clear ho jayenge.',
+        ],
+        Memes: [
+          'Memes! Har formula ka apna meme template hoga.',
+          'Memes? Jo funny hai wahi yaad rehta hai, sahi pakde.',
+        ],
+        Football: [
+          'Football! Pass, dribble aur goal, concepts ke saath.',
+          'Football? Har chapter ek match, strategy ke saath.',
+        ],
+        Tech: [
+          'Tech! Gadgets aur apps se analogy banana aasan hai.',
+          'Tech? Har concept ka tech version, samajhna easy.',
+        ],
+        Fashion: [
+          'Fashion! Style aur basics, dono ka mix achha lagega.',
+          'Fashion? Pehle basics stitch karenge, phir design.',
+        ],
+        Travel: [
+          'Travel! Har concept ek nayi jagah, map ke saath.',
+          'Travel? Route clear rakhenge, bhatkenge nahi.',
+        ],
+      },
+      style: {
+        analogies: [
+          'Desi analogies! Current ko azaad chhokra, resistance ko warden samajh le.',
+          'Analogies? Sabse pehle rozmarra wali example, phir formula.',
+        ],
+        'step-by-step': [
+          'Step-by-step! Ek dum, ek step, no jump. Mera favourite.',
+          'Step-by-step? Pehle chhote steps, phir poora sawaal.',
+        ],
+        story: [
+          'Kahani suna ke! Electron ki kahani, exam ke din se shuru.',
+          'Kahani? Har concept ka ek hero, ek twist.',
+        ],
+        'exam-hacks': [
+          'Seedha marks ki baat. Jugaadu Senior proud hai.',
+          'Exam hacks? Pehle exam angle, phir shortcut, marks pakke.',
+        ],
+      },
+      hinglish: {
+        'hindi-heavy': [
+          'Thoda desi zyada, swaad bhi zyada. Samjhi?',
+          'Hindi zyada? Toh bhasha bilkul ghar jaisi lagegi.',
+        ],
+        balanced: [
+          'Balanced mix! Na zyada English, na zyada Hindi.',
+          'Balanced mix? Wahi jo dosto se baat karte waqt hota hai.',
+        ],
+        'english-heavy': [
+          'English zyada, toh technical terms bhi comfortable rahenge.',
+          'English heavy? Definitions crisp, baaki samjha denge.',
+        ],
+      },
+      roast: {
+        0: [
+          'Bilkul shanti. Main itni sweet bhi ho sakti hoon.',
+          'Zero roast, pura pyaar, poori shanti se samjhaungi.',
+        ],
+        1: ['Halki si chutki, baaki pura pyaar.', 'Bas thoda sa nok-jhok, taane nahi.'],
+        2: ['Thoda teasing, swaad ke liye.', 'Halka sa roast, jaise chai mein adrak.'],
+        3: [
+          'Normal roast, concept ki band bajegi, tu safe rahega.',
+          'Exam ka mazaak banayenge, tujhe judge nahi karenge.',
+        ],
+        4: [
+          'Tez roast, exam ko itna taana milega ki transfer certificate le le.',
+          'Concept ko sunayenge poora sach, bina filter.',
+        ],
+        5: [
+          'Full roast? Concept ki band bajegi, tujhe sirf pyaar milega.',
+          'Full roast, dil se pyaar: exam ki hawa tight, tera dimaag light.',
+        ],
+      },
+      goal: {
+        set: [
+          'Goal note kar liya, admit card pe likh diya.',
+          'Deadline mil gaya, ab usko hisson mein todenge.',
+        ],
+        empty: [
+          'Koi goal nahi? Chill bhi ek goal hai, samajh gayi.',
+          'Deadline nahi hai? Koi baat nahi, jahan mann kare wahan se.',
+        ],
+      },
+      buddy: {
+        nini: [
+          'Main? Toh ab tak ki baatein pakki, ab main officially teri hoon.',
+          'NiNi kya chuna? Toh exam se ladai ab meri bhi hai.',
+        ],
+        'sharma-ji-ka-beta': [
+          'Sharma ji ka beta? Bold choice. Comparison free mein milega.',
+          'Sharma ji ka beta? Toh ab thoda topper pressure bhi jhelna padega.',
+        ],
+        'kota-bhaiya': [
+          'Kota wale bhaiya? Routine aur discipline ka double dose milega.',
+          'Kota bhaiya? Thoda intensity, thoda chai, pura syllabus.',
+        ],
+        dadi: [
+          'Dadi Maa? Toh har jawab khana aur ashirwad ke saath aayega.',
+          'Dadi Maa? Concepts bhi, kahaniyan bhi, sab ghar jaisa.',
+        ],
+        'jugaadu-senior': [
+          'Jugaadu Senior? Shortcuts aur jugaad dono ready rahenge.',
+          'Jugaadu Senior? Exam se pehle ka smart jugaad pakka.',
+        ],
+        'filmy-bhai': [
+          'Filmy Director? Toh har concept ka entry scene aur interval hoga.',
+          'Filmy bhai? Padhai ab full masala movie mode mein chalegi.',
+        ],
+      },
     },
     introCard: {
       title: 'Intro de de, better samjhaunga',
@@ -2273,14 +2563,6 @@ export const copy = {
     welcomeThreadTitle: '{name} ki pehli mulaqat 👋',
     welcomeMessage: 'Hi! Main aa {verb} 👋',
     welcomeVerb: { masc: 'gaya', fem: 'gayi', neutral: 'gaye' },
-    echo: {
-      label: 'Tere answers',
-      scary: 'Darr: {value}',
-      strong: 'Boss: {value}',
-      roast: 'Roast {level}/5',
-      goalEmpty: 'Goal: abhi nahi',
-      goal: 'Goal: {value}',
-    },
   },
   settings: {
     title: 'Settings',

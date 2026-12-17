@@ -75,7 +75,7 @@ export default function WelcomeRoute() {
   const [finishing, setFinishing] = useState(false)
 
   const handleDone = useCallback(
-    async (soul: Soul, personaId: string) => {
+    async (soul: Soul, personaId: string): Promise<{ threadId: string }> => {
       setFinishing(true)
       try {
         // Reject (not swallow) on any storage failure: OnboardingFlow shows an
@@ -112,11 +112,19 @@ export default function WelcomeRoute() {
         }
 
         settings.set({ defaultPersonaId: personaId, onboarding: 'done' })
-        navigate(`/c/${thread.id}`, { replace: true })
+        return { threadId: thread.id }
       } catch (error) {
         setFinishing(false)
         throw error
       }
+    },
+    [],
+  )
+
+  // The flow plays the ADMITTED ceremony first, then hands back the thread to open.
+  const handleFinished = useCallback(
+    (result: { threadId: string }) => {
+      navigate(`/c/${result.threadId}`, { replace: true })
     },
     [navigate],
   )
@@ -133,5 +141,12 @@ export default function WelcomeRoute() {
   }
   if (onboarding === 'checking') return null
 
-  return <OnboardingFlow onDone={handleDone} onSkip={handleSkip} />
+  return (
+    <div
+      data-slot="welcome-route"
+      className="flex h-dvh min-h-0 w-full flex-col bg-background text-foreground"
+    >
+      <OnboardingFlow onDone={handleDone} onFinished={handleFinished} onSkip={handleSkip} />
+    </div>
+  )
 }

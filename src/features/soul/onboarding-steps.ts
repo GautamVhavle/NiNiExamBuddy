@@ -8,12 +8,12 @@ import { copy } from '@/copy'
 
 export type OnboardingStepId =
   | 'name'
-  | 'address'
   | 'stage'
-  | 'subjects'
+  | 'scary'
+  | 'strong'
   | 'interests'
   | 'style'
-  | 'language'
+  | 'vibe'
   | 'goal'
   | 'buddy'
 
@@ -34,6 +34,16 @@ export type OnboardingDraft = {
   examGoal: string
   examDate: string
   personaId: string
+}
+
+/** Where a validation message belongs: the step id, its address group, or the save button. */
+export type StepErrorField = OnboardingStepId | 'address' | 'general'
+
+/** One validation failure: message under its control group, short nudge in NiNi's bubble. */
+export type StepError = {
+  field: StepErrorField
+  message: string
+  nudge: string
 }
 
 export type AddressOption = {
@@ -66,26 +76,23 @@ export type HinglishOption = {
 
 type BaseStep = {
   id: OnboardingStepId
-  niniLine: string
-  title: string
-  description?: string
-  required: boolean
-  validate: (draft: OnboardingDraft) => string | null
+  /** The question NiNi asks, in the speech bubble (Figtree 600). */
+  question: string
+  /** NiNi's sarcastic aside under the question (Kalam). */
+  aside: string
+  validate: (draft: OnboardingDraft) => StepError | null
 }
 
 export type NameStep = BaseStep & {
   id: 'name'
   kind: 'name'
-  helper: string
-  placeholder: string
-  privacy: string
   maxLength: number
-}
-
-export type AddressStep = BaseStep & {
-  id: 'address'
-  kind: 'address'
-  helper: string
+  placeholder: string
+  hint: string
+  privacy: string
+  nameLabel: string
+  addressLabel: string
+  addressHint: string
   options: readonly AddressOption[]
 }
 
@@ -95,11 +102,13 @@ export type StageStep = BaseStep & {
   options: readonly StageOption[]
 }
 
-export type SubjectsStep = BaseStep & {
-  id: 'subjects'
-  kind: 'subjects'
-  strongTitle: string
-  helper: string
+export type SubjectStep = BaseStep & {
+  id: 'scary' | 'strong'
+  kind: 'scary' | 'strong'
+  listKey: 'scarySubjects' | 'strongSubjects'
+  hint: string
+  generalNote?: string
+  excludedNote?: string
   customPlaceholder: string
   customAria: string
   addLabel: string
@@ -108,7 +117,7 @@ export type SubjectsStep = BaseStep & {
 export type InterestsStep = BaseStep & {
   id: 'interests'
   kind: 'interests'
-  helper: string
+  hint: string
   options: readonly InterestOption[]
   customPlaceholder: string
   customAria: string
@@ -118,26 +127,24 @@ export type InterestsStep = BaseStep & {
 export type StyleStep = BaseStep & {
   id: 'style'
   kind: 'style'
-  helper: string
   options: readonly StyleOption[]
 }
 
-export type LanguageStep = BaseStep & {
-  id: 'language'
-  kind: 'language'
-  helper: string
-  hinglishTitle: string
+export type VibeStep = BaseStep & {
+  id: 'vibe'
+  kind: 'vibe'
+  hinglishQuestion: string
   hinglishOptions: readonly HinglishOption[]
-  roastTitle: string
+  roastQuestion: string
   roastLabels: readonly string[]
   roastSamples: readonly string[]
+  roastEmojis: readonly string[]
   roastSliderAria: string
 }
 
 export type GoalStep = BaseStep & {
   id: 'goal'
   kind: 'goal'
-  helper: string
   goalLabel: string
   goalHint: string
   goalPlaceholder: string
@@ -149,20 +156,37 @@ export type GoalStep = BaseStep & {
 export type BuddyStep = BaseStep & {
   id: 'buddy'
   kind: 'buddy'
-  helper: string
   greetingLabel: string
 }
 
 export type OnboardingStep =
   | NameStep
-  | AddressStep
   | StageStep
-  | SubjectsStep
+  | SubjectStep
   | InterestsStep
   | StyleStep
-  | LanguageStep
+  | VibeStep
   | GoalStep
   | BuddyStep
+
+export type OnboardingErrorKey = keyof typeof copy.onboarding.errors
+
+/** Builds the error + bubble nudge pair for one validation key. */
+export function onboardingError(field: StepErrorField, key: OnboardingErrorKey): StepError {
+  const vars: Record<string, string> =
+    key === 'listMax'
+      ? { max: String(LIMITS.soul.listItems) }
+      : key === 'customTooLong'
+        ? { max: String(LIMITS.soul.examGoal) }
+        : {}
+  const fill = (text: string) =>
+    Object.entries(vars).reduce((out, [name, value]) => out.replace(`{${name}}`, value), text)
+  return {
+    field,
+    message: fill(copy.onboarding.errors[key]),
+    nudge: fill(copy.onboarding.nudges[key]),
+  }
+}
 
 /** Sensible Indian curriculum subject lists per stage (task 7.3). */
 export const SUBJECTS_BY_STAGE: Record<StudyStage, readonly string[]> = {
@@ -263,6 +287,15 @@ export const SUBJECTS_BY_STAGE: Record<StudyStage, readonly string[]> = {
   ],
 }
 
+const ADDRESS_ORDER: readonly AddressAs[] = ['bhai', 'behen', 'dost', 'naam']
+const STYLE_ORDER: readonly TeachingStyle[] = [
+  'analogies',
+  'step-by-step',
+  'story',
+  'exam-hacks',
+]
+const HINGLISH_ORDER: readonly HinglishMix[] = ['hindi-heavy', 'balanced', 'english-heavy']
+/** Stage order as shown on the cards (12 options, 2 cols phone / 3 desktop). */
 const STAGE_ORDER: readonly StudyStage[] = [
   'class-6-8',
   'class-9-10',
@@ -277,15 +310,6 @@ const STAGE_ORDER: readonly StudyStage[] = [
   'working',
   'curious',
 ]
-
-const ADDRESS_ORDER: readonly AddressAs[] = ['bhai', 'behen', 'dost', 'naam']
-const STYLE_ORDER: readonly TeachingStyle[] = [
-  'analogies',
-  'step-by-step',
-  'story',
-  'exam-hacks',
-]
-const HINGLISH_ORDER: readonly HinglishMix[] = ['hindi-heavy', 'balanced', 'english-heavy']
 
 export const INTEREST_OPTIONS: readonly InterestOption[] = [
   'Cricket',
@@ -355,131 +379,113 @@ export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
   {
     id: 'name',
     kind: 'name',
-    niniLine: copy.onboarding.niniLines.name,
-    title: copy.onboarding.name,
-    helper: copy.onboarding.helper.name,
-    placeholder: copy.onboarding.placeholders.name,
-    privacy: copy.onboarding.privacy,
+    question: copy.onboarding.questions.name,
+    aside: copy.onboarding.asides.name,
     maxLength: LIMITS.soul.name,
-    required: true,
+    placeholder: copy.onboarding.placeholders.name,
+    hint: copy.onboarding.hints.name,
+    privacy: copy.onboarding.privacy,
+    nameLabel: copy.onboarding.nameLabel,
+    addressLabel: copy.onboarding.addressLabel,
+    addressHint: copy.onboarding.hints.address,
+    options: ADDRESS_OPTIONS,
     validate: (draft) => {
       const value = draft.name.trim()
-      if (!value) return copy.onboarding.errors.nameEmpty
-      if (value.length > LIMITS.soul.name) return copy.onboarding.errors.nameLong
+      if (!value) return onboardingError('name', 'nameEmpty')
+      if (value.length > LIMITS.soul.name) return onboardingError('name', 'nameLong')
+      if (!draft.addressAs) return onboardingError('address', 'address')
       return null
     },
   },
   {
-    id: 'address',
-    kind: 'address',
-    niniLine: copy.onboarding.niniLines.address,
-    title: copy.onboarding.address,
-    description: copy.onboarding.helper.address,
-    helper: copy.onboarding.helper.address,
-    options: ADDRESS_OPTIONS,
-    required: true,
-    validate: (draft) => (draft.addressAs ? null : copy.onboarding.errors.address),
-  },
-  {
     id: 'stage',
     kind: 'stage',
-    niniLine: copy.onboarding.niniLines.stage,
-    title: copy.onboarding.stage,
+    question: copy.onboarding.questions.stage,
+    aside: copy.onboarding.asides.stage,
     options: STAGE_OPTIONS,
-    required: true,
-    validate: (draft) => (draft.stage ? null : copy.onboarding.errors.stage),
+    validate: (draft) => (draft.stage ? null : onboardingError('stage', 'stage')),
   },
   {
-    id: 'subjects',
-    kind: 'subjects',
-    niniLine: copy.onboarding.niniLines.subjects,
-    title: copy.onboarding.scary,
-    strongTitle: copy.onboarding.strong,
-    helper: copy.onboarding.helper.subjects,
+    id: 'scary',
+    kind: 'scary',
+    question: copy.onboarding.questions.scary,
+    aside: copy.onboarding.asides.scary,
+    listKey: 'scarySubjects',
+    hint: copy.onboarding.hints.subjects,
+    generalNote: copy.onboarding.hints.subjectsGeneral,
     customPlaceholder: copy.onboarding.placeholders.customSubject,
     customAria: copy.onboarding.customSubjectAria,
     addLabel: copy.onboarding.customAdd,
-    required: true,
-    validate: (draft) =>
-      draft.stage === 'curious' ||
-      (draft.scarySubjects.length > 0 && draft.strongSubjects.length > 0)
-        ? null
-        : copy.onboarding.errors.subjects,
+    validate: () => null,
+  },
+  {
+    id: 'strong',
+    kind: 'strong',
+    question: copy.onboarding.questions.strong,
+    aside: copy.onboarding.asides.strong,
+    listKey: 'strongSubjects',
+    hint: copy.onboarding.hints.subjects,
+    excludedNote: copy.onboarding.hints.strongExcluded,
+    customPlaceholder: copy.onboarding.placeholders.customSubject,
+    customAria: copy.onboarding.customSubjectAria,
+    addLabel: copy.onboarding.customAdd,
+    validate: () => null,
   },
   {
     id: 'interests',
     kind: 'interests',
-    niniLine: copy.onboarding.niniLines.interests,
-    title: copy.onboarding.interests,
-    helper: copy.onboarding.helper.interests,
+    question: copy.onboarding.questions.interests,
+    aside: copy.onboarding.asides.interests,
+    hint: copy.onboarding.hints.interests,
     options: INTEREST_OPTIONS,
     customPlaceholder: copy.onboarding.placeholders.customInterest,
     customAria: copy.onboarding.customInterestAria,
     addLabel: copy.onboarding.customAdd,
-    required: true,
     validate: (draft) =>
-      draft.interests.length > 0 ? null : copy.onboarding.errors.interests,
+      draft.interests.length > 0 ? null : onboardingError('interests', 'interests'),
   },
   {
     id: 'style',
     kind: 'style',
-    niniLine: copy.onboarding.niniLines.style,
-    title: copy.onboarding.styleQuestion,
-    helper: copy.onboarding.helper.style,
+    question: copy.onboarding.questions.style,
+    aside: copy.onboarding.asides.style,
     options: STYLE_OPTIONS,
-    required: true,
-    validate: (draft) => (draft.learnStyle ? null : copy.onboarding.errors.style),
+    validate: (draft) => (draft.learnStyle ? null : onboardingError('style', 'style')),
   },
   {
-    id: 'language',
-    kind: 'language',
-    niniLine: copy.onboarding.niniLines.language,
-    title: copy.onboarding.hinglishQuestion,
-    description: copy.onboarding.helper.language,
-    helper: copy.onboarding.helper.language,
-    hinglishTitle: copy.onboarding.hinglishQuestion,
+    id: 'vibe',
+    kind: 'vibe',
+    question: copy.onboarding.questions.vibe,
+    aside: copy.onboarding.asides.vibe,
+    hinglishQuestion: copy.onboarding.hinglishQuestion,
     hinglishOptions: HINGLISH_OPTIONS,
-    roastTitle: copy.onboarding.roastQuestion,
+    roastQuestion: copy.onboarding.roastQuestion,
     roastLabels: copy.onboarding.roastLabels,
     roastSamples: copy.onboarding.roastSamples,
+    roastEmojis: copy.onboarding.roastEmojis,
     roastSliderAria: copy.onboarding.roastSliderAria,
-    required: true,
     validate: () => null,
   },
   {
     id: 'goal',
     kind: 'goal',
-    niniLine: copy.onboarding.niniLines.goal,
-    title: copy.onboarding.goalQuestion,
-    description: copy.onboarding.helper.goal,
-    helper: copy.onboarding.helper.goal,
+    question: copy.onboarding.questions.goal,
+    aside: copy.onboarding.asides.goal,
     goalLabel: copy.onboarding.goalFields.goalLabel,
     goalHint: copy.onboarding.goalFields.goalHint,
     goalPlaceholder: copy.onboarding.placeholders.examGoal,
     monthLabel: copy.onboarding.goalFields.monthLabel,
     monthHint: copy.onboarding.goalFields.monthHint,
     maxGoalLength: LIMITS.soul.examGoal,
-    required: false,
-    validate: (draft) => {
-      if (draft.examGoal.trim().length > LIMITS.soul.examGoal) {
-        return copy.onboarding.errors.customTooLong.replace(
-          '{max}',
-          String(LIMITS.soul.examGoal),
-        )
-      }
-      return null
-    },
+    validate: () => null,
   },
   {
     id: 'buddy',
     kind: 'buddy',
-    niniLine: copy.onboarding.niniLines.buddy,
-    title: copy.onboarding.buddyQuestion,
-    description: copy.onboarding.helper.buddy,
-    helper: copy.onboarding.helper.buddy,
+    question: copy.onboarding.questions.buddy,
+    aside: copy.onboarding.asides.buddy,
     greetingLabel: copy.onboarding.buddyGreetingLabel,
-    required: true,
-    validate: (draft) => (draft.personaId ? null : copy.onboarding.errors.buddy),
+    validate: (draft) => (draft.personaId ? null : onboardingError('buddy', 'buddy')),
   },
 ]
 

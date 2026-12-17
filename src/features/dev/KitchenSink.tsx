@@ -1193,7 +1193,9 @@ function OnboardingSamples() {
         <div className="flex h-[70dvh] max-h-[720px] min-h-[520px] min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-background">
           <OnboardingFlow
             key={flowKey}
-            onDone={() => {
+            variant="embedded"
+            onDone={() => undefined}
+            onFinished={() => {
               toast(copy.kitchen.onboardingSampleDone)
               setFlowKey((key) => key + 1)
             }}
