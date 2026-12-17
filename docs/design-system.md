@@ -47,7 +47,7 @@ Rules:
 4. Animate the **turn container** once, never per streamed token. Streamed text appears without per-character animation (Streamdown handles incremental rendering).
 5. Stagger ≤ 40 ms per item, max 6 items; the rest appear together.
 6. `AnimatePresence` for everything that mounts/unmounts in place (chips, nudges, attachment chips, toasts). `LayoutGroup` + `layout` for lists that reorder (sidebar threads, memory list).
-7. Route changes: React Router `viewTransition` with a 150 ms cross-fade (CSS `::view-transition-*`), disabled under reduced motion.
+7. Route changes: a 150 ms opacity cross-fade on the shell `<main>` (Web Animations API, `duration.fast` / `ease.out`), disabled under reduced motion. Do not use the browser View Transitions API or React Router's `viewTransition` prop on the shell: capturing `<main>` on every tab switch can stall or skip navigations.
 8. Nothing loops forever except the thinking shimmer and the active streak flame (which stops after 3 cycles).
 
 ### Signature moments (build these exactly; they're the "addictive" layer)

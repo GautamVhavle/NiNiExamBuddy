@@ -1,6 +1,6 @@
-import { Suspense, ViewTransition, lazy, useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ComponentType } from 'react'
-import { createBrowserRouter, Link, Outlet, useRouteError } from 'react-router'
+import { createBrowserRouter, Link, Outlet, useLocation, useRouteError } from 'react-router'
 import type { RouteObject } from 'react-router'
 import { AppFrame } from '@/components/layout/AppFrame'
 import { buttonVariants } from '@/components/ui/button'
@@ -8,7 +8,7 @@ import { SidebarProvider } from '@/components/ui/sidebar-core'
 import { Spinner } from '@/components/ui/spinner'
 import { copy } from '@/copy'
 import { useAfterRoutePaint } from '@/hooks/use-after-route-paint'
-import { useMotionPrefs } from '@/lib/motion'
+import { duration, ease, useMotionPrefs } from '@/lib/motion'
 import { isChunkLoadError, reloadForStaleChunk } from '@/app/chunk-reload'
 
 type LazyPageModule = { default: ComponentType }
@@ -45,14 +45,35 @@ function SidebarFallback() {
 
 /**
  * Shell layout route: SidebarProvider → AppFrame → route content.
- * Route content cross-fades via React's `<ViewTransition>` (the React Router v8
- * replacement for the deprecated `viewTransition` prop); reduced motion turns
- * the transition off by deactivating the view-transition name.
+ * Route content cross-fades with a 150 ms opacity fade driven from the route
+ * change itself (docs/design-system.md §3.7). This deliberately avoids the
+ * browser View Transitions API (`<ViewTransition>` / `::view-transition-*`):
+ * those capture the whole `<main>` on every tab switch, can be skipped or
+ * aborted by the browser (hidden tab, resize, interruption) and leave React's
+ * commit half-applied — navigations then look stuck or freeze the page with
+ * nothing logged. A Web Animations fade never blocks the commit, and reduced
+ * motion skips it entirely.
  */
 function ShellLayout() {
   const { reduced } = useMotionPrefs()
   const shellReady = useAfterRoutePaint()
+  const { pathname } = useLocation()
+  const mainRef = useRef<HTMLElement>(null)
+  const lastAnimatedPath = useRef(pathname)
   const providerStyle = { '--sidebar-width-icon': '3.75rem' } as CSSProperties
+
+  useEffect(() => {
+    if (lastAnimatedPath.current === pathname) return
+    lastAnimatedPath.current = pathname
+    if (reduced) return
+    const node = mainRef.current
+    if (!node || typeof node.animate !== 'function') return
+    const animation = node.animate([{ opacity: 0.35 }, { opacity: 1 }], {
+      duration: duration.fast * 1000,
+      easing: `cubic-bezier(${ease.out.join(', ')})`,
+    })
+    return () => animation.cancel()
+  }, [pathname, reduced])
 
   return (
     <SidebarProvider className="h-dvh min-h-0" style={providerStyle}>
@@ -68,16 +89,15 @@ function ShellLayout() {
         }
         className="min-w-0 flex-1"
       >
-        <ViewTransition default={reduced ? 'none' : undefined}>
-          <main
-            id="main-content"
-            tabIndex={-1}
-            data-slot="shell-outlet"
-            className="flex min-h-0 min-w-0 flex-1 flex-col outline-none"
-          >
-            <Outlet />
-          </main>
-        </ViewTransition>
+        <main
+          ref={mainRef}
+          id="main-content"
+          tabIndex={-1}
+          data-slot="shell-outlet"
+          className="flex min-h-0 min-w-0 flex-1 flex-col outline-none"
+        >
+          <Outlet />
+        </main>
       </AppFrame>
       {shellReady ? (
         <Suspense fallback={null}>
