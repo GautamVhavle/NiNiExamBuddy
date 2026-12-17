@@ -39,6 +39,7 @@ import { notebookAccent, notebookTint } from '@/lib/notebook-style'
 import { useNotebooksState } from '@/lib/repos/notebooks'
 import { useCustomPersonas } from '@/lib/repos/personas'
 import { sortThreads, updateThread } from '@/lib/repos/threads'
+import { formatAgo } from '@/lib/time-ago'
 import { MoveToFolderMenu } from '@/features/shell/MoveToFolderMenu'
 import { useMoveToFolder } from '@/features/shell/use-move-to-folder'
 import { LOOSE_BUCKETS, looseBucket, startOfLocalDay } from '@/features/shell/sidebar-sections'
@@ -54,19 +55,6 @@ const SORT_KEYS: readonly SortKey[] = ['newest', 'oldest', 'name']
 
 const displayTitle = (thread: Thread): string =>
   stripEmDashes(thread.title.trim()) || copy.empty.loading.titlePending
-
-const formatAgo = (timestamp: number, now: number): string => {
-  const minutes = Math.floor(Math.max(0, now - timestamp) / 60_000)
-  if (minutes < 1) return copy.chats.ago.now
-  if (minutes < 60) return copy.chats.ago.minutes.replace('{count}', String(minutes))
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return copy.chats.ago.hours.replace('{count}', String(hours))
-  const days = Math.floor(hours / 24)
-  if (days < 7) return copy.chats.ago.days.replace('{count}', String(days))
-  if (days < 30) return copy.chats.ago.weeks.replace('{count}', String(Math.floor(days / 7)))
-  if (days < 365) return copy.chats.ago.months.replace('{count}', String(Math.floor(days / 30)))
-  return copy.chats.ago.years.replace('{count}', String(Math.floor(days / 365)))
-}
 
 const flattenNotebooks = (notebooks: readonly Notebook[]): Notebook[] => {
   const out: Notebook[] = []

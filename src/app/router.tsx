@@ -177,6 +177,10 @@ const shellRoutes: RouteObject[] = [
   {
     path: 'chats',
     lazy: lazyPage(() => import('@/features/chats/AllChatsRoute')),
+  },
+  {
+    path: 'f/:folderId',
+    lazy: lazyPage(() => import('@/features/folders/FolderRoute')),
     ErrorBoundary: RouteError,
   },
   {

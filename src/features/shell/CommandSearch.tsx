@@ -25,7 +25,6 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandShortcut,
 } from '@/components/ui/command'
 import {
   Drawer,
@@ -39,7 +38,7 @@ import { copy } from '@/copy'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useMotionPrefs } from '@/lib/motion'
 import { useNotebooks } from '@/lib/repos/notebooks'
-import { createThread, useThreads } from '@/lib/repos/threads'
+import { useThreads } from '@/lib/repos/threads'
 import { useCommandSearch } from '@/stores/command-search'
 
 type SearchContentProps = {
@@ -58,11 +57,6 @@ function SearchContent({ query, onQueryChange, onDone }: SearchContentProps) {
   const go = (to: string) => {
     onDone()
     navigate(to)
-  }
-
-  const startChatInNotebook = async (notebookId: string) => {
-    const thread = await createThread({ notebookId })
-    go(`/c/${thread.id}`)
   }
 
   return (
@@ -157,8 +151,8 @@ function SearchContent({ query, onQueryChange, onDone }: SearchContentProps) {
               <CommandItem
                 key={notebook.id}
                 className="min-h-11"
-                value={`${notebook.name} notebook ${notebook.id}`}
-                onSelect={() => void startChatInNotebook(notebook.id)}
+                value={`${notebook.name} folder notebook open ${notebook.id}`}
+                onSelect={() => go(`/f/${encodeURIComponent(notebook.id)}`)}
               >
                 <NotebookIcon
                   icon={notebook.icon}
@@ -167,9 +161,27 @@ function SearchContent({ query, onQueryChange, onDone }: SearchContentProps) {
                   size="sm"
                 />
                 <span className="min-w-0 flex-1 truncate">{notebook.name}</span>
-                <CommandShortcut>{copy.command.startChatInNotebook}</CommandShortcut>
               </CommandItem>
             ))}
+          </CommandGroup>
+        ) : null}
+
+        {notebooks.length > 0 ? (
+          <CommandGroup heading={copy.folders.newChatGroup}>
+            {notebooks.slice(0, 5).map((notebook) => {
+              const label = copy.folders.newChatIn.replace('{name}', notebook.name)
+              return (
+                <CommandItem
+                  key={notebook.id}
+                  className="min-h-11"
+                  value={`${label} new chat folder ${notebook.id}`}
+                  onSelect={() => go(`/chat?folder=${encodeURIComponent(notebook.id)}`)}
+                >
+                  <PlusIcon aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">{label}</span>
+                </CommandItem>
+              )
+            })}
           </CommandGroup>
         ) : null}
 

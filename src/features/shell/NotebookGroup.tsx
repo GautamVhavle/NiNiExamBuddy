@@ -2,9 +2,16 @@ import { memo, useMemo, useState } from 'react'
 import type { CSSProperties, DragEvent, ReactNode } from 'react'
 import { cn } from 'cn'
 import { AnimatePresence } from 'motion/react'
-import { ChevronRightIcon, MoreHorizontalIcon, PencilIcon, Trash2Icon } from 'lucide-react'
+import { Link, useLocation } from 'react-router'
+import {
+  ChevronRightIcon,
+  MoreHorizontalIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+} from 'lucide-react'
 import { NotebookIcon } from '@/components/brand/NotebookIcon'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Collapsible,
   CollapsibleContent,
@@ -21,6 +28,7 @@ import { copy } from '@/copy'
 import type { Notebook, Thread } from '@/lib/db'
 import { useMotionPrefs } from '@/lib/motion'
 import { notebookAccent, notebookTint } from '@/lib/notebook-style'
+import { notebookPath } from '@/lib/notebook-tree'
 import { useSidebarPrefs } from '@/stores/sidebar-prefs'
 import { moveThreadIdToFolder } from './move-threads'
 import { isThreadDrag, THREAD_DRAG_MIME, useFinePointer } from './thread-dnd'
@@ -40,10 +48,9 @@ export type NotebookGroupProps = {
 }
 
 /**
- * One folder row: colored icon tile + name + chat count, collapsed by default
- * and remembered in `useSidebarPrefs`. Expands inline to its chats (pinned
- * chats stay in Dil ke kareeb only). Phase 3 turns the row itself into a link
- * to the folder workspace `/f/:id`.
+ * One folder row: chevron toggle (expands inline to its chats, remembered in
+ * `useSidebarPrefs`), the folder name links to its workspace `/f/:id`, and a
+ * `+` starts a new chat in it. Drop target for dragged chat rows.
  */
 export const NotebookGroup = memo(function NotebookGroup({
   notebook,
@@ -56,12 +63,27 @@ export const NotebookGroup = memo(function NotebookGroup({
   children,
 }: NotebookGroupProps) {
   const { reduced } = useMotionPrefs()
+  const { pathname } = useLocation()
   const open = useSidebarPrefs((state) => state.expandedFolders[notebook.id] ?? false)
   const setFolderExpanded = useSidebarPrefs((state) => state.setFolderExpanded)
   const count = threads.length
   const countLabel = copy.notebooks.countLabel.replace('{count}', String(count))
   const accent = notebookAccent(notebook.colorIndex)
   const containsActive = threads.some((thread) => thread.id === activeThreadId)
+  const rawPageFolder = pathname.startsWith('/f/')
+    ? (pathname.slice(3).split('/')[0] ?? '')
+    : ''
+  let pageFolderId = ''
+  if (rawPageFolder) {
+    try {
+      pageFolderId = decodeURIComponent(rawPageFolder)
+    } catch {
+      pageFolderId = rawPageFolder
+    }
+  }
+  const onFolderPage =
+    pageFolderId.length > 0 &&
+    notebookPath(notebooks, pageFolderId).some((item) => item.id === notebook.id)
   const style = { '--folder-accent': accent } as CSSProperties
   const inlineThreads = useMemo(() => threads.filter((thread) => !thread.pinned), [threads])
   const finePointer = useFinePointer()
@@ -95,74 +117,97 @@ export const NotebookGroup = memo(function NotebookGroup({
     >
       <div
         data-slot="folder-row"
-        data-active={containsActive ? 'true' : undefined}
+        data-active={containsActive || onFolderPage ? 'true' : undefined}
         data-drop-active={dropActive ? 'true' : undefined}
         style={style}
-        className="sidebar-folder-row sidebar-drop-target sidebar-drop-scale group/folder-row relative flex min-w-0 items-center gap-0.5 rounded-xl"
+        className="sidebar-folder-row sidebar-row sidebar-drop-target sidebar-drop-scale group/folder-row relative flex min-w-0 items-center gap-0 rounded-xl"
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
         <CollapsibleTrigger
           render={<button type="button" />}
-          title={notebook.name}
-          className="sidebar-row flex min-w-0 flex-1 items-center gap-1.5 rounded-xl px-1.5 text-left text-sm font-medium text-sidebar-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          aria-label={copy.folders.toggleChats}
+          title={copy.folders.toggleChats}
+          className="flex size-11 shrink-0 items-center justify-center rounded-lg text-sidebar-foreground/75 outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring md:pointer-fine:size-7"
         >
           <ChevronRightIcon
             aria-hidden="true"
             className={cn(
-              'size-4 shrink-0 text-sidebar-foreground/70 group-data-[open]/collapsible:rotate-90',
+              'size-4 shrink-0',
+              open && 'rotate-90',
               !reduced && 'transition-transform duration-150 motion-reduce:transition-none',
             )}
           />
+        </CollapsibleTrigger>
+
+        <Link
+          to={`/f/${encodeURIComponent(notebook.id)}`}
+          onClick={onNavigate}
+          title={notebook.name}
+          className="flex min-w-0 flex-1 items-center gap-1.5 self-stretch rounded-lg px-1 text-left text-sm font-medium text-sidebar-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+        >
           <NotebookIcon
             icon={notebook.icon}
             emoji={notebook.emoji}
             colorIndex={notebook.colorIndex}
             size="sm"
           />
-          <span className="min-w-0 flex-1 wrap-break-word max-md:leading-tight md:truncate">
-            {notebook.name}
-          </span>
-        </CollapsibleTrigger>
+          <span className="min-w-0 flex-1 truncate">{notebook.name}</span>
+        </Link>
 
         <span
-          className="folder-count shrink-0 rounded-full px-1.5 py-0.5 text-[0.68rem] font-semibold tabular-nums text-sidebar-foreground transition-opacity"
+          className="folder-count pointer-coarse:hidden shrink-0 rounded-full px-1.5 py-0.5 text-[0.68rem] font-semibold tabular-nums text-sidebar-foreground transition-opacity"
           style={{ backgroundColor: notebookTint(notebook.colorIndex, 20) }}
           aria-label={countLabel}
         >
           {count}
         </span>
 
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-lg"
-                className="size-11 shrink-0 text-sidebar-foreground/85 opacity-100 transition-opacity md:pointer-fine:absolute md:pointer-fine:top-1/2 md:pointer-fine:right-0 md:pointer-fine:size-7 md:pointer-fine:-translate-y-1/2 md:pointer-fine:opacity-0 md:pointer-fine:group-hover/folder-row:opacity-100 md:pointer-fine:group-focus-within/folder-row:opacity-100 md:pointer-fine:aria-expanded:opacity-100"
-                aria-label={`${copy.notebooks.actionsLabel}: ${notebook.name}`}
-              />
-            }
+        <div className="folder-actions flex shrink-0 items-center gap-0.5">
+          <Link
+            to={`/chat?folder=${encodeURIComponent(notebook.id)}`}
+            onClick={onNavigate}
+            aria-label={copy.folders.newChatHereAria.replace('{name}', notebook.name)}
+            title={copy.folders.newChatHere}
+            className={cn(
+              buttonVariants({ variant: 'ghost', size: 'icon-lg' }),
+              'size-11 shrink-0 rounded-lg text-sidebar-foreground/85 md:pointer-fine:size-7',
+            )}
           >
-            <MoreHorizontalIcon aria-hidden="true" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-48">
-            <DropdownMenuItem className="min-h-11 sm:min-h-9" onClick={() => onEdit(notebook)}>
-              <PencilIcon aria-hidden="true" />
-              {copy.notebooks.edit}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              variant="destructive"
-              className="min-h-11 sm:min-h-9"
-              onClick={() => onDelete(notebook)}
+            <PlusIcon aria-hidden="true" />
+          </Link>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-lg"
+                  className="size-11 shrink-0 rounded-lg text-sidebar-foreground/85 md:pointer-fine:size-7"
+                  aria-label={`${copy.notebooks.actionsLabel}: ${notebook.name}`}
+                />
+              }
             >
-              <Trash2Icon aria-hidden="true" />
-              {copy.notebooks.delete}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+              <MoreHorizontalIcon aria-hidden="true" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-48">
+              <DropdownMenuItem className="min-h-11 sm:min-h-9" onClick={() => onEdit(notebook)}>
+                <PencilIcon aria-hidden="true" />
+                {copy.notebooks.edit}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                variant="destructive"
+                className="min-h-11 sm:min-h-9"
+                onClick={() => onDelete(notebook)}
+              >
+                <Trash2Icon aria-hidden="true" />
+                {copy.notebooks.delete}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
 
       <CollapsibleContent>

@@ -13,6 +13,7 @@ import { useChat } from '@ai-sdk/react'
 import type { ChatStatus, FileUIPart } from 'ai'
 import { nanoid } from 'nanoid'
 import { stripEmDashes } from '@shared/text'
+import { Link } from 'react-router'
 import type {
   AppliedMemoryOps,
   AttachmentRef,
@@ -141,6 +142,8 @@ import {
 } from '@/lib/repos/messages'
 import { useSoul } from '@/lib/repos/soul'
 import { getThread, updateThread, useThread } from '@/lib/repos/threads'
+import { useNotebooks } from '@/lib/repos/notebooks'
+import type { NotebookColorIndex } from '@/lib/notebook-style'
 import type { Thread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
 import { DropOverlay } from './AttachmentChips'
@@ -181,6 +184,10 @@ export type ChatViewProps = {
    * with `/c/<id>` without remounting.
    */
   onEnsureThread?: (init?: { personaId?: string; tier?: TierId }) => Promise<void>
+  /** Folder chosen for a draft chat (`/chat?folder=<id>`): shows the composer chip. */
+  draftFolder?: { id: string; name: string; colorIndex: NotebookColorIndex } | null
+  /** Dismisses the draft folder chip without changing the URL. */
+  onDismissDraftFolder?: () => void
 }
 
 const THROTTLE_MS = 50
@@ -484,8 +491,15 @@ export function ChatView({
   titlePending = false,
   usedTokens = 0,
   onEnsureThread,
+  draftFolder,
+  onDismissDraftFolder,
 }: ChatViewProps) {
   const liveThread = useThread(threadId)
+  const notebooks = useNotebooks()
+  const liveFolder =
+    liveThread?.notebookId !== null && liveThread?.notebookId !== undefined
+      ? (notebooks.find((notebook) => notebook.id === liveThread.notebookId) ?? null)
+      : null
   const defaultPersonaId = useSettings((state) => state.defaultPersonaId)
   const defaultTier = useSettings((state) => state.defaultTier)
   const suggestionsEnabled = useSettings((state) => state.suggestions)
@@ -1393,6 +1407,24 @@ export function ChatView({
     <PickerFallback emoji={currentPersona.emoji} name={currentPersona.name} />
   )
 
+  const headerTitle = liveFolder ? (
+    <span className="flex min-w-0 items-center gap-1">
+      <Link
+        to={`/f/${encodeURIComponent(liveFolder.id)}`}
+        title={liveFolder.name}
+        className="inline-flex min-h-11 shrink-0 items-center rounded-md font-hand text-sm font-bold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="max-w-[18ch] truncate sm:max-w-[28ch]">{liveFolder.name}</span>
+      </Link>
+      <span aria-hidden="true" className="shrink-0 text-muted-foreground/70">
+        /
+      </span>
+      <span className="min-w-0 truncate">{title}</span>
+    </span>
+  ) : (
+    title
+  )
+
   return (
     <div
       data-slot="chat-view"
@@ -1414,7 +1446,7 @@ export function ChatView({
         {liveAnnouncement}
       </div>
       <AppHeader
-        title={title}
+        title={headerTitle}
         titlePending={titlePending}
         quiz={
           <QuizLauncher
@@ -1509,7 +1541,16 @@ export function ChatView({
           onOpenCheatSheet={() => setStudioKind('cheatsheet')}
           onOpenVisual={() => setStudioKind('visual')}
           onDraftChange={setComposerHasDraft}
-          notebookId={liveThread?.notebookId ?? null}
+          notebookId={liveThread?.notebookId ?? draftFolder?.id ?? null}
+          folderChip={
+            liveThread === undefined && draftFolder && onDismissDraftFolder
+              ? {
+                  name: draftFolder.name,
+                  colorIndex: draftFolder.colorIndex,
+                  onRemove: onDismissDraftFolder,
+                }
+              : null
+          }
           status={status}
           submitting={preparingThread}
           onStop={handleStop}

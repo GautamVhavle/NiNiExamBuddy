@@ -1534,6 +1534,32 @@ export const copy = {
       years: '{count} saal pehle',
     },
   },
+  folders: {
+    newChatHere: 'Is folder mein naya chat',
+    newChatHereAria: '"{name}" mein naya chat shuru karo',
+    newChatIn: '{name} mein naya chat',
+    newChatGroup: 'Naya chat shuru kar',
+    tabChats: 'Chats',
+    tabFiles: 'Files',
+    tabBrief: 'Brief',
+    tabsLabel: 'Folder ke sections',
+    subfolders: 'Subfolders',
+    noChats: 'Is folder mein abhi koi chat nahi.',
+    empty: 'Is folder mein abhi kuch nahi. Ek chat shuru kar ya notes daal.',
+    addFiles: 'Files daal de',
+    noFiles:
+      'Is folder mein abhi koi file nahi. Notes daal de, phir chat ya quiz mein use kar.',
+    composerChip: '{folder} mein save hoga',
+    composerChipRemove: 'Folder hata',
+    toggleChats: 'Chats dikha ya chhupa',
+    briefLabel: 'Folder brief',
+    briefPlaceholder:
+      'Jaise: JEE Physics. PYQ style sawaal, SI units, har jawab mein ek diagram idea.',
+    briefHelp:
+      'Is folder ki har chat mein NiNi yeh yaad rakhega. Khaali chhod de toh koi brief nahi.',
+    briefSaved: 'Brief save ho gaya.',
+    notFound: 'Yeh folder nahi mila. Shayad uda diya?',
+  },
   notebooks: {
     createLabel: 'Naya folder banao',
     createSubLabel: 'Is folder ke andar naya folder',

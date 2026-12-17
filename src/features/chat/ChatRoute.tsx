@@ -1,7 +1,7 @@
 // src/features/chat/ChatRoute.tsx: `/chat` (new draft chat) and `/c/:threadId` (saved chat).
 // The route is a shared layout route in router.tsx so `/chat` → `/c/<id>` (replace)
 // keeps the same ChatView instance mounted: same draft id, same React key.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { nanoid } from 'nanoid'
@@ -13,6 +13,8 @@ import { AppHeader } from '@/features/shell/AppHeader'
 import { stripEmDashes } from '@shared/text'
 import { copy } from '@/copy'
 import { loadMessages, useLastAssistantInputTokens } from '@/lib/repos/messages'
+import { getNotebook, useNotebooks } from '@/lib/repos/notebooks'
+import type { NotebookColorIndex } from '@/lib/notebook-style'
 import type { StoredMessage } from '@/lib/repos/messages'
 import { createThread, getThread, useThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
@@ -95,6 +97,36 @@ export default function ChatRoute() {
   const [loaded, setLoaded] = useState<LoadedConversation | null>(null)
   const [loadAttempt, setLoadAttempt] = useState(0)
 
+  // `/chat?folder=<id>` starts a draft chat that lands in that folder on first send.
+  // The composer chip's ✕ dismisses it for this draft without touching the URL
+  // (changing the search string would give React Router a new location key and a
+  // fresh draft id).
+  const requestedFolderId =
+    routeThreadId === undefined ? new URLSearchParams(location.search).get('folder') : null
+  const [dismissedFolder, setDismissedFolder] = useState<{
+    locationKey: string
+    folderId: string
+  } | null>(null)
+  const pendingFolderId =
+    requestedFolderId !== null &&
+    dismissedFolder !== null &&
+    dismissedFolder.locationKey === location.key &&
+    dismissedFolder.folderId === requestedFolderId
+      ? null
+      : requestedFolderId
+  const notebooks = useNotebooks()
+  const draftFolder = useMemo<{
+    id: string
+    name: string
+    colorIndex: NotebookColorIndex
+  } | null>(() => {
+    if (!pendingFolderId) return null
+    const folder = notebooks.find((notebook) => notebook.id === pendingFolderId)
+    return folder
+      ? { id: folder.id, name: folder.name, colorIndex: folder.colorIndex }
+      : null
+  }, [notebooks, pendingFolderId])
+
   const ensureThread = useCallback(
     async (init?: { personaId?: string; tier?: TierId }) => {
       if (routeThreadId !== undefined) return
@@ -102,18 +134,24 @@ export default function ChatRoute() {
       const settings = useSettings.getState()
       const existing = await getThread(id)
       if (!existing) {
+        let notebookId: string | null = null
+        if (pendingFolderId) {
+          const folder = await getNotebook(pendingFolderId)
+          if (folder) notebookId = folder.id
+        }
         await createThread({
           id,
           title: copy.empty.loading.titlePending,
           titleStatus: 'pending',
           personaId: init?.personaId ?? settings.defaultPersonaId,
           tier: init?.tier ?? settings.defaultTier,
+          ...(notebookId !== null ? { notebookId } : {}),
         })
       }
       setLiveThreadId(id)
       navigate(`/c/${id}`, { replace: true })
     },
-    [activeId, navigate, routeThreadId],
+    [activeId, navigate, pendingFolderId, routeThreadId],
   )
 
   useEffect(() => {
@@ -192,6 +230,16 @@ export default function ChatRoute() {
         titlePending={titlePending}
         usedTokens={usedTokens}
         onEnsureThread={ensureThread}
+        draftFolder={draftFolder}
+        onDismissDraftFolder={
+          requestedFolderId
+            ? () =>
+                setDismissedFolder({
+                  locationKey: location.key,
+                  folderId: requestedFolderId,
+                })
+            : undefined
+        }
       />
     )
     showRouteHeader = false

@@ -28,7 +28,7 @@ import type {
 import type { ChatStatus, FileUIPart } from 'ai'
 import { nanoid } from 'nanoid'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowUpIcon, PlusIcon, SquareIcon, WrenchIcon } from 'lucide-react'
+import { ArrowUpIcon, FolderIcon, PlusIcon, SquareIcon, WrenchIcon, XIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { LIMITS } from '@shared/limits'
 import type { AttachmentRef } from '@shared/types'
@@ -49,7 +49,9 @@ import {
   renderPdfPagesAsImages,
 } from '@/features/study/extract'
 import { compressImage, ImageAttachError, isImageFile } from '@/features/study/image'
-import { presets, useMotionPrefs } from '@/lib/motion'
+import { duration, ease, presets, useMotionPrefs } from '@/lib/motion'
+import { notebookAccent, notebookTint } from '@/lib/notebook-style'
+import type { NotebookColorIndex } from '@/lib/notebook-style'
 
 // "Stash se" picker pulls DocCard/DocPreview + Markdown, load it on first open.
 const StashPicker = lazy(() =>
@@ -137,6 +139,12 @@ export type ComposerProps = {
   onStop: () => void
   /** Notebook scope for study docs saved from this composer (`null` = loose chat). */
   notebookId?: string | null
+  /** Draft chat started from a folder (`/chat?folder=<id>`): removable chip. */
+  folderChip?: {
+    name: string
+    colorIndex: NotebookColorIndex
+    onRemove: () => void
+  } | null
   /** True while a turn is starting (e.g. creating the thread before the first stream). */
   submitting?: boolean
   /** Reason shown above the field; disables typing, attach and send. */
@@ -169,6 +177,7 @@ export function Composer({
   status,
   onStop,
   notebookId = null,
+  folderChip = null,
   submitting = false,
   disabledReason,
   personaSlot,
@@ -892,6 +901,39 @@ export function Composer({
       />
 
       <InputGroup>
+        {folderChip ? (
+          <InputGroupAddon align="block-start" className="border-b">
+            <AnimatePresence initial={false}>
+              <motion.span
+                data-slot="composer-folder-chip"
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: duration.fast, ease: ease.out }}
+                className="inline-flex min-h-9 max-w-full min-w-0 items-center gap-1.5 rounded-full pr-1 pl-2 text-xs font-medium text-foreground"
+                style={{ backgroundColor: notebookTint(folderChip.colorIndex, 18) }}
+              >
+                <FolderIcon
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0"
+                  style={{ color: notebookAccent(folderChip.colorIndex) }}
+                />
+                <span className="min-w-0 truncate">
+                  {copy.folders.composerChip.replace('{folder}', folderChip.name)}
+                </span>
+                <button
+                  type="button"
+                  aria-label={copy.folders.composerChipRemove}
+                  title={copy.folders.composerChipRemove}
+                  onClick={folderChip.onRemove}
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-background/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:size-6"
+                >
+                  <XIcon aria-hidden="true" className="size-3.5" />
+                </button>
+              </motion.span>
+            </AnimatePresence>
+          </InputGroupAddon>
+        ) : null}
         {attachments.length > 0 ? (
           <InputGroupAddon align="block-start" className="flex-wrap gap-2 border-b">
             <AttachmentChips

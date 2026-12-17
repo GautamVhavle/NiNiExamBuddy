@@ -6,44 +6,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent, ReactNode } from 'react'
 import { useNavigate } from 'react-router'
+import { useIsMobile } from '@/hooks/use-mobile'
 import {
   ArrowLeftIcon,
   ChevronRightIcon,
   FolderIcon,
   FolderOpenIcon,
   FolderPlusIcon,
-  LoaderCircleIcon,
   MoreHorizontalIcon,
   PencilIcon,
   Trash2Icon,
   UploadIcon,
-  XIcon,
 } from 'lucide-react'
 import { nanoid } from 'nanoid'
 import { cn } from 'cn'
 import { toast } from 'sonner'
-import { LIMITS } from '@shared/limits'
 import type { AttachmentRef, NiniUIMessage } from '@shared/types'
 import { NotebookIcon } from '@/components/brand/NotebookIcon'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { PageSection } from '@/components/layout/PageSection'
 import { PageShell } from '@/components/layout/PageShell'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerHeader,
-  DrawerTitle,
-} from '@/components/ui/drawer'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -52,19 +35,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { ItemGroup } from '@/components/ui/item'
-import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet'
 import { SidebarTrigger } from '@/components/ui/sidebar-core'
 import { copy } from '@/copy'
 import { QuizLauncher } from '@/features/quiz/QuizLauncher'
 import type { QuizLauncherHandle } from '@/features/quiz/QuizLauncher'
-import { useIsMobile } from '@/hooks/use-mobile'
 import {
   getStorageHealth,
   initStorageHealth,
@@ -77,7 +51,6 @@ import {
   getDoc,
   linkDocToThread,
   listDocs,
-  saveDoc,
   useDocs,
 } from '@/lib/repos/docs'
 import { loadMessages, upsertMessage } from '@/lib/repos/messages'
@@ -92,19 +65,16 @@ import type { NotebookNode } from '@/lib/notebook-tree'
 import { DeleteNotebookDialog, NotebookDialog } from '@/features/shell/NotebookDialog'
 import { createThread, getThread, updateThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
-import { chunkDocument } from './chunk'
 import { DocCard, DocCardSkeleton } from './DocCard'
 import {
-  DocExtractError,
-  docMaxMb,
-  documentKindOf,
-  extractDocument,
-  yieldToMain,
-} from './extract'
+  DeleteDocConfirm,
+  DocPreviewSheet,
+  DocUploadStatus,
+} from './DocSheets'
+import { useDocUpload } from './use-doc-upload'
 
 const DOC_ACCEPT =
   '.pdf,.docx,.txt,.md,application/pdf,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-const PREVIEW_CHARS = 5_000
 
 type DocQuizListener = (doc: StudyDoc) => void
 let docQuizListener: DocQuizListener | null = null
@@ -138,218 +108,6 @@ function useStorageHealth(): StorageHealth | null {
     }
   }, [])
   return health
-}
-
-type UploadProgress = { name: string; page?: number; total?: number }
-
-function UploadStatus({ progress }: { progress: UploadProgress }) {
-  const label =
-    progress.page !== undefined && progress.total !== undefined
-      ? copy.library.processingPages
-          .replace('{n}', String(progress.page))
-          .replace('{total}', String(progress.total))
-      : copy.library.processing
-  return (
-    <p
-      role="status"
-      className="flex min-w-0 items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm text-muted-foreground"
-    >
-      <LoaderCircleIcon
-        aria-hidden="true"
-        className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
-      />
-      <span className="shimmer min-w-0 truncate">
-        {progress.name}, {label}
-      </span>
-    </p>
-  )
-}
-
-function PreviewSheet({
-  doc,
-  onOpenChange,
-  onChat,
-  onQuiz,
-  onDelete,
-}: {
-  doc: StudyDoc | null
-  onOpenChange: (open: boolean) => void
-  onChat: (doc: StudyDoc) => void
-  onQuiz: (doc: StudyDoc) => void
-  onDelete: (doc: StudyDoc) => void
-}) {
-  const isMobile = useIsMobile()
-  const preview = doc ? doc.text.slice(0, PREVIEW_CHARS) : ''
-  const truncated = doc ? doc.text.length > PREVIEW_CHARS : false
-  const unreadable = doc ? doc.needsOcr || doc.text.trim().length === 0 : false
-
-  return (
-    <Sheet open={doc !== null} onOpenChange={onOpenChange}>
-      <SheetContent
-        side={isMobile ? 'bottom' : 'right'}
-        showCloseButton={false}
-        className={
-          isMobile
-            ? 'max-h-[85dvh] pb-[max(env(safe-area-inset-bottom),1rem)]'
-            : 'data-[side=right]:w-full data-[side=right]:sm:max-w-lg'
-        }
-      >
-        {doc ? (
-          <>
-            <div className="flex min-w-0 shrink-0 items-start justify-between gap-2 px-4 pt-4">
-              <SheetHeader className="min-w-0 flex-1 gap-0.5 p-0 text-left">
-                <SheetTitle className="min-w-0 font-display text-lg wrap-break-word [overflow-wrap:anywhere]">
-                  {doc.name}
-                </SheetTitle>
-                <SheetDescription className="min-w-0 wrap-break-word">
-                  {copy.library.sheetDescription}
-                </SheetDescription>
-              </SheetHeader>
-              <SheetClose
-                render={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-lg"
-                    className="size-11 shrink-0"
-                    aria-label={copy.common.close}
-                  />
-                }
-              >
-                <XIcon aria-hidden="true" />
-              </SheetClose>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-2">
-              {doc.needsOcr ? (
-                <p className="mb-3 min-w-0 rounded-md border border-warning/60 bg-warning/10 px-3 py-2 font-hand text-sm text-foreground wrap-break-word">
-                  {copy.library.needsOcr}
-                </p>
-              ) : null}
-              <p className="min-w-0 rounded-md border border-border bg-muted/30 px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap wrap-break-word [overflow-wrap:anywhere]">
-                {preview || copy.library.previewEmpty}
-              </p>
-              {truncated ? (
-                <p className="mt-2 min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
-                  {copy.library.previewTruncated}
-                </p>
-              ) : null}
-            </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border px-4 py-3">
-              <Button
-                type="button"
-                className="min-h-11 px-3 sm:px-4"
-                disabled={unreadable}
-                onClick={() => onChat(doc)}
-              >
-                {copy.library.chatWithDoc}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 px-3 sm:px-4"
-                disabled={unreadable}
-                onClick={() => onQuiz(doc)}
-              >
-                {copy.library.quizDoc}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                className="min-h-11 px-3 text-destructive hover:text-destructive"
-                onClick={() => onDelete(doc)}
-              >
-                {copy.library.delete}
-              </Button>
-            </div>
-          </>
-        ) : null}
-      </SheetContent>
-    </Sheet>
-  )
-}
-
-function DeleteConfirm({
-  doc,
-  onOpenChange,
-  onConfirm,
-  deleting,
-}: {
-  doc: StudyDoc | null
-  onOpenChange: (open: boolean) => void
-  onConfirm: () => void
-  deleting: boolean
-}) {
-  const isMobile = useIsMobile()
-  const title = copy.library.deleteTitle
-  const description = doc ? copy.library.deleteDescription.replace('{name}', doc.name) : ''
-
-  const actions = (
-    <div className="flex flex-wrap items-center justify-end gap-2">
-      <Button
-        type="button"
-        variant="ghost"
-        className="min-h-11 px-4"
-        disabled={deleting}
-        onClick={() => onOpenChange(false)}
-      >
-        {copy.library.deleteCancel}
-      </Button>
-      <Button
-        type="button"
-        variant="destructive"
-        className="min-h-11 px-4"
-        disabled={deleting}
-        onClick={onConfirm}
-      >
-        {copy.library.deleteConfirm}
-      </Button>
-    </div>
-  )
-
-  if (isMobile) {
-    return (
-      <Drawer open={doc !== null} onOpenChange={onOpenChange} showSwipeHandle>
-        <DrawerContent>
-          <DrawerHeader className="min-w-0 text-left">
-            <DrawerTitle className="font-display text-lg">{title}</DrawerTitle>
-            <DrawerDescription className="min-w-0 wrap-break-word [overflow-wrap:anywhere]">
-              {description}
-            </DrawerDescription>
-          </DrawerHeader>
-          <div className="px-4 pb-4">{actions}</div>
-        </DrawerContent>
-      </Drawer>
-    )
-  }
-
-  return (
-    <Dialog open={doc !== null} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="sm:max-w-md">
-        <div className="flex min-w-0 items-start justify-between gap-2">
-          <DialogHeader className="min-w-0 flex-1 gap-1">
-            <DialogTitle className="font-display text-lg">{title}</DialogTitle>
-            <DialogDescription className="min-w-0 wrap-break-word [overflow-wrap:anywhere]">
-              {description}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogClose
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-lg"
-                className="size-11 shrink-0"
-                aria-label={copy.common.close}
-              />
-            }
-          >
-            <XIcon aria-hidden="true" />
-          </DialogClose>
-        </div>
-        {actions}
-      </DialogContent>
-    </Dialog>
-  )
 }
 
 type FolderMenuProps = {
@@ -482,8 +240,6 @@ export default function LibraryRoute() {
 
   const [loaded, setLoaded] = useState(false)
   const [dragActive, setDragActive] = useState(false)
-  const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null)
-  const [uploadError, setUploadError] = useState<string | null>(null)
   const [previewId, setPreviewId] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<StudyDoc | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -519,6 +275,7 @@ export default function LibraryRoute() {
   const currentFolder = validFolderId
     ? (notebooks.find((notebook) => notebook.id === validFolderId) ?? null)
     : null
+  const { uploadProgress, uploadError, uploading, importDocs } = useDocUpload(validFolderId)
   const folderTree = useMemo(() => buildNotebookTree(notebooks), [notebooks])
 
   // A deleted current folder falls back to Stash root.
@@ -580,69 +337,10 @@ export default function LibraryRoute() {
   }, [reloadNonce])
 
   const previewDoc = previewId ? (docs.find((doc) => doc.id === previewId) ?? null) : null
-  const uploading = uploadProgress !== null
 
   const openPicker = useCallback(() => {
     fileInputRef.current?.click()
   }, [])
-
-  const importDocs = useCallback(
-    async (files: File[]) => {
-      if (files.length === 0 || uploading) return
-      setUploadError(null)
-      const maxMb = docMaxMb()
-      for (const file of files) {
-        const kind = documentKindOf(file)
-        if (!kind) {
-          setUploadError(copy.library.unsupported)
-          continue
-        }
-        if (file.size > LIMITS.docMaxBytes) {
-          setUploadError(copy.errors.tooBig.replace('{mb}', maxMb))
-          continue
-        }
-        const name = file.name.trim() || copy.attachments.fileFallback
-        setUploadProgress({ name })
-        try {
-          const extracted = await extractDocument(file, {
-            onProgress: ({ page, total }) => setUploadProgress({ name, page, total }),
-          })
-          if (extracted.needsOcr || extracted.text.trim().length === 0) {
-            setUploadError(copy.library.scanned)
-            continue
-          }
-          const docId = nanoid()
-          const doc: StudyDoc = {
-            id: docId,
-            notebookId: validFolderId,
-            threadId: null,
-            name,
-            kind: extracted.kind,
-            bytes: file.size,
-            text: extracted.text,
-            needsOcr: extracted.needsOcr,
-            createdAt: Date.now(),
-          }
-          if (extracted.pages !== undefined) doc.pages = extracted.pages
-          const chunks = chunkDocument(doc, extracted.pageTexts)
-          const saved = await saveDoc(doc, chunks)
-          if (!saved) setUploadError(copy.library.readFailed)
-        } catch (error) {
-          setUploadError(
-            error instanceof DocExtractError
-              ? error.code === 'empty'
-                ? copy.library.emptyDoc
-                : error.message
-              : copy.library.readFailed,
-          )
-        } finally {
-          setUploadProgress(null)
-        }
-        await yieldToMain()
-      }
-    },
-    [uploading, validFolderId],
-  )
 
   const handleFileInput = (event: ChangeEvent<HTMLInputElement>) => {
     const selected = event.target.files
@@ -814,7 +512,7 @@ export default function LibraryRoute() {
   )
 
   const uploadNotes = uploadProgress !== null ? (
-    <UploadStatus progress={uploadProgress} />
+    <DocUploadStatus progress={uploadProgress} />
   ) : uploadError ? (
     <p
       role="alert"
@@ -1167,7 +865,7 @@ export default function LibraryRoute() {
         </div>
       )}
 
-      <PreviewSheet
+      <DocPreviewSheet
         doc={previewDoc}
         onOpenChange={(open) => {
           if (!open) setPreviewId(null)
@@ -1177,7 +875,7 @@ export default function LibraryRoute() {
         onDelete={requestDelete}
       />
 
-      <DeleteConfirm
+      <DeleteDocConfirm
         doc={deleteTarget}
         onOpenChange={(open) => {
           if (!open && !deleting) setDeleteTarget(null)

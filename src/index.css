@@ -228,6 +228,34 @@
     opacity: 0;
   }
 
+
+  /* Folder row: `+` (new chat) and `⋯` (folder menu) overlay the trailing edge
+     on desktop mouse, matching the hover tint so long names stay readable. */
+  .sidebar-folder-row .folder-actions {
+    position: absolute;
+    top: 50%;
+    right: 0.125rem;
+    transform: translateY(-50%);
+    gap: 0;
+    border-radius: 0.5rem;
+    opacity: 0;
+    transition:
+      opacity 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .sidebar-folder-row:hover .folder-actions,
+  .sidebar-folder-row:focus-within .folder-actions,
+  .sidebar-folder-row:has([aria-expanded='true']) .folder-actions {
+    opacity: 1;
+    background-color: color-mix(in oklch, var(--folder-accent, var(--hl-1)) 11%, var(--sidebar));
+  }
+
+  .sidebar-folder-row[data-active='true']:hover .folder-actions,
+  .sidebar-folder-row[data-active='true']:focus-within .folder-actions,
+  .sidebar-folder-row[data-active='true']:has([aria-expanded='true']) .folder-actions {
+    background-color: color-mix(in oklch, var(--folder-accent, var(--hl-1)) 15%, var(--sidebar));
+  }
   /* Desktop hover menu sits over the row's trailing edge; match the row tint so
      it covers long titles cleanly instead of overlapping letters. */
   [data-slot='thread-item']:hover .thread-menu,
