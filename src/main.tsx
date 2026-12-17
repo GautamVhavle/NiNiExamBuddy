@@ -11,13 +11,14 @@ import { z } from 'zod'
 import './index.css'
 import { installChunkReloadHandler } from '@/app/chunk-reload'
 import { AppProviders } from '@/app/providers'
+import { pendingNavigationPath } from '@/app/router'
 import App from './App.tsx'
 
 // The strict CSP in vercel.json blocks `new Function` (no 'unsafe-eval'). Zod's
 // JIT validator probe reports a CSP violation even though it falls back safely,
 // so use the runtime interpreter in the browser (server code keeps the JIT).
 z.config({ jitless: true })
-installChunkReloadHandler()
+installChunkReloadHandler(pendingNavigationPath)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

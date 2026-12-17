@@ -9,13 +9,22 @@ import { Spinner } from '@/components/ui/spinner'
 import { copy } from '@/copy'
 import { useAfterRoutePaint } from '@/hooks/use-after-route-paint'
 import { duration, ease, useMotionPrefs } from '@/lib/motion'
-import { isChunkLoadError, reloadForStaleChunk } from '@/app/chunk-reload'
+import {
+  isChunkLoadError,
+  reloadForStaleChunk,
+  reloadRequestedThisLoad,
+  staleChunkError,
+} from '@/app/chunk-reload'
 
 type LazyPageModule = { default: ComponentType }
 
-const lazyPage = (load: () => Promise<LazyPageModule>) => async () => ({
-  Component: (await load()).default,
-})
+const lazyPage = (load: () => Promise<LazyPageModule>) => async () => {
+  const module = await load()
+  // A prevented `vite:preloadError` resolves the import with `undefined`; turn
+  // that into a chunk error the boundary knows how to recover from.
+  if (typeof module?.default !== 'function') throw staleChunkError()
+  return { Component: module.default }
+}
 
 // Shell-only chunks: sidebar (threads, command search) and the rank banner
 // (confetti + motion) stay out of the entry chunk; placeholders hold layout.
@@ -115,7 +124,11 @@ function RouteError() {
   const chunkError = isChunkLoadError(error)
   const [reloadBlocked, setReloadBlocked] = useState(false)
   useEffect(() => {
-    if (chunkError && !reloadForStaleChunk()) setReloadBlocked(true)
+    if (!chunkError) return
+    // The vite:preloadError handler may have already started the reload; keep
+    // showing the spinner while the fresh index.html is on its way.
+    if (reloadRequestedThisLoad()) return
+    if (!reloadForStaleChunk()) setReloadBlocked(true)
   }, [chunkError])
 
   if (chunkError && !reloadBlocked) return <RouteLoading />
@@ -321,3 +334,15 @@ const routes: RouteObject[] = [
 ]
 
 export const router = createBrowserRouter(routes)
+
+/**
+ * Path of a navigation waiting for its lazy route chunk. React Router updates
+ * `state.navigation` before the chunk imports, so a stale-chunk reload can load
+ * the tab the learner actually clicked instead of the previous page.
+ */
+export function pendingNavigationPath(): string | null {
+  const navigation = router.state.navigation
+  if (navigation.state === 'idle') return null
+  const { pathname, search, hash } = navigation.location
+  return `${pathname}${search}${hash}`
+}
