@@ -6,6 +6,9 @@
 import type {
   ApiErrorBody,
   ApiErrorCode,
+  FlashcardCard,
+  FlashcardDeckData,
+  FlashcardStreamEvent,
   Quiz,
   QuizDifficulty,
   QuizOption,
@@ -259,35 +262,38 @@ async function readWithStall(
   }
 }
 
-function parseStudioFrame(frame: string, status: number): StudioStreamEvent | null {
+/** Reads one SSE frame and returns its `data:` JSON payload, or null when empty/invalid. */
+function parseSseData(frame: string): unknown | null {
   const dataLines: string[] = []
   for (const line of frame.split('\n')) {
     if (line.startsWith(':')) continue
     if (line.startsWith('data:')) dataLines.push(line.slice(5).trimStart())
   }
   if (dataLines.length === 0) return null
-  let parsed: unknown
   try {
-    parsed = JSON.parse(dataLines.join('\n'))
+    return JSON.parse(dataLines.join('\n'))
   } catch {
     return null
   }
+}
+
+function parseStudioFrame(frame: string, status: number): StudioStreamEvent | null {
+  const parsed = parseSseData(frame)
   if (!isStudioStreamEvent(parsed)) return null
   if (parsed.type === 'error') throw new ApiError(parsed.code, status)
   return parsed
 }
 
 /**
- * Streams a studio artifact route (SSE) and forwards each event to `onEvent`.
- * Resolves with the final artifact; throws `ApiError` on an `error` event,
- * HTTP failure, network error or a stream that ends without a result.
+ * POSTs a JSON body to an SSE route and hands each complete frame to
+ * `onFrame`; resolves with the HTTP status once the stream ends.
  */
-export async function streamStudio(
+async function streamSse(
   path: string,
   body: unknown,
-  onEvent: StudioStreamHandler,
+  onFrame: (frame: string, status: number) => void,
   signal?: AbortSignal,
-): Promise<StudioArtifact> {
+): Promise<number> {
   let response: Response
   try {
     response = await authFetch(path, {
@@ -314,15 +320,6 @@ export async function streamStudio(
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
-  let artifact: StudioArtifact | null = null
-
-  const consume = (frame: string): void => {
-    const event = parseStudioFrame(frame, response.status)
-    if (!event) return
-    if (event.type === 'done') artifact = event.artifact
-    onEvent(event)
-  }
-
   try {
     while (true) {
       const { done, value } = await readWithStall(reader, STUDIO_STALL_MS, response.status)
@@ -330,13 +327,13 @@ export async function streamStudio(
       buffer += decoder.decode(value, { stream: true })
       let boundary = buffer.indexOf('\n\n')
       while (boundary !== -1) {
-        consume(buffer.slice(0, boundary))
+        onFrame(buffer.slice(0, boundary), response.status)
         buffer = buffer.slice(boundary + 2)
         boundary = buffer.indexOf('\n\n')
       }
     }
     buffer += decoder.decode()
-    if (buffer.trim().length > 0) consume(buffer)
+    if (buffer.trim().length > 0) onFrame(buffer, response.status)
   } catch (error) {
     void reader.cancel().catch(() => undefined)
     if (error instanceof ApiError) throw error
@@ -344,7 +341,104 @@ export async function streamStudio(
   } finally {
     reader.releaseLock()
   }
+  return response.status
+}
 
-  if (!artifact) throw new ApiError('UPSTREAM_ERROR', response.status)
+/**
+ * Streams a studio artifact route (SSE) and forwards each event to `onEvent`.
+ * Resolves with the final artifact; throws `ApiError` on an `error` event,
+ * HTTP failure, network error or a stream that ends without a result.
+ */
+export async function streamStudio(
+  path: string,
+  body: unknown,
+  onEvent: StudioStreamHandler,
+  signal?: AbortSignal,
+): Promise<StudioArtifact> {
+  let artifact: StudioArtifact | null = null
+  const status = await streamSse(
+    path,
+    body,
+    (frame, frameStatus) => {
+      const event = parseStudioFrame(frame, frameStatus)
+      if (!event) return
+      if (event.type === 'done') artifact = event.artifact
+      onEvent(event)
+    },
+    signal,
+  )
+  if (!artifact) throw new ApiError('UPSTREAM_ERROR', status)
   return artifact
+}
+
+// ---------------------------------------------------------------------------
+// Flashcards (SSE): POST /api/studio/flashcards
+// ---------------------------------------------------------------------------
+
+function isFlashcardCard(value: unknown): value is FlashcardCard {
+  return (
+    isRecord(value) &&
+    isNonEmptyString(value.question) &&
+    isNonEmptyString(value.answer) &&
+    (value.hint === undefined || typeof value.hint === 'string') &&
+    (value.tag === undefined || typeof value.tag === 'string')
+  )
+}
+
+function isFlashcardDeckData(value: unknown): value is FlashcardDeckData {
+  return (
+    isRecord(value) &&
+    isNonEmptyString(value.title) &&
+    typeof value.topic === 'string' &&
+    typeof value.description === 'string' &&
+    Array.isArray(value.cards) &&
+    value.cards.length > 0 &&
+    value.cards.every(isFlashcardCard)
+  )
+}
+
+function isFlashcardStreamEvent(value: unknown): value is FlashcardStreamEvent {
+  if (!isRecord(value) || typeof value.type !== 'string') return false
+  if (value.type === 'progress') return typeof value.chars === 'number'
+  if (value.type === 'done') return isFlashcardDeckData(value.deck)
+  if (value.type === 'error') {
+    return typeof value.code === 'string' && ERROR_CODES.includes(value.code as ApiErrorCode)
+  }
+  return false
+}
+
+function parseFlashcardFrame(frame: string, status: number): FlashcardStreamEvent | null {
+  const parsed = parseSseData(frame)
+  if (!isFlashcardStreamEvent(parsed)) return null
+  if (parsed.type === 'error') throw new ApiError(parsed.code, status)
+  return parsed
+}
+
+export type FlashcardStreamHandler = (event: FlashcardStreamEvent) => void
+
+/**
+ * Streams a flashcard deck route (SSE) and forwards each event to `onEvent`.
+ * Resolves with the validated deck; throws `ApiError` on an `error` event,
+ * HTTP failure, network error or a stream that ends without a deck.
+ */
+export async function streamFlashcards(
+  path: string,
+  body: unknown,
+  onEvent: FlashcardStreamHandler,
+  signal?: AbortSignal,
+): Promise<FlashcardDeckData> {
+  let deck: FlashcardDeckData | null = null
+  const status = await streamSse(
+    path,
+    body,
+    (frame, frameStatus) => {
+      const event = parseFlashcardFrame(frame, frameStatus)
+      if (!event) return
+      if (event.type === 'done') deck = event.deck
+      onEvent(event)
+    },
+    signal,
+  )
+  if (!deck) throw new ApiError('UPSTREAM_ERROR', status)
+  return deck
 }

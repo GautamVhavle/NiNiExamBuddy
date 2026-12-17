@@ -7,6 +7,7 @@ import type {
   MemoryItem,
   NiniUIMessage,
   CheatSheetData,
+  FlashcardDeckData,
   PersonaConfig,
   Quiz,
   Soul,
@@ -101,7 +102,7 @@ export type ConceptRecord = {
 
 export type ProgressEvent = {
   id: string
-  type: 'learn-turn' | 'got-it' | 'quiz-answer' | 'quiz-complete'
+  type: 'learn-turn' | 'got-it' | 'quiz-answer' | 'quiz-complete' | 'mission-complete'
   points: number
   at: number
   day: string // YYYY-MM-DD, local time
@@ -112,7 +113,7 @@ export type StoredSoul = Soul & { key: 'me' }
 
 export const SOUL_KEY = 'me' as const
 
-export type StudioKind = 'game' | 'cheatsheet' | 'visual'
+export type StudioKind = 'game' | 'cheatsheet' | 'visual' | 'flashcard'
 
 export type StudioFolder = {
   id: string
@@ -189,6 +190,23 @@ export type VisualRecord = {
   updatedAt: number
 }
 
+/** A saved flashcard deck (structured data, rendered by FlashcardViewer). */
+export type FlashcardDeckRecord = {
+  id: string
+  folderId: string | null
+  title: string
+  topic: string
+  description: string
+  cards: FlashcardDeckData['cards']
+  prompt: string
+  personaId: string
+  model: StudioModelChoice
+  device: StudioFormFactor
+  sourceThreadId?: string | null
+  createdAt: number
+  updatedAt: number
+}
+
 export class NiniDatabase extends Dexie {
   notebooks!: Table<Notebook, string>
   threads!: Table<Thread, string>
@@ -205,6 +223,7 @@ export class NiniDatabase extends Dexie {
   games!: Table<GameRecord, string>
   cheatsheets!: Table<CheatSheetRecord, string>
   visuals!: Table<VisualRecord, string>
+  flashcards!: Table<FlashcardDeckRecord, string>
 
   constructor() {
     // Active DB name is resolved per signed-in account (src/lib/user-scope.ts);
@@ -238,6 +257,10 @@ export class NiniDatabase extends Dexie {
       games: 'id, folderId, createdAt, updatedAt',
       cheatsheets: 'id, folderId, createdAt, updatedAt',
       visuals: 'id, folderId, createdAt, updatedAt',
+    })
+    // v5: Flashcards decks (structured flip cards) live beside the HTML studio artifacts.
+    this.version(5).stores({
+      flashcards: 'id, folderId, createdAt, updatedAt',
     })
   }
 }
@@ -464,6 +487,7 @@ export type ExportTableName =
   | 'games'
   | 'cheatsheets'
   | 'visuals'
+  | 'flashcards'
 
 export type NiniExportTables = {
   notebooks: Notebook[]
@@ -481,6 +505,7 @@ export type NiniExportTables = {
   games: GameRecord[]
   cheatsheets: CheatSheetRecord[]
   visuals: VisualRecord[]
+  flashcards: FlashcardDeckRecord[]
 }
 
 export type NiniExport = {
@@ -546,6 +571,7 @@ const PROGRESS_TYPES = [
   'got-it',
   'quiz-answer',
   'quiz-complete',
+  'mission-complete',
 ] as const
 const MEMORY_KINDS = ['preference', 'struggle', 'strength', 'goal', 'interest', 'fact'] as const
 const MEMORY_SOURCES = ['onboarding', 'chat', 'quiz', 'user'] as const
@@ -567,7 +593,7 @@ const STUDY_STAGES = [
 ] as const
 const ADDRESS_AS = ['bhai', 'behen', 'dost', 'naam'] as const
 const QUIZ_DIFFICULTIES = ['aasan', 'theek-thaak', 'dimaag-hila-de'] as const
-const STUDIO_KINDS = ['game', 'cheatsheet', 'visual'] as const
+const STUDIO_KINDS = ['game', 'cheatsheet', 'visual', 'flashcard'] as const
 const STUDIO_MODELS = ['auto', 'fast', 'pro'] as const
 const STUDIO_DEVICES = ['mobile', 'tablet', 'desktop'] as const
 const VISUAL_MODES = ['nini', 'professional'] as const
@@ -866,6 +892,22 @@ const isVisualRecord = (value: unknown): value is VisualRecord =>
   isOneOf(value.mode, VISUAL_MODES) &&
   (hasHtmlArtifact(value) || isLegacyVisualData(value.data))
 
+const isFlashcardCard = (value: unknown): boolean =>
+  isRecord(value) &&
+  isString(value.question) &&
+  isString(value.answer) &&
+  (value.hint === undefined || isString(value.hint)) &&
+  (value.tag === undefined || isString(value.tag))
+
+const isFlashcardDeckRecord = (value: unknown): value is FlashcardDeckRecord =>
+  isRecord(value) &&
+  hasStudioMeta(value) &&
+  isString(value.description) &&
+  Array.isArray(value.cards) &&
+  value.cards.length >= 1 &&
+  value.cards.length <= LIMITS.flashcardCount.max &&
+  value.cards.every(isFlashcardCard)
+
 /** Serialises every table into a download-ready JSON backup blob. */
 export async function exportAll(): Promise<Blob> {
   const snapshot = await withStorage<NiniExport | null>(async () => {
@@ -885,6 +927,7 @@ export async function exportAll(): Promise<Blob> {
       games,
       cheatsheets,
       visuals,
+      flashcards,
     ] = await Promise.all([
       db.notebooks.toArray(),
       db.threads.toArray(),
@@ -901,6 +944,7 @@ export async function exportAll(): Promise<Blob> {
       db.games.toArray(),
       db.cheatsheets.toArray(),
       db.visuals.toArray(),
+      db.flashcards.toArray(),
     ])
     return {
       schemaVersion: DATA_SCHEMA_VERSION,
@@ -921,6 +965,7 @@ export async function exportAll(): Promise<Blob> {
         games,
         cheatsheets,
         visuals,
+        flashcards,
       },
     }
   }, null)
@@ -965,6 +1010,7 @@ function parseImportTables(rawTables: Record<string, unknown>): NiniExportTables
     games: readTable(rawTables, 'games', isGameRecord),
     cheatsheets: readTable(rawTables, 'cheatsheets', isCheatSheetRecord),
     visuals: readTable(rawTables, 'visuals', isVisualRecord),
+    flashcards: readTable(rawTables, 'flashcards', isFlashcardDeckRecord),
   }
 }
 
@@ -1018,6 +1064,7 @@ export async function importAll(file: File): Promise<ImportSummary> {
         db.games,
         db.cheatsheets,
         db.visuals,
+        db.flashcards,
       ],
       async () => {
         if (tables.notebooks.length > 0) await db.notebooks.bulkPut(tables.notebooks)
@@ -1035,6 +1082,7 @@ export async function importAll(file: File): Promise<ImportSummary> {
         if (tables.games.length > 0) await db.games.bulkPut(tables.games)
         if (tables.cheatsheets.length > 0) await db.cheatsheets.bulkPut(tables.cheatsheets)
         if (tables.visuals.length > 0) await db.visuals.bulkPut(tables.visuals)
+        if (tables.flashcards.length > 0) await db.flashcards.bulkPut(tables.flashcards)
       },
     )
   })
@@ -1059,6 +1107,7 @@ export async function importAll(file: File): Promise<ImportSummary> {
       games: tables.games.length,
       cheatsheets: tables.cheatsheets.length,
       visuals: tables.visuals.length,
+      flashcards: tables.flashcards.length,
     },
   }
 }
@@ -1084,6 +1133,7 @@ export async function wipeAll(): Promise<void> {
         db.games,
         db.cheatsheets,
         db.visuals,
+        db.flashcards,
       ],
       async () => {
         await db.notebooks.clear()
@@ -1101,6 +1151,7 @@ export async function wipeAll(): Promise<void> {
         await db.games.clear()
         await db.cheatsheets.clear()
         await db.visuals.clear()
+        await db.flashcards.clear()
       },
     )
   })

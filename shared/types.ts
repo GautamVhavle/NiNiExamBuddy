@@ -332,6 +332,37 @@ export type StudioStreamEvent =
   | { type: 'done'; artifact: StudioArtifact }
   | { type: 'error'; code: ApiErrorCode }
 
+// ---------------------------------------------------------------------------
+// Flashcards tool (plan: docs/plans/2026-12-17-flashcards-tool.md)
+// A deck is structured data (not an HTML artifact): one question on the front,
+// one answer on the back, optional hint and tag, all validated at the boundary.
+// ---------------------------------------------------------------------------
+
+export type FlashcardCard = {
+  question: string
+  /** Short Hinglish nudge shown on the answer side; never the answer itself. */
+  hint?: string
+  /** Tiny label like "Formula", "Trap" or "Definition". */
+  tag?: string
+  answer: string
+}
+
+export type FlashcardDeckData = {
+  title: string
+  topic: string
+  description: string
+  cards: FlashcardCard[]
+}
+
+/** Request body for `POST /api/studio/flashcards` (same base context as the studio generators). */
+export type FlashcardGenerateRequestBody = StudioBaseRequestBody
+
+/** Server-sent events emitted by /api/studio/flashcards. */
+export type FlashcardStreamEvent =
+  | { type: 'progress'; chars: number }
+  | { type: 'done'; deck: FlashcardDeckData }
+  | { type: 'error'; code: ApiErrorCode }
+
 export type ApiErrorCode =
   | 'BAD_REQUEST'
   | 'UNAUTHORIZED'

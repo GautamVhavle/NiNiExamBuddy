@@ -244,6 +244,15 @@ const shellRoutes: RouteObject[] = [
     ErrorBoundary: RouteError,
   },
   {
+    path: 'flashcards',
+    lazy: lazyPage(() =>
+      import('@/features/studio/StudioLibraryPages').then((module) => ({
+        default: module.FlashcardsRoute,
+      })),
+    ),
+    ErrorBoundary: RouteError,
+  },
+  {
     path: 'settings/:section?',
     lazy: lazyPage(() => import('@/features/settings/SettingsRoute')),
     ErrorBoundary: RouteError,

@@ -41,6 +41,15 @@ export const LIMITS = {
   /** Studio HTML artifacts (games, cheat sheets, visualisations): raw document budget. */
   studioHtmlMaxChars: 60_000,
   studioHtmlMinChars: 2_000,
+  /** Flashcards tool (structured flip-card decks, plan: docs/plans/2026-12-17-flashcards-tool.md). */
+  flashcardCount: { min: 4, max: 12, default: 8 },
+  flashcardTitleChars: 60,
+  flashcardTopicChars: 120,
+  flashcardDescriptionChars: 220,
+  flashcardQuestionChars: 240,
+  flashcardAnswerChars: 600,
+  flashcardHintChars: 180,
+  flashcardTagChars: 24,
   cheatSheetPointsMax: 6,
   cheatSheetSectionsMax: 6,
 } as const

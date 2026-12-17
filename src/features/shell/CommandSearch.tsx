@@ -11,6 +11,7 @@ import {
   PlusIcon,
   PresentationIcon,
   SettingsIcon,
+  SquareStackIcon,
   TrendingUpIcon,
   UsersIcon,
   XIcon,
@@ -134,6 +135,14 @@ function SearchContent({ query, onQueryChange, onDone }: SearchContentProps) {
           >
             <PresentationIcon aria-hidden="true" />
             <span>{copy.nav.visualisations}</span>
+          </CommandItem>
+          <CommandItem
+            className="min-h-11"
+            value={`${copy.nav.flashcards} action flashcards cards flip revision`}
+            onSelect={() => go('/flashcards')}
+          >
+            <SquareStackIcon aria-hidden="true" />
+            <span>{copy.nav.flashcards}</span>
           </CommandItem>
           <CommandItem
             className="min-h-11"

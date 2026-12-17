@@ -2,13 +2,13 @@
 // "open in new tab" (which renders the saved record through the top-level
 // /studio/:kind/:id route, still inside the sandboxed ArtifactFrame).
 import { ExternalLinkIcon, Maximize2Icon, Minimize2Icon } from 'lucide-react'
-import type { StudioArtifactKind } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { copy } from '@/copy'
+import type { StudioKind } from '@/lib/db'
 import type { FullscreenControls } from './use-fullscreen'
 
 export type StudioViewerActionsProps = {
-  kind: StudioArtifactKind
+  kind: StudioKind
   recordId: string
   recordTitle: string
   fullscreen: FullscreenControls

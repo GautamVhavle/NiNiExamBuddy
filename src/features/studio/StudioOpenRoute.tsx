@@ -3,51 +3,66 @@
 // stored HTML only inside the sandboxed ArtifactFrame at full viewport; the
 // generated code never runs on the app origin.
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import {
   ArrowLeftIcon,
   Gamepad2Icon,
   NotebookPenIcon,
   PresentationIcon,
+  SquareStackIcon,
 } from 'lucide-react'
 import { cn } from 'cn'
-import type { StudioArtifactKind, StudioArtifactMeta } from '@shared/types'
+import type { StudioArtifactMeta } from '@shared/types'
 import { buttonVariants } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { copy } from '@/copy'
-import { getCheatSheet, getGame, getVisual } from '@/lib/repos/studio'
+import type { FlashcardDeckRecord, StudioKind } from '@/lib/db'
+import {
+  getCheatSheet,
+  getFlashcardDeck,
+  getGame,
+  getVisual,
+} from '@/lib/repos/studio'
 import { ArtifactFrame } from './ArtifactFrame'
+import { FlashcardViewer } from './FlashcardViewer'
 
 type OpenState =
   | { status: 'loading' }
   | { status: 'missing' }
   | { status: 'legacy' }
   | { status: 'ready'; html: string; title: string; topic: string; meta?: StudioArtifactMeta }
+  | { status: 'deck'; deck: FlashcardDeckRecord }
 
-const LIBRARY_PATH: Record<StudioArtifactKind, string> = {
+const LIBRARY_PATH: Record<StudioKind, string> = {
   game: '/games',
   cheatsheet: '/cheatsheets',
   visual: '/visualisations',
+  flashcard: '/flashcards',
 }
 
-function isStudioKind(value: string | undefined): value is StudioArtifactKind {
-  return value === 'game' || value === 'cheatsheet' || value === 'visual'
+function isStudioKind(value: string | undefined): value is StudioKind {
+  return (
+    value === 'game' || value === 'cheatsheet' || value === 'visual' || value === 'flashcard'
+  )
 }
 
-function KindIcon({ kind }: { kind: StudioArtifactKind }) {
+function KindIcon({ kind }: { kind: StudioKind }) {
   if (kind === 'game') return <Gamepad2Icon className="size-5" aria-hidden="true" />
   if (kind === 'cheatsheet') return <NotebookPenIcon className="size-5" aria-hidden="true" />
+  if (kind === 'flashcard') return <SquareStackIcon className="size-5" aria-hidden="true" />
   return <PresentationIcon className="size-5" aria-hidden="true" />
 }
 
-function kindTile(kind: StudioArtifactKind): string {
+function kindTile(kind: StudioKind): string {
   if (kind === 'game') return 'bg-hl-1 text-hl-ink'
   if (kind === 'cheatsheet') return 'bg-sticky text-foreground'
+  if (kind === 'flashcard') return 'bg-hl-3 text-hl-ink'
   return 'bg-hl-2 text-hl-ink'
 }
 
 export function StudioOpenRoute() {
   const params = useParams()
+  const navigate = useNavigate()
   const kindParam = params.kind
   const id = params.id
   const kind = isStudioKind(kindParam) ? kindParam : null
@@ -62,6 +77,17 @@ export function StudioOpenRoute() {
         return
       }
       setState({ status: 'loading' })
+      if (kind === 'flashcard') {
+        const deck = await getFlashcardDeck(id)
+        if (cancelled) return
+        if (!deck) {
+          setState({ status: 'missing' })
+          return
+        }
+        setState({ status: 'deck', deck })
+        document.title = t.tabTitle.replace('{name}', deck.title)
+        return
+      }
       const record =
         kind === 'game'
           ? await getGame(id)
@@ -89,7 +115,19 @@ export function StudioOpenRoute() {
 
   const libraryPath = LIBRARY_PATH[kind ?? 'game']
 
-  if (state.status === 'ready' && kind) {
+  if (state.status === 'deck') {
+    return (
+      <FlashcardViewer
+        deck={state.deck}
+        standalone
+        onOpenChange={(open) => {
+          if (!open) void navigate(libraryPath)
+        }}
+      />
+    )
+  }
+
+  if (state.status === 'ready' && kind && kind !== 'flashcard') {
     return (
       <div
         data-slot="studio-open-route"

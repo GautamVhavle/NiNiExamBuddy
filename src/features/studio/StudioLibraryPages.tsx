@@ -1,6 +1,6 @@
-// Sidebar destinations for the three studio tools: Games, Cheat sheets and
-// Visualisations. Each page shares StudioExplorer for folder organisation and
-// opens items in the global full-screen StudioViewerHost.
+// Sidebar destinations for the studio tools: Games, Cheat sheets,
+// Visualisations and Flashcards. Each page shares StudioExplorer for folder
+// organisation and opens items in the global full-screen StudioViewerHost.
 import { useCallback, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
@@ -13,6 +13,7 @@ import {
   PlusIcon,
   PresentationIcon,
   SparklesIcon,
+  SquareStackIcon,
   Trash2Icon,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -30,15 +31,25 @@ import { PageSection } from '@/components/layout/PageSection'
 import { PageShell } from '@/components/layout/PageShell'
 import { SidebarTrigger } from '@/components/ui/sidebar-core'
 import { copy } from '@/copy'
-import type { CheatSheetRecord, GameRecord, StudioFolder, VisualRecord } from '@/lib/db'
+import type {
+  CheatSheetRecord,
+  FlashcardDeckRecord,
+  GameRecord,
+  StudioFolder,
+  StudioKind,
+  VisualRecord,
+} from '@/lib/db'
 import {
   deleteCheatSheet,
+  deleteFlashcardDeck,
   deleteGame,
   deleteVisual,
   updateCheatSheet,
+  updateFlashcardDeck,
   updateGame,
   updateVisual,
   useCheatSheetsState,
+  useFlashcardDecksState,
   useGamesState,
   useStudioFoldersState,
   useVisualsState,
@@ -102,7 +113,7 @@ function CardShell({
   kind,
   children,
 }: {
-  kind: 'game' | 'cheatsheet' | 'visual'
+  kind: StudioKind
   children: ReactNode
 }) {
   return (
@@ -492,6 +503,100 @@ function VisualCard({
   )
 }
 
+function FlashcardDeckCard({
+  deck,
+  folder,
+  onOpen,
+  onMove,
+  onDelete,
+}: {
+  deck: FlashcardDeckRecord
+  folder: StudioFolder | null
+  onOpen: () => void
+  onMove: () => void
+  onDelete: () => void
+}) {
+  const t = copy.studio.flashcards
+  const openAria = t.openAria.replace('{name}', deck.title)
+  const first = deck.cards[0]
+  const menuItems: MenuItem[] = [
+    { label: t.open, icon: <SquareStackIcon aria-hidden="true" />, onClick: onOpen },
+    {
+      label: copy.studio.common.move,
+      icon: <FolderIcon aria-hidden="true" />,
+      onClick: onMove,
+    },
+    {
+      label: copy.studio.common.delete,
+      icon: <Trash2Icon aria-hidden="true" />,
+      onClick: onDelete,
+      destructive: true,
+    },
+  ]
+  return (
+    <CardShell kind="flashcard">
+      <div className="flex min-w-0 items-start gap-1">
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={openAria}
+          className="flex min-w-0 flex-1 items-start gap-2.5 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
+        >
+          <span
+            aria-hidden="true"
+            className="flex size-11 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 bg-hl-3 text-hl-ink shadow-ink"
+          >
+            <SquareStackIcon className="size-5" />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="min-w-0 line-clamp-2 font-display text-base leading-tight text-foreground wrap-break-word">
+              {deck.title}
+            </span>
+            <span className="min-w-0 truncate font-hand text-xs text-muted-foreground">
+              {[
+                deck.topic && deck.topic !== deck.title ? deck.topic : '',
+                folder ? folder.name : '',
+              ]
+                .filter((part) => part.length > 0)
+                .join(' · ')}
+            </span>
+          </span>
+        </button>
+        <StudioCardMenu title={deck.title} items={menuItems} />
+      </div>
+      {deck.description ? (
+        <p className="min-w-0 line-clamp-2 text-xs leading-snug font-medium text-muted-foreground wrap-break-word">
+          {deck.description}
+        </p>
+      ) : null}
+      {first ? (
+        <p className="min-w-0 line-clamp-2 rounded-md border-l-4 border-margin bg-hl-1/35 px-2 py-1.5 text-xs leading-snug font-medium text-foreground wrap-break-word">
+          {t.firstQuestion.replace('{question}', first.question)}
+        </p>
+      ) : null}
+      <div className="mt-auto flex min-w-0 flex-col gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <Badge variant="secondary" className="shrink-0 font-hand">
+            {t.cardsBadge.replace('{n}', String(deck.cards.length))}
+          </Badge>
+          <span className="ml-auto shrink-0 font-hand text-[0.68rem] text-muted-foreground">
+            {updatedLabel(deck.updatedAt)}
+          </span>
+        </div>
+        <Button
+          type="button"
+          className="min-h-11 w-full gap-1.5"
+          aria-label={openAria}
+          onClick={onOpen}
+        >
+          <SquareStackIcon data-icon="inline-start" aria-hidden="true" />
+          {t.open}
+        </Button>
+      </div>
+    </CardShell>
+  )
+}
+
 function CreateActionButton({
   label,
   ariaLabel,
@@ -740,6 +845,77 @@ export function VisualisationsRoute() {
         folderId={currentFolderId}
         initialPrompt={createConfig.prompt}
         initialMode={createConfig.mode}
+      />
+    </>
+  )
+}
+
+export function FlashcardsRoute() {
+  const copyCards = copy.studio.flashcards
+  const items = useFlashcardDecksState()
+  const folders = useStudioFoldersState('flashcard')
+  const [currentFolderId, setCurrentFolderId] = useState<string | null>(null)
+  const [createOpen, setCreateOpen] = useState(false)
+  const openFlashcard = useStudioViewer((state) => state.openFlashcard)
+
+  const handleMove = useCallback(
+    async (deck: FlashcardDeckRecord, folderId: string | null) =>
+      updateFlashcardDeck(deck.id, { folderId }),
+    [],
+  )
+  const handleDelete = useCallback(async (deck: FlashcardDeckRecord) => {
+    return deleteFlashcardDeck(deck.id)
+  }, [])
+
+  return (
+    <>
+      <PageShell
+        title={copy.nav.flashcards}
+        back={<SidebarTrigger aria-label={copy.sidebar.toggle} className="size-11 shrink-0" />}
+        contentClassName="max-w-5xl"
+        actions={
+          <CreateActionButton
+            label={copyCards.action}
+            ariaLabel={copyCards.actionAria}
+            onClick={() => setCreateOpen(true)}
+          />
+        }
+      >
+        <PageSection
+          eyebrow={copyCards.eyebrow}
+          title={copyCards.title}
+          description={copyCards.description}
+        >
+          <StudioExplorer
+            kind="flashcard"
+            items={items}
+            folders={folders}
+            currentFolderId={currentFolderId}
+            onFolderChange={setCurrentFolderId}
+            onCreateItem={() => setCreateOpen(true)}
+            newItemLabel={copyCards.action}
+            emptyTitle={copyCards.emptyTitle}
+            emptyDescription={copyCards.emptyDescription}
+            emptyCta={copyCards.emptyCta}
+            onMoveItem={handleMove}
+            onDeleteItem={handleDelete}
+            renderCard={(deck, helpers: StudioCardHelpers) => (
+              <FlashcardDeckCard
+                deck={deck}
+                folder={helpers.folder}
+                onOpen={() => openFlashcard(deck)}
+                onMove={helpers.onMove}
+                onDelete={helpers.onDelete}
+              />
+            )}
+          />
+        </PageSection>
+      </PageShell>
+      <StudioCreateDialog
+        open={createOpen}
+        kind="flashcard"
+        onOpenChange={setCreateOpen}
+        folderId={currentFolderId}
       />
     </>
   )

@@ -395,3 +395,27 @@ export const StudioRepairRequestSchema = StudioBaseRequestSchema.extend({
   html: z.string().min(1).max(LIMITS.studioHtmlMaxChars),
   errors: z.array(z.string().trim().min(1).max(300)).min(1).max(8),
 })
+
+// ---------------------------------------------------------------------------
+// Flashcards (plan: docs/plans/2026-12-17-flashcards-tool.md)
+// ---------------------------------------------------------------------------
+
+export const FlashcardRequestSchema = StudioBaseRequestSchema
+
+export const FlashcardCardSchema = z.object({
+  question: z.string().trim().min(1).max(LIMITS.flashcardQuestionChars),
+  answer: z.string().trim().min(1).max(LIMITS.flashcardAnswerChars),
+  hint: z.string().trim().min(1).max(LIMITS.flashcardHintChars).optional(),
+  tag: z.string().trim().min(1).max(LIMITS.flashcardTagChars).optional(),
+})
+
+/** Validated deck shape; also the model output contract for /api/studio/flashcards. */
+export const FlashcardDeckDataSchema = z.object({
+  title: z.string().trim().min(1).max(LIMITS.flashcardTitleChars),
+  topic: z.string().trim().min(1).max(LIMITS.flashcardTopicChars),
+  description: z.string().trim().min(1).max(LIMITS.flashcardDescriptionChars),
+  cards: z
+    .array(FlashcardCardSchema)
+    .min(LIMITS.flashcardCount.min)
+    .max(LIMITS.flashcardCount.max),
+})

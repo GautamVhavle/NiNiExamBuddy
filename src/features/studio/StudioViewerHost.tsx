@@ -1,5 +1,5 @@
-// Global host that renders the active full-screen viewer (game, cheat sheet or
-// visualisation) above the app shell. Loaded lazily by AppProviders.
+// Global host that renders the active full-screen viewer (game, cheat sheet,
+// visualisation or flashcard deck) above the app shell. Loaded lazily by AppProviders.
 import { Suspense, lazy } from 'react'
 import { Spinner } from '@/components/ui/spinner'
 import { copy } from '@/copy'
@@ -13,6 +13,9 @@ const CheatSheetViewer = lazy(() =>
 )
 const VisualViewer = lazy(() =>
   import('./VisualViewer').then((module) => ({ default: module.VisualViewer })),
+)
+const FlashcardViewer = lazy(() =>
+  import('./FlashcardViewer').then((module) => ({ default: module.FlashcardViewer })),
 )
 
 function ViewerFallback() {
@@ -33,6 +36,7 @@ export function StudioViewerHost() {
   const updateGame = useStudioViewer((state) => state.updateGame)
   const updateCheatSheet = useStudioViewer((state) => state.updateCheatSheet)
   const updateVisual = useStudioViewer((state) => state.updateVisual)
+  const updateFlashcard = useStudioViewer((state) => state.updateFlashcard)
 
   if (!active) return null
 
@@ -54,13 +58,22 @@ export function StudioViewerHost() {
           }}
           onUpdated={updateCheatSheet}
         />
-      ) : (
+      ) : active.kind === 'visual' ? (
         <VisualViewer
           visual={active.record}
           onOpenChange={(open) => {
             if (!open) close()
           }}
           onUpdated={updateVisual}
+        />
+      ) : (
+        <FlashcardViewer
+          key={active.record.id}
+          deck={active.record}
+          onOpenChange={(open) => {
+            if (!open) close()
+          }}
+          onUpdated={updateFlashcard}
         />
       )}
     </Suspense>

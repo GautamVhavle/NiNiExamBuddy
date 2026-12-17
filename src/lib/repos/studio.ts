@@ -5,6 +5,7 @@ import { copy } from '@/copy'
 import { db, persist, useLive, withStorage } from '@/lib/db'
 import type {
   CheatSheetRecord,
+  FlashcardDeckRecord,
   GameRecord,
   StudioFolder,
   StudioKind,
@@ -13,13 +14,21 @@ import type {
 import { isKnownNotebookIconId } from '@/components/brand/NotebookIcon'
 import { normalizeNotebookColor } from '@/lib/notebook-style'
 
-export type { CheatSheetRecord, GameRecord, StudioFolder, StudioKind, VisualRecord }
+export type {
+  CheatSheetRecord,
+  FlashcardDeckRecord,
+  GameRecord,
+  StudioFolder,
+  StudioKind,
+  VisualRecord,
+}
 
 const NAME_MAX = 30
 const EMPTY_FOLDERS: StudioFolder[] = []
 const EMPTY_GAMES: GameRecord[] = []
 const EMPTY_CHEATSHEETS: CheatSheetRecord[] = []
 const EMPTY_VISUALS: VisualRecord[] = []
+const EMPTY_FLASHCARDS: FlashcardDeckRecord[] = []
 
 const sortFolders = (a: StudioFolder, b: StudioFolder): number =>
   a.createdAt - b.createdAt || a.name.localeCompare(b.name)
@@ -151,7 +160,9 @@ export async function deleteStudioFolder(id: string): Promise<boolean> {
         ? db.games
         : existing.kind === 'cheatsheet'
           ? db.cheatsheets
-          : db.visuals
+          : existing.kind === 'visual'
+            ? db.visuals
+            : db.flashcards
     return db.transaction('rw', [db.studioFolders, table], async (): Promise<boolean> => {
       const children = await db.studioFolders.where('parentId').equals(id).toArray()
       if (children.length > 0) {
@@ -167,8 +178,10 @@ export async function deleteStudioFolder(id: string): Promise<boolean> {
         await db.games.where('folderId').equals(id).modify({ folderId: parentId })
       } else if (existing.kind === 'cheatsheet') {
         await db.cheatsheets.where('folderId').equals(id).modify({ folderId: parentId })
-      } else {
+      } else if (existing.kind === 'visual') {
         await db.visuals.where('folderId').equals(id).modify({ folderId: parentId })
+      } else {
+        await db.flashcards.where('folderId').equals(id).modify({ folderId: parentId })
       }
       await db.studioFolders.delete(id)
       return true
@@ -325,6 +338,58 @@ export async function deleteVisual(id: string): Promise<boolean> {
     const existing = await db.visuals.get(id)
     if (!existing) return false
     await db.visuals.delete(id)
+    return true
+  }, false)
+}
+
+// ---------------------------------------------------------------------------
+// Flashcards (structured flip-card decks)
+// ---------------------------------------------------------------------------
+
+export async function saveFlashcardDeck(deck: FlashcardDeckRecord): Promise<boolean> {
+  return persist(() => db.flashcards.put(deck))
+}
+
+export async function getFlashcardDeck(id: string): Promise<FlashcardDeckRecord | null> {
+  return withStorage<FlashcardDeckRecord | null>(
+    async () => (await db.flashcards.get(id)) ?? null,
+    null,
+  )
+}
+
+export async function listFlashcardDecks(): Promise<FlashcardDeckRecord[]> {
+  return withStorage(async () => newestUpdated(await db.flashcards.toArray()), [])
+}
+
+export function useFlashcardDecksState(): FlashcardDeckRecord[] | undefined {
+  return useLive<FlashcardDeckRecord[] | undefined>(
+    async () => newestUpdated(await db.flashcards.toArray()),
+    [],
+    undefined,
+  )
+}
+
+export function useFlashcardDecks(): FlashcardDeckRecord[] {
+  return useFlashcardDecksState() ?? EMPTY_FLASHCARDS
+}
+
+export async function updateFlashcardDeck(
+  id: string,
+  patch: Partial<Omit<FlashcardDeckRecord, 'id'>>,
+): Promise<boolean> {
+  return withStorage(async () => {
+    const existing = await db.flashcards.get(id)
+    if (!existing) return false
+    await db.flashcards.put({ ...existing, ...patch, id })
+    return true
+  }, false)
+}
+
+export async function deleteFlashcardDeck(id: string): Promise<boolean> {
+  return withStorage(async () => {
+    const existing = await db.flashcards.get(id)
+    if (!existing) return false
+    await db.flashcards.delete(id)
     return true
   }, false)
 }

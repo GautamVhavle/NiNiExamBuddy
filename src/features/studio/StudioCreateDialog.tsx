@@ -12,6 +12,7 @@ import {
   NotebookPenIcon,
   PresentationIcon,
   SmartphoneIcon,
+  SquareStackIcon,
   TabletIcon,
   XIcon,
 } from 'lucide-react'
@@ -20,7 +21,9 @@ import { toast } from 'sonner'
 import { cn } from 'cn'
 import { LIMITS } from '@shared/limits'
 import type {
+  FlashcardDeckData,
   NiniUIMessage,
+  StudioArtifact,
   StudioDeviceInfo,
   StudioModelChoice,
   StudioStreamEvent,
@@ -51,8 +54,15 @@ import { copy } from '@/copy'
 import { ChoiceGroup } from '@/features/settings/ChoiceGroup'
 import { PersonaAvatar } from '@/features/personas/PersonaAvatar'
 import { usePersonas } from '@/features/personas/usePersonas'
-import { errorMessage, isAborted, streamStudio } from '@/lib/api'
-import type { CheatSheetRecord, GameRecord, StudioKind, VisualRecord } from '@/lib/db'
+import { errorMessage, isAborted, streamFlashcards, streamStudio } from '@/lib/api'
+import type {
+  CheatSheetRecord,
+  FlashcardDeckRecord,
+  GameRecord,
+  StudioKind,
+  VisualRecord,
+} from '@/lib/db'
+import { saveFlashcardDeck } from '@/lib/repos/studio'
 import { useSettings } from '@/stores/settings'
 import { useStudioViewer } from '@/stores/studio-viewer'
 import { metaFromArtifact } from './artifact-meta'
@@ -71,6 +81,7 @@ const EXPECTED_CHARS: Record<StudioKind, number> = {
   game: 15000,
   cheatsheet: 11000,
   visual: 12000,
+  flashcard: 3500,
 }
 
 type StreamStage =
@@ -102,24 +113,28 @@ export type StudioCreateDialogProps = {
 function kindIcon(kind: StudioKind) {
   if (kind === 'game') return <Gamepad2Icon className="size-5" aria-hidden="true" />
   if (kind === 'cheatsheet') return <NotebookPenIcon className="size-5" aria-hidden="true" />
+  if (kind === 'flashcard') return <SquareStackIcon className="size-5" aria-hidden="true" />
   return <PresentationIcon className="size-5" aria-hidden="true" />
 }
 
 function kindIconTile(kind: StudioKind): string {
   if (kind === 'game') return 'bg-hl-1 text-hl-ink'
   if (kind === 'cheatsheet') return 'bg-sticky text-foreground'
+  if (kind === 'flashcard') return 'bg-hl-3 text-hl-ink'
   return 'bg-hl-2 text-hl-ink'
 }
 
 function kindTitle(kind: StudioKind): string {
   if (kind === 'game') return copy.studio.create.gameTitle
   if (kind === 'cheatsheet') return copy.studio.create.cheatSheetTitle
+  if (kind === 'flashcard') return copy.studio.create.flashcardTitle
   return copy.studio.create.visualTitle
 }
 
 function kindDescription(kind: StudioKind): string {
   if (kind === 'game') return copy.studio.create.gameDescription
   if (kind === 'cheatsheet') return copy.studio.create.cheatSheetDescription
+  if (kind === 'flashcard') return copy.studio.create.flashcardDescription
   return copy.studio.create.visualDescription
 }
 
@@ -208,6 +223,7 @@ export function StudioCreateDialog({
   const openGame = useStudioViewer((state) => state.openGame)
   const openCheatSheet = useStudioViewer((state) => state.openCheatSheet)
   const openVisual = useStudioViewer((state) => state.openVisual)
+  const openFlashcard = useStudioViewer((state) => state.openFlashcard)
 
   const [prompt, setPrompt] = useState('')
   const [model, setModel] = useState<StudioModelChoice>('auto')
@@ -354,17 +370,37 @@ export function StudioCreateDialog({
         if (controller.signal.aborted) return
         const traits = await recentStudioTraits(kind)
         if (controller.signal.aborted) return
-        const artifact = await streamStudio(
-          '/api/studio/generate',
-          {
-            ...base,
-            kind,
-            ...(kind === 'visual' ? { mode } : {}),
-            ...traits,
-          },
-          onEvent,
-          controller.signal,
-        )
+        let deck: FlashcardDeckData | null = null
+        let artifact: StudioArtifact | null = null
+        if (kind === 'flashcard') {
+          deck = await streamFlashcards(
+            '/api/studio/flashcards',
+            base,
+            (streamEvent) => {
+              if (controller.signal.aborted) return
+              if (streamEvent.type === 'progress') {
+                setStage({ kind: 'building', chars: streamEvent.chars })
+                return
+              }
+              if (streamEvent.type === 'done') {
+                setStage({ kind: 'checking' })
+              }
+            },
+            controller.signal,
+          )
+        } else {
+          artifact = await streamStudio(
+            '/api/studio/generate',
+            {
+              ...base,
+              kind,
+              ...(kind === 'visual' ? { mode } : {}),
+              ...traits,
+            },
+            onEvent,
+            controller.signal,
+          )
+        }
         if (controller.signal.aborted) return
         const now = Date.now()
         const id = nanoid()
@@ -373,11 +409,36 @@ export function StudioCreateDialog({
           context?.threadId && SAFE_THREAD_ID.test(context.threadId)
             ? context.threadId
             : null
-        const meta = metaFromArtifact(artifact)
 
         abortRef.current = null
         setGenerating(false)
         onOpenChange(false)
+
+        if (kind === 'flashcard') {
+          if (!deck) throw new Error('missing flashcard deck')
+          const record: FlashcardDeckRecord = {
+            id,
+            folderId: targetFolder,
+            title: deck.title,
+            topic: deck.topic,
+            description: deck.description,
+            cards: deck.cards,
+            prompt: trimmed,
+            personaId: persona.id,
+            model,
+            device: device.formFactor,
+            sourceThreadId,
+            createdAt: now,
+            updatedAt: now,
+          }
+          const saved = await saveFlashcardDeck(record)
+          if (saved) toast.success(create.savedFlashcard)
+          openFlashcard(record)
+          return
+        }
+
+        if (!artifact) throw new Error('missing studio artifact')
+        const meta = metaFromArtifact(artifact)
 
         if (kind === 'game') {
           const record: GameRecord = {

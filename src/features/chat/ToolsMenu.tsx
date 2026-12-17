@@ -8,6 +8,7 @@ import {
   NotebookPenIcon,
   PresentationIcon,
   SparklesIcon,
+  SquareStackIcon,
   UsersIcon,
   WrenchIcon,
 } from 'lucide-react'
@@ -30,6 +31,7 @@ export type ToolsMenuProps = {
   onOpenGame?: () => void
   onOpenCheatSheet?: () => void
   onOpenVisual?: () => void
+  onOpenFlashcard?: () => void
 }
 
 function ToolRow({
@@ -63,6 +65,7 @@ export function ToolsMenu({
   onOpenGame,
   onOpenCheatSheet,
   onOpenVisual,
+  onOpenFlashcard,
 }: ToolsMenuProps) {
   const tools = copy.composer.tools
   return (
@@ -114,6 +117,14 @@ export function ToolsMenu({
               label={tools.visual}
               hint={tools.visualHint}
               onClick={onOpenVisual}
+            />
+          ) : null}
+          {onOpenFlashcard ? (
+            <ToolRow
+              icon={<SquareStackIcon aria-hidden="true" />}
+              label={tools.flashcard}
+              hint={tools.flashcardHint}
+              onClick={onOpenFlashcard}
             />
           ) : null}
           <ToolRow

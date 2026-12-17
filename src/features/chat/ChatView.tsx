@@ -1540,6 +1540,7 @@ export function ChatView({
           onOpenGame={() => setStudioKind('game')}
           onOpenCheatSheet={() => setStudioKind('cheatsheet')}
           onOpenVisual={() => setStudioKind('visual')}
+          onOpenFlashcard={() => setStudioKind('flashcard')}
           onDraftChange={setComposerHasDraft}
           notebookId={liveThread?.notebookId ?? draftFolder?.id ?? null}
           folderChip={

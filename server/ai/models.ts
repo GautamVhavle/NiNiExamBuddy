@@ -20,11 +20,22 @@ export type ModelPurpose =
   | 'quiz'
   | 'studio-build'
   | 'studio-repair'
+  | 'flashcards'
 
 /** Studio purposes whose output is a raw HTML document. */
 export const STUDIO_HTML_PURPOSES: ReadonlySet<ModelPurpose> = new Set([
   'studio-build',
   'studio-repair',
+])
+
+/**
+ * Purposes that pick the model from the learner's `fast / pro` pick but keep
+ * their own effort (`none`): forcing `high` for `pro` would re-enable reasoning
+ * and burn the output budget before the first visible token.
+ */
+export const MODEL_CHOICE_EFFORT_LOCKED_PURPOSES: ReadonlySet<ModelPurpose> = new Set([
+  ...STUDIO_HTML_PURPOSES,
+  'flashcards',
 ])
 
 export type ModelRoute = {
@@ -72,6 +83,8 @@ export const PURPOSE_PARAMS: Record<ModelPurpose, PurposeParams> = {
   quiz: { model: 'quiz-tier', effort: 'tiered-light', temperature: 0.7, maxOutputTokens: 16_000, timeoutMs: 270_000 },
   'studio-build': { model: 'quiz-tier', effort: 'none', temperature: 0.8, maxOutputTokens: 14_000, timeoutMs: 230_000 },
   'studio-repair': { model: FLASH_MODEL, effort: 'none', temperature: 0.3, maxOutputTokens: 14_000, timeoutMs: 150_000 },
+  // Structured flip-card decks: same model routing as quiz, no reasoning burn.
+  flashcards: { model: 'quiz-tier', effort: 'none', temperature: 0.75, maxOutputTokens: 8_000, timeoutMs: 150_000 },
 }
 
 export type ModelChoiceInput = {
@@ -120,9 +133,9 @@ export function resolveModelChoice(input: ModelChoiceInput): ResolvedModelChoice
 
   let model = resolvePurposeModel(params.model, input.tier)
   let effort = resolvePurposeEffort(params.effort, input.tier)
-  if (STUDIO_HTML_PURPOSES.has(input.purpose)) {
-    // Studio HTML writers pick the model from the learner's choice but keep
-    // their own effort (`none`): forcing `high` for `pro` would re-enable reasoning.
+  if (MODEL_CHOICE_EFFORT_LOCKED_PURPOSES.has(input.purpose)) {
+    // Studio writers and flashcards pick the model from the learner's choice but
+    // keep their own effort (`none`): forcing `high` for `pro` would re-enable reasoning.
     if (input.modelPreference === 'fast') model = FLASH_MODEL
     else if (input.modelPreference === 'pro') model = PRO_MODEL
   } else if (input.modelPreference === 'fast') {

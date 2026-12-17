@@ -137,6 +137,8 @@ export type RecentStudioTraits = {
  * so the next artifact deliberately picks something different.
  */
 export async function recentStudioTraits(kind: StudioKind): Promise<RecentStudioTraits> {
+  // Flashcards are structured cards with no art style or game mechanic to vary.
+  if (kind === 'flashcard') return {}
   try {
     const records =
       kind === 'game'

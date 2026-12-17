@@ -3,14 +3,23 @@
 //   POST /api/studio/generate -> streamed build, static check, repair
 //   POST /api/studio/revise   -> full HTML rewrite of a saved artifact
 //   POST /api/studio/repair   -> fix runtime / static-check errors
-// All three answer with Server-Sent Events (`progress`, `done`, `error`) and never log learner content.
+//   POST /api/studio/flashcards -> streamed structured flip-card deck (plan: docs/plans/2026-12-17-flashcards-tool.md)
+// All routes answer with Server-Sent Events (`progress`, `done`, `error`) and never log learner content.
 import { Hono } from 'hono'
 import { LIMITS } from '../../shared/limits.ts'
 import {
+  FlashcardRequestSchema,
   StudioRepairRequestSchema,
   StudioRequestSchema,
   StudioReviseRequestSchema,
 } from '../../shared/schemas.ts'
+import type {
+  ApiErrorCode,
+  FlashcardGenerateRequestBody,
+  FlashcardStreamEvent,
+  StudioStreamEvent,
+} from '../../shared/types.ts'
+import { streamFlashcardDeck } from '../ai/flashcards.ts'
 import {
   streamRepairStudioArtifact,
   streamReviseStudioArtifact,
@@ -20,7 +29,6 @@ import type {
   StudioArtifactRepairInput,
   StudioArtifactReviseInput,
   StudioArtifactStreamInput,
-  StudioStreamEmitter,
 } from '../ai/studio-artifact.ts'
 import { requireUser } from '../auth.ts'
 import { readJsonBody } from '../http/body.ts'
@@ -39,12 +47,13 @@ const SSE_HEADERS = {
 const SSE_HEARTBEAT_MS = 10_000
 
 /**
- * Streams `StudioStreamEvent`s as `data: <json>` lines with a comment heartbeat
- * every 10 s. Client disconnect aborts the upstream model call.
+ * Streams events as `data: <json>` lines with a comment heartbeat every 10 s.
+ * Client disconnect aborts the upstream model call.
  */
-function sseResponse(
+function sseResponse<Event>(
   requestSignal: AbortSignal,
-  run: (emit: StudioStreamEmitter, signal: AbortSignal) => Promise<void>,
+  toErrorEvent: (code: ApiErrorCode) => Event,
+  run: (emit: (event: Event) => void, signal: AbortSignal) => Promise<void>,
 ): Response {
   const encoder = new TextEncoder()
   const controller = new AbortController()
@@ -64,7 +73,7 @@ function sseResponse(
 
   const stream = new ReadableStream<Uint8Array>({
     start(streamController) {
-      const emit: StudioStreamEmitter = (event) => {
+      const emit = (event: Event): void => {
         if (closed) return
         try {
           streamController.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
@@ -88,7 +97,7 @@ function sseResponse(
           console.error(
             `[studio] stream failed (${error instanceof Error ? error.name : typeof error}) ${code}`,
           )
-          emit({ type: 'error', code })
+          emit(toErrorEvent(code))
         } finally {
           stopHeartbeat()
           requestSignal.removeEventListener('abort', onRequestAbort)
@@ -130,8 +139,10 @@ studio.post('/generate', async (c) => {
   if (!result.success) throw new ApiError('BAD_REQUEST')
   const input: StudioArtifactStreamInput = result.data
   logArtifactRequest('generate', input)
-  return sseResponse(c.req.raw.signal, (emit, signal) =>
-    streamStudioArtifact(input, emit, signal, user),
+  return sseResponse<StudioStreamEvent>(
+    c.req.raw.signal,
+    (code) => ({ type: 'error', code }),
+    (emit, signal) => streamStudioArtifact(input, emit, signal, user),
   )
 })
 
@@ -144,8 +155,10 @@ studio.post('/revise', async (c) => {
   if (!result.success) throw new ApiError('BAD_REQUEST')
   const input: StudioArtifactReviseInput = result.data
   logArtifactRequest('revise', input)
-  return sseResponse(c.req.raw.signal, (emit, signal) =>
-    streamReviseStudioArtifact(input, emit, signal, user),
+  return sseResponse<StudioStreamEvent>(
+    c.req.raw.signal,
+    (code) => ({ type: 'error', code }),
+    (emit, signal) => streamReviseStudioArtifact(input, emit, signal, user),
   )
 })
 
@@ -158,7 +171,28 @@ studio.post('/repair', async (c) => {
   if (!result.success) throw new ApiError('BAD_REQUEST')
   const input: StudioArtifactRepairInput = result.data
   logArtifactRequest('repair', input)
-  return sseResponse(c.req.raw.signal, (emit, signal) =>
-    streamRepairStudioArtifact(input, emit, signal, user),
+  return sseResponse<StudioStreamEvent>(
+    c.req.raw.signal,
+    (code) => ({ type: 'error', code }),
+    (emit, signal) => streamRepairStudioArtifact(input, emit, signal, user),
+  )
+})
+
+studio.post('/flashcards', async (c) => {
+  const blocked = guardModelRequest(c.req.raw)
+  if (blocked) return blocked
+  const user = await requireUser(c.req.raw)
+  const parsed = await readJsonBody(c.req.raw, LIMITS.requestMaxBytes)
+  const result = FlashcardRequestSchema.safeParse(parsed)
+  if (!result.success) throw new ApiError('BAD_REQUEST')
+  const input: FlashcardGenerateRequestBody = result.data
+  // Safe metadata only, never prompt, transcript, soul or study material.
+  console.info(
+    `[flashcards] request tier=${input.tier} persona=${input.persona.id} model=${input.model}`,
+  )
+  return sseResponse<FlashcardStreamEvent>(
+    c.req.raw.signal,
+    (code) => ({ type: 'error', code }),
+    (emit, signal) => streamFlashcardDeck(input, emit, signal, user),
   )
 })

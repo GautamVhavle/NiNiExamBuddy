@@ -9,6 +9,7 @@ import {
   PlusIcon,
   PresentationIcon,
   SearchIcon,
+  SquareStackIcon,
   TrendingUpIcon,
   UsersIcon,
 } from 'lucide-react'
@@ -56,7 +57,7 @@ const CommandSearch = lazy(() =>
 const MENU_BUTTON =
   'sidebar-row group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-11! group-data-[collapsible=icon]:justify-center'
 
-const STUDIO_ROUTES = ['/games', '/cheatsheets', '/visualisations'] as const
+const STUDIO_ROUTES = ['/games', '/cheatsheets', '/visualisations', '/flashcards'] as const
 
 type SidebarNavLinkProps = {
   to: string
@@ -335,6 +336,13 @@ export function AppSidebar() {
                           active={isActive('/visualisations')}
                           onNavigate={closeSheet}
                         />
+                        <SidebarNavLink
+                          to="/flashcards"
+                          label={copy.nav.flashcards}
+                          icon={<SquareStackIcon />}
+                          active={isActive('/flashcards')}
+                          onNavigate={closeSheet}
+                        />
                       </SidebarMenu>
                     </motion.div>
                   ) : null}
@@ -381,6 +389,13 @@ export function AppSidebar() {
                     >
                       <PresentationIcon aria-hidden="true" />
                       <span className="min-w-0 flex-1 truncate">{copy.sidebar.visuals}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="min-h-11 sm:min-h-9"
+                      onClick={() => go('/flashcards')}
+                    >
+                      <SquareStackIcon aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{copy.nav.flashcards}</span>
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>

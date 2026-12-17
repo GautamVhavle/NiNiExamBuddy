@@ -167,6 +167,7 @@ export type ComposerProps = {
   onOpenGame?: () => void
   onOpenCheatSheet?: () => void
   onOpenVisual?: () => void
+  onOpenFlashcard?: () => void
   /** Lets the chat screen push pasted / dropped files into the same queue. */
   ref?: Ref<ComposerHandle>
 }
@@ -190,6 +191,7 @@ export function Composer({
   onOpenGame,
   onOpenCheatSheet,
   onOpenVisual,
+  onOpenFlashcard,
   className,
   ref,
 }: ComposerProps) {
@@ -200,7 +202,9 @@ export function Composer({
   const touchPrimary = useTouchPrimary()
 
   const initialToken = initialText !== undefined ? (prefillKey ?? initialText) : undefined
-  const hasTools = Boolean(onOpenQuiz || onOpenGame || onOpenCheatSheet || onOpenVisual)
+  const hasTools = Boolean(
+    onOpenQuiz || onOpenGame || onOpenCheatSheet || onOpenVisual || onOpenFlashcard,
+  )
   const [text, setText] = useState(initialText ?? '')
   const [attachments, setAttachments] = useState<AttachmentDraft[]>([])
   const [attachNotice, setAttachNotice] = useState<string | null>(null)
@@ -1004,6 +1008,7 @@ export function Composer({
                     onOpenGame={onOpenGame}
                     onOpenCheatSheet={onOpenCheatSheet}
                     onOpenVisual={onOpenVisual}
+                    onOpenFlashcard={onOpenFlashcard}
                   />
                 ) : null}
               </span>
