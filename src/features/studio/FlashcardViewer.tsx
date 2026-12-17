@@ -1,17 +1,22 @@
 // Full-screen Flashcards window (plan: docs/plans/2026-12-17-flashcards-tool.md).
-// Phase 1: a working flip card deck in the same rough-copy window as the
-// other studio viewers. Phase 2 layers the thick colorful card design, the
-// 3D flip and the study controls on top of this structure.
-import { useCallback, useState } from 'react'
+// Thick, colorful cards fanned like a deck: question on the front, answer on the
+// back, a spring 3D flip, step transitions, keyboard shortcuts and a reduced
+// motion crossfade.
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
+  LightbulbIcon,
+  RotateCcwIcon,
   RotateCwIcon,
+  ShuffleIcon,
   SquareStackIcon,
   XIcon,
 } from 'lucide-react'
 import { cn } from 'cn'
+import type { FlashcardCard } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -22,7 +27,9 @@ import {
 import { copy } from '@/copy'
 import { Markdown } from '@/features/chat/Markdown'
 import type { FlashcardDeckRecord } from '@/lib/db'
-import { duration, ease, haptic, useMotionPrefs } from '@/lib/motion'
+import { duration, ease, haptic, presets, spring, useMotionPrefs } from '@/lib/motion'
+import { flashcardToneAt } from './flashcard-tones'
+import type { FlashcardTone } from './flashcard-tones'
 import { StudioViewerActions } from './StudioViewerActions'
 import { useFullscreen } from './use-fullscreen'
 
@@ -30,8 +37,243 @@ export type FlashcardViewerProps = {
   deck: FlashcardDeckRecord
   onOpenChange: (open: boolean) => void
   onUpdated?: (record: FlashcardDeckRecord) => void
-  /** Opened from `/studio/flashcard/:id` in its own tab. */
   standalone?: boolean
+}
+
+const FLIP_SPRING = { type: 'spring', stiffness: 280, damping: 24, mass: 0.9 } as const
+
+function counterLabel(current: number, total: number): string {
+  return copy.studio.flashcardViewer.counter
+    .replace('{current}', String(current))
+    .replace('{total}', String(total))
+}
+
+function cardLabel(question: string, current: number, total: number, flipped: boolean): string {
+  const t = copy.studio.flashcardViewer
+  return (flipped ? t.cardAriaFlipped : t.cardAria)
+    .replace('{current}', String(current))
+    .replace('{total}', String(total))
+    .replace('{question}', question)
+}
+
+function CardFront({
+  card,
+  tone,
+  current,
+  total,
+}: {
+  card: FlashcardCard
+  tone: FlashcardTone
+  current: number
+  total: number
+}) {
+  const t = copy.studio.flashcardViewer
+  return (
+    <div
+      data-slot="flashcard-face"
+      data-face="front"
+      className={cn(
+        'relative flex h-full w-full min-w-0 flex-col rounded-[1.5rem] border-[3px] border-foreground/85 p-4 shadow-[6px_6px_0_var(--ink-shadow)] sm:p-6 [@media(max-height:520px)]:p-3',
+        tone.face,
+        tone.ink,
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-2 left-1/2 z-10 h-5 w-20 -translate-x-1/2 -rotate-2 border-2 border-foreground/60 bg-paper"
+      />
+      <div className="flex shrink-0 items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-foreground/80 bg-paper px-3 py-1 font-hand text-sm leading-none font-bold text-foreground">
+          <span
+            aria-hidden="true"
+            className={cn('size-2 rounded-full border border-foreground/70', tone.bar)}
+          />
+          {t.frontKicker}
+        </span>
+        <span className="font-mono text-sm font-bold tabular-nums">
+          {counterLabel(current, total)}
+        </span>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain py-3 sm:py-4 [@media(max-height:520px)]:py-1.5">
+        <p className="my-auto w-full min-w-0 text-[length:clamp(1.05rem,min(4.6vw,4.2vh),2.1rem)] leading-[1.22] font-bold tracking-[-0.01em] text-balance wrap-break-word">
+          {card.question}
+        </p>
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {card.tag ? (
+            <span className="max-w-full truncate rounded-full border-2 border-foreground/80 bg-paper px-2.5 py-0.5 font-mono text-[0.65rem] font-bold tracking-wide text-foreground uppercase">
+              {card.tag}
+            </span>
+          ) : null}
+          {card.hint ? (
+            <span className="inline-flex items-center gap-1 font-hand text-xs font-semibold opacity-85">
+              <LightbulbIcon className="size-3.5 shrink-0" aria-hidden="true" />
+              {t.hintLabel}
+            </span>
+          ) : null}
+        </div>
+        <span className="inline-flex items-center gap-1.5 font-hand text-xs font-bold sm:text-sm">
+          <RotateCwIcon className="size-3.5 shrink-0" aria-hidden="true" />
+          {t.flipHint}
+        </span>
+      </div>
+    </div>
+  )
+}
+
+function CardBack({
+  card,
+  tone,
+  current,
+  total,
+}: {
+  card: FlashcardCard
+  tone: FlashcardTone
+  current: number
+  total: number
+}) {
+  const t = copy.studio.flashcardViewer
+  return (
+    <div
+      data-slot="flashcard-face"
+      data-face="back"
+      className="relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-[1.5rem] border-[3px] border-foreground/85 bg-paper text-foreground shadow-[6px_6px_0_var(--ink-shadow)]"
+    >
+      <div
+        aria-hidden="true"
+        className={cn('h-3 w-full shrink-0 border-b-[3px] border-foreground/85', tone.bar)}
+      />
+      <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-3 sm:px-6">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span
+            className={cn(
+              'inline-flex shrink-0 items-center rounded-full border-2 border-foreground/80 px-3 py-1 font-hand text-sm leading-none font-bold',
+              tone.chip,
+            )}
+          >
+            {t.backKicker}
+          </span>
+          {card.tag ? (
+            <span className="min-w-0 truncate rounded-full border-2 border-foreground/70 bg-sticky px-2.5 py-0.5 font-mono text-[0.65rem] font-bold tracking-wide text-foreground uppercase">
+              {card.tag}
+            </span>
+          ) : null}
+        </div>
+        <span className="shrink-0 font-mono text-sm font-bold tabular-nums">
+          {counterLabel(current, total)}
+        </span>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 py-3 sm:px-6 sm:py-4 [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:py-2">
+        <div className="min-w-0 text-base [@media(max-height:520px)]:text-sm">
+          <Markdown
+            text={card.answer}
+            accent={0}
+            className="[&_p:first-child]:mt-0 [&_p:last-child]:mb-0"
+          />
+        </div>
+        {card.hint ? (
+          <aside className="flex min-w-0 items-start gap-2 rounded-xl border-2 border-dashed border-foreground/55 bg-sticky px-3 py-2 text-sm leading-snug text-foreground">
+            <LightbulbIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <p className="min-w-0 wrap-break-word">
+              <span className="font-hand font-bold">{t.hintLabel}: </span>
+              {card.hint}
+            </p>
+          </aside>
+        ) : null}
+      </div>
+      <div className="flex shrink-0 items-center justify-end gap-1.5 px-4 pb-3 font-hand text-xs font-semibold text-muted-foreground sm:px-6 sm:pb-4">
+        <RotateCwIcon className="size-3.5 shrink-0" aria-hidden="true" />
+        {t.flipBackHint}
+      </div>
+    </div>
+  )
+}
+
+function FlipCard({
+  card,
+  tone,
+  current,
+  total,
+  flipped,
+  reduced,
+  onFlip,
+  buttonRef,
+}: {
+  card: FlashcardCard
+  tone: FlashcardTone
+  current: number
+  total: number
+  flipped: boolean
+  reduced: boolean
+  onFlip: () => void
+  buttonRef: RefObject<HTMLButtonElement | null>
+}) {
+  const label = cardLabel(card.question, current, total, flipped)
+  const front = <CardFront card={card} tone={tone} current={current} total={total} />
+  const back = <CardBack card={card} tone={tone} current={current} total={total} />
+  const buttonClass =
+    'relative block h-full w-full min-w-0 cursor-pointer rounded-[1.5rem] text-left outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background'
+
+  if (reduced) {
+    return (
+      <button
+        ref={buttonRef}
+        type="button"
+        data-slot="flashcard-card"
+        data-flipped={flipped || undefined}
+        aria-label={label}
+        onClick={onFlip}
+        className={buttonClass}
+      >
+        <AnimatePresence initial={false} mode="wait">
+          <motion.div
+            key={flipped ? 'back' : 'front'}
+            variants={presets.fadeSwap}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            className="absolute inset-0"
+          >
+            {flipped ? back : front}
+          </motion.div>
+        </AnimatePresence>
+      </button>
+    )
+  }
+
+  return (
+    <motion.button
+      ref={buttonRef}
+      type="button"
+      data-slot="flashcard-card"
+      data-flipped={flipped || undefined}
+      aria-label={label}
+      onClick={onFlip}
+      className={buttonClass}
+      style={{ transformStyle: 'preserve-3d' }}
+      animate={{ rotateY: flipped ? 180 : 0 }}
+      transition={FLIP_SPRING}
+      whileTap={{ scale: 0.985 }}
+    >
+      <div
+        aria-hidden={flipped || undefined}
+        inert={flipped || undefined}
+        className="absolute inset-0"
+        style={{ backfaceVisibility: 'hidden' }}
+      >
+        {front}
+      </div>
+      <div
+        aria-hidden={flipped ? undefined : true}
+        inert={flipped ? undefined : true}
+        className="absolute inset-0"
+        style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
+      >
+        {back}
+      </div>
+    </motion.button>
+  )
 }
 
 export function FlashcardViewer({ deck, onOpenChange }: FlashcardViewerProps) {
@@ -41,10 +283,18 @@ export function FlashcardViewer({ deck, onOpenChange }: FlashcardViewerProps) {
   const cards = deck.cards
   const total = cards.length
 
+  const [order, setOrder] = useState<number[]>(() => cards.map((_, index) => index))
   const [step, setStep] = useState(0)
   const [flipped, setFlipped] = useState(false)
+  const [direction, setDirection] = useState(1)
+  const cardRef = useRef<HTMLButtonElement>(null)
 
-  const card = cards[step]
+  const cardIndex = order[step] ?? 0
+  const card = cards[cardIndex]
+
+  useEffect(() => {
+    cardRef.current?.focus({ preventScroll: true })
+  }, [])
 
   const flip = useCallback(() => {
     haptic('tap')
@@ -53,21 +303,115 @@ export function FlashcardViewer({ deck, onOpenChange }: FlashcardViewerProps) {
 
   const go = useCallback(
     (delta: number) => {
-      setStep((current) => {
-        const next = Math.min(total - 1, Math.max(0, current + delta))
-        return next
-      })
+      const next = Math.min(total - 1, Math.max(0, step + delta))
+      if (next === step) return
+      setDirection(delta)
       setFlipped(false)
+      setStep(next)
       haptic('tap')
     },
-    [total],
+    [step, total],
   )
+
+  const shuffle = useCallback(() => {
+    if (total < 2) return
+    setOrder((current) => {
+      const next = [...current]
+      for (let index = next.length - 1; index > 0; index -= 1) {
+        const swap = Math.floor(Math.random() * (index + 1))
+        ;[next[index], next[swap]] = [next[swap], next[index]]
+      }
+      return next
+    })
+    setDirection(1)
+    setFlipped(false)
+    setStep(0)
+    haptic('tap')
+  }, [total])
+
+  const reset = useCallback(() => {
+    setOrder(cards.map((_, index) => index))
+    setDirection(1)
+    setFlipped(false)
+    setStep(0)
+    haptic('tap')
+  }, [cards])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
+      const target = event.target
+      if (
+        target instanceof Element &&
+        target.closest('input, textarea, select, [contenteditable="true"]') !== null
+      ) {
+        return
+      }
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault()
+        go(-1)
+        return
+      }
+      if (event.key === 'ArrowRight') {
+        event.preventDefault()
+        go(1)
+        return
+      }
+      if (event.key === 's' || event.key === 'S') {
+        event.preventDefault()
+        shuffle()
+        return
+      }
+      if (event.key === 'r' || event.key === 'R') {
+        event.preventDefault()
+        reset()
+        return
+      }
+      if (event.key === ' ' || event.key === 'Enter') {
+        // Let focused buttons and links keep their native Space / Enter activation.
+        if (
+          target instanceof Element &&
+          target.closest('button, a, [role="button"]') !== null
+        ) {
+          return
+        }
+        event.preventDefault()
+        flip()
+      }
+    }
+    // Capture phase: Base UI's dialog focus trap stops keydowns bubbling past the dialog.
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [flip, go, reset, shuffle])
 
   if (!card || total === 0) return null
 
-  const counter = t.counter
+  const tone = flashcardToneAt(cardIndex)
+  const stackOne = flashcardToneAt(order[step + 1] ?? cardIndex + 1)
+  const stackTwo = flashcardToneAt(order[step + 2] ?? cardIndex + 2)
+  const liveText = t.liveCard
     .replace('{current}', String(step + 1))
     .replace('{total}', String(total))
+    .replace('{question}', card.question)
+
+  const stepVariants = reduced
+    ? presets.fadeSwap
+    : {
+        enter: (dir: number) => ({
+          x: dir >= 0 ? 28 : -28,
+          opacity: 0,
+        }),
+        center: {
+          x: 0,
+          opacity: 1,
+          transition: spring.gentle,
+        },
+        exit: (dir: number) => ({
+          x: dir >= 0 ? -20 : 20,
+          opacity: 0,
+          transition: { duration: duration.fast, ease: ease.out },
+        }),
+      }
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
@@ -103,9 +447,6 @@ export function FlashcardViewer({ deck, onOpenChange }: FlashcardViewerProps) {
               {deck.topic && deck.topic !== deck.title ? deck.topic : deck.description}
             </p>
           </div>
-          <span className="hidden shrink-0 font-mono text-xs text-muted-foreground sm:inline">
-            {counter}
-          </span>
           <StudioViewerActions
             kind="flashcard"
             recordId={deck.id}
@@ -114,86 +455,161 @@ export function FlashcardViewer({ deck, onOpenChange }: FlashcardViewerProps) {
           />
         </header>
 
-        <div className="mx-auto flex min-h-0 w-full max-w-3xl min-w-0 flex-1 flex-col gap-3 px-4 py-4 sm:px-6">
-          <div className="flex min-h-0 flex-1 items-center justify-center">
-            <AnimatePresence initial={false} mode="wait">
-              <motion.div
-                key={`${step}-${flipped ? 'back' : 'front'}`}
-                initial={reduced ? false : { opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={reduced ? undefined : { opacity: 0 }}
-                transition={{ duration: duration.fast, ease: ease.out }}
-                className="w-full min-w-0"
-              >
-                <div
-                  data-slot="flashcard-face"
-                  data-face={flipped ? 'back' : 'front'}
-                  className={cn(
-                    'flex min-h-[min(58dvh,26rem)] w-full min-w-0 flex-col gap-3 rounded-2xl border-2 border-foreground/80 p-4 shadow-ink sm:p-6',
-                    flipped ? 'bg-paper text-foreground' : 'bg-hl-1 text-hl-ink',
-                  )}
-                >
-                  <div className="flex min-w-0 items-center justify-between gap-2">
-                    <span className="font-hand text-sm font-bold">
-                      {flipped ? t.backKicker : t.frontKicker}
-                    </span>
-                    <span className="font-mono text-xs">{counter}</span>
-                  </div>
-                  {flipped ? (
-                    <div className="min-w-0 flex-1">
-                      <Markdown
-                        text={card.answer}
-                        accent={0}
-                        className="[&_p:first-child]:mt-0 [&_p:last-child]:mb-0"
-                      />
-                    </div>
-                  ) : (
-                    <p className="min-w-0 flex-1 font-sans text-2xl leading-snug font-semibold text-balance wrap-break-word">
-                      {card.question}
-                    </p>
-                  )}
-                  {card.tag ? (
-                    <span className="w-fit shrink-0 rounded-full border border-foreground/60 bg-paper px-2.5 py-1 font-mono text-[0.65rem] font-bold text-foreground">
-                      {card.tag}
-                    </span>
-                  ) : null}
-                </div>
-              </motion.div>
-            </AnimatePresence>
-          </div>
+        <div
+          data-slot="flashcard-desk"
+          className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-70"
+            style={{
+              backgroundImage:
+                'radial-gradient(color-mix(in oklab, var(--rule) 55%, transparent) 1.1px, transparent 1.1px)',
+              backgroundSize: '18px 18px',
+            }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              backgroundImage:
+                'radial-gradient(ellipse 60% 45% at 12% 8%, color-mix(in oklab, var(--hl-1) 22%, transparent), transparent 70%), radial-gradient(ellipse 55% 45% at 90% 92%, color-mix(in oklab, var(--hl-2) 18%, transparent), transparent 70%)',
+            }}
+          />
 
-          <div className="flex shrink-0 items-center justify-center gap-2 pb-[max(env(safe-area-inset-bottom),0.5rem)]">
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 gap-1.5"
-              aria-label={t.prevAria}
-              disabled={step === 0}
-              onClick={() => go(-1)}
-            >
-              <ChevronLeftIcon aria-hidden="true" />
-              {t.prev}
-            </Button>
-            <Button
-              type="button"
-              className="min-h-11 flex-1 gap-1.5 sm:max-w-xs"
-              aria-pressed={flipped}
-              onClick={flip}
-            >
-              <RotateCwIcon aria-hidden="true" />
-              {flipped ? t.showQuestion : t.showAnswer}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 gap-1.5"
-              aria-label={t.nextAria}
-              disabled={step === total - 1}
-              onClick={() => go(1)}
-            >
-              {t.next}
-              <ChevronRightIcon aria-hidden="true" />
-            </Button>
+          <div className="relative mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-4 [@media(max-height:520px)]:gap-1.5 [@media(max-height:520px)]:py-1.5">
+            <div className="mx-auto flex w-full max-w-xl shrink-0 items-center gap-2">
+              <ol
+                aria-label={t.progressAria}
+                className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5"
+              >
+                {order.map((originalIndex, index) => {
+                  const active = index === step
+                  return (
+                    <li key={originalIndex} className="shrink-0">
+                      <span
+                        aria-hidden="true"
+                        data-slot="flashcard-dot"
+                        data-active={active || undefined}
+                        className={cn(
+                          'block rounded-full border-2 border-foreground/80 transition-all',
+                          active ? 'h-3.5 w-6' : 'size-2.5 opacity-55',
+                          flashcardToneAt(originalIndex).bar,
+                        )}
+                      />
+                    </li>
+                  )
+                })}
+              </ol>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-lg"
+                className="size-11 shrink-0 border-2 border-foreground/80 bg-paper text-foreground shadow-ink hover:bg-sticky"
+                aria-label={t.shuffleAria}
+                title={t.shuffle}
+                disabled={total < 2}
+                onClick={shuffle}
+              >
+                <ShuffleIcon aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-lg"
+                className="size-11 shrink-0 border-2 border-foreground/80 bg-paper text-foreground shadow-ink hover:bg-sticky"
+                aria-label={t.resetAria}
+                title={t.reset}
+                onClick={reset}
+              >
+                <RotateCcwIcon aria-hidden="true" />
+              </Button>
+            </div>
+
+            <div className="relative min-h-0 flex-1">
+              <div className="absolute inset-0 flex items-center justify-center p-1.5 sm:p-2">
+                <div
+                  className="relative h-full max-h-[36rem] w-full max-w-xl"
+                  style={{ perspective: '1400px' }}
+                >
+                  <div
+                    aria-hidden="true"
+                    className={cn(
+                      'absolute inset-0 translate-x-1.5 translate-y-2 rotate-[2.4deg] rounded-[1.5rem] border-[3px] border-foreground/80 shadow-[6px_6px_0_var(--ink-shadow)]',
+                      stackTwo.face,
+                    )}
+                  />
+                  <div
+                    aria-hidden="true"
+                    className={cn(
+                      'absolute inset-0 -translate-x-1 translate-y-1 -rotate-[1.8deg] rounded-[1.5rem] border-[3px] border-foreground/80 shadow-[6px_6px_0_var(--ink-shadow)]',
+                      stackOne.face,
+                    )}
+                  />
+
+                  <AnimatePresence initial={false} mode="popLayout" custom={direction}>
+                    <motion.div
+                      key={`${cardIndex}-${step}-${order.join('.')}`}
+                      custom={direction}
+                      variants={stepVariants}
+                      initial="enter"
+                      animate="center"
+                      exit="exit"
+                      className="absolute inset-0"
+                    >
+                      <FlipCard
+                        card={card}
+                        tone={tone}
+                        current={step + 1}
+                        total={total}
+                        flipped={flipped}
+                        reduced={reduced}
+                        onFlip={flip}
+                        buttonRef={cardRef}
+                      />
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
+              </div>
+            </div>
+
+            <p className="sr-only" role="status" aria-live="polite">
+              {liveText}
+            </p>
+
+            <footer className="mx-auto flex w-full max-w-xl shrink-0 items-center justify-center gap-2 pb-[max(env(safe-area-inset-bottom),0.35rem)]">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 min-w-11 shrink-0 gap-1 border-2 border-foreground/80 bg-paper px-2.5 text-foreground shadow-ink hover:bg-sticky sm:px-3"
+                aria-label={t.prevAria}
+                disabled={step === 0}
+                onClick={() => go(-1)}
+              >
+                <ChevronLeftIcon aria-hidden="true" />
+                <span className="hidden sm:inline">{t.prev}</span>
+              </Button>
+              <Button
+                type="button"
+                className="min-h-12 min-w-0 flex-1 gap-2 border-2 border-foreground/80 bg-primary text-base font-bold text-primary-foreground shadow-[4px_4px_0_var(--ink-shadow)] transition-[color,background-color,border-color,box-shadow,transform] hover:bg-primary active:translate-x-0.5 active:translate-y-0.5 active:shadow-none sm:max-w-xs"
+                aria-pressed={flipped}
+                onClick={flip}
+              >
+                <RotateCwIcon aria-hidden="true" />
+                <span className="truncate">{flipped ? t.showQuestion : t.showAnswer}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 min-w-11 shrink-0 gap-1 border-2 border-foreground/80 bg-paper px-2.5 text-foreground shadow-ink hover:bg-sticky sm:px-3"
+                aria-label={t.nextAria}
+                disabled={step === total - 1}
+                onClick={() => go(1)}
+              >
+                <span className="hidden sm:inline">{t.next}</span>
+                <ChevronRightIcon aria-hidden="true" />
+              </Button>
+            </footer>
           </div>
         </div>
       </DialogContent>

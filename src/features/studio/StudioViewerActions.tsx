@@ -37,7 +37,7 @@ export function StudioViewerActions({
         type="button"
         variant="outline"
         size="sm"
-        className="min-h-11 shrink-0 gap-1.5 px-2.5 text-xs sm:text-sm"
+        className="min-h-11 min-w-11 shrink-0 gap-1.5 px-2.5 text-xs sm:text-sm"
         aria-label={fullscreenLabel}
         onClick={fullscreen.toggle}
       >
@@ -53,7 +53,7 @@ export function StudioViewerActions({
           type="button"
           variant="outline"
           size="sm"
-          className="min-h-11 shrink-0 gap-1.5 px-2.5 text-xs sm:text-sm"
+          className="min-h-11 min-w-11 shrink-0 gap-1.5 px-2.5 text-xs sm:text-sm"
           aria-label={t.openInNewTabAria.replace('{name}', recordTitle)}
           onClick={openInNewTab}
         >
