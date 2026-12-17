@@ -160,9 +160,9 @@ function renderRecentList(label: string, values: string[] | undefined): string {
 }
 
 const ARTIFACT_MAX_CHARS: Record<StudioArtifactKind, number> = {
-  game: 14_000,
-  cheatsheet: 9_500,
-  visual: 11_000,
+  game: 15_000,
+  cheatsheet: 11_000,
+  visual: 12_000,
 }
 
 function artifactBudget(kind: StudioArtifactKind): string {
@@ -182,6 +182,8 @@ const HTML_OUTPUT_RULES = [
   '  <meta name="nini:mechanic" content="the chosen mechanic, games only, 2-6 words">',
   '  <meta name="nini:howto" content="step 1 | step 2 | step 3"> (games only: 3-4 short steps joined by " | ")',
   '- Put all CSS in one <style> element and all JavaScript in one classic <script> element at the end of <body>, wrapped in an IIFE with \'use strict\'.',
+  '- RESPONSIVE BY DEFAULT: the document renders full-screen in an iframe and must adapt live from 320px phones to 1920px desktops, portrait or landscape. Use fluid CSS (%, clamp(), minmax(), auto-fit/auto-fill, flex-wrap), min-width:0 on flex/grid children, overflow-wrap:anywhere on text blocks and max-width:100% on every img, svg, canvas, table and media element. NEVER give a page-level container, card or text block a fixed pixel width wider than the viewport; never position text off-screen; never build a fixed-size (e.g. 1600px) artboard with a transform:scale() script.',
+  '- NO horizontal page overflow at any width: at 390px wide every heading, paragraph, card, table and control fits inside 100% width. Let cheat sheet and visual pages grow vertically and scroll normally; never set overflow:hidden on html/body for cheat sheets or visuals. Only games may lock page scroll, and only when their whole shell fits the viewport (including short landscape phones).',
   '- If <recent_styles> or <recent_mechanics> is present, choose a different style/mechanic from those recent items.',
   '- FORBIDDEN: any external URL in src, href or url(); fetch; XMLHttpRequest; WebSocket; EventSource; importScripts; dynamic import(); Worker; localStorage; sessionStorage; indexedDB; document.cookie; alert; prompt; confirm; eval; new Function; <iframe>; <object>; <embed>; <form action>; <base>; <meta http-equiv>.',
   '- Defensive code: guard every array index and string character access, clamp all numbers, never let NaN or Infinity reach canvas APIs (createLinearGradient, arc, etc.), keep every state index bounds-checked, and make every button and key handler work.',
@@ -195,7 +197,7 @@ function userRequestLines(input: StudioBasePromptInput): string[] {
     '<request>',
     `Learner request: ${cleanField(input.prompt, LIMITS.studioPromptChars)}`,
     `Topic: ${input.topic ? cleanField(input.topic, LIMITS.memory.text) : '(not given, derive from request, transcript or study material)'}`,
-    `Target device: ${describeDevice(input.device)}`,
+    `Target device (hint for touch vs pointer controls only; layout must still adapt live to any viewport): ${describeDevice(input.device)}`,
     '</request>',
   ]
 }
@@ -214,11 +216,13 @@ const GAME_HTML_CONTRACT = [
   MECHANIC_CATALOGUE,
   `- Art style: pick ONE from this menu and commit to it: ${GAME_STYLE_MENU}.`,
   '- Use canvas 2D or inline SVG and requestAnimationFrame. Make it feel like a real indie game: one coherent style, strong colour, clear hit feedback and a juicy core action. Keep decoration lean: no heavy particle systems, extra menus or bonus screens. Respect prefers-reduced-motion.',
-  '- Use pointer events (pointerdown, pointermove, pointerup) so mouse and touch both work. Every tappable target is at least 44px. Size canvases to the container times devicePixelRatio and redraw on resize. The layout must work from 360px phones to 1600px desktops with no horizontal scrolling.',
+  '- Use pointer events (pointerdown, pointermove, pointerup) so mouse and touch both work. Every tappable target is at least 44px. Size canvases to the container times devicePixelRatio and redraw on resize. The layout must work from 320px phones to 1600px desktops, portrait or landscape, with no horizontal scrolling.',
+  '- Shell: one full-viewport wrapper (min-height:100dvh; padding:clamp(8px,2vw,18px); display:flex; align-items:center; justify-content:center) around a game box sized fluidly (width:min(100%, 1000px); aspect-ratio like 16/10; max-height:calc(100dvh - 16px)). The canvas fills the box; HUD, coach line, overlays and every button must stay inside the viewport even on a short landscape phone (844x390). Overlays use max-height:100%; overflow-y:auto; padding so the Khelo button is always reachable.',
   '- Flow: a compact how-to-play overlay (title, one-line goal, 2-4 steps, a big Khelo button) -> 2 compact levels of rising difficulty (a third only if the code stays well inside the size budget) -> level-complete feedback -> a win screen with a 2-4 line recap of the concept and a Phir se khelo button.',
+  '- Interaction reliability: script at end of body; all elements fetched once with guards (if a core element is missing, show a visible message, never throw); every button is type="button" with a click handler attached before the loop starts; start, next-level, retry and restart buttons must work on first tap and after restarting; a single requestAnimationFrame loop starts immediately and draws a first frame on load; pointer handlers live on the canvas/window, never inline onclick; never rely on hover; reset all state, arrays and timers on restart/level change.',
   '- NEVER show the answer on the play surface before the player acts: no years or dates printed on ordering cards, no (sahi)/(galat) labels, no colour or position that marks the right choice.',
   '- Follow any metaphor, analogy or hypothetical scenario in the learner request. Coach lines use the character voice.',
-  '- Before writing, silently list 4-6 must-get-right facts and 2 common traps from the request and context, then make sure the game teaches them accurately.',
+  '- Before writing, silently list 4-6 must-get-right facts and 2 common traps from the request and context, then make sure the game teaches them accurately. Every level must be a real, solvable problem with a correct target: verify the balanced equation or answer atom by atom before encoding it, never invent fake equations or impossible counts, and make sure every question has exactly one clear right answer.',
   '</game_contract>',
 ].join('\n')
 
@@ -254,13 +258,14 @@ export function buildGameHtmlPrompt(input: StudioHtmlBuildInput): StudioPrompt {
 
 const CHEATSHEET_HTML_CONTRACT = [
   '<cheatsheet_contract>',
-  'Build ONE printable revision cheat sheet as a complete HTML document (A4 portrait feel that also reads well on a 360px phone).',
+  'Build ONE printable revision cheat sheet as a complete HTML document that looks like a designed revision sheet at every width: a multi-column chit grid on laptop/desktop, a readable single-column stack that scrolls vertically on a 390px phone.',
   `- Art style: pick ONE from this menu and commit to it: ${CHEATSHEET_STYLE_MENU}.`,
-  '- Structure: 4-5 dense but scannable "chits" (cards) in a multi-column CSS grid, colour-coded by type with short labels (definition, formula, steps, trap, mnemonic, example). Add highlighter marks, boxed formulas, arrows (->) and at least ONE original inline SVG sketch or flowchart that explains the concept visually (for example a labelled triangle, cycle diagram, map or timeline).',
-  '- Commit to one palette of 4-5 colours, 2 web-safe font stacks and consistent stroke weights on a deliberate paper or board background.',
+  '- Layout: body margin 0; one page shell (width:100%; max-width:1400px; margin:0 auto; padding:clamp(14px,3vw,32px)). Chit grid: display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:clamp(10px,1.5vw,16px); children min-width:0. Cards have no fixed width or height; text uses overflow-wrap:anywhere. Page scrolls vertically when taller than the screen. Wrap any table in a div with max-width:100%; overflow-x:auto and keep the table compact (width:100%; font-size:clamp(0.62rem,1.6vw,0.8rem)). Every inline SVG has a viewBox and width:100%; height:auto.',
+  '- Structure: 4-6 dense but scannable "chits" (cards) colour-coded by type with short labels (definition, formula, steps, trap, mnemonic, example). Add highlighter marks, boxed formulas with units, arrows (->) and at least ONE original inline SVG sketch or flowchart that explains the concept visually (for example a labelled triangle, cycle diagram, map or timeline).',
+  '- Commit to one palette of 4-5 colours, 2 web-safe font stacks and consistent stroke weights on a deliberate paper or board background (CSS/SVG texture only). Strong hierarchy: big title clamp(1.5rem,4vw,2.4rem), readable body clamp(0.78rem,2.2vw,0.9rem), never tiny unreadable text and never overlapping blocks.',
   '- Content: title, one-line hook, all key sections from the request and context, formulas with units, one worked example, mnemonics, 2-3 exam traps and a quick-recall strip. Match every fact to the request and context; never invent facts.',
   '- Short fragments only ("Photosynthesis = light -> glucose"), never paragraphs. Use the character voice; in professional mode stay neutral and exam-ready.',
-  '- Add @media print rules so it prints on A4 with page-break-inside: avoid on cards. No scripts needed. Keep CSS compact.',
+  '- Add @media print rules so it prints on A4: margins, page-break-inside:avoid on cards, print-friendly colours, no animations. No scripts needed. Keep CSS compact.',
   '</cheatsheet_contract>',
 ].join('\n')
 
@@ -286,15 +291,14 @@ export function buildCheatSheetHtmlPrompt(input: StudioHtmlBuildInput): StudioPr
 
 const VISUAL_HTML_CONTRACT = [
   '<visual_contract>',
-  'Create ONE landscape 16:9 visual explainer poster as a complete HTML document that teaches the whole concept at a glance with REAL drawings.',
+  'Create ONE responsive one-page visual explainer poster as a complete HTML document that teaches the whole concept at a glance with REAL drawings. On wide/landscape screens it reads as a rich wide poster; on narrow or portrait screens it reflows into a readable single-column poster that scrolls vertically. The layout must adapt live to the viewport: NEVER build a fixed 1600x900 artboard and NEVER use a transform:scale() fit script.',
   `- Art style: pick ONE from this menu and commit to it: ${VISUAL_STYLE_MENU}.`,
-  '- Build a fixed 1600x900 artboard: one #stage element sized 1600px by 900px and scaled to fit any viewport with a tiny script (scale = Math.min(innerWidth / 1600, innerHeight / 900), transform-origin top left, centred). No scrolling at any viewport size.',
-  '- Centrepiece: an original labelled inline SVG illustration or diagram of the concept (labelled parts, arrows, process cycle, graph or cross-section). Add at most TWO small supporting inline SVG icons or mini-diagrams.',
-  '- Layout: CSS grid areas inside the 1600x900 stage. Do NOT absolutely position text outside the SVG; give every text block its own grid area so nothing overlaps.',
-  '- Commit to one palette of 4-5 colours, 2 web-safe font stacks and consistent stroke weights.',
+  '- Layout: body margin 0; one .poster shell (width:100%; max-width:1500px; margin:0 auto; padding:clamp(14px,2.5vw,34px); display:grid; gap:clamp(10px,1.6vw,18px); grid-template-columns:repeat(12,minmax(0,1fr)); align-items:start). Use grid-column spans for the zones: title band (span 12), big idea (span 12), key points/formula (span 3), diagram (span 6), hook/traps (span 3), takeaway (span 12). At max-width:960px collapse to one column in reading order: title -> big idea -> diagram -> key points/formula -> memory hook/traps -> takeaway. All children min-width:0; text overflow-wrap:anywhere with clamp() sizes; no position:absolute/fixed text blocks; no fixed pixel widths; never set overflow:hidden on html/body; the page scrolls vertically on small screens. Do not put body copy inside the SVG; only short labels live in the diagram.',
+  '- Centrepiece: an original labelled inline SVG illustration or diagram of the concept (labelled parts, arrows, process cycle, graph or cross-section) with a viewBox and width:100%; height:auto; max-width:100%. Add at most TWO small supporting inline SVG icons or mini-diagrams built the same way. Labels stay legible on a phone (short words, readable font-size).',
+  '- Visual hierarchy: bold title clamp(1.6rem,4vw,3rem), subtitle, high-contrast big-idea band, numbered key points, boxed formula/rule if any, a memory hook card, two trap cards and a takeaway strip. Commit to one palette of 4-5 colours, 2 web-safe font stacks and consistent stroke weights; use highlighters, underlines, badges and paper/board texture made with CSS/SVG only.',
   '- Tone: nini mode is playful Hinglish with light humour and a strong memory hook; professional mode is clean, exam-ready academic Hinglish with ZERO jokes and ZERO emojis.',
   '- Content: title, subtitle, big idea, 3-5 key points, the labelled diagram, a formula or rule if any, a memory hook, 2 exam traps and a takeaway. Match every fact to the request and context; never invent facts.',
-  '- Optional subtle SVG or CSS animation (for example flowing arrows); respect prefers-reduced-motion.',
+  '- No JavaScript needed. Optional subtle SVG or CSS animation (for example flowing arrows); respect prefers-reduced-motion.',
   '</visual_contract>',
 ].join('\n')
 
@@ -374,7 +378,7 @@ export function buildReviseHtmlPrompt(input: StudioReviseHtmlInput): StudioPromp
     `Original prompt: ${input.originalPrompt ? cleanField(input.originalPrompt, LIMITS.studioPromptChars) : '(not given)'}`,
     `Original topic: ${input.originalTopic ? cleanField(input.originalTopic, LIMITS.memory.text) : '(not given)'}`,
     `Requested changes: ${cleanField(input.changeRequest, LIMITS.studioPromptChars)}`,
-    `Target device: ${describeDevice(input.device)}`,
+    `Target device (hint for touch vs pointer controls only; layout must still adapt live to any viewport): ${describeDevice(input.device)}`,
     input.mode ? `Mode: ${input.mode}` : '',
     'Apply every requested change. If the change is visual (style, colours, layout), keep mechanics and learning intact. If it is gameplay or content, update rounds, feedback, explanation and how-to-play together.',
     '</revision_request>',
@@ -393,6 +397,8 @@ const REPAIR_HTML_RULES = [
   '- Return ONLY the complete corrected HTML document starting with <!doctype html> and ending with </html>. No prose, no markdown fences.',
   '- Keep the design, art style, layout and mechanic. Never simplify the artifact into a quiz and never remove features just to dodge an error.',
   '- Fix the root cause so the error cannot happen again: add bounds checks, guard undefined values, clamp NaN and Infinity, make sure every element queried in JS exists, and remove any forbidden API.',
+  '- If an error mentions horizontal overflow, fixed-width content, clipped controls or disabled scrolling, rebuild the layout to be fluid and responsive (reflow columns, clamp sizes, allow vertical scroll, remove fixed artboards and scale scripts) instead of patching single pixels.',
+  '- Keep the learner-facing content and art direction intact, and make sure the whole page works at 390px phone width and 1440px desktop width.',
   '- Stay inside <html_output_rules>: no external URLs, fetch, storage, alerts, eval, iframes or forms.',
   '- All learner-facing text stays Hinglish (Roman script); no em dashes or en dashes.',
   '</repair_rules>',

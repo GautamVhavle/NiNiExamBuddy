@@ -9,9 +9,9 @@ import type { StudioArtifactKind } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { copy } from '@/copy'
 
-const LOAD_WATCHDOG_MS = 8000
-// Slightly longer than the reporter's 3 s healthy ping so the ping wins the race.
-const HEALTHY_WINDOW_MS = 3300
+const LOAD_WATCHDOG_MS = 12_000
+// Slightly longer than the reporter's load audit + healthy ping so the ping wins the race.
+const HEALTHY_WINDOW_MS = 4200
 const MAX_RUNTIME_ERRORS = 8
 
 export type ArtifactFrameProps = {
@@ -63,13 +63,13 @@ export function ArtifactFrame({
   }, [html])
 
   // The shell ignores duplicate loads, so posting on both sides of the
-  // handshake plus a few short retries closes the mount/reload race when the
-  // iframe document is served from cache.
+  // handshake plus short retries closes the mount/reload race when the iframe
+  // document is served from cache.
   const send = useCallback(() => {
     const target = iframeRef.current?.contentWindow
     if (!target) return
-    target.postMessage({ type: 'nini-artifact-load', html }, '*')
-  }, [html])
+    target.postMessage({ type: 'nini-artifact-load', html, kind }, '*')
+  }, [html, kind])
 
   useLayoutEffect(() => {
     let settled = false
@@ -81,8 +81,12 @@ export function ArtifactFrame({
     const seen: string[] = []
     const runtimeErrors: string[] = []
     const timers = [80, 320, 900].map((ms) => window.setTimeout(send, ms))
+    const resend = window.setInterval(() => {
+      if (!settled) send()
+    }, 400)
     const clearLoadTimers = () => {
       for (const timer of timers) window.clearTimeout(timer)
+      window.clearInterval(resend)
       if (watchdog !== undefined) {
         window.clearTimeout(watchdog)
         watchdog = undefined
@@ -142,6 +146,7 @@ export function ArtifactFrame({
     window.addEventListener('message', onMessage)
     watchdog = window.setTimeout(() => {
       if (settled) return
+      clearLoadTimers()
       setError((current) => current ?? copy.studio.artifactFrame.frameTimeout)
     }, LOAD_WATCHDOG_MS)
     return () => {

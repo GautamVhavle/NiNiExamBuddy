@@ -706,7 +706,7 @@ export const copy = {
       cheatSheet: 'Cheat sheet banao',
       cheatSheetHint: 'Is chat ka chit-style notes pack',
       visual: '1-page visual banao',
-      visualHint: 'Poora concept ek landscape poster mein',
+      visualHint: 'Poora concept ek one-page poster mein',
       liveGame: 'Live Game',
       liveGameHint: 'Jald aa raha hai',
       soonTag: 'Jald',
@@ -3182,7 +3182,7 @@ export const copy = {
       desktop: 'Desktop ke liye banega',
       mobileHint: 'Touch controls aur phone layout default rahega.',
       desktopHint: 'Mouse aur keyboard controls default rahenge.',
-      visualHint: 'Landscape poster; phone pe rotate karna hoga.',
+      visualHint: 'Har screen pe fit hoga, phone pe bhi bina rotate ke.',
       badge: { mobile: 'Mobile', tablet: 'Tablet', desktop: 'Desktop' },
     },
     folderDialog: {
@@ -3214,7 +3214,7 @@ export const copy = {
       cheatSheetTitle: 'Cheat sheet banao',
       cheatSheetDescription: 'Concept ka compact chit-style notes pack.',
       visualTitle: '1-page visual banao',
-      visualDescription: 'Poore concept ka ek landscape poster.',
+      visualDescription: 'Poore concept ka ek responsive one-page poster.',
       promptLabel: 'Kya banana hai?',
       promptPlaceholder: {
         game: 'Jaise: Newton ke laws pe cricket wala game banao jisme ball se force choose kare…',
@@ -3247,7 +3247,7 @@ export const copy = {
       note: {
         game: 'Single-file HTML game banega aur Games mein save hoga.',
         cheatsheet: 'Compact chit notes banenge aur Cheat sheets mein save honge.',
-        visual: 'Landscape-only poster banega aur Visualisations mein save hoga.',
+        visual: 'Responsive one-page poster banega aur Visualisations mein save hoga.',
       },
       submit: {
         game: 'Game banao',
@@ -3309,11 +3309,11 @@ export const copy = {
     visuals: {
       eyebrow: 'Ek page, poora concept',
       title: 'Visualisations',
-      description: 'Landscape one-pager posters: flow, formulas, examples aur traps, sab ek nazar mein.',
+      description: 'One-page visual posters: flow, formulas, examples aur traps, sab ek nazar mein.',
       action: 'Naya visual',
       actionAria: 'Naya visual banao',
       emptyTitle: 'Abhi koi visual nahi',
-      emptyDescription: 'Chat ke tools se ya yahan se pehla one-page poster banao. Landscape only, ekdum crisp.',
+      emptyDescription: 'Chat ke tools se ya yahan se pehla one-page poster banao. Ekdum crisp, har screen pe fit.',
       emptyCta: 'Pehla visual banao',
       open: 'Khol',
       openAria: '{name} visual kholo',

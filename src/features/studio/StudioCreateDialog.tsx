@@ -68,9 +68,9 @@ const SAFE_THREAD_ID = /^[A-Za-z0-9_-]{1,128}$/
 
 /** Expected artifact length (chars) per kind; drives the progress bar estimate. */
 const EXPECTED_CHARS: Record<StudioKind, number> = {
-  game: 14000,
-  cheatsheet: 9500,
-  visual: 10500,
+  game: 15000,
+  cheatsheet: 11000,
+  visual: 12000,
 }
 
 type StreamStage =

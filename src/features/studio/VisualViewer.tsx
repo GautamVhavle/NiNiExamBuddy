@@ -1,6 +1,7 @@
-// Full-screen landscape viewer for a one-page visualisation. On phones held in
-// portrait it shows a rotate-your-screen gate; landscape phones and desktop
-// render the 16:9 poster fitted to the viewport.
+// Full-screen viewer for a one-page visualisation. Generated HTML visuals are
+// responsive posters rendered through ArtifactSurface at any viewport (phone
+// portrait included, scrolling vertically). Legacy React sheets (no html) fit
+// a 16:9 frame and show a rotate-your-screen gate on portrait phones.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { CopyIcon, PresentationIcon, SmartphoneIcon, XIcon } from 'lucide-react'
