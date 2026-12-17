@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { cn } from 'cn'
 import { QuestionnaireChoice, QuestionnaireChoices } from '@/components/ui/questionnaire'
 import { Slider } from '@/components/ui/slider'
-import { duration, ease, haptic } from '@/lib/motion'
+import { haptic, presets } from '@/lib/motion'
 import { clampRoastLevel } from '../../onboarding-steps'
 import type { VibeStep as VibeStepConfig } from '../../onboarding-steps'
 import { SEGMENT_CHOICE_CLASS, type StepComponentProps } from './shared'
@@ -43,10 +43,10 @@ export function VibeStep({ step, draft, reduced, update }: StepComponentProps<Vi
           <AnimatePresence initial={false} mode="popLayout">
             <motion.p
               key={sample}
-              initial={reduced ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: duration.fast, ease: ease.out }}
+              variants={presets.fadeSwap}
+              initial={reduced ? false : 'initial'}
+              animate="animate"
+              exit="exit"
               className="min-w-0 wrap-break-word"
             >
               {sample}
@@ -65,7 +65,7 @@ export function VibeStep({ step, draft, reduced, update }: StepComponentProps<Vi
           </span>
           <Slider
             className={cn(
-              'min-w-0 flex-1 py-2',
+              'min-w-0 flex-1 pt-8 pb-2',
               '[&_[data-slot=slider-track]]:h-2',
               '[&_[data-slot=slider-thumb]]:size-5',
               '[&_[data-slot=slider-thumb]]:after:-inset-3',
@@ -80,6 +80,7 @@ export function VibeStep({ step, draft, reduced, update }: StepComponentProps<Vi
                 update({ roastLevel: clampRoastLevel(next) }, 'roast')
               }
             }}
+            thumbLabel={() => step.roastEmojis[draft.roastLevel] ?? ''}
             aria-label={step.roastSliderAria}
           />
           <span aria-hidden="true" className="font-mono text-xs text-muted-foreground">
@@ -96,10 +97,10 @@ export function VibeStep({ step, draft, reduced, update }: StepComponentProps<Vi
           <AnimatePresence initial={false} mode="popLayout">
             <motion.p
               key={roastSample}
-              initial={reduced ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: duration.fast, ease: ease.out }}
+              variants={presets.fadeSwap}
+              initial={reduced ? false : 'initial'}
+              animate="animate"
+              exit="exit"
               className="min-w-0 wrap-break-word"
             >
               {roastSample}

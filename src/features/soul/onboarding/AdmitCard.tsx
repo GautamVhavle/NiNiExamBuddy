@@ -2,6 +2,7 @@
 // sticky side panel on desktop and as a compact ribbon + bottom drawer on
 // phones and tablets.
 import type { Ref } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { cn } from 'cn'
 import { IdCardIcon } from 'lucide-react'
 import { BUILT_IN_PERSONAS } from '@shared/personas'
@@ -9,6 +10,7 @@ import { Mascot } from '@/components/brand/Mascot'
 import { PersonaAvatar } from '@/features/personas/PersonaAvatar'
 import { Button } from '@/components/ui/button'
 import { copy } from '@/copy'
+import { ease, presets, spring } from '@/lib/motion'
 import {
   ADDRESS_OPTIONS,
   HINGLISH_OPTIONS,
@@ -76,10 +78,11 @@ export type AdmitCardProps = {
   activeStepId?: OnboardingStepId
   /** When provided, filled rows jump back to their step. */
   onJump?: (stepIndex: number) => void
+  reduced?: boolean
   className?: string
 }
 
-export function AdmitCard({ draft, activeStepId, onJump, className }: AdmitCardProps) {
+export function AdmitCard({ draft, activeStepId, onJump, reduced = false, className }: AdmitCardProps) {
   const fields = admitFields(draft)
   const persona = BUILT_IN_PERSONAS.find((item) => item.id === draft.personaId)
   const card = copy.onboarding.admitCard
@@ -103,11 +106,22 @@ export function AdmitCard({ draft, activeStepId, onJump, className }: AdmitCardP
               data-slot="admit-photo"
               className="flex size-11 items-center justify-center overflow-hidden rounded-md border-2 border-foreground/80 bg-background"
             >
-              {persona ? (
-                <PersonaAvatar persona={persona} size="lg" className="size-11" />
-              ) : (
-                <Mascot size="default" mood="curious" />
-              )}
+              <AnimatePresence initial={false} mode="popLayout">
+                <motion.span
+                  key={persona?.id ?? 'nini'}
+                  initial={reduced ? false : { opacity: 0, rotate: -2, scale: 0.9 }}
+                  animate={{ opacity: 1, rotate: -2, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  transition={reduced ? { duration: 0 } : spring.snappy}
+                  className="flex size-11 items-center justify-center"
+                >
+                  {persona ? (
+                    <PersonaAvatar persona={persona} size="lg" className="size-11" />
+                  ) : (
+                    <Mascot size="default" mood="curious" />
+                  )}
+                </motion.span>
+              </AnimatePresence>
             </span>
             <span className="font-mono text-[0.5625rem] tracking-wide text-muted-foreground uppercase">
               {card.photo}
@@ -135,7 +149,20 @@ export function AdmitCard({ draft, activeStepId, onJump, className }: AdmitCardP
                   className="min-w-0 text-sm leading-snug wrap-break-word"
                 >
                   {filled ? (
-                    <span className="font-semibold text-foreground">{field.value}</span>
+                    <motion.span
+                      data-slot="admit-value-fill"
+                      initial={reduced ? false : { backgroundSize: '0% 100%' }}
+                      animate={{ backgroundSize: '100% 100%' }}
+                      transition={reduced ? { duration: 0 } : { duration: 0.35, ease: ease.out }}
+                      className="inline rounded-[3px] bg-no-repeat px-[3px] font-semibold text-foreground"
+                      style={{
+                        backgroundImage:
+                          'linear-gradient(transparent 10%, var(--hl-1) 10%, var(--hl-1) 92%, transparent 92%)',
+                        backgroundPosition: '0 0',
+                      }}
+                    >
+                      {field.value}
+                    </motion.span>
                   ) : (
                     <span className="font-mono text-xs text-muted-foreground">
                       {card.empty}
@@ -185,11 +212,18 @@ export type AdmitRibbonProps = {
   draft: OnboardingDraft
   activeStepIndex: number
   onOpen: () => void
+  reduced?: boolean
   buttonRef?: Ref<HTMLButtonElement>
 }
 
 /** Phone/tablet stand-in: the last two filled rows as paper tags plus "Card dekh". */
-export function AdmitRibbon({ draft, activeStepIndex, onOpen, buttonRef }: AdmitRibbonProps) {
+export function AdmitRibbon({
+  draft,
+  activeStepIndex,
+  onOpen,
+  reduced = false,
+  buttonRef,
+}: AdmitRibbonProps) {
   const card = copy.onboarding.admitCard
   const tags = admitFields(draft)
     .filter((field) => field.value.length > 0 && stepIndexOf(field.stepId) <= activeStepIndex)
@@ -200,8 +234,11 @@ export function AdmitRibbon({ draft, activeStepIndex, onOpen, buttonRef }: Admit
       <div className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-1.5">
         {tags.length > 0 ? (
           tags.map((field) => (
-            <span
+            <motion.span
               key={field.label}
+              variants={presets.enterUp}
+              initial={reduced ? false : 'hidden'}
+              animate="visible"
               data-slot="admit-tag"
               className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-[6px] border-2 border-foreground/70 bg-paper px-2 py-1.5 text-xs leading-none text-foreground shadow-ink"
             >
@@ -209,7 +246,7 @@ export function AdmitRibbon({ draft, activeStepIndex, onOpen, buttonRef }: Admit
                 {field.label}
               </span>
               <span className="min-w-0 max-w-[9rem] truncate font-medium">{field.value}</span>
-            </span>
+            </motion.span>
           ))
         ) : (
           <span className="font-hand text-xs text-muted-foreground">{card.ribbonEmpty}</span>

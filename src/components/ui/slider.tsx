@@ -1,3 +1,4 @@
+import type * as React from "react"
 import { Slider as SliderPrimitive } from "@base-ui/react/slider"
 import { cn } from "cn"
 
@@ -8,8 +9,12 @@ function Slider({
   min = 0,
   max = 100,
   "aria-label": ariaLabel,
+  thumbLabel,
   ...props
-}: SliderPrimitive.Root.Props) {
+}: SliderPrimitive.Root.Props & {
+  /** Optional decorative node rendered above each thumb (e.g. a level emoji). */
+  thumbLabel?: (index: number) => React.ReactNode
+}) {
   const _values = Array.isArray(value)
     ? value
     : Array.isArray(defaultValue)
@@ -46,7 +51,17 @@ function Slider({
             key={index}
             getAriaLabel={ariaLabel ? () => String(ariaLabel) : undefined}
             className="relative block size-3 shrink-0 touch-none rounded-full border border-ring bg-background ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-4 hover:ring-3 focus-visible:ring-3 focus-visible:outline-hidden active:ring-3 disabled:pointer-events-none disabled:opacity-50"
-          />
+          >
+            {thumbLabel ? (
+              <span
+                aria-hidden="true"
+                data-slot="slider-thumb-label"
+                className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 text-base leading-none select-none"
+              >
+                {thumbLabel(index)}
+              </span>
+            ) : null}
+          </SliderPrimitive.Thumb>
         ))}
       </SliderPrimitive.Control>
     </SliderPrimitive.Root>

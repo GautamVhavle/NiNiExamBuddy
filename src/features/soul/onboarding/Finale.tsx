@@ -62,7 +62,7 @@ export function OnboardingFinale({ draft, reduced, short, onContinue }: Onboardi
         transition={reduced ? { duration: 0.15 } : spring.gentle}
         className="relative w-full max-w-sm"
       >
-        <AdmitCard draft={draft} />
+        <AdmitCard draft={draft} reduced={reduced} />
         <motion.div
           data-slot="admitted-stamp"
           aria-hidden="true"

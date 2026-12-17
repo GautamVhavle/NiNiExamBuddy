@@ -122,6 +122,7 @@ export function OnboardingFlow<Result = void>({
     draft,
     error,
     phase,
+    pick,
     update,
     toggle,
     addCustom,
@@ -145,6 +146,9 @@ export function OnboardingFlow<Result = void>({
   const [skipOpen, setSkipOpen] = useState(false)
   const [cardOpen, setCardOpen] = useState(false)
   const [nudging, setNudging] = useState(false)
+  const [wiggle, setWiggle] = useState(0)
+  const [visited, setVisited] = useState<ReadonlySet<OnboardingStepId>>(() => new Set())
+  const roastRef = useRef(draft.roastLevel)
 
   const isLast = stepIndex >= total - 1
   const editing = phase === 'editing'
@@ -184,6 +188,29 @@ export function OnboardingFlow<Result = void>({
     const timeout = window.setTimeout(() => setNudging(false), 1200)
     return () => window.clearTimeout(timeout)
   }, [error])
+
+  const handleTrickDone = useCallback((id: OnboardingStepId) => {
+    setVisited((previous) => {
+      if (previous.has(id)) return previous
+      const next = new Set(previous)
+      next.add(id)
+      return next
+    })
+  }, [])
+  const playTrick = !visited.has(step.id)
+
+  // Roast slider landing on level 5 wiggles NiNi's bubble once.
+  useEffect(() => {
+    if (
+      pick?.stepId === 'vibe' &&
+      pick.value === 'roast' &&
+      draft.roastLevel === 5 &&
+      roastRef.current !== 5
+    ) {
+      setWiggle((value) => value + 1)
+    }
+    roastRef.current = draft.roastLevel
+  }, [pick, draft.roastLevel])
 
   const mood: MascotMood =
     phase === 'saving'
@@ -450,9 +477,9 @@ export function OnboardingFlow<Result = void>({
                   >
                     <motion.span
                       data-slot="onboarding-progress-fill"
-                      className="absolute inset-y-0 left-0 rounded-full bg-hl-2"
+                      className="absolute inset-0 origin-left rounded-full bg-hl-2"
                       initial={false}
-                      animate={{ width: `${((stepIndex + 1) / total) * 100}%` }}
+                      animate={{ scaleX: (stepIndex + 1) / total }}
                       transition={reduced ? { duration: 0 } : spring.gentle}
                     />
                   </span>
@@ -503,18 +530,24 @@ export function OnboardingFlow<Result = void>({
                       className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 [@media(max-height:500px)]:gap-1.5"
                     >
                       <NiniHost
+                        stepId={step.id}
                         question={step.question}
                         questionId={titleId}
+                        stepAside={step.aside}
                         aside={error ? error.nudge : step.aside}
                         asideTone={error ? 'nudge' : 'aside'}
                         mood={mood}
                         reduced={reduced}
+                        playTrick={playTrick}
+                        onTrickDone={handleTrickDone}
+                        wiggle={wiggle}
                       />
 
                       <AdmitRibbon
                         draft={draft}
                         activeStepIndex={stepIndex}
                         onOpen={() => setCardOpen(true)}
+                        reduced={reduced}
                         buttonRef={ribbonBtnRef}
                       />
 
@@ -536,6 +569,7 @@ export function OnboardingFlow<Result = void>({
                     draft={draft}
                     activeStepId={step.id}
                     onJump={goTo}
+                    reduced={reduced}
                     className="sticky top-6"
                   />
                 </aside>
@@ -611,7 +645,12 @@ export function OnboardingFlow<Result = void>({
             </div>
           </DrawerHeader>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-[max(env(safe-area-inset-bottom),1rem)]">
-            <AdmitCard draft={draft} activeStepId={step.id} onJump={jumpFromCard} />
+            <AdmitCard
+              draft={draft}
+              activeStepId={step.id}
+              onJump={jumpFromCard}
+              reduced={reduced}
+            />
           </div>
         </DrawerContent>
       </Drawer>
