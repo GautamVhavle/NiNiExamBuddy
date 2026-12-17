@@ -560,7 +560,7 @@ export function OnboardingFlow<Result = void>({
                       <div
                         data-slot="answer-zone"
                         data-step-id={step.id}
-                        className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pb-1"
+                        className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-1"
                       >
                         <div className="mx-auto w-full max-w-[560px] min-w-0 lg:mx-0">
                           {renderStep()}

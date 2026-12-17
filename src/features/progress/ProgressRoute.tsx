@@ -11,15 +11,17 @@ import { ease } from '@/lib/motion'
 import { toast } from 'sonner'
 import {
   BookOpenIcon,
-  BrainIcon,
-  FlameIcon,
   ListChecksIcon,
   MessageCircleIcon,
+  TargetIcon,
   TrophyIcon,
 } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { cn } from 'cn'
 import type { NiniUIMessage } from '@shared/types'
 import { PixelBuddy } from '@/components/brand/PixelBuddy'
+import { PixelGlyph } from '@/components/brand/PixelGlyph'
+import type { PixelGlyphId } from '@/lib/pixel-glyphs/types'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { PageSection } from '@/components/layout/PageSection'
 import { PageShell } from '@/components/layout/PageShell'
@@ -65,8 +67,12 @@ import {
   formatQuizScore,
   rankBandFor,
 } from '@/features/quiz/QuizReportCard'
+import { DailyMissionsCard } from './DailyMissionsCard'
+import { announceProgress } from './notify'
 import {
+  claimDailyMissionBonus,
   consumeStreakBrokenNotice,
+  dailyMissionStatus,
   nextRankFor,
   rankFor,
   recentDayStatuses,
@@ -193,7 +199,8 @@ export function DailyGoalCard({
             .replace('{points}', String(points))
             .replace('{goal}', String(goal))}
         </span>
-        <span className="font-hand text-xs font-bold text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5 font-hand text-xs font-bold text-muted-foreground">
+          <PixelGlyph glyph="brain" size={16} active={points > 0} />
           {copy.progress.dailyGoalUnit}
         </span>
         <span className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
@@ -225,9 +232,7 @@ export function StreakCard({
       )}
     >
       <div className="flex min-w-0 items-center gap-3">
-        <span aria-hidden="true" className="text-3xl leading-none">
-          🔥
-        </span>
+        <PixelGlyph glyph="flame" size={40} active={streak > 0} className="shrink-0" />
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="font-hand text-xs font-bold text-muted-foreground">
             {copy.progress.streakTitle}
@@ -481,7 +486,13 @@ function StreakBrokenNotice() {
 /** Plain-language explainer so points, streaks, ranks and mastery are never a mystery. */
 function ProgressGuide() {
   const { guideItems, guideNote } = copy.progress
-  const items = [
+  const items: readonly {
+    id: string
+    title: string
+    text: string
+    icon?: LucideIcon
+    glyph?: PixelGlyphId
+  }[] = [
     {
       id: 'points',
       icon: MessageCircleIcon,
@@ -489,15 +500,21 @@ function ProgressGuide() {
       text: guideItems.points.text,
     },
     {
+      id: 'missions',
+      icon: TargetIcon,
+      title: guideItems.missions.title,
+      text: guideItems.missions.text,
+    },
+    {
       id: 'streak',
-      icon: FlameIcon,
+      glyph: 'flame',
       title: guideItems.streak.title,
       text: guideItems.streak.text,
     },
     { id: 'rank', icon: TrophyIcon, title: guideItems.rank.title, text: guideItems.rank.text },
     {
       id: 'mastery',
-      icon: BrainIcon,
+      glyph: 'brain',
       title: guideItems.mastery.title,
       text: guideItems.mastery.text,
     },
@@ -507,7 +524,7 @@ function ProgressGuide() {
       title: guideItems.history.title,
       text: guideItems.history.text,
     },
-  ] as const
+  ]
 
   return (
     <PageSection
@@ -516,7 +533,7 @@ function ProgressGuide() {
       className="gap-4"
     >
       <ul className="grid min-w-0 gap-3 sm:grid-cols-2">
-        {items.map(({ id, icon: Icon, title, text }) => (
+        {items.map(({ id, icon: Icon, glyph, title, text }) => (
           <li
             key={id}
             className="flex min-w-0 items-start gap-3 rounded-xl border border-border bg-card px-3 py-3"
@@ -525,7 +542,7 @@ function ProgressGuide() {
               aria-hidden="true"
               className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-primary"
             >
-              <Icon className="size-4" />
+              {glyph ? <PixelGlyph glyph={glyph} size={22} /> : Icon ? <Icon className="size-4" /> : null}
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <h3 className="min-w-0 font-sans text-sm font-semibold text-foreground wrap-break-word">
@@ -552,6 +569,7 @@ function ProgressSkeleton() {
       aria-label={copy.progress.loadingAria}
       className="flex min-w-0 flex-col gap-4"
     >
+      <Skeleton className="h-40 w-full rounded-xl" />
       <div className="grid min-w-0 gap-4 sm:grid-cols-2">
         <Skeleton className="h-36 w-full rounded-xl" />
         <Skeleton className="h-36 w-full rounded-xl" />
@@ -698,6 +716,7 @@ export default function ProgressRoute() {
   const [today, setToday] = useState(() => localDay())
 
   const days = useMemo(() => recentDayStatuses(events, today, 7), [events, today])
+  const missions = useMemo(() => dailyMissionStatus(events, today), [events, today])
   const groups = useMemo(() => groupConceptsBySubject(concepts), [concepts])
   const [brokenNotice, setBrokenNotice] = useState(false)
   const [selectedConcept, setSelectedConcept] = useState<ConceptRecord | null>(null)
@@ -727,6 +746,20 @@ export default function ProgressRoute() {
     syncStreakSnapshot(events, today)
     if (consumeStreakBrokenNotice()) setBrokenNotice(true)
   }, [events, loaded, today, gamification])
+
+  // Repair days where all three missions were already done before the bonus
+  // feature landed (or restored from an older backup). Idempotent and serialized.
+  useEffect(() => {
+    if (!gamification || !loaded) return
+    if (!missions.allDone || missions.bonusClaimed) return
+    let cancelled = false
+    void claimDailyMissionBonus()
+      .then((result) => (cancelled ? undefined : announceProgress(result)))
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [gamification, loaded, missions.allDone, missions.bonusClaimed])
 
   // A repaired streak makes the old "tuta hua" notice stale.
   useEffect(() => {
@@ -854,6 +887,7 @@ export default function ProgressRoute() {
               title={copy.progress.overviewTitle}
               description={copy.progress.description}
             >
+              <DailyMissionsCard state={missions} />
               <div className="grid min-w-0 gap-4 sm:grid-cols-2">
                 <StreakCard streak={progress.streak} days={days} />
                 <DailyGoalCard points={progress.todayPoints} goal={dailyGoal} />

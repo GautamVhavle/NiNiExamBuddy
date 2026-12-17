@@ -131,10 +131,13 @@ Pools are `readonly string[]` with the plain line first.
 - Close mid-quiz confirm: Quiz beech mein chhod raha hai? Progress chala jayega. · Buttons: Haan, chhod · Nahi, khelna hai
 
 ### Progress
-- Points chip tooltip: Dimaag Points — padhai ka asli salary
-- Streak +1: 🔥 {streak} din ki streak! Chain mat todna.
+- Points chip tooltip: Streak aur Dimaag Points, tera padhai ka hisaab
+- Daily missions: Aaj ke 3 kaam · Ek doubt poochh · Samajh aa gaya stamp · Ek quiz sawaal sahi kar · Teeno done pe +15 bonus · Teeno done! +15 Dimaag Points bonus mil gaya.
+- Mission complete toast: Aaj ke teeno mission done! +{points} Dimaag Points bonus.
+- Streak +1: {streak} din ki streak! Chain mat todna.
 - Streak broken (once, kind): Streak toot gayi, koi na. Aaj se naya chapter.
 - Daily goal met: Aaj ka target done. Ab Netflix guilt-free. 🍿
+- Daily goal toast: Aaj ka target poora! {points}/{goal} Dimaag Points.
 - Rank up banner: Promotion! Ab tu {rank} hai.
 
 ### Onboarding ("Pehle intro")

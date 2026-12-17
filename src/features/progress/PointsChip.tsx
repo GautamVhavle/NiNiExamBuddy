@@ -1,10 +1,12 @@
-// src/features/progress/PointsChip.tsx, sidebar header chip: 🔥 streak · 🧠 points.
-// Counts up with a spring when points change and bumps the flame when the
-// streak increments (design-system §3). Hidden when gamification is off.
+// src/features/progress/PointsChip.tsx, sidebar header chip: pixel flame
+// streak · pixel brain Dimaag Points. Counts up with a spring when points
+// change, bumps the flame when the streak increments and pulses the brain when
+// points grow (design-system §3). Hidden when gamification is off.
 import { useEffect, useRef, useState } from 'react'
 import { NavLink } from 'react-router'
 import { animate, motion, useAnimationControls } from 'motion/react'
 import { cn } from 'cn'
+import { PixelGlyph } from '@/components/brand/PixelGlyph'
 import { copy } from '@/copy'
 import { ease, spring, useMotionPrefs } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
@@ -40,6 +42,7 @@ export function PointsChip({
   const previousPointsRef = useRef(totalPoints)
   const previousStreakRef = useRef(streak)
   const flameControls = useAnimationControls()
+  const brainControls = useAnimationControls()
   const flamePulsedRef = useRef(false)
 
   // Count-up spring on the points number (spring on number, reduced → snap).
@@ -50,13 +53,19 @@ export function PointsChip({
     const from = previousPointsRef.current
     previousPointsRef.current = totalPoints
     if (from === totalPoints) return
+    if (totalPoints > from) {
+      void brainControls.start({
+        scale: [1, 1.28, 1],
+        transition: spring.bouncy,
+      })
+    }
     const controls = animate(from, totalPoints, {
       ...spring.snappy,
       onUpdate: (value) => setDisplayPoints(Math.round(value)),
       onComplete: () => setDisplayPoints(totalPoints),
     })
     return () => controls.stop()
-  }, [totalPoints, reduced])
+  }, [totalPoints, reduced, brainControls])
 
   // Flame bumps when the streak increments; a short 3-cycle pulse on first
   // render (design-system §3 rule 8: loops stop after 3 cycles).
@@ -127,15 +136,17 @@ export function PointsChip({
         {iconRail ? (
           <>
             <span aria-hidden="true" className="inline-flex items-center gap-0.5">
-              <motion.span animate={flameControls} className="inline-block">
-                🔥
+              <motion.span animate={flameControls} className="inline-flex shrink-0">
+                <PixelGlyph glyph="flame" size={18} active={streak > 0} />
               </motion.span>
               <span className="tabular-nums" data-slot="streak-value">
                 {streak}
               </span>
             </span>
             <span aria-hidden="true" className="inline-flex items-center gap-0.5">
-              <span>🧠</span>
+              <motion.span animate={brainControls} className="inline-flex shrink-0">
+                <PixelGlyph glyph="brain" size={18} active={totalPoints > 0} />
+              </motion.span>
               <span className="tabular-nums" data-slot="points-value">
                 {shownPoints}
               </span>
@@ -147,16 +158,18 @@ export function PointsChip({
             className="inline-flex min-w-0 items-center justify-center gap-1.5"
           >
             <span className="inline-flex items-center gap-1">
-              <motion.span animate={flameControls} className="inline-block">
-                🔥
+              <motion.span animate={flameControls} className="inline-flex shrink-0">
+                <PixelGlyph glyph="flame" size={18} active={streak > 0} />
               </motion.span>
               <span className="tabular-nums" data-slot="streak-value">
                 {streak}
               </span>
             </span>
-            <span>·</span>
+            <span className="text-sidebar-foreground/45">·</span>
             <span className="inline-flex items-center gap-1">
-              <span>🧠</span>
+              <motion.span animate={brainControls} className="inline-flex shrink-0">
+                <PixelGlyph glyph="brain" size={18} active={totalPoints > 0} />
+              </motion.span>
               <span className="tabular-nums" data-slot="points-value">
                 {shownPoints}
               </span>

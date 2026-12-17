@@ -7,7 +7,17 @@ export const POINTS = {
   quizFirstTry: 10,
   quizAfterNudge: 5,
   quizComplete: 20,
+  dailyMissionBonus: 15,
 } as const
+
+/** Three small same-day wins. All three done → one bonus event per day. */
+export const DAILY_MISSIONS = [
+  { id: 'ask', event: 'learn-turn', target: 1 },
+  { id: 'got-it', event: 'got-it', target: 1 },
+  { id: 'quiz', event: 'quiz-answer', target: 1 },
+] as const
+
+export type DailyMissionId = (typeof DAILY_MISSIONS)[number]['id']
 
 export const RANKS = [
   { id: 'backbencher', label: 'Backbencher', min: 0 },

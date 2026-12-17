@@ -2094,10 +2094,12 @@ export const copy = {
     closeConfirmNo: 'Nahi, khelna hai',
   },
   progress: {
-    pointsTooltip: 'Dimaag Points, padhai ka asli salary',
-    streakPlusOne: '🔥 {streak} din ki streak! Chain mat todna.',
+    pointsTooltip: 'Streak aur Dimaag Points, tera padhai ka hisaab',
+    streakPlusOne: '{streak} din ki streak! Chain mat todna.',
     streakBroken: 'Streak toot gayi, koi na. Aaj se naya chapter.',
     dailyGoalMet: 'Aaj ka target done. Ab Netflix guilt-free. 🍿',
+    dailyGoalToast: 'Aaj ka target poora! {points}/{goal} Dimaag Points.',
+    missionCompleteToast: 'Aaj ke teeno mission done! +{points} Dimaag Points bonus.',
     rankUp: 'Promotion! Ab tu {rank} hai.',
     chipAria: 'Streak {streak} din, {points} Dimaag Points. Progress khol.',
     eyebrow: 'Tera hisaab',
@@ -2120,6 +2122,27 @@ export const copy = {
     dailyGoalAria: 'Aaj ke Dimaag Points: {points} / {goal}',
     dailyGoalUnit: 'Dimaag Points',
     dailyGoalPending: 'Target ke liye {remaining} points baaki.',
+    dailyMissionsTitle: 'Aaj ke 3 kaam',
+    dailyMissionsDescription: 'Chhote missions, seedha Dimaag Points.',
+    dailyMissionsProgress: '{done}/{total} done',
+    dailyMissionsReward: 'Teeno done pe +{points} bonus',
+    dailyMissionsComplete: 'Teeno done! +{points} Dimaag Points bonus mil gaya.',
+    dailyMissionsDone: 'Done',
+    dailyMissionsPending: 'Baaki',
+    dailyMissions: {
+      ask: {
+        title: 'Ek doubt poochh',
+        hint: 'NiNi se ek concept clear kar, jawab samajh mein aaye.',
+      },
+      'got-it': {
+        title: 'Samajh aa gaya stamp',
+        hint: 'Kisi jawab pe "Samajh aa gaya" dabao.',
+      },
+      quiz: {
+        title: 'Ek quiz sawaal sahi kar',
+        hint: 'Quiz khol, ek sahi jawab de.',
+      },
+    },
     rankTitle: 'Rank',
     rankStampAlt: '{rank} ka stamp',
     rankPoints: '{points} Dimaag Points',
@@ -2173,6 +2196,10 @@ export const copy = {
       streak: {
         title: 'Streak',
         text: 'Ek din streak mein ginta hai jab us din 20 ya zyada points ho ya ek quiz poora ho. Aaj qualify nahi kiya toh bhi raat tak chain zinda rehti hai, bas agle din se pehle qualify karna.',
+      },
+      missions: {
+        title: 'Aaj ke 3 kaam',
+        text: 'Har din teen chhote missions: ek doubt poochh, ek "Samajh aa gaya" stamp, aur ek sahi quiz jawab. Teeno done pe +15 bonus Dimaag Points.',
       },
       rank: {
         title: 'Rank',

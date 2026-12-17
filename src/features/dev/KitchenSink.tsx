@@ -128,6 +128,7 @@ import { StorageBanner } from '@/features/shell/StorageBanner'
 import { ThreadItem } from '@/features/shell/ThreadItem'
 import { PointsChip } from '@/features/progress/PointsChip'
 import { RankBanner } from '@/features/progress/RankBanner'
+import { DailyMissionsCard } from '@/features/progress/DailyMissionsCard'
 import {
   ConceptPill,
   DailyGoalCard,
@@ -136,7 +137,7 @@ import {
   StreakCard,
 } from '@/features/progress/ProgressRoute'
 import { previousDay } from '@/features/progress/record'
-import type { DayStatus } from '@/features/progress/record'
+import type { DailyMissionState, DayStatus } from '@/features/progress/record'
 import { localDay } from '@/lib/repos/progress'
 import type { ConceptRecord, Notebook, QuizRecord, StudyDoc, Thread } from '@/lib/db'
 import { presets, useMotionPrefs } from '@/lib/motion'
@@ -2000,6 +2001,22 @@ function ProgressSamples() {
     [],
   )
 
+  const sampleMissions = useMemo<DailyMissionState>(
+    () => ({
+      day: today,
+      missions: [
+        { id: 'ask', event: 'learn-turn', target: 1, count: 1, done: true },
+        { id: 'got-it', event: 'got-it', target: 1, count: 0, done: false },
+        { id: 'quiz', event: 'quiz-answer', target: 1, count: 0, done: false },
+      ],
+      completed: 1,
+      total: 3,
+      allDone: false,
+      bonusClaimed: false,
+    }),
+    [today],
+  )
+
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <div className="flex min-w-0 flex-col gap-2">
@@ -2076,6 +2093,7 @@ function ProgressSamples() {
           <DailyGoalCard points={30} goal={50} />
         </div>
         <RankCard totalPoints={points} />
+        <DailyMissionsCard state={sampleMissions} />
       </div>
 
       <div className="flex min-w-0 flex-col gap-3">

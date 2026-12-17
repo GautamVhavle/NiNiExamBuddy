@@ -1,7 +1,8 @@
 // Goals.tsx, Settings › Padhai goals (Task 8.3): gamification switch and the
 // 20 / 50 / 100 daily Dimaag Points goal.
-import { FlameIcon, TrophyIcon } from 'lucide-react'
+import { TrophyIcon } from 'lucide-react'
 import type { DailyGoal } from '@/stores/settings'
+import { PixelGlyph } from '@/components/brand/PixelGlyph'
 import { PageSection } from '@/components/layout/PageSection'
 import { SettingRow } from '@/components/layout/SettingRow'
 import { ItemGroup } from '@/components/ui/item'
@@ -79,7 +80,7 @@ export default function GoalsSection() {
       <FieldGroup>
         <Field>
           <FieldLabel className="gap-2">
-            <FlameIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+            <PixelGlyph glyph="flame" size={20} active={gamification} />
             {section.dailyGoalTitle}
           </FieldLabel>
           <FieldDescription>{section.dailyGoalHelper}</FieldDescription>

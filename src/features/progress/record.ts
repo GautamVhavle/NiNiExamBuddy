@@ -4,7 +4,7 @@
 // when two events land together (e.g. last quiz answer + quiz-complete).
 import { useEffect, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { POINTS, RANKS, STREAK_DAY_MIN_POINTS } from '@shared/progress'
+import { DAILY_MISSIONS, POINTS, RANKS, STREAK_DAY_MIN_POINTS } from '@shared/progress'
 import type { DailyGoal } from '@/stores/settings'
 import { useSettings } from '@/stores/settings'
 import { addProgressEvent, listProgressEvents, localDay } from '@/lib/repos/progress'
@@ -28,6 +28,34 @@ export type RecordProgressResult = {
   pointsAdded: number
   streakChanged: boolean
   rankUp?: Rank
+  /** Daily mission bonus awarded by this event (0/undefined when none). */
+  missionBonus?: number
+  /** True when this event completed today's three missions and paid the bonus. */
+  missionCompleted?: boolean
+  /** True when this event pushed today's points from below to at/above the goal. */
+  dailyGoalMet?: boolean
+}
+
+/** Stable id so two open tabs can never pay today's mission bonus twice. */
+function missionBonusEventId(day: string): string {
+  return `mission-complete:${day}`
+}
+
+export type DailyMissionProgress = {
+  id: (typeof DAILY_MISSIONS)[number]['id']
+  event: ProgressEventType
+  target: number
+  count: number
+  done: boolean
+}
+
+export type DailyMissionState = {
+  day: string
+  missions: DailyMissionProgress[]
+  completed: number
+  total: number
+  allDone: boolean
+  bonusClaimed: boolean
 }
 
 export type ProgressSummary = {
@@ -148,6 +176,8 @@ export function basePointsFor(event: ProgressEventInput): number {
       return event.correctness === 'after-nudge' ? POINTS.quizAfterNudge : POINTS.quizFirstTry
     case 'quiz-complete':
       return POINTS.quizComplete
+    case 'mission-complete':
+      return POINTS.dailyMissionBonus
     default:
       return 0
   }
@@ -156,6 +186,7 @@ export function basePointsFor(event: ProgressEventInput): number {
 const DAILY_CAP: Partial<Record<ProgressEventType, number>> = {
   'learn-turn': POINTS.learnTurnDailyCap,
   'got-it': POINTS.gotItDailyCap,
+  'mission-complete': POINTS.dailyMissionBonus,
 }
 
 export function pointsForTypeOnDay(
@@ -168,6 +199,34 @@ export function pointsForTypeOnDay(
     if (event.day === day && event.type === type) total += event.points
   }
   return total
+}
+
+/** Today's three small missions + whether the one-time bonus event was paid. */
+export function dailyMissionStatus(
+  events: readonly ProgressEvent[],
+  day: string = localDay(),
+): DailyMissionState {  const missions = DAILY_MISSIONS.map((mission) => {
+    const count = Math.min(
+      mission.target,
+      events.filter((event) => event.day === day && event.type === mission.event).length,
+    )
+    return {
+      id: mission.id,
+      event: mission.event as ProgressEventType,
+      target: mission.target,
+      count,
+      done: count >= mission.target,
+    }
+  })
+  const completed = missions.filter((mission) => mission.done).length
+  return {
+    day,
+    missions,
+    completed,
+    total: missions.length,
+    allDone: completed === missions.length,
+    bonusClaimed: events.some((event) => event.day === day && event.type === 'mission-complete'),
+  }
 }
 
 /** Points this event would earn today, respecting per-type daily caps (partial allowed). */
@@ -432,10 +491,53 @@ const EMPTY_RESULT: RecordProgressResult = { pointsAdded: 0, streakChanged: fals
 
 let recordQueue: Promise<void> = Promise.resolve()
 
+type FinishProgressInput = {
+  nextEvents: ProgressEvent[]
+  day: string
+  basePoints: number
+  bonusPoints: number
+  qualifiedBefore: boolean
+  dayPointsBefore: number
+  goal: number
+  beforeIndex: number
+}
+
+function finishProgressWrite({
+  nextEvents,
+  day,
+  basePoints,
+  bonusPoints,
+  qualifiedBefore,
+  dayPointsBefore,
+  goal,
+  beforeIndex,
+}: FinishProgressInput): RecordProgressResult {
+  const totalAfter = sumPoints(nextEvents)
+  const afterIndex = rankIndexFor(totalAfter)
+  const streakChanged = !qualifiedBefore && dayQualifies(nextEvents, day)
+  syncStreakSnapshot(nextEvents, day)
+
+  const result: RecordProgressResult = { pointsAdded: basePoints, streakChanged }
+  if (bonusPoints > 0) {
+    result.missionBonus = bonusPoints
+    result.missionCompleted = true
+  }
+  if (dayPointsBefore < goal && pointsForDay(nextEvents, day) >= goal) {
+    result.dailyGoalMet = true
+  }
+  if (afterIndex > beforeIndex) {
+    const rankUp = rankFor(totalAfter)
+    result.rankUp = rankUp
+    announceRankUp(rankUp)
+  }
+  return result
+}
+
 /**
- * Applies one progress event: computes capped points, writes the event,
- * updates the streak snapshot, announces a crossed rank and reports whether
- * today first reached the streak threshold. No-op when gamification is off.
+ * Applies one progress event: computes capped points, writes the event, pays
+ * today's mission bonus when the third mission lands, updates the streak
+ * snapshot, announces a crossed rank and reports streak/goal crossings. No-op
+ * when gamification is off.
  */
 export function recordProgress(event: ProgressEventInput): Promise<RecordProgressResult> {
   const run = recordQueue.then(() => recordProgressNow(event))
@@ -449,31 +551,95 @@ export function recordProgress(event: ProgressEventInput): Promise<RecordProgres
 async function recordProgressNow(event: ProgressEventInput): Promise<RecordProgressResult> {
   try {
     if (!useSettings.getState().gamification) return { ...EMPTY_RESULT }
+    if (event.type === 'mission-complete') return { ...EMPTY_RESULT }
     const at = Date.now()
     const day = localDay(at)
     const existing = await listProgressEvents()
     const pointsAdded = pointsForToday(existing, event, day)
     if (pointsAdded <= 0) return { ...EMPTY_RESULT }
 
+    const goal = useSettings.getState().dailyGoal
+    const dayPointsBefore = pointsForDay(existing, day)
     const qualifiedBefore = dayQualifies(existing, day)
-    const totalBefore = sumPoints(existing)
-    const totalAfter = totalBefore + pointsAdded
-    const beforeIndex = rankIndexFor(totalBefore)
-    const afterIndex = rankIndexFor(totalAfter)
+    const beforeIndex = rankIndexFor(sumPoints(existing))
     const saved = await addProgressEvent({ type: event.type, points: pointsAdded, at, day })
     const nextEvents = [...existing, saved]
-    const streakChanged = !qualifiedBefore && dayQualifies(nextEvents, day)
-    syncStreakSnapshot(nextEvents, day)
 
-    const result: RecordProgressResult = { pointsAdded, streakChanged }
-    if (afterIndex > beforeIndex) {
-      const rankUp = rankFor(totalAfter)
-      result.rankUp = rankUp
-      announceRankUp(rankUp)
+    let bonusPoints = 0
+    const missions = dailyMissionStatus(nextEvents, day)
+    if (missions.allDone && !missions.bonusClaimed) {
+      bonusPoints = POINTS.dailyMissionBonus
+      const bonusEvent = await addProgressEvent({
+        id: missionBonusEventId(day),
+        type: 'mission-complete',
+        points: bonusPoints,
+        at: at + 1,
+        day,
+      })
+      nextEvents.push(bonusEvent)
     }
-    return result
+
+    return finishProgressWrite({
+      nextEvents,
+      day,
+      basePoints: pointsAdded,
+      bonusPoints,
+      qualifiedBefore,
+      dayPointsBefore,
+      goal,
+      beforeIndex,
+    })
   } catch {
     // Progress must never break chat or quiz flows.
+    return { ...EMPTY_RESULT }
+  }
+}
+
+/**
+ * Legacy repair: if today's missions were already done before the mission
+ * bonus shipped (or restored from an older backup), pay the one-time bonus
+ * once and announce it. Serialized with all other progress writes.
+ */
+export function claimDailyMissionBonus(): Promise<RecordProgressResult> {
+  const run = recordQueue.then(() => claimDailyMissionBonusNow())
+  recordQueue = run.then(
+    () => undefined,
+    () => undefined,
+  )
+  return run
+}
+
+async function claimDailyMissionBonusNow(): Promise<RecordProgressResult> {
+  try {
+    if (!useSettings.getState().gamification) return { ...EMPTY_RESULT }
+    const at = Date.now()
+    const day = localDay(at)
+    const existing = await listProgressEvents()
+    const missions = dailyMissionStatus(existing, day)
+    if (!missions.allDone || missions.bonusClaimed) return { ...EMPTY_RESULT }
+
+    const goal = useSettings.getState().dailyGoal
+    const dayPointsBefore = pointsForDay(existing, day)
+    const qualifiedBefore = dayQualifies(existing, day)
+    const beforeIndex = rankIndexFor(sumPoints(existing))
+    const bonusEvent = await addProgressEvent({
+      id: missionBonusEventId(day),
+      type: 'mission-complete',
+      points: POINTS.dailyMissionBonus,
+      at,
+      day,
+    })
+    return finishProgressWrite({
+      nextEvents: [...existing, bonusEvent],
+      day,
+      basePoints: 0,
+      bonusPoints: POINTS.dailyMissionBonus,
+      qualifiedBefore,
+      dayPointsBefore,
+      goal,
+      beforeIndex,
+    })
+  } catch {
     return { ...EMPTY_RESULT }
   }
 }
