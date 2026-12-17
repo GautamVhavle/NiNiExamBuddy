@@ -154,7 +154,7 @@ export function AdmitCard({ draft, activeStepId, onJump, reduced = false, classN
                       initial={reduced ? false : { backgroundSize: '0% 100%' }}
                       animate={{ backgroundSize: '100% 100%' }}
                       transition={reduced ? { duration: 0 } : { duration: 0.35, ease: ease.out }}
-                      className="inline rounded-[3px] bg-no-repeat px-[3px] font-semibold text-foreground"
+                      className="inline rounded-[3px] bg-no-repeat px-[3px] font-semibold text-hl-ink"
                       style={{
                         backgroundImage:
                           'linear-gradient(transparent 10%, var(--hl-1) 10%, var(--hl-1) 92%, transparent 92%)',

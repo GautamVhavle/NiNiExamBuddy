@@ -31,7 +31,11 @@ export function BuddyStep({
               reduced={reduced}
               className="w-60 max-w-[80vw] shrink-0 snap-start lg:w-auto lg:max-w-none"
             >
-              <motion.div whileTap={reduced ? undefined : { scale: 0.96 }} className="h-full min-w-0">
+              <motion.div
+      tabIndex={-1}
+      whileTap={reduced ? undefined : { scale: 0.96 }}
+      className="h-full min-w-0"
+    >
                 <QuestionnaireChoice
                   value={persona.id}
                   checked={checked}

@@ -1,4 +1,5 @@
 import { QuestionnaireChoices } from '@/components/ui/questionnaire'
+import { REACTION_HOLD_MS, reactionFor } from '../reactions'
 import type { StageStep as StageStepConfig } from '../../onboarding-steps'
 import {
   ChoiceCard,
@@ -28,7 +29,10 @@ export function StageStep({
               checked={draft.stage === option.value}
               onSelect={() => {
                 update({ stage: option.value }, option.value)
-                if (pointerRef.current) scheduleNext()
+                if (pointerRef.current) {
+                  const reacts = reactionFor('stage', { ...draft, stage: option.value }, option.value)
+                  scheduleNext(reacts ? REACTION_HOLD_MS : undefined)
+                }
               }}
               reduced={reduced}
               leading={

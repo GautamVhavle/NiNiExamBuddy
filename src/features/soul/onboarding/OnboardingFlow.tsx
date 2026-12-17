@@ -37,6 +37,7 @@ import type { OnboardingStepId } from '../onboarding-steps'
 import { AdmitCard, AdmitRibbon } from './AdmitCard'
 import { OnboardingFinale } from './Finale'
 import { NiniHost } from './NiniHost'
+import type { NiniAsideTone } from './NiniHost'
 import { BuddyStep } from './steps/BuddyStep'
 import { GoalStep } from './steps/GoalStep'
 import { InterestsStep } from './steps/InterestsStep'
@@ -47,6 +48,7 @@ import { StrongStep } from './steps/StrongStep'
 import { StyleStep } from './steps/StyleStep'
 import { VibeStep } from './steps/VibeStep'
 import { StepErrorText } from './steps/shared'
+import { useReaction } from './reactions'
 import { useOnboardingDraft } from './use-onboarding-draft'
 
 export type OnboardingVariant = 'page' | 'dialog' | 'embedded'
@@ -220,6 +222,10 @@ export function OnboardingFlow<Result = void>({
         : nudging
           ? 'shocked'
           : STEP_MOOD[step.id]
+
+  const reaction = useReaction(step.id, draft, pick)
+  const asideTone: NiniAsideTone = error ? 'nudge' : reaction ? 'reaction' : 'aside'
+  const aside = error ? error.nudge : (reaction ?? step.aside)
 
   const progressValue = copy.onboarding.progressValue
     .replace('{current}', String(stepIndex + 1))
@@ -534,8 +540,8 @@ export function OnboardingFlow<Result = void>({
                         question={step.question}
                         questionId={titleId}
                         stepAside={step.aside}
-                        aside={error ? error.nudge : step.aside}
-                        asideTone={error ? 'nudge' : 'aside'}
+                        aside={aside}
+                        asideTone={asideTone}
                         mood={mood}
                         reduced={reduced}
                         playTrick={playTrick}

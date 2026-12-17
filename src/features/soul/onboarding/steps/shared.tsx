@@ -26,7 +26,7 @@ export type StepComponentProps<S extends OnboardingStep = OnboardingStep> = {
   toggle: (key: ListKey, value: string) => boolean
   addCustom: (key: ListKey, value: string, baseOptions: readonly string[]) => boolean
   next: () => void
-  scheduleNext: () => void
+  scheduleNext: (delayMs?: number) => void
 }
 
 /** Shared base for tappable chips; neutral on validation errors (only the group is marked invalid). */
@@ -141,7 +141,11 @@ export function ChoiceChip({
   children: ReactNode
 }) {
   return (
-    <motion.div whileTap={reduced ? undefined : { scale: 0.96 }} className="h-full min-w-0">
+    <motion.div
+      tabIndex={-1}
+      whileTap={reduced ? undefined : { scale: 0.96 }}
+      className="h-full min-w-0"
+    >
       <QuestionnaireChoice
         value={value}
         checked={checked}
@@ -182,7 +186,11 @@ export function ChoiceCard({
   className?: string
 }) {
   return (
-    <motion.div whileTap={reduced ? undefined : { scale: 0.96 }} className="h-full min-w-0">
+    <motion.div
+      tabIndex={-1}
+      whileTap={reduced ? undefined : { scale: 0.96 }}
+      className="h-full min-w-0"
+    >
       <QuestionnaireChoice
         value={value}
         checked={checked}

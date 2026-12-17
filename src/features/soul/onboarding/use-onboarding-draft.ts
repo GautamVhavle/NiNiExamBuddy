@@ -42,7 +42,7 @@ export type OnboardingDraftApi = {
   addCustom: (key: ListKey, value: string, baseOptions: readonly string[]) => boolean
   next: () => void
   back: () => void
-  scheduleNext: () => void
+  scheduleNext: (delayMs?: number) => void
   goTo: (index: number) => void
   releaseTransition: () => void
   skip: () => void
@@ -152,11 +152,13 @@ export function useOnboardingDraft<Result>({
     (key: ListKey, value: string): boolean => {
       const list = draft[key]
       if (list.includes(value)) {
-        setDraft((previous) => ({
-          ...previous,
-          [key]: previous[key].filter((item) => item !== value),
-        }))
+        const nextList = list.filter((item) => item !== value)
+        setDraft((previous) => ({ ...previous, [key]: nextList }))
         setError(null)
+        if (nextList.length === 0) {
+          nonceRef.current += 1
+          setPick({ stepId: step.id, value: '', nonce: nonceRef.current })
+        }
         return true
       }
       if (list.length >= LIMITS.soul.listItems) {
@@ -303,13 +305,16 @@ export function useOnboardingDraft<Result>({
     goNextRef.current = next
   })
 
-  const scheduleNext = useCallback(() => {
-    cancelAuto()
-    autoTimerRef.current = window.setTimeout(() => {
-      autoTimerRef.current = null
-      goNextRef.current()
-    }, AUTO_ADVANCE_MS)
-  }, [cancelAuto])
+  const scheduleNext = useCallback(
+    (delayMs: number = AUTO_ADVANCE_MS) => {
+      cancelAuto()
+      autoTimerRef.current = window.setTimeout(() => {
+        autoTimerRef.current = null
+        goNextRef.current()
+      }, delayMs)
+    },
+    [cancelAuto],
+  )
 
   const back = useCallback(() => {
     if (submittingRef.current || phase !== 'editing' || lockedRef.current || safeIndex === 0) return

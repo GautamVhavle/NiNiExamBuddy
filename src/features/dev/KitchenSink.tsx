@@ -113,6 +113,9 @@ import { ConfirmDialog } from '@/features/settings/ConfirmDialog'
 import { SavedIndicator, SavedNoticeProvider, useSavedNotice } from '@/features/settings/SavedNotice'
 import { ThemeCardGrid, type ThemeChoice } from '@/features/settings/ThemePreviewCard'
 import { OnboardingFlow } from '@/features/soul/OnboardingFlow'
+import { AdmitCard } from '@/features/soul/onboarding/AdmitCard'
+import { OnboardingFinale } from '@/features/soul/onboarding/Finale'
+import { createOnboardingDraft } from '@/features/soul/onboarding-steps'
 import { DocCard, DocCardSkeleton } from '@/features/study/DocCard'
 import { StashPicker } from '@/features/study/StashPicker'
 import { CommandSearch } from '@/features/shell/CommandSearch'
@@ -1132,9 +1135,26 @@ function EmptyStateSamples() {
   )
 }
 
+const ONBOARDING_SAMPLE_DRAFT = createOnboardingDraft({
+  name: 'Riya',
+  addressAs: 'behen',
+  stage: 'jee',
+  scarySubjects: ['Physics'],
+  strongSubjects: ['Maths'],
+  interests: ['Cricket', 'Anime'],
+  learnStyle: 'analogies',
+  hinglish: 'balanced',
+  roastLevel: 3,
+  examGoal: 'JEE 2027',
+  examDate: '2027-04',
+  updatedAt: 0,
+})
+
 function OnboardingSamples() {
   const [flowKey, setFlowKey] = useState(0)
   const [showCard, setShowCard] = useState(true)
+  const [showFinale, setShowFinale] = useState(false)
+  const { reduced } = useMotionPrefs()
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
@@ -1173,6 +1193,40 @@ function OnboardingSamples() {
             </Button>
           ) : null}
         </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.onboardingAdmitCardLabel}
+        </span>
+        <AdmitCard draft={ONBOARDING_SAMPLE_DRAFT} reduced={reduced} className="w-full max-w-xs" />
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.onboardingFinaleLabel}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="min-h-11"
+            onClick={() => setShowFinale((value) => !value)}
+          >
+            {showFinale ? copy.kitchen.onboardingFinaleReset : copy.kitchen.onboardingFinaleButton}
+          </Button>
+        </div>
+        {showFinale ? (
+          <div className="flex h-[70dvh] max-h-[720px] min-h-[520px] min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-background">
+            <OnboardingFinale
+              draft={ONBOARDING_SAMPLE_DRAFT}
+              reduced={reduced}
+              short={false}
+              onContinue={() => setShowFinale(false)}
+            />
+          </div>
+        ) : null}
       </div>
 
       <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">

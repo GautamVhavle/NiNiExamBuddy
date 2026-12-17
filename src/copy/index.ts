@@ -1221,6 +1221,10 @@ export const copy = {
     onboardingReset: 'Flow reset kar',
     onboardingSampleDone: 'Sample: intro done, asli flow soul save karke welcome chat kholta hai.',
     onboardingSampleSkip: 'Sample: intro skip, asli flow empty chat pe le jaata hai.',
+    onboardingAdmitCardLabel: 'Admit card, static sample',
+    onboardingFinaleLabel: 'ADMITTED finale preview',
+    onboardingFinaleButton: 'Finale dikhao',
+    onboardingFinaleReset: 'Finale band kar',
     errorTurnTitle: 'ErrorTurn, Phir se try kar',
     errorTurnDescription:
       'Assistant-style error turn for rate limit, upstream and interrupted replies.',
@@ -2311,7 +2315,7 @@ export const copy = {
     reactions: {
       stage: {
         'class-6-8': [
-          'Class 6-8? Base strong hai, aage sab aasan lagega.',
+          'Class 6-8? Abhi se basics clear hain toh aage aasan lagega.',
           'Class 6-8? Abhi toh syllabus bhi tujhse chhota hai.',
         ],
         'class-9-10': [
@@ -2319,31 +2323,31 @@ export const copy = {
           'Class 9-10? Maths abhi bhi drama karta hai, par sambhal jayega.',
         ],
         'class-11-12-science': [
-          'Science stream? Physics, Chemistry, Maths ka daily soap chal raha hoga.',
+          'Science stream? Physics, Chemistry aur Maths teeno pe dhyan dena hoga.',
           '11-12 Science? PCB aur PCM ka double role, respect.',
         ],
         'class-11-12-commerce': [
-          'Commerce? Balance sheet aur business studies, profit yahin se aayega.',
+          'Commerce? Accounts aur business studies ko base se samjhenge.',
           'Commerce? Accounts ko balance karte raho, baaki main sambhal lungi.',
         ],
         'class-11-12-arts': [
-          'Arts? History aur Psychology se kahaniyan sunane ka kaam mera.',
+          'Arts? History aur Psychology jaise subjects kahani ki tarah samjhenge.',
           'Arts? Yahan GK aur kahaniyan dono kaam aayengi.',
         ],
         jee: [
-          'JEE? Matlab coaching, chai aur 3 baje wali motivation reels. Samajh gayi.',
+          'JEE? Physics, Chemistry aur Maths, teeno ko step by step cover karenge.',
           'JEE? Physics, Chemistry, Maths ka triple action. Chai ready rakhna.',
         ],
         neet: [
-          'NEET? Biology ke diagrams aur doctor wali feeling. Samajh gayi.',
+          'NEET? Physics, Chemistry aur Biology, teeno ki taiyari karte hain.',
           'NEET? Physics, Chemistry, Biology ka full plate. Thoda lamba safar hai.',
         ],
         college: [
-          'College? Attendance aur assignments ke beech exam bhi aa jaate hain.',
+          'College? Semester exams ke liye topics ko hisson mein baantenge.',
           'College? Semester exams aur last-minute notes, classic combo.',
         ],
         'govt-exams': [
-          'Govt exams? Reasoning aur GK ka daily gym. Consistency hi asli hero hai.',
+          'Govt exams? Reasoning, GK aur aptitude ko roz thoda thoda karenge.',
           'Govt exams? Mock tests aur current affairs, dono ko dost bana le.',
         ],
         'other-exam': [
@@ -2351,11 +2355,11 @@ export const copy = {
           'Koi aur exam? Quant, reasoning aur verbal ka tadka, chal jayega.',
         ],
         working: [
-          'Office ke baad padhai? Respect. Meeting jitni lambi nahi samjhaungi.',
+          'Office ke baad padhai? Chhote topics mein baant ke aage badhenge.',
           'Working professional? Lunch break mein bhi revision ho sakta hai.',
         ],
         curious: [
-          'Bina exam ke padhna? Tu toh asli gyaani nikla.',
+          'Bina exam ke padhna? Jahan se mann kare wahan se shuru karte hain.',
           'Koi focus nahi? Chill, jahan mann kare wahan se shuru karte hain.',
         ],
       },
@@ -2365,7 +2369,7 @@ export const copy = {
           'Maths? Numbers se darna chhod, main step-by-step kholungi.',
         ],
         Physics: [
-          'Physics? Newton aur Ohm dono ke saath dosti karni padegi.',
+          'Physics? Concepts clear karenge, phir numericals aasan lagenge.',
           'Physics? Concept samajh liya toh numericals gulaam ban jayenge.',
         ],
         Chemistry: [
@@ -2401,11 +2405,11 @@ export const copy = {
           'Strong subject mil gaya, isi ke analogies se baaki bhi samjhaungi.',
         ],
         scaryEmpty: [
-          'Kisi se darr nahi? Confidence dekh ke main hi darr gayi.',
+          'Kisi se darr nahi? Toh chalo, sab subjects ko test karte hain.',
           'Zero darr? Toh chalo, sab subjects ko test karte hain.',
         ],
         strongEmpty: [
-          'Koi strong subject nahi? Abhi tak toh bas warm-up hai.',
+          'Koi strong subject nahi? Chalo, milke banate hain.',
           'Koi boss subject nahi? Chalo, milke banate hain.',
         ],
       },
@@ -2461,25 +2465,25 @@ export const copy = {
       },
       style: {
         analogies: [
-          'Desi analogies! Current ko azaad chhokra, resistance ko warden samajh le.',
+          'Analogies se samjhenge, rozmarra ki examples ke saath.',
           'Analogies? Sabse pehle rozmarra wali example, phir formula.',
         ],
         'step-by-step': [
-          'Step-by-step! Ek dum, ek step, no jump. Mera favourite.',
+          'Step-by-step, ek dum ek step, bina jump kiye.',
           'Step-by-step? Pehle chhote steps, phir poora sawaal.',
         ],
         story: [
-          'Kahani suna ke! Electron ki kahani, exam ke din se shuru.',
+          'Kahani suna ke samjhaungi, har concept ek chhoti kahani.',
           'Kahani? Har concept ka ek hero, ek twist.',
         ],
         'exam-hacks': [
-          'Seedha marks ki baat. Jugaadu Senior proud hai.',
+          'Exam hacks, pehle exam angle phir shortcut.',
           'Exam hacks? Pehle exam angle, phir shortcut, marks pakke.',
         ],
       },
       hinglish: {
         'hindi-heavy': [
-          'Thoda desi zyada, swaad bhi zyada. Samjhi?',
+          'Hindi zyada rahegi, saath mein zaroori English words.',
           'Hindi zyada? Toh bhasha bilkul ghar jaisi lagegi.',
         ],
         balanced: [
@@ -2494,56 +2498,56 @@ export const copy = {
       roast: {
         0: [
           'Bilkul shanti. Main itni sweet bhi ho sakti hoon.',
-          'Zero roast, pura pyaar, poori shanti se samjhaungi.',
+          'Bilkul seedha, bina kisi taane ke samjhaungi.',
         ],
-        1: ['Halki si chutki, baaki pura pyaar.', 'Bas thoda sa nok-jhok, taane nahi.'],
-        2: ['Thoda teasing, swaad ke liye.', 'Halka sa roast, jaise chai mein adrak.'],
+        1: ['Halki si masti, taane nahi.', 'Bas thoda sa nok-jhok, taane nahi.'],
+        2: ['Halka sa roast, pyaar ke saath.', 'Halka sa roast, jaise chai mein adrak.'],
         3: [
-          'Normal roast, concept ki band bajegi, tu safe rahega.',
+          'Normal roast, concept pe halka taana, tujh pe nahi.',
           'Exam ka mazaak banayenge, tujhe judge nahi karenge.',
         ],
         4: [
-          'Tez roast, exam ko itna taana milega ki transfer certificate le le.',
+          'Tez roast, concept pe seedhi baat bina filter.',
           'Concept ko sunayenge poora sach, bina filter.',
         ],
         5: [
-          'Full roast? Concept ki band bajegi, tujhe sirf pyaar milega.',
+          'Full roast mode, concept pe poora taana, tujh pe nahi.',
           'Full roast, dil se pyaar: exam ki hawa tight, tera dimaag light.',
         ],
       },
       goal: {
         set: [
-          'Goal note kar liya, admit card pe likh diya.',
+          'Goal note kar liya, plan uske hisaab se banega.',
           'Deadline mil gaya, ab usko hisson mein todenge.',
         ],
         empty: [
-          'Koi goal nahi? Chill bhi ek goal hai, samajh gayi.',
+          'Koi goal nahi? Koi baat nahi, baad mein bhi set kar sakte hain.',
           'Deadline nahi hai? Koi baat nahi, jahan mann kare wahan se.',
         ],
       },
       buddy: {
         nini: [
-          'Main? Toh ab tak ki baatein pakki, ab main officially teri hoon.',
+          'Main? Toh ab main teri study buddy hoon, chalo shuru karte hain.',
           'NiNi kya chuna? Toh exam se ladai ab meri bhi hai.',
         ],
         'sharma-ji-ka-beta': [
-          'Sharma ji ka beta? Bold choice. Comparison free mein milega.',
+          'Sharma ji ka beta? Thoda topper pressure rahega, par kaam aayega.',
           'Sharma ji ka beta? Toh ab thoda topper pressure bhi jhelna padega.',
         ],
         'kota-bhaiya': [
-          'Kota wale bhaiya? Routine aur discipline ka double dose milega.',
+          'Kota wale bhaiya? Routine aur discipline dono milega.',
           'Kota bhaiya? Thoda intensity, thoda chai, pura syllabus.',
         ],
         dadi: [
-          'Dadi Maa? Toh har jawab khana aur ashirwad ke saath aayega.',
+          'Dadi Maa? Concepts kahani aur pyaar ke saath samjhaungi.',
           'Dadi Maa? Concepts bhi, kahaniyan bhi, sab ghar jaisa.',
         ],
         'jugaadu-senior': [
-          'Jugaadu Senior? Shortcuts aur jugaad dono ready rahenge.',
+          'Jugaadu Senior? Shortcuts aur smart jugaad dono milenge.',
           'Jugaadu Senior? Exam se pehle ka smart jugaad pakka.',
         ],
         'filmy-bhai': [
-          'Filmy Director? Toh har concept ka entry scene aur interval hoga.',
+          'Filmy Director? Har concept scene ki tarah yaad hoga.',
           'Filmy bhai? Padhai ab full masala movie mode mein chalegi.',
         ],
       },

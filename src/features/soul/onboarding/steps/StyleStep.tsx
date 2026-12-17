@@ -1,4 +1,5 @@
 import { QuestionnaireChoices } from '@/components/ui/questionnaire'
+import { REACTION_HOLD_MS, reactionFor } from '../reactions'
 import type { StyleStep as StyleStepConfig } from '../../onboarding-steps'
 import {
   ChoiceCard,
@@ -28,7 +29,10 @@ export function StyleStep({
               checked={draft.learnStyle === option.value}
               onSelect={() => {
                 update({ learnStyle: option.value }, option.value)
-                if (pointerRef.current) scheduleNext()
+                if (pointerRef.current) {
+                  const reacts = reactionFor('style', { ...draft, learnStyle: option.value }, option.value)
+                  scheduleNext(reacts ? REACTION_HOLD_MS : undefined)
+                }
               }}
               reduced={reduced}
               title={option.label}
