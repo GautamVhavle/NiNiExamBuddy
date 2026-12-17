@@ -851,7 +851,6 @@ Placeholders are created in Task 2.2 at these paths (under `public/assets/`); re
 - Studio · smoke script — `scripts/smoke-studio.ts` prints per-prompt ms/chars/mechanic/style/static-check; run it under `vercel dev` (export `.env.local` first, CLI 53.2.0 does not read it) after prompt tuning and compare mechanics across prompts.
 - Studio · legacy `public/game-frame.html` — kept for one release for cached clients; delete with the next cleanup once old bundles have aged out.
 - Auth · Universal Login branding — ACUL and custom login page templates need an Auth0 custom domain; the built-in Universal Login branding (logo, accent, background) is configured without one.
-- Auth · Google connection — confirm the `google-oauth2` connection has valid Google OAuth credentials (or Auth0 dev keys) and a verified consent screen before public launch.
-- Auth · QA account — the database QA user created for end-to-end checks lives in the Auth0 tenant; delete it with the Auth0 CLI once it is no longer needed.
-- Auth · Vercel envs — `VITE_AUTH0_DOMAIN`, `VITE_AUTH0_CLIENT_ID`, `VITE_AUTH0_AUDIENCE`, `AUTH0_DOMAIN` and `AUTH0_AUDIENCE` must exist in Production and Preview; redeploy after changing any `VITE_*` value because Vite inlines them at build time.
+- Auth · Google connection — the button reaches Google sign-in in production; complete one real Google sign-in with a Google account to confirm consent and account creation before public launch.
+- Auth · Vercel envs — `VITE_AUTH0_DOMAIN`, `VITE_AUTH0_CLIENT_ID`, `VITE_AUTH0_AUDIENCE`, `AUTH0_DOMAIN` and `AUTH0_AUDIENCE` are set in Production and Preview; redeploy after changing any `VITE_*` value because Vite inlines them at build time.
 - Auth · CSP tenant — `vercel.json` allowlists `https://lightningzzz.us.auth0.com` in `connect-src` and `frame-src`; update it if the Auth0 tenant ever changes.
