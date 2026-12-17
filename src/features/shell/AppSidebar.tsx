@@ -36,7 +36,6 @@ import {
 } from '@/components/ui/sidebar'
 import { copy } from '@/copy'
 import { duration, ease, useMotionPrefs } from '@/lib/motion'
-import { usePlatform } from '@/lib/platform'
 import { openCommandSearch, useCommandSearch } from '@/stores/command-search'
 import { isSectionCollapsed, useSidebarPrefs } from '@/stores/sidebar-prefs'
 import { useShortcuts } from '@/stores/shortcuts'
@@ -124,7 +123,6 @@ export function AppSidebar() {
   const [studioForcedOpen, setStudioForcedOpen] = useState(studioRouteActive)
   const studioOpen = studioForcedOpen || !studioCollapsed
   const { reduced } = useMotionPrefs()
-  const platform = usePlatform()
 
   const closeSheet = useCallback(() => setOpenMobile(false), [setOpenMobile])
 
@@ -246,9 +244,7 @@ export function AppSidebar() {
                 size="default"
                 data-search-trigger="true"
                 aria-label={copy.sidebar.search}
-                aria-keyshortcuts={
-                  platform.desktop ? (platform.apple ? 'Meta+K' : 'Control+K') : undefined
-                }
+                aria-keyshortcuts="Meta+K Control+K"
                 tooltip={isMobile ? undefined : copy.sidebar.search}
                 className={`${MENU_BUTTON} rounded-xl border border-sidebar-border/85 bg-sidebar/45 text-sidebar-foreground/80 hover:border-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-accent-foreground`}
                 onClick={() => {
@@ -260,11 +256,9 @@ export function AppSidebar() {
                 <span className="min-w-0 flex-1 truncate text-left group-data-[collapsible=icon]:hidden">
                   {copy.sidebar.search}
                 </span>
-                {platform.desktop ? (
-                  <Kbd className="ml-auto group-data-[collapsible=icon]:hidden">
-                    {copy.shortcuts.keys.palette[platform.apple ? 'mac' : 'other']}
-                  </Kbd>
-                ) : null}
+                <Kbd className="ml-auto group-data-[collapsible=icon]:hidden">
+                  {copy.sidebar.searchShortcut}
+                </Kbd>
               </SidebarMenuButton>
             </SidebarMenuItem>
 
