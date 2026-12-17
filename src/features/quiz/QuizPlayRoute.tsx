@@ -60,7 +60,7 @@ function ExamShell({
     <div
       data-slot="quiz-exam"
       className={cn(
-        'exam-hall-bg relative flex min-h-dvh w-full min-w-0 flex-col overflow-x-hidden bg-background text-foreground',
+        'exam-hall-bg relative flex h-dvh min-h-0 w-full min-w-0 flex-col overflow-hidden bg-background text-foreground',
         className,
       )}
     >
@@ -86,7 +86,7 @@ function ExamWaitingScreen({
 
   return (
     <ExamShell>
-      <header className="border-b-2 border-foreground/80 bg-paper/95">
+      <header className="shrink-0 border-b-2 border-foreground/80 bg-paper/95">
         <div className="mx-auto flex w-full max-w-6xl items-center gap-2 px-4 py-3 sm:px-6">
           <span
             aria-hidden="true"
@@ -104,7 +104,7 @@ function ExamWaitingScreen({
           </div>
         </div>
       </header>
-      <main className="flex min-h-0 flex-1 items-center justify-center p-4 sm:p-6">
+      <main className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto overscroll-contain p-4 sm:p-6">
         <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-xl border-2 border-foreground/80 bg-paper px-5 py-8 text-center text-foreground shadow-ink">
           <Mascot mood="creating" size="xl" interactive />
           <p
@@ -146,7 +146,7 @@ function ExamErrorScreen({
 }) {
   return (
     <ExamShell>
-      <header className="border-b-2 border-foreground/80 bg-paper/95">
+      <header className="shrink-0 border-b-2 border-foreground/80 bg-paper/95">
         <div className="mx-auto flex w-full max-w-6xl items-center gap-2 px-4 py-3 sm:px-6">
           <span
             aria-hidden="true"
@@ -164,7 +164,7 @@ function ExamErrorScreen({
           </div>
         </div>
       </header>
-      <main className="flex min-h-0 flex-1 items-center justify-center p-4 sm:p-6">
+      <main className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto overscroll-contain p-4 sm:p-6">
         <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-xl border-2 border-foreground/80 bg-paper px-5 py-8 text-center shadow-ink">
           <Mascot mood="shocked" size="xl" interactive />
           <p
@@ -215,7 +215,7 @@ function ExamHeader({
   onClose,
 }: ExamHeaderProps) {
   return (
-    <header className="sticky top-0 z-header border-b-2 border-foreground/80 bg-paper/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm">
+    <header className="z-header shrink-0 border-b-2 border-foreground/80 bg-paper/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm">
       <div className="mx-auto flex w-full max-w-6xl min-w-0 items-center gap-2.5 px-3 py-2.5 sm:px-5">
         <span
           aria-hidden="true"
@@ -291,7 +291,7 @@ function HallTicket({
   return (
     <aside
       data-slot="quiz-hall-ticket"
-      className="sticky top-[4.9rem] hidden min-w-0 flex-col gap-3 rounded-xl border-2 border-foreground/80 bg-paper p-4 text-foreground shadow-ink lg:flex"
+      className="hidden min-w-0 flex-col gap-3 rounded-xl border-2 border-foreground/80 bg-paper p-4 text-foreground shadow-ink lg:sticky lg:top-4 lg:flex"
     >
       <div className="flex min-w-0 items-center gap-2 border-b-2 border-dashed border-rule/80 pb-3">
         <Mascot mood="smug" size="sm" decorative />
@@ -400,6 +400,7 @@ function ExamSession({ draft, quiz, onAnotherRound }: ExamSessionProps) {
   const [elapsed, setElapsed] = useState(0)
   const [resultView, setResultView] = useState<'result' | 'report'>('result')
   const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false)
+  const [chitsOpen, setChitsOpen] = useState(false)
   const reportedRef = useRef(false)
   const candidateName = soul?.name?.trim() ?? ''
   const passed = run.percent >= draft.ui.passPercent
@@ -513,7 +514,7 @@ function ExamSession({ draft, quiz, onAnotherRound }: ExamSessionProps) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="relative z-base flex min-h-0 flex-1 flex-col"
+            className="relative z-base min-h-0 flex-1 overflow-y-auto overscroll-contain"
           >
             {resultView === 'result' ? (
               <QuizResultScreen
@@ -571,55 +572,57 @@ function ExamSession({ draft, quiz, onAnotherRound }: ExamSessionProps) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="relative z-base mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-4 px-3 pt-4 pb-32 sm:px-5 sm:pb-36 lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start lg:gap-6"
+            className="relative z-base min-h-0 flex-1 overflow-y-auto overscroll-contain"
           >
-            <HallTicket
-              quiz={quiz}
-              candidateName={candidateName}
-              elapsed={elapsed}
-              runs={run.state.runs}
-              currentIndex={run.index}
-              total={run.total}
-              scoreLabel={scoreLabel}
-              chitsEnabled={draft.ui.chitsEnabled}
-            />
+            <div className="mx-auto flex min-h-full w-full min-w-0 max-w-6xl flex-col gap-4 px-3 pt-4 pb-5 sm:px-5 sm:pt-5 lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start lg:gap-6">
+              <HallTicket
+                quiz={quiz}
+                candidateName={candidateName}
+                elapsed={elapsed}
+                runs={run.state.runs}
+                currentIndex={run.index}
+                total={run.total}
+                scoreLabel={scoreLabel}
+                chitsEnabled={draft.ui.chitsEnabled}
+              />
 
-            <div className="mx-auto flex min-w-0 w-full max-w-3xl flex-col gap-3 lg:mx-0">
-              <div
-                data-slot="quiz-mobile-ticket"
-                className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border-2 border-foreground/80 bg-paper px-3 py-2 text-foreground shadow-ink lg:hidden"
-              >
-                <Mascot mood={mood} size="sm" decorative />
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="min-w-0 truncate font-hand text-xs font-bold">
-                    {candidateName || 'Topper'} · {quiz.topic}
-                  </span>
-                  <span className="font-hand text-[0.68rem] text-muted-foreground">
-                    {progressLabel} · {copy.quiz.difficulties[quiz.difficulty]}
+              <div className="mx-auto flex min-h-0 w-full max-w-3xl min-w-0 flex-col gap-3 lg:mx-0">
+                <div
+                  data-slot="quiz-mobile-ticket"
+                  className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border-2 border-foreground/80 bg-paper px-3 py-2 text-foreground shadow-ink lg:hidden"
+                >
+                  <Mascot mood={mood} size="sm" decorative />
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <span className="min-w-0 truncate font-hand text-xs font-bold">
+                      {candidateName || 'Topper'} · {quiz.topic}
+                    </span>
+                    <span className="font-hand text-[0.68rem] text-muted-foreground">
+                      {progressLabel} · {copy.quiz.difficulties[quiz.difficulty]}
+                    </span>
+                  </div>
+                  <span className="shrink-0 rounded-full border border-foreground/50 bg-background px-2 py-0.5 font-mono text-[0.68rem] tabular-nums">
+                    {scoreLabel}
                   </span>
                 </div>
-                <span className="shrink-0 rounded-full border border-foreground/50 bg-background px-2 py-0.5 font-mono text-[0.68rem] tabular-nums">
-                  {scoreLabel}
-                </span>
+
+                {question && currentRun ? (
+                  <QuizQuestionCard
+                    key={question.id}
+                    question={question}
+                    index={run.index}
+                    total={run.total}
+                    run={currentRun}
+                    onPick={run.pick}
+                    onHint={run.hint}
+                    onNext={run.next}
+                    autoFocus
+                    chitsEnabled={draft.ui.chitsEnabled}
+                    stickyFooter={false}
+                    onChitsDialogOpenChange={setChitsOpen}
+                    className="min-h-0"
+                  />
+                ) : null}
               </div>
-
-              {question && currentRun ? (
-                <QuizQuestionCard
-                  key={question.id}
-                  question={question}
-                  index={run.index}
-                  total={run.total}
-                  run={currentRun}
-                  onPick={run.pick}
-                  onHint={run.hint}
-                  onNext={run.next}
-                  autoFocus
-                  chitsEnabled={draft.ui.chitsEnabled}
-                  stickyFooter={false}
-                  className="min-h-0"
-                />
-              ) : null}
-
             </div>
           </motion.main>
         )}
@@ -630,6 +633,7 @@ function ExamSession({ draft, quiz, onAnotherRound }: ExamSessionProps) {
           key={question.id}
           question={question}
           revealed={currentRun.revealed}
+          paused={chitsOpen || confirmLeaveOpen}
           onDirectAnswer={run.hint}
         />
       ) : null}

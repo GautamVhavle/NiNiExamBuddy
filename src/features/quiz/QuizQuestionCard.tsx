@@ -195,8 +195,10 @@ export type QuizQuestionCardProps = {
   autoFocus?: boolean
   /** Show the paper chits tray (exam centre). */
   chitsEnabled?: boolean
-  /** Sticky bottom action bar in the sheet; exam centre lets it flow above the buddy dock. */
+  /** Sticky action bar in the overlay sheet; the exam paper flows above the dock. */
   stickyFooter?: boolean
+  /** Keep the parent's teacher patrol paused while the chits dialog is open. */
+  onChitsDialogOpenChange?: (open: boolean) => void
   className?: string
 }
 
@@ -211,6 +213,7 @@ export function QuizQuestionCard({
   autoFocus = false,
   chitsEnabled = false,
   stickyFooter = true,
+  onChitsDialogOpenChange,
   className,
 }: QuizQuestionCardProps) {
   const { reduced } = useMotionPrefs()
@@ -251,6 +254,8 @@ export function QuizQuestionCard({
     if (!autoFocus || !run.revealed) return
     nextButtonRef.current?.focus({ preventScroll: true })
   }, [autoFocus, question.id, run.revealed])
+
+  useEffect(() => () => onChitsDialogOpenChange?.(false), [onChitsDialogOpenChange])
 
   const handlePick = useCallback(
     (optionId: QuizOption['id']) => {
@@ -297,7 +302,8 @@ export function QuizQuestionCard({
     if (run.revealed) return
     haptic('tap')
     setChitsOpen(true)
-  }, [run.revealed])
+    onChitsDialogOpenChange?.(true)
+  }, [onChitsDialogOpenChange, run.revealed])
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
@@ -339,6 +345,33 @@ export function QuizQuestionCard({
   const progressAria = copy.quiz.progressAria
     .replace('{current}', String(index + 1))
     .replace('{total}', String(total))
+
+  const leadAction =
+    !run.revealed && chitsEnabled ? (
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11 flex-1 gap-1.5 sm:flex-none"
+        onClick={handleOpenChits}
+      >
+        <TicketIcon aria-hidden="true" />
+        {copy.quiz.chitsButton}
+      </Button>
+    ) : !run.revealed && run.attempts === 0 && !run.hinted ? (
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11 flex-1 gap-1.5 sm:flex-none"
+        onClick={handleHint}
+      >
+        <LightbulbIcon aria-hidden="true" />
+        {copy.quiz.hintButton}
+      </Button>
+    ) : !run.revealed && run.hinted && !chitsEnabled ? (
+      <span className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
+        {copy.quiz.hintTaken}
+      </span>
+    ) : null
 
   return (
     <div
@@ -534,41 +567,22 @@ export function QuizQuestionCard({
 
           <CardFooter
             className={cn(
-              'mt-auto flex shrink-0 flex-col gap-2 border-t-2 border-rule/80 bg-paper/95 px-4 py-3 sm:flex-row sm:items-center',
+              'mt-auto flex shrink-0 items-center justify-between gap-2 border-t-2 border-rule/80 bg-paper/95 px-4 py-3',
               stickyFooter && 'sticky bottom-0 z-header',
             )}
           >
-            <div className="flex min-w-0 flex-1 items-center">
-              {!run.revealed && chitsEnabled ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11 gap-1.5"
-                  onClick={handleOpenChits}
-                >
-                  <TicketIcon aria-hidden="true" />
-                  {copy.quiz.chitsButton}
-                </Button>
-              ) : !run.revealed && run.attempts === 0 && !run.hinted ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11 gap-1.5"
-                  onClick={handleHint}
-                >
-                  <LightbulbIcon aria-hidden="true" />
-                  {copy.quiz.hintButton}
-                </Button>
-              ) : !run.revealed && run.hinted && !chitsEnabled ? (
-                <span className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
-                  {copy.quiz.hintTaken}
-                </span>
-              ) : null}
-            </div>
+            {leadAction ? (
+              <div className="flex min-w-0 flex-1 items-center">{leadAction}</div>
+            ) : null}
             <Button
               ref={nextButtonRef}
               type="button"
-              className="min-h-11 w-full sm:w-auto"
+              className={cn(
+                'min-h-11 shrink-0',
+                leadAction
+                  ? 'flex-1 sm:flex-none sm:min-w-28'
+                  : 'w-full sm:ml-auto sm:w-auto sm:min-w-32',
+              )}
               disabled={!run.revealed}
               onClick={onNext}
             >
@@ -580,7 +594,10 @@ export function QuizQuestionCard({
       {chitsEnabled ? (
         <ChitsDialog
           open={chitsOpen}
-          onOpenChange={setChitsOpen}
+          onOpenChange={(open) => {
+            setChitsOpen(open)
+            onChitsDialogOpenChange?.(open)
+          }}
           question={question}
           used={usedChits}
           eliminated={eliminated}

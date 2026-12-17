@@ -354,10 +354,184 @@
   background-size: 2rem 2rem;
 }
 
-/* While Cheater Buddy is expanded on the exam page, leave enough scroll room
-   under the question card so Next and options are never trapped behind it. */
-[data-slot='quiz-exam']:has([data-slot='cheater-buddy'][data-expanded='true']) [data-slot='quiz-main'] {
-  padding-bottom: 22rem;
+/* Cheater Buddy dock and streaming caret. The dock lives in normal flow at
+   the bottom of the exam sheet, so nothing ever floats over Next or options. */
+.buddy-hide-button {
+  border: 2px solid var(--foreground);
+  background-color: var(--destructive);
+  color: var(--destructive-foreground);
+  box-shadow: 0 2px 0 var(--ink-shadow);
+}
+@media (hover: hover) and (pointer: fine) {
+  .buddy-hide-button:hover {
+    opacity: 0.9;
+  }
+}
+.buddy-hide-button:active {
+  transform: translateY(1px);
+}
+.buddy-caret {
+  animation: buddy-caret 0.9s steps(1, end) infinite;
+}
+@keyframes buddy-caret {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+.buddy-warning-drain > span {
+  width: 100%;
+  transform-origin: left;
+  animation-name: buddy-warning-drain;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes buddy-warning-drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* Invigilator patrol set-pieces (Cheater Buddy's teacher visits). Everything
+   here is pointer-events-none and only animates opacity/transform; reduced
+   motion strips the moving pieces out below. */
+.invigilator-vignette {
+  box-shadow:
+    inset 0 0 0 2px color-mix(in oklab, var(--margin) 28%, transparent),
+    inset 0 0 80px color-mix(in oklab, var(--margin) 13%, transparent);
+}
+.invigilator-vignette-strong {
+  box-shadow:
+    inset 0 0 0 2px color-mix(in oklab, var(--margin) 40%, transparent),
+    inset 0 0 120px color-mix(in oklab, var(--foreground) 22%, transparent);
+}
+.invigilator-vignette-caught {
+  background: color-mix(in oklab, var(--margin) 8%, transparent);
+}
+.invigilator-nerves {
+  box-shadow:
+    inset 0 0 0 2px color-mix(in oklab, var(--margin) 42%, transparent),
+    inset 0 0 90px color-mix(in oklab, var(--margin) 26%, transparent);
+  animation: invigilator-nerves 0.62s ease-in-out infinite alternate;
+}
+@keyframes invigilator-nerves {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.invigilator-scan {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 34%;
+  min-width: 9rem;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklab, var(--hl-1) 18%, transparent),
+    transparent
+  );
+  animation: invigilator-scan 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+@keyframes invigilator-scan {
+  0% {
+    transform: translateX(-120%);
+  }
+  70%,
+  100% {
+    transform: translateX(380%);
+  }
+}
+.invigilator-peek {
+  width: clamp(7.5rem, 24vw, 11rem);
+  filter: drop-shadow(0 6px 0 color-mix(in oklab, var(--ink-shadow) 65%, transparent));
+}
+.invigilator-pupils {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: invigilator-pupils 1.6s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
+}
+@keyframes invigilator-pupils {
+  from {
+    transform: translateX(-6px);
+  }
+  to {
+    transform: translateX(6px);
+  }
+}
+.invigilator-stamp-ink {
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+/* A tiny desk jolt when the teacher catches Buddy; the paper stays readable
+   and reduced motion skips it entirely. */
+[data-slot='quiz-exam']:has([data-slot='invigilator-overlay'][data-mode='caught'])
+  [data-slot='quiz-main'] {
+  animation: exam-caught-jolt 260ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+@keyframes exam-caught-jolt {
+  0% {
+    transform: translateY(0);
+  }
+  25% {
+    transform: translateY(-3px);
+  }
+  55% {
+    transform: translateY(2px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@media (max-width: 639px) {
+  .invigilator-scan {
+    width: 55%;
+  }
+}
+
+:root[data-motion='reduced'] .buddy-caret,
+:root[data-motion='reduced'] .buddy-warning-drain > span,
+:root[data-motion='reduced'] .invigilator-nerves,
+:root[data-motion='reduced'] .invigilator-scan,
+:root[data-motion='reduced'] .invigilator-pupils,
+:root[data-motion='reduced'] [data-slot='quiz-exam']:has([data-slot='invigilator-overlay'][data-mode='caught'])
+  [data-slot='quiz-main'] {
+  animation: none !important;
+  transform: none !important;
+}
+:root[data-motion='reduced'] .invigilator-scan {
+  display: none;
+}
+:root[data-motion='reduced'] .buddy-hide-button:active {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .buddy-caret,
+  .buddy-warning-drain > span,
+  .invigilator-nerves,
+  .invigilator-scan,
+  .invigilator-pupils,
+  [data-slot='quiz-exam']:has([data-slot='invigilator-overlay'][data-mode='caught'])
+    [data-slot='quiz-main'] {
+    animation: none !important;
+    transform: none !important;
+  }
+  .invigilator-scan {
+    display: none;
+  }
+  .buddy-hide-button:active {
+    transform: none;
+  }
 }
 
 /* Red notebook margin line for RuledSheet (plain paper hides it). */

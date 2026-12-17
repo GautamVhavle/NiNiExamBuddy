@@ -210,6 +210,11 @@ Rules:
 ### Quiz (overlay)
 - Phone bottom `Drawer` (full height), desktop right `Sheet` (480 px). One question per view; options as paper cards A–D; sticky action bar (Hint, Next).
 
+### Exam centre (`/quiz`)
+- Viewport-height exam sheet (`h-dvh`) with its own scroll region; paper sits in a `max-w-6xl` grid (hall ticket + card on `lg`) and Cheater Buddy lives in a bottom dock in normal flow (full width on phones, right-aligned under the card from `sm`). Nothing floats over Next or options. The action row keeps Chit/Hint and Next on one row on phones and the footer flows with the paper.
+- Cheater Buddy streams replies in character-safe chunks (about 0.6–1.5 s) with a blinking caret; reduced motion drops the full text at once. Send is disabled while streaming, collapse hides history, and the header tagline shows `Bach gaya ×N` after hiding safely.
+- Teacher patrol: `calm` → `warning` (3.2 s destructive alert card with a draining bar plus `Chhupa le` button / `Esc`) → `watching` (hidden in time: peeking teacher, scanning pupils, sweep and ribbon) or `caught` (teacher plus `PAKDE GAYE!` stamp; no shake under reduced motion) → 10 s confiscation slip with countdown. Overlays are pointer-events-none and `aria-hidden` with a separate live status; patrols pause while Chits or leave confirmation is open and while the tab is hidden. Quiz scoring is unchanged.
+
 ### Studio viewers (games, cheat sheets, visualisations)
 - Full-screen `Dialog` with the rough-copy header (close · kind tile · title + topic · actions). Every viewer renders the generated HTML through `ArtifactSurface` → `ArtifactFrame` (sandboxed `/artifact-frame.html` iframe); legacy records without `html` keep the old React layout.
 - Header actions: kind-specific ones (How to play · Export · Changes maango on games), then shared `StudioViewerActions`: **Fullscreen** (toggle on `document.documentElement`; browsers without the API fall back to a CSS fixed overlay via `data-pseudo-fullscreen`, z above dialogs) and **Naye tab mein khol** (opens `/studio/:kind/:id` in a new tab — a top-level route outside the shell that reloads the record from Dexie and renders the same sandboxed frame full-viewport; legacy items without `html` get a "app ke andar kholo" card instead).

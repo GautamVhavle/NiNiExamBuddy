@@ -118,6 +118,8 @@ Pools are `readonly string[]` with the plain line first.
 - Wrong first try (rotate, then `whyWrong` + nudge): Uff, trap mein phas gaya. Ek aur try? · Galat, par confidently galat. Respect. Hint padh. · Close tha. Bahut close. Phir se.
 - Wrong twice: Koi na. Explanation padh, agli baar pakka.
 - Hint button: Hint de do · Hint taken: Hint liya, half points. Imaandari ka zamana hai.
+- Cheater Buddy: nudge → one wrong option eliminated → direct reveal; replies stream with `Buddy type kar raha hai…` and collapse hides history. Idle: Seedha jawab nahi milega. Thoda force kar, ya options pe dimaag laga.
+- Teacher patrol: warning `Chup… teacher aa rahe hain!` / `Turant buddy chhupa le, warna pakde jaoge.` / `Chhupa le` / `Esc bhi chalega`; watching `Teacher nazar daal rahe hain…`; caught `PAKDE GAYE!` · `Pakde gaye!` · `Teacher ne Cheater Buddy dekh liya. Thodi der ke liye zabt.` · `Yeh kya chhupa ke rakha hai?`; confiscated `Buddy zabt` · `Teacher ke paas hai. Wapas aayega {seconds}s mein.`; safe `Bach gaya ×{count}` · `Teacher chale gaye. Buddy wapas hai.`
 - Report card ranks: Backbencher Certified · Average Enjoyer · Topper Material · Sharma Ji Ka Beta Level
 - Rank lines: Koi na, ab galtiyon se dosti karte hain. · Theek hai, par aur ho sakta hai. · Bas thoda aur aur tu legend. · Ghar pe frame karwa le ye score.
 - Close mid-quiz confirm: Quiz beech mein chhod raha hai? Progress chala jayega. · Buttons: Haan, chhod · Nahi, khelna hai
