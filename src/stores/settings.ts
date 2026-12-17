@@ -167,3 +167,14 @@ export const useSettings = create<Settings>()(
     },
   ),
 )
+
+// Persisted settings are shared by every open tab (quiz and studio open in new
+// tabs). Without this, a tab opened before the intro finished would write its
+// stale `onboarding: 'pending'` back on its next settings change.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    // Also matches account-scoped keys (`u:<hash>:nini:settings`).
+    if (!event.key?.endsWith('nini:settings') || event.storageArea !== window.localStorage) return
+    void useSettings.persist.rehydrate()
+  })
+}

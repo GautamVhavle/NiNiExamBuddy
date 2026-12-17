@@ -27,6 +27,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { copy, pickLine } from '@/copy'
 import { DataError, exportAll, importAll, storageHealth, wipeAll } from '@/lib/db'
+import { reconcileOnboarding } from '@/features/soul/onboarding-gate'
 import type { StorageHealth } from '@/lib/db'
 import { deleteAllDocs } from '@/lib/repos/docs'
 import { deleteAllMemories, useMemories } from '@/lib/repos/memories'
@@ -140,6 +141,8 @@ export default function DataSection() {
     void (async () => {
       try {
         const summary = await importAll(file)
+        // A restored soul means the intro already happened on the other device.
+        await reconcileOnboarding().catch(() => undefined)
         toast.success(
           section.importDone
             .replace('{threads}', String(summary.counts.threads))

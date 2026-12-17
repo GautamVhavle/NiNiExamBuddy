@@ -17,6 +17,7 @@ import { getNotebook, useNotebooks } from '@/lib/repos/notebooks'
 import type { NotebookColorIndex } from '@/lib/notebook-style'
 import type { StoredMessage } from '@/lib/repos/messages'
 import { createThread, getThread, useThread } from '@/lib/repos/threads'
+import { useOnboardingStatus } from '@/features/soul/onboarding-gate'
 import { useSettings } from '@/stores/settings'
 import { ChatView } from './ChatView'
 import { ContextMeterSlot } from './ContextMeterSlot'
@@ -83,7 +84,7 @@ export default function ChatRoute() {
   const { threadId: routeThreadId } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
-  const onboarding = useSettings((state) => state.onboarding)
+  const onboarding = useOnboardingStatus()
   const defaultTier = useSettings((state) => state.defaultTier)
 
   const draftId = routeThreadId === undefined ? draftIdFor(location.key) : ''
@@ -198,6 +199,9 @@ export default function ChatRoute() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeThreadId, loadAttempt])
 
+  if (routeThreadId === undefined && onboarding === 'checking') {
+    return <ChatSkeleton />
+  }
   if (routeThreadId === undefined && onboarding === 'pending') {
     return <Navigate to="/welcome" replace />
   }

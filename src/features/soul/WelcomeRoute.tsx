@@ -14,6 +14,7 @@ import { saveMessages } from '@/lib/repos/messages'
 import { saveSoul } from '@/lib/repos/soul'
 import { createThread, purgeThread, softDeleteThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
+import { useOnboardingStatus } from './onboarding-gate'
 import { OnboardingFlow } from './OnboardingFlow'
 
 type SeedMemory = { text: string; kind: MemoryKind }
@@ -70,7 +71,7 @@ function buildWelcomeText(soul: Soul): string {
 
 export default function WelcomeRoute() {
   const navigate = useNavigate()
-  const onboarding = useSettings((state) => state.onboarding)
+  const onboarding = useOnboardingStatus()
   const [finishing, setFinishing] = useState(false)
 
   const handleDone = useCallback(
@@ -125,10 +126,12 @@ export default function WelcomeRoute() {
     navigate('/chat', { replace: true })
   }, [navigate])
 
-  // Already done: Settings › Tu "Intro dobara de" reuses OnboardingFlow directly.
+  // Already done (or a saved soul healed the flag): Settings › Tu "Intro dobara de"
+  // reuses OnboardingFlow directly, so `/welcome` never re-asks the intro.
   if (onboarding === 'done' && !finishing) {
     return <Navigate to="/chat" replace />
   }
+  if (onboarding === 'checking') return null
 
   return <OnboardingFlow onDone={handleDone} onSkip={handleSkip} />
 }
