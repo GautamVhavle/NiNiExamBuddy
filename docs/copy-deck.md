@@ -97,6 +97,12 @@ Pools are `readonly string[]` with the plain line first.
 - Folder dialog: Naya folder · Folder badal · Icon chun (Icons / Emoji tabs) · Mix kar de · Rang chun (Peela, Gulabi, Hara, Neela, Narangi, Firozi, Baingani) · Folder bana de
 - Corner labels: Dil ke kareeb · Folders · Chats · Aaj · Kal · Is hafte · Pehle
 
+### Shortcuts sheet
+- Titles: Keyboard shortcuts (desktop) · Tap shortcuts (phone and tablet). Description: Tere device ke hisaab se sirf kaam ke shortcuts.
+- Platform badge and lead: Mac (`⌘ = Command key.`) · Windows / Linux (`Ctrl = Control key.`) · Tablet / Phone (`Keyboard ki zaroorat nahi, sirf tap aur swipe.`).
+- Desktop groups: Kahin bhi (Search aur command palette, Sidebar khol ya band kar, Settings khol, Shortcuts panel khol ya band kar) · Palette aur menu (Results mein upar-neeche ghoom, Result khol, Menu, dialog ya sheet band kar) · Chat (Message bhej, Nayi line) · Quiz (Option chuno, Hint lo, Agla sawaal, Cheater Buddy chhupa (teacher aane pe)).
+- Touch groups: Tap aur swipe (Sidebar kholne ke liye upar wala sidebar button, Menu/dialog/sheet band karne ke liye bahar tap, Neeche wali sheet band karne ke liye handle se neeche swipe, NiNi ke logo ya avatar pe tap) · Chat aur quiz (send button dabao, Nayi line ke liye Enter, option card pe tap, Teacher aaye toh “Chhupa le” dabao).
+
 ### Empty states
 - New chat welcome (personalised from the soul, never random): {name}, aaj kya clear karte hain? · {name}, {goal} ka scene kya hai? · {name}, aaj kya explore karein? · {name}, kaam ke beech 5 minute nikale?
 - Empty chat helper: Neeche apna doubt ya topic likh, ya Stash se file bhej. Profile chips show stage, focus, darr/boss and analogies. No starter suggestion cards in an empty chat.

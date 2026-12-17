@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { SidebarTrigger } from '@/components/ui/sidebar-core'
 import { copy } from '@/copy'
+import { usePlatform } from '@/lib/platform'
 import AboutSection from './sections/About'
 import AppearanceSection from './sections/Appearance'
 import ChatBehaviourSection from './sections/ChatBehaviour'
@@ -108,6 +109,7 @@ function SettingsNav({ currentId }: { currentId: SettingsSectionId }) {
 }
 
 function SettingsList() {
+  const platform = usePlatform()
   return (
     <PageSection
       eyebrow={copy.settings.eyebrow}
@@ -143,11 +145,12 @@ function SettingsList() {
           )
         })}
       </ul>
-      <p className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        <span className="min-w-0">{copy.settings.shortcutHint}</span>
-        <Kbd>{copy.settings.keys.metaComma}</Kbd>
-        <Kbd>{copy.settings.keys.ctrlComma}</Kbd>
-      </p>
+      {platform.desktop ? (
+        <p className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span className="min-w-0">{copy.settings.shortcutHint}</span>
+          <Kbd>{copy.shortcuts.keys.settings[platform.apple ? 'mac' : 'other']}</Kbd>
+        </p>
+      ) : null}
     </PageSection>
   )
 }

@@ -6,7 +6,7 @@ type ShortcutsState = {
   toggle: () => void
 }
 
-/** Tiny UI store: the Mac + Windows shortcuts dialog is mounted once in the shell. */
+/** Tiny UI store: the platform-tailored shortcuts sheet is mounted once in the shell. */
 export const useShortcuts = create<ShortcutsState>()((set) => ({
   open: false,
   setOpen: (open) => set({ open }),

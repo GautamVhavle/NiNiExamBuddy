@@ -29,6 +29,7 @@ import {
 import { ItemGroup } from '@/components/ui/item'
 import { Spinner } from '@/components/ui/spinner'
 import { copy } from '@/copy'
+import { usePlatform } from '@/lib/platform'
 import { GITHUB_REPO_URL, MAKER_URL } from '@/lib/links'
 import { ShortcutsList } from '@/features/shell/ShortcutsList'
 
@@ -47,6 +48,7 @@ export default function AboutSection() {
   const accountEmail = user?.email?.trim() || null
   const [version, setVersion] = useState<string | null>(null)
   const [unavailable, setUnavailable] = useState(false)
+  const platform = usePlatform()
 
   useEffect(() => {
     let cancelled = false
@@ -215,11 +217,11 @@ export default function AboutSection() {
       </PageSection>
 
       <PageSection
-        title={copy.shortcuts.title}
+        title={platform.desktop ? copy.shortcuts.title : copy.shortcuts.touchTitle}
         description={copy.shortcuts.description}
         className="gap-5"
       >
-        <ShortcutsList />
+        <ShortcutsList columns />
       </PageSection>
 
       <PageSection title={section.linksTitle} className="gap-5">

@@ -3,10 +3,12 @@ import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { copy } from '@/copy'
+import { usePlatform } from '@/lib/platform'
 import { openShortcuts } from '@/stores/shortcuts'
 
-/** Desktop header trigger for the Mac + Windows keyboard shortcuts sheet. */
+/** Header trigger for the platform-tailored shortcuts sheet. */
 export function ShortcutsButton({ className }: { className?: string }) {
+  const platform = usePlatform()
   return (
     <Button
       type="button"
@@ -14,7 +16,7 @@ export function ShortcutsButton({ className }: { className?: string }) {
       size="sm"
       aria-label={copy.shortcuts.triggerAria}
       aria-haspopup="dialog"
-      aria-keyshortcuts="?"
+      aria-keyshortcuts={platform.desktop ? copy.shortcuts.keys.shortcuts : undefined}
       title={copy.shortcuts.triggerAria}
       onClick={openShortcuts}
       className={cn(
@@ -24,7 +26,9 @@ export function ShortcutsButton({ className }: { className?: string }) {
     >
       <KeyboardIcon aria-hidden="true" className="size-4" />
       <span className="hidden min-w-0 md:inline">{copy.shortcuts.trigger}</span>
-      <Kbd className="hidden lg:inline-flex">?</Kbd>
+      {platform.desktop ? (
+        <Kbd className="hidden lg:inline-flex">{copy.shortcuts.keys.shortcuts}</Kbd>
+      ) : null}
     </Button>
   )
 }

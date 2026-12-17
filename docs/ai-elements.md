@@ -109,7 +109,7 @@ One `Trace` per assistant turn. While streaming it shows live lines; when done i
 ```
 Phones (< 640 px): the two menus collapse into one `DropdownMenu` chip "🦉 NiNi · M" with two `DropdownMenuRadioGroup`s. Drag-drop overlay and paste handled on the chat region. Enter/Shift+Enter per the Prompt Input keyboard section (Enter = newline on touch).
 
-Chat header (`AppHeader`): sidebar trigger · title · `ShortcutsButton` (desktop only, opens `ShortcutsDialog` with Mac + Windows keys) · Quiz launcher · Dimaag meter. `ShortcutsDialog` is mounted once by `AppSidebar` and toggles with `?`; the same `ShortcutsList` renders in Settings › About.
+Chat header (`AppHeader`): sidebar trigger · title · `ShortcutsButton` (desktop only; opens the platform-tailored `ShortcutsDialog`) · Quiz launcher · Dimaag meter. `ShortcutsDialog` is mounted once by `AppSidebar` and toggles with `?` on desktop; phones and tablets open the same sheet from the profile menu. `usePlatform()` ([`src/lib/platform.ts`](../src/lib/platform.ts)) fingerprints mac / windows / linux / tablet / phone locally; the shared `ShortcutsList` (also in Settings › About) renders only that surface's shortcuts: ⌘ keys on Mac, Ctrl on Windows and Linux, tap and swipe gestures on touch devices, with the detected platform badge and a single-column-friendly usable layout.
 
 ### 4.6 Markdown
 ```tsx

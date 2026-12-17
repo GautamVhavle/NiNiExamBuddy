@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useAuth0 } from '@auth0/auth0-react'
 import {
@@ -22,17 +22,11 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { SidebarMenu, SidebarMenuItem } from '@/components/ui/sidebar'
 import { copy } from '@/copy'
-import { useIsMobile } from '@/hooks/use-mobile'
 import { useSoul } from '@/lib/repos/soul'
+import { usePlatform } from '@/lib/platform'
 import { clearActiveScope } from '@/lib/user-scope'
 import { PointsChip } from '@/features/progress/PointsChip'
 import { useShortcuts } from '@/stores/shortcuts'
-
-const isApplePlatform = (): boolean => {
-  if (typeof navigator === 'undefined') return false
-  const platform = navigator.platform || navigator.userAgent || ''
-  return /Mac|iPhone|iPad|iPod/i.test(platform)
-}
 
 export type SidebarProfileProps = {
   /** Closes the mobile sidebar sheet after navigating. */
@@ -46,9 +40,8 @@ export type SidebarProfileProps = {
  */
 export function SidebarProfile({ onNavigate }: SidebarProfileProps) {
   const navigate = useNavigate()
-  const isMobile = useIsMobile()
   const soul = useSoul()
-  const isApple = useMemo(() => isApplePlatform(), [])
+  const platform = usePlatform()
   const { user, logout } = useAuth0()
   const [loggingOut, setLoggingOut] = useState(false)
   const accountEmail = user?.email?.trim() || null
@@ -142,18 +135,22 @@ export function SidebarProfile({ onNavigate }: SidebarProfileProps) {
               <DropdownMenuItem className="min-h-11 sm:min-h-9" onClick={() => go('/settings')}>
                 <SettingsIcon aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">{copy.sidebar.profile.settings}</span>
-                <DropdownMenuShortcut>{isApple ? '⌘,' : 'Ctrl ,'}</DropdownMenuShortcut>
+                {platform.desktop ? (
+                  <DropdownMenuShortcut>
+                    {copy.shortcuts.keys.settings[platform.apple ? 'mac' : 'other']}
+                  </DropdownMenuShortcut>
+                ) : null}
               </DropdownMenuItem>
-              {!isMobile ? (
-                <DropdownMenuItem
-                  className="min-h-11 sm:min-h-9"
-                  onClick={openShortcuts}
-                >
-                  <KeyboardIcon aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate">{copy.sidebar.profile.shortcuts}</span>
-                  <DropdownMenuShortcut>?</DropdownMenuShortcut>
-                </DropdownMenuItem>
-              ) : null}
+              <DropdownMenuItem
+                className="min-h-11 sm:min-h-9"
+                onClick={openShortcuts}
+              >
+                <KeyboardIcon aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">{copy.sidebar.profile.shortcuts}</span>
+                {platform.desktop ? (
+                  <DropdownMenuShortcut>{copy.shortcuts.keys.shortcuts}</DropdownMenuShortcut>
+                ) : null}
+              </DropdownMenuItem>
               {!hasSoul ? (
                 <DropdownMenuItem className="min-h-11 sm:min-h-9" onClick={() => go('/welcome')}>
                   <SparklesIcon aria-hidden="true" />

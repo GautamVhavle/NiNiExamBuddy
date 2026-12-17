@@ -71,7 +71,9 @@ import { NiniCatShowcase } from '@/features/dev/NiniCatShowcase'
 import { PersonaPixelShowcase } from '@/features/dev/PersonaPixelShowcase'
 import { PixelBuddyShowcase } from '@/features/dev/PixelBuddyShowcase'
 import { AppHeader } from '@/features/shell/AppHeader'
+import { ShortcutsButton } from '@/features/shell/ShortcutsButton'
 import { ShortcutsDialog } from '@/features/shell/ShortcutsDialog'
+import { openShortcuts } from '@/stores/shortcuts'
 import { AssistantTurn } from '@/features/chat/AssistantTurn'
 import { AttachmentChips, DropOverlay } from '@/features/chat/AttachmentChips'
 import type { AttachmentDraft, DocumentAttachmentDraft } from '@/features/chat/AttachmentChips'
@@ -2716,13 +2718,25 @@ export function KitchenSink() {
                       className="w-full"
                       title={copy.sidebar.newChat}
                       actions={
-                        <Button variant="tab" size="sm" className="min-h-11">
-                          {copy.quiz.launcherTitle}
-                        </Button>
+                        <>
+                          <ShortcutsButton />
+                          <Button variant="tab" size="sm" className="min-h-11">
+                            {copy.quiz.launcherTitle}
+                          </Button>
+                        </>
                       }
                     />
                   </SidebarProvider>
                 </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11"
+                  onClick={openShortcuts}
+                >
+                  {copy.shortcuts.trigger}
+                </Button>
                 <ShortcutsDialog />
               </PageSection>
 
