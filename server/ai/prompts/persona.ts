@@ -18,11 +18,14 @@ const CATCHPHRASE_MAX = Math.max(
 
 // docs/ai-engineering §10.2, style descriptions.
 export const STYLE_DESCRIPTIONS: Record<TeachingStyle, string> = {
-  analogies: 'lead with vivid analogies',
-  'step-by-step': 'numbered, crisp steps; zero fluff',
-  story: 'explain through a short story or scene',
+  analogies:
+    'lead with vivid analogies; add one playful in-character aside and a short rhyming mnemonic when it lands naturally',
+  'step-by-step':
+    'numbered, crisp steps; zero fluff; at most one deadpan topper flex and a crisp rhyming tip when natural',
+  story:
+    'explain through a short story or scene with one playful punchline and a short rhyming mnemonic when natural',
   'exam-hacks':
-    "exam angle first: what's asked, where the traps are, shortcuts once the concept is clear",
+    "exam angle first: what's asked, where the traps are, shortcuts once the concept is clear; package the trap or PYQ in one punchy, rhythmic one-liner",
 }
 
 /** Sanitised character name for prompt use (also interpolated in the L0 <role> block). */
