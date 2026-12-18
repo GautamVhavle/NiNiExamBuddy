@@ -1,10 +1,11 @@
 // src/features/quiz/InvigilatorOverlay.tsx, the exam hall's teacher patrol.
-// Purely presentational: warning shows a nervous edge glow, watching drops a
-// peeking invigilator with scanning pupils and a soft sweep, and caught stamps
-// the desk. The buddy dock stays in normal flow below the paper, so this
-// pointer-events-none layer never blocks answering.
+// Purely presentational: warning shows a nervous edge glow plus a top alert
+// banner, watching drops a peeking invigilator with scanning pupils and a soft
+// sweep, and caught stamps the desk. The whole layer is pointer-events-none,
+// so the teacher never blocks answering.
 import { AnimatePresence, motion } from 'motion/react'
-import { ease } from '@/lib/motion'
+import { EyeOffIcon } from 'lucide-react'
+import { ease, spring } from '@/lib/motion'
 import { copy } from '@/copy'
 
 export type InvigilatorMode = 'warning' | 'watching' | 'caught'
@@ -181,9 +182,11 @@ function TeacherPeek({ caught }: TeacherPeekProps) {
 export type InvigilatorOverlayProps = {
   mode: InvigilatorMode | null
   reduced: boolean
+  /** How long the warning lasts; drives the draining bar in the warning banner. */
+  warningMs: number
 }
 
-export function InvigilatorOverlay({ mode, reduced }: InvigilatorOverlayProps) {
+export function InvigilatorOverlay({ mode, reduced, warningMs }: InvigilatorOverlayProps) {
   const watchingOrCaught = mode === 'watching' || mode === 'caught'
 
   return (
@@ -210,7 +213,45 @@ export function InvigilatorOverlay({ mode, reduced }: InvigilatorOverlayProps) {
                   : 'invigilator-vignette invigilator-vignette-strong absolute inset-0'
             }
           />
-          {mode === 'warning' ? <div className="invigilator-nerves absolute inset-0" /> : null}
+          {mode === 'warning' ? (
+            <>
+              <div className="invigilator-nerves absolute inset-0" />
+              <motion.div
+                key="invigilator-warning"
+                data-slot="invigilator-warning"
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: -12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={reduced ? { duration: 0.12 } : spring.snappy}
+                className="absolute inset-x-0 top-0 flex justify-center px-3 pt-[max(env(safe-area-inset-top),0.6rem)]"
+              >
+                <div className="flex w-full max-w-sm min-w-0 items-start gap-2.5 rounded-xl border-2 border-margin bg-paper px-3 py-2.5 text-left text-foreground shadow-ink">
+                  <span
+                    aria-hidden="true"
+                    className="flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-foreground/80 bg-margin text-destructive-foreground"
+                  >
+                    <EyeOffIcon className="size-4" />
+                  </span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <p className="font-display text-sm leading-tight sm:text-base">
+                      {copy.quiz.buddyWarningTitle}
+                    </p>
+                    <p className="font-hand text-xs leading-snug text-muted-foreground sm:text-sm">
+                      {copy.quiz.buddyWarningBody}
+                    </p>
+                    <div
+                      aria-hidden="true"
+                      className="buddy-warning-drain h-1.5 overflow-hidden rounded-full border border-foreground/30 bg-muted"
+                    >
+                      <span
+                        className="block h-full bg-margin"
+                        style={{ animationDuration: `${warningMs}ms` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            </>
+          ) : null}
 
           {watchingOrCaught ? (
             <>

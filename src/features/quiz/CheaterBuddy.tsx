@@ -1,22 +1,26 @@
 // src/features/quiz/CheaterBuddy.tsx, the exam hall's tiny cheat chatbox.
 // Replies stay indirect first (nudge, then one wrong option's trap), and reveal
-// the correct option once the learner pushes enough. A random teacher visit
-// collapses the whole panel with an animation so attention goes back to the paper.
+// the correct option once the learner pushes enough. The buddy rests as a
+// launcher pill so the exam paper never shrinks; opening the panel starts the
+// teacher patrol, a loud warning gives a few seconds to hide, and only a
+// learner who is actually using the buddy can get caught.
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { motion } from 'motion/react'
 import {
-  ChevronDownIcon,
+  ChevronUpIcon,
   EyeOffIcon,
   GhostIcon,
   LockIcon,
   SendIcon,
+  XIcon,
 } from 'lucide-react'
 import { cn } from 'cn'
 import type { QuizQuestion } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { copy } from '@/copy'
-import { haptic, useMotionPrefs } from '@/lib/motion'
+import { haptic, spring, useMotionPrefs } from '@/lib/motion'
 import { optionLetter } from './ChitsDialog'
 import { InvigilatorOverlay } from './InvigilatorOverlay'
 import type { InvigilatorMode } from './InvigilatorOverlay'
@@ -24,7 +28,7 @@ import type { InvigilatorMode } from './InvigilatorOverlay'
 const BUDDY_INPUT_MAX = 160
 const PATROL_MIN_MS = 14_000
 const PATROL_MAX_MS = 28_000
-const WARNING_MS = 3_200
+const WARNING_MS = 4_000
 const WATCH_MS = 4_800
 const COOLDOWN_MS = 10_000
 const STREAM_TICK_MS = 28
@@ -75,19 +79,21 @@ export function CheaterBuddy({
   const { reduced } = useMotionPrefs()
   const inputId = useId()
   const messagesId = useId()
+  const panelId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const hideButtonRef = useRef<HTMLButtonElement>(null)
+  const launcherRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLElement>(null)
   const pressureRef = useRef(0)
   const revealedOnceRef = useRef(false)
-  const hiddenRef = useRef(false)
   const interruptedRef = useRef(false)
-  const pendingHideFocusRef = useRef(false)
-  const [expanded, setExpanded] = useState(false)
+  const focusInputOnOpenRef = useRef(false)
+  const focusLauncherOnCloseRef = useRef(false)
+  const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState<BuddyMessage[]>([])
   const [phase, setPhase] = useState<TeacherPhase>('calm')
-  const [hiddenByUser, setHiddenByUser] = useState(false)
   const [safeCount, setSafeCount] = useState(0)
   const [cooldownLeft, setCooldownLeft] = useState(0)
   const [stream, setStream] = useState<{ id: string; full: string } | null>(null)
@@ -98,69 +104,85 @@ export function CheaterBuddy({
     setMessages((current) => [...current, { id: nextMessageId(), role: 'buddy', text }])
   }, [])
 
+  const openPanel = useCallback(() => {
+    focusInputOnOpenRef.current = true
+    setOpen(true)
+  }, [])
+
+  const closePanel = useCallback(() => {
+    focusLauncherOnCloseRef.current = true
+    setOpen(false)
+  }, [])
+
+  const hideBuddy = useCallback(() => {
+    if (phase !== 'warning') return
+    haptic('tap')
+    setOpen(false)
+    setPhase('watching')
+  }, [phase])
+
   // A dialog or leave confirmation cancels an active patrol without punishing.
   useEffect(() => {
     if (!paused) return
     if (phase === 'warning' || phase === 'watching' || phase === 'caught') {
-      hiddenRef.current = false
-      setHiddenByUser(false)
       setPhase('calm')
     }
   }, [paused, phase])
 
-  // Patrol schedule: calm -> warning -> watching (hidden safely) or caught.
+  // Patrol only runs while the panel is open: a learner who never opens
+  // Cheater Buddy is never warned, caught or confiscated. Closing the panel in
+  // calm cancels the visit and reopening starts a fresh random timer.
   useEffect(() => {
-    if (!active || paused || phase === 'confiscated') return
+    if (!active || paused || !open || phase !== 'calm') return
     let cancelled = false
     let timer: number | undefined
-    const schedule = (delayMs: number, run: () => void) => {
-      const tick = () => {
-        if (cancelled) return
-        if (document.visibilityState === 'hidden') {
-          timer = window.setTimeout(tick, 1_500)
-          return
-        }
-        run()
+    const tick = () => {
+      if (cancelled) return
+      if (document.visibilityState === 'hidden') {
+        timer = window.setTimeout(tick, 1_500)
+        return
       }
-      timer = window.setTimeout(tick, delayMs)
+      haptic('tap')
+      setPhase('warning')
     }
-    if (phase === 'calm') {
-      schedule(randomBetween(PATROL_MIN_MS, PATROL_MAX_MS), () => {
-        pendingHideFocusRef.current = Boolean(
-          document.activeElement instanceof HTMLElement &&
-            document.activeElement.closest('[data-slot="cheater-buddy"]'),
-        )
-        hiddenRef.current = false
-        setHiddenByUser(false)
-        setPhase('warning')
-        haptic('tap')
-      })
-    } else if (phase === 'warning') {
-      schedule(WARNING_MS, () => {
-        const hid = hiddenRef.current
-        if (!hid) haptic('error')
-        setPhase(hid ? 'watching' : 'caught')
-      })
-    } else if (phase === 'watching') {
-      schedule(WATCH_MS, () => {
-        setSafeCount((count) => count + 1)
-        haptic('success')
-        appendBuddyMessage(copy.quiz.buddyReturned)
-        hiddenRef.current = false
-        setHiddenByUser(false)
-        setPhase('calm')
-      })
-    } else if (phase === 'caught') {
-      schedule(WATCH_MS, () => {
-        setCooldownLeft(Math.ceil(COOLDOWN_MS / 1000))
-        setPhase('confiscated')
-      })
-    }
+    timer = window.setTimeout(tick, randomBetween(PATROL_MIN_MS, PATROL_MAX_MS))
     return () => {
       cancelled = true
       if (timer !== undefined) window.clearTimeout(timer)
     }
-  }, [active, paused, phase, appendBuddyMessage])
+  }, [active, paused, open, phase])
+
+  // Warning: a few seconds to hide. Hiding switches to watching; the warning
+  // timer itself expiring means the buddy was still out and gets caught.
+  useEffect(() => {
+    if (phase !== 'warning') return
+    const timer = window.setTimeout(() => {
+      setOpen(false)
+      setPhase('caught')
+    }, WARNING_MS)
+    return () => window.clearTimeout(timer)
+  }, [phase])
+
+  useEffect(() => {
+    if (phase !== 'watching') return
+    const timer = window.setTimeout(() => {
+      setSafeCount((count) => count + 1)
+      haptic('success')
+      appendBuddyMessage(copy.quiz.buddyReturned)
+      focusLauncherOnCloseRef.current = true
+      setPhase('calm')
+    }, WATCH_MS)
+    return () => window.clearTimeout(timer)
+  }, [phase, appendBuddyMessage])
+
+  useEffect(() => {
+    if (phase !== 'caught') return
+    const timer = window.setTimeout(() => {
+      setCooldownLeft(Math.ceil(COOLDOWN_MS / 1000))
+      setPhase('confiscated')
+    }, WATCH_MS)
+    return () => window.clearTimeout(timer)
+  }, [phase])
 
   // Caught: cut an in-flight whisper and mark it interrupted.
   useEffect(() => {
@@ -195,10 +217,8 @@ export function CheaterBuddy({
       appendBuddyMessage(
         interruptedRef.current ? copy.quiz.buddyInterrupted : copy.quiz.buddyReturnedCaught,
       )
-      setExpanded(true)
       interruptedRef.current = false
-      hiddenRef.current = false
-      setHiddenByUser(false)
+      focusLauncherOnCloseRef.current = true
       setPhase('calm')
     }, COOLDOWN_MS)
     return () => {
@@ -261,37 +281,57 @@ export function CheaterBuddy({
     }
   }, [stream, reduced])
 
-  useEffect(() => {
-    if (phase !== 'warning' || !pendingHideFocusRef.current) return
-    pendingHideFocusRef.current = false
-    hideButtonRef.current?.focus()
-  }, [phase])
-
-  const hideBuddy = useCallback(() => {
-    if (phase !== 'warning') return
-    hiddenRef.current = true
-    setHiddenByUser(true)
-    haptic('tap')
-  }, [phase])
-
+  // The warning takes focus so Enter or Space hides instantly.
   useEffect(() => {
     if (phase !== 'warning') return
+    hideButtonRef.current?.focus({ preventScroll: true })
+  }, [phase])
+
+  // Opening the panel focuses the input on desktop pointers only; phones keep
+  // the keyboard down so the paper stays visible.
+  useEffect(() => {
+    if (!open || phase !== 'calm' || !focusInputOnOpenRef.current) return
+    focusInputOnOpenRef.current = false
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: fine)').matches
+    ) {
+      inputRef.current?.focus({ preventScroll: true })
+    } else {
+      panelRef.current?.focus({ preventScroll: true })
+    }
+  }, [open, phase])
+
+  // Closing returns focus to the launcher pill so keyboard users stay anchored.
+  useEffect(() => {
+    if (phase !== 'calm' || open || !focusLauncherOnCloseRef.current) return
+    focusLauncherOnCloseRef.current = false
+    launcherRef.current?.focus({ preventScroll: true })
+  }, [open, phase])
+
+  // Esc hides during a warning and closes the panel while calm.
+  useEffect(() => {
+    if (paused) return
+    if (!(phase === 'warning' || (phase === 'calm' && open))) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
       event.preventDefault()
-      hideBuddy()
+      if (phase === 'warning') hideBuddy()
+      else closePanel()
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [phase, hideBuddy])
+    // Capture phase: Base UI controls can stop Escape before it bubbles to window.
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [phase, open, paused, hideBuddy, closePanel])
 
   const lastMessageLength =
     messages.length > 0 ? (messages[messages.length - 1]?.text.length ?? 0) : 0
   useEffect(() => {
-    if (!expanded) return
+    if (!open || phase !== 'calm') return
     const node = listRef.current
     if (node) node.scrollTop = node.scrollHeight
-  }, [expanded, messages.length, lastMessageLength])
+  }, [open, phase, messages.length, lastMessageLength])
 
   if (done || !question) return null
 
@@ -346,7 +386,6 @@ export function CheaterBuddy({
       },
     ])
     setInput('')
-    setExpanded(true)
     if (!reduced) setStream({ id: buddyId, full: reply })
   }
 
@@ -359,15 +398,16 @@ export function CheaterBuddy({
         : phase === 'caught'
           ? 'caught'
           : null
-  const dockVisible =
-    phase === 'calm' ||
-    (phase === 'warning' && !hiddenByUser) ||
-    phase === 'confiscated'
-  const showMessages = expanded
+  const hiddenForTeacher = phase === 'watching' || phase === 'caught'
+  const headerStatus = busy
+    ? copy.quiz.buddyStreaming
+    : safeCount > 0
+      ? copy.quiz.buddySaves.replace('{count}', String(safeCount))
+      : copy.quiz.buddyTagline
 
   return (
     <>
-      <InvigilatorOverlay mode={overlayMode} reduced={reduced} />
+      <InvigilatorOverlay mode={overlayMode} reduced={reduced} warningMs={WARNING_MS} />
       <p
         role={phase === 'caught' ? 'alert' : 'status'}
         aria-live={phase === 'caught' ? 'assertive' : 'polite'}
@@ -386,20 +426,20 @@ export function CheaterBuddy({
                   : ''}
       </p>
 
-      {dockVisible ? (
+      {!hiddenForTeacher ? (
         <div
           data-slot="cheater-buddy-dock"
           className={cn(
-            'relative z-composer mx-auto w-full max-w-6xl shrink-0 px-3 pt-2 pb-[max(env(safe-area-inset-bottom),0.6rem)] sm:px-5',
+            'pointer-events-none absolute inset-x-0 bottom-0 z-composer mx-auto flex w-full max-w-6xl justify-end px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:px-5',
             className,
           )}
         >
-          <div className="flex w-full min-w-0 justify-center sm:justify-end">
+          <div className="flex w-full min-w-0 justify-end sm:w-auto">
             {phase === 'confiscated' ? (
               <div
                 data-slot="cheater-buddy-confiscated"
                 data-state="confiscated"
-                className="flex w-full min-w-0 items-start gap-2.5 rounded-xl border-2 border-margin bg-hl-2 px-3 py-2.5 text-hl-ink shadow-ink sm:w-[24rem]"
+                className="pointer-events-auto flex w-full min-w-0 items-start gap-2.5 rounded-xl border-2 border-margin bg-hl-2 px-3 py-2.5 text-hl-ink shadow-ink sm:w-[22rem]"
               >
                 <span
                   aria-hidden="true"
@@ -445,7 +485,7 @@ export function CheaterBuddy({
               <div
                 data-slot="cheater-buddy-panel"
                 data-phase="warning"
-                className="pointer-events-auto flex w-full min-w-0 flex-col gap-2 rounded-xl border-2 border-margin bg-paper px-3 py-2.5 text-foreground shadow-ink sm:w-[24rem]"
+                className="pointer-events-auto flex w-full min-w-0 flex-col gap-2.5 rounded-xl border-2 border-margin bg-paper px-3 py-3 text-foreground shadow-ink sm:w-[22rem]"
               >
                 <div className="flex min-w-0 items-start gap-2.5">
                   <span
@@ -487,24 +527,20 @@ export function CheaterBuddy({
                   </div>
                 </div>
               </div>
-            ) : (
-              <aside
+            ) : open ? (
+              <motion.aside
+                ref={panelRef}
+                tabIndex={-1}
+                id={panelId}
                 aria-label={copy.quiz.buddyAria}
                 data-slot="cheater-buddy"
                 data-state={phase}
-                data-expanded={expanded ? 'true' : 'false'}
-                className="pointer-events-auto flex w-full min-w-0 flex-col rounded-xl border-2 border-foreground/80 bg-paper text-foreground shadow-ink sm:w-[24rem]"
+                initial={reduced ? false : { opacity: 0, y: 10, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={spring.snappy}
+                className="pointer-events-auto flex w-full min-w-0 flex-col overflow-hidden rounded-xl border-2 border-foreground/80 bg-paper text-foreground shadow-ink outline-none sm:w-[22rem]"
               >
-                <button
-                  type="button"
-                  aria-expanded={expanded}
-                  aria-controls={messagesId}
-                  onClick={() => {
-                    setExpanded((value) => !value)
-                    if (!expanded) inputRef.current?.focus()
-                  }}
-                  className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-t-xl px-2.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
-                >
+                <div className="flex min-w-0 items-center gap-2 px-2.5 pt-2 pb-1.5">
                   <span
                     aria-hidden="true"
                     className="flex size-8 shrink-0 items-center justify-center rounded-full border-2 border-foreground/80 bg-hl-3 text-hl-ink"
@@ -517,66 +553,64 @@ export function CheaterBuddy({
                     </span>
                     <span
                       className={cn(
-                        'font-hand text-[0.68rem] leading-tight text-muted-foreground',
+                        'min-w-0 truncate font-hand text-[0.68rem] leading-tight text-muted-foreground',
                         busy && 'text-foreground',
                         !busy && safeCount > 0 && 'text-success',
                       )}
                     >
-                      {busy
-                        ? copy.quiz.buddyStreaming
-                        : safeCount > 0
-                          ? copy.quiz.buddySaves.replace('{count}', String(safeCount))
-                          : copy.quiz.buddyTagline}
+                      {headerStatus}
                     </span>
                   </span>
-                  <ChevronDownIcon
-                    aria-hidden="true"
-                    className={cn(
-                      'size-4 shrink-0 text-muted-foreground transition-transform',
-                      expanded && 'rotate-180',
-                    )}
-                  />
-                </button>
-
-                {showMessages ? (
-                  <div
-                    ref={listRef}
-                    id={messagesId}
-                    role="log"
-                    aria-live="polite"
-                    aria-label={copy.quiz.buddyMessagesAria}
-                    aria-busy={busy}
-                    className="flex max-h-[min(9.5rem,24dvh)] min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain border-t border-dashed border-rule/70 px-2.5 py-2"
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={closePanel}
+                    aria-label={copy.quiz.buddyClose}
+                    className="min-h-11 shrink-0 gap-1.5 rounded-lg px-2.5 text-xs"
                   >
-                    {messages.length === 0 ? (
-                      <p className="font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
-                        {copy.quiz.buddyIdle}
+                    <XIcon aria-hidden="true" />
+                    <span>{copy.common.close}</span>
+                  </Button>
+                </div>
+
+                <div
+                  ref={listRef}
+                  id={messagesId}
+                  role="log"
+                  aria-live="polite"
+                  aria-label={copy.quiz.buddyMessagesAria}
+                  aria-busy={busy}
+                  className="flex max-h-[min(11rem,28dvh)] min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain border-t border-dashed border-rule/70 px-2.5 py-2"
+                >
+                  {messages.length === 0 ? (
+                    <p className="font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+                      {copy.quiz.buddyIdle}
+                    </p>
+                  ) : (
+                    messages.map((message) => (
+                      <p
+                        key={message.id}
+                        data-role={message.role}
+                        data-streaming={message.streaming ? 'true' : undefined}
+                        className={cn(
+                          'max-w-[92%] min-w-0 rounded-lg border-2 px-2.5 py-1.5 text-sm leading-snug wrap-break-word',
+                          message.role === 'user'
+                            ? 'self-end border-foreground/70 bg-sticky font-sans text-foreground'
+                            : 'self-start border-rule/70 bg-hl-3/70 font-hand text-foreground',
+                        )}
+                      >
+                        {message.text}
+                        {message.streaming ? (
+                          <span
+                            aria-hidden="true"
+                            className="buddy-caret ml-0.5 inline-block h-[1em] w-[0.45ch] translate-y-[0.15em] bg-foreground"
+                          />
+                        ) : null}
                       </p>
-                    ) : (
-                      messages.map((message) => (
-                        <p
-                          key={message.id}
-                          data-role={message.role}
-                          data-streaming={message.streaming ? 'true' : undefined}
-                          className={cn(
-                            'max-w-[92%] min-w-0 rounded-lg border-2 px-2.5 py-1.5 text-sm leading-snug wrap-break-word',
-                            message.role === 'user'
-                              ? 'self-end border-foreground/70 bg-sticky font-sans text-foreground'
-                              : 'self-start border-rule/70 bg-hl-3/70 font-hand text-foreground',
-                          )}
-                        >
-                          {message.text}
-                          {message.streaming ? (
-                            <span
-                              aria-hidden="true"
-                              className="buddy-caret ml-0.5 inline-block h-[1em] w-[0.45ch] translate-y-[0.15em] bg-foreground"
-                            />
-                          ) : null}
-                        </p>
-                      ))
-                    )}
-                  </div>
-                ) : null}
+                    ))
+                  )}
+                </div>
 
                 <form
                   onSubmit={handleSubmit}
@@ -592,7 +626,6 @@ export function CheaterBuddy({
                     onChange={(event) =>
                       setInput(event.target.value.slice(0, BUDDY_INPUT_MAX))
                     }
-                    onFocus={() => setExpanded(true)}
                     maxLength={BUDDY_INPUT_MAX}
                     placeholder={copy.quiz.buddyPlaceholder}
                     autoComplete="off"
@@ -608,7 +641,43 @@ export function CheaterBuddy({
                     <SendIcon aria-hidden="true" />
                   </Button>
                 </form>
-              </aside>
+              </motion.aside>
+            ) : (
+              <Button
+                ref={launcherRef}
+                type="button"
+                variant="outline"
+                aria-label={copy.quiz.buddyOpen}
+                aria-controls={panelId}
+                aria-expanded="false"
+                data-slot="cheater-buddy-launcher"
+                onClick={() => {
+                  haptic('tap')
+                  openPanel()
+                }}
+                className="pointer-events-auto min-h-11 max-w-full gap-2 rounded-full border-2 border-foreground/80 bg-paper py-1.5 pr-3 pl-2.5 text-left text-foreground shadow-ink hover:bg-paper"
+              >
+                <span
+                  aria-hidden="true"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full border-2 border-foreground/80 bg-hl-3 text-hl-ink"
+                >
+                  <GhostIcon className="size-4" />
+                </span>
+                <span className="flex min-w-0 flex-col">
+                  <span className="font-display text-sm leading-tight">
+                    {copy.quiz.buddyTitle}
+                  </span>
+                  <span className="hidden font-hand text-[0.68rem] leading-tight text-muted-foreground sm:block">
+                    {safeCount > 0
+                      ? copy.quiz.buddySaves.replace('{count}', String(safeCount))
+                      : copy.quiz.buddyTagline}
+                  </span>
+                </span>
+                <ChevronUpIcon
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-muted-foreground"
+                />
+              </Button>
             )}
           </div>
         </div>

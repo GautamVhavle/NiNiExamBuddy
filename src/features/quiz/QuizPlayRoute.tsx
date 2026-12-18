@@ -574,7 +574,7 @@ function ExamSession({ draft, quiz, onAnotherRound }: ExamSessionProps) {
             transition={{ duration: 0.2 }}
             className="relative z-base min-h-0 flex-1 overflow-y-auto overscroll-contain"
           >
-            <div className="mx-auto flex min-h-full w-full min-w-0 max-w-6xl flex-col gap-4 px-3 pt-4 pb-5 sm:px-5 sm:pt-5 lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start lg:gap-6">
+            <div className="mx-auto flex min-h-full w-full min-w-0 max-w-6xl flex-col gap-4 px-3 pt-4 pb-24 sm:px-5 sm:pt-5 lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start lg:gap-6">
               <HallTicket
                 quiz={quiz}
                 candidateName={candidateName}
