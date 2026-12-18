@@ -7,6 +7,7 @@ import { useCallback, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { nanoid } from 'nanoid'
 import { LIMITS } from '@shared/limits'
+import { isDeniedMemoryText } from '@shared/memory-safety'
 import type { MemoryKind, NiniUIMessage, Soul } from '@shared/types'
 import { copy, g } from '@/copy'
 import { addMemory, listMemories } from '@/lib/repos/memories'
@@ -14,6 +15,7 @@ import { saveMessages } from '@/lib/repos/messages'
 import { saveSoul } from '@/lib/repos/soul'
 import { createThread, purgeThread, softDeleteThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
+import { usePersonas } from '@/features/personas/usePersonas'
 import { useOnboardingStatus } from './onboarding-gate'
 import { OnboardingFlow } from './OnboardingFlow'
 
@@ -49,8 +51,12 @@ async function seedOnboardingMemories(soul: Soul): Promise<void> {
 
   for (const seed of seeds) {
     if (room <= 0) break
-    const text = seed.text.trim().slice(0, LIMITS.memory.text)
-    if (!text) continue
+    const text = seed.text
+      .replace(/[<>]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, LIMITS.memory.text)
+    if (!text || isDeniedMemoryText(text)) continue
     const key = `${seed.kind}:${text.toLowerCase()}`
     if (seen.has(key)) continue
     await addMemory({ text, kind: seed.kind, source: 'onboarding' })
@@ -71,6 +77,7 @@ function buildWelcomeText(soul: Soul): string {
 
 export default function WelcomeRoute() {
   const navigate = useNavigate()
+  const personas = usePersonas()
   const onboarding = useOnboardingStatus()
   const [finishing, setFinishing] = useState(false)
 
@@ -146,7 +153,12 @@ export default function WelcomeRoute() {
       data-slot="welcome-route"
       className="flex h-dvh min-h-0 w-full flex-col bg-background text-foreground"
     >
-      <OnboardingFlow onDone={handleDone} onFinished={handleFinished} onSkip={handleSkip} />
+      <OnboardingFlow
+        personas={personas.all}
+        onDone={handleDone}
+        onFinished={handleFinished}
+        onSkip={handleSkip}
+      />
     </div>
   )
 }

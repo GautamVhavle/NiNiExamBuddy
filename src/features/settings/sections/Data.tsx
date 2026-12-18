@@ -166,7 +166,11 @@ export default function DataSection() {
 
   const handleDeleteChats = async () => {
     try {
-      await deleteAllThreads()
+      const count = await deleteAllThreads()
+      if (count === null) {
+        toast.error(section.deleteChatsFailed)
+        return
+      }
       closeConfirm()
       await refreshStorage()
       flash()
@@ -178,7 +182,11 @@ export default function DataSection() {
 
   const handleDeleteDocs = async () => {
     try {
-      await deleteAllDocs()
+      const count = await deleteAllDocs()
+      if (count === null) {
+        toast.error(section.deleteDocsFailed)
+        return
+      }
       closeConfirm()
       await refreshStorage()
       flash()
@@ -190,7 +198,11 @@ export default function DataSection() {
 
   const handleDeleteMemories = async () => {
     try {
-      await deleteAllMemories()
+      const count = await deleteAllMemories()
+      if (count === null) {
+        toast.error(section.deleteMemoriesFailed)
+        return
+      }
       closeConfirm()
       await refreshStorage()
       flash()
@@ -208,7 +220,11 @@ export default function DataSection() {
     if (!typedMatches) return
     try {
       const previousOnboarding = useSettings.getState().onboarding
-      await wipeAll()
+      const wiped = await wipeAll()
+      if (!wiped) {
+        toast.error(section.deleteEverythingFailed)
+        return
+      }
       const settings = useSettings.getState()
       settings.reset()
       // Keep the app on the in-app empty state after a wipe (never trap a

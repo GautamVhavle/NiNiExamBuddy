@@ -12,6 +12,7 @@ import { stripEmDashes } from '@shared/text'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { Soul } from '@shared/types'
 import { Mascot } from '@/components/brand/Mascot'
+import { PersonaAvatar } from '@/features/personas/PersonaAvatar'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import {
@@ -196,12 +197,9 @@ function ContinueCard({ thread }: { thread: Thread }) {
         aria-label={copy.empty.continue.ariaLabel.replace('{title}', title)}
         className="flex min-h-11 min-w-0 items-center gap-3 p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
       >
-        <span
-          aria-hidden="true"
-          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-hl-1 font-display text-base text-hl-ink"
-        >
-          {persona?.emoji}
-        </span>
+        {persona ? (
+          <PersonaAvatar persona={persona} size="default" className="size-10 shrink-0" />
+        ) : null}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="font-hand text-xs leading-tight font-bold text-muted-foreground">
             {copy.empty.continue.title}

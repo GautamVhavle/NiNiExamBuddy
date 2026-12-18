@@ -308,7 +308,11 @@ export function MemoryManager({ className }: MemoryManagerProps) {
 
   const wipeAllMemories = async () => {
     try {
-      await deleteAllMemories()
+      const count = await deleteAllMemories()
+      if (count === null) {
+        toast.error(manager.wipeFailed)
+        return
+      }
       setWipeOpen(false)
       cancelEdit()
       flash()

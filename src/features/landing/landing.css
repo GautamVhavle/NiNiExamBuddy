@@ -504,3 +504,18 @@ html[data-motion='reduced'] .ld-tilt {
   transform: none !important;
   transition: none !important;
 }
+
+/* Night-desk footer: ink surface, soft coloured desk-lamp glows and a quiet pixel grid. */
+.ld-footer-surface {
+  background-color: var(--ld-ink);
+  background-image:
+    radial-gradient(52rem 26rem at 8% -18%, rgba(61, 91, 245, 0.34), transparent 68%),
+    radial-gradient(40rem 22rem at 92% 120%, rgba(255, 179, 202, 0.16), transparent 66%),
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: auto, auto, 26px 26px, 26px 26px;
+}
+
+.landing [data-slot='landing-footer'] :focus-visible {
+  outline-color: var(--ld-lemon);
+}

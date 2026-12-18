@@ -3,7 +3,9 @@
 // "light reaction: products" maps back to the focus concept "light reaction"
 // so mastery deltas and struggle memories update the concept that triggered
 // the quiz instead of creating a look-alike row.
-const SUFFIX_SEPARATOR = /^\s*[: –-]/
+// A dash only separates a suffix when it follows whitespace: `light - products`
+// matches `light`, while the distinct term `light-dependent reactions` must not.
+const SUFFIX_SEPARATOR = /^(?:\s*[:,]|\s+[-–—])/
 
 function clean(value: string): string {
   return value.trim().replace(/\s+/g, ' ')

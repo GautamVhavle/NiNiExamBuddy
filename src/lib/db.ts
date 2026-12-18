@@ -522,6 +522,7 @@ export type ImportSummary = {
 
 export type DataErrorCode =
   | 'read-failed'
+  | 'write-failed'
   | 'invalid-json'
   | 'invalid-format'
   | 'unsupported-version'
@@ -911,62 +912,88 @@ const isFlashcardDeckRecord = (value: unknown): value is FlashcardDeckRecord =>
 /** Serialises every table into a download-ready JSON backup blob. */
 export async function exportAll(): Promise<Blob> {
   const snapshot = await withStorage<NiniExport | null>(async () => {
-    const [
-      notebooks,
-      threads,
-      messages,
-      docs,
-      chunks,
-      personas,
-      quizzes,
-      soul,
-      memories,
-      concepts,
-      progress,
-      studioFolders,
-      games,
-      cheatsheets,
-      visuals,
-      flashcards,
-    ] = await Promise.all([
-      db.notebooks.toArray(),
-      db.threads.toArray(),
-      db.messages.toArray(),
-      db.docs.toArray(),
-      db.chunks.toArray(),
-      db.personas.toArray(),
-      db.quizzes.toArray(),
-      db.soul.toArray(),
-      db.memories.toArray(),
-      db.concepts.toArray(),
-      db.progress.toArray(),
-      db.studioFolders.toArray(),
-      db.games.toArray(),
-      db.cheatsheets.toArray(),
-      db.visuals.toArray(),
-      db.flashcards.toArray(),
-    ])
+    // One read transaction keeps the snapshot consistent while chat or quiz
+    // writes land in other tabs.
+    const tables = await db.transaction(
+      'r',
+      [
+        db.notebooks,
+        db.threads,
+        db.messages,
+        db.docs,
+        db.chunks,
+        db.personas,
+        db.quizzes,
+        db.soul,
+        db.memories,
+        db.concepts,
+        db.progress,
+        db.studioFolders,
+        db.games,
+        db.cheatsheets,
+        db.visuals,
+        db.flashcards,
+      ],
+      async (): Promise<NiniExportTables> => {
+        const [
+          notebooks,
+          threads,
+          messages,
+          docs,
+          chunks,
+          personas,
+          quizzes,
+          soul,
+          memories,
+          concepts,
+          progress,
+          studioFolders,
+          games,
+          cheatsheets,
+          visuals,
+          flashcards,
+        ] = await Promise.all([
+          db.notebooks.toArray(),
+          db.threads.toArray(),
+          db.messages.toArray(),
+          db.docs.toArray(),
+          db.chunks.toArray(),
+          db.personas.toArray(),
+          db.quizzes.toArray(),
+          db.soul.toArray(),
+          db.memories.toArray(),
+          db.concepts.toArray(),
+          db.progress.toArray(),
+          db.studioFolders.toArray(),
+          db.games.toArray(),
+          db.cheatsheets.toArray(),
+          db.visuals.toArray(),
+          db.flashcards.toArray(),
+        ])
+        return {
+          notebooks,
+          threads,
+          messages,
+          docs,
+          chunks,
+          personas,
+          quizzes,
+          soul,
+          memories,
+          concepts,
+          progress,
+          studioFolders,
+          games,
+          cheatsheets,
+          visuals,
+          flashcards,
+        }
+      },
+    )
     return {
       schemaVersion: DATA_SCHEMA_VERSION,
       exportedAt: Date.now(),
-      tables: {
-        notebooks,
-        threads,
-        messages,
-        docs,
-        chunks,
-        personas,
-        quizzes,
-        soul,
-        memories,
-        concepts,
-        progress,
-        studioFolders,
-        games,
-        cheatsheets,
-        visuals,
-        flashcards,
-      },
+      tables,
     }
   }, null)
   if (!snapshot) throw new DataError('read-failed', copy.data.exportFailed)
@@ -1086,7 +1113,7 @@ export async function importAll(file: File): Promise<ImportSummary> {
       },
     )
   })
-  if (!saved) throw new DataError('read-failed', copy.data.importReadFailed)
+  if (!saved) throw new DataError('write-failed', copy.data.importSaveFailed)
 
   return {
     schemaVersion: DATA_SCHEMA_VERSION,
@@ -1113,8 +1140,8 @@ export async function importAll(file: File): Promise<ImportSummary> {
 }
 
 /** Clears every table. Used by Settings › Data & privacy and verification. */
-export async function wipeAll(): Promise<void> {
-  await persist(async () => {
+export async function wipeAll(): Promise<boolean> {
+  return persist(async () => {
     await db.transaction(
       'rw',
       [

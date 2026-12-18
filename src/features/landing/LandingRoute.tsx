@@ -9,7 +9,9 @@ import {
   ArrowRightIcon,
   ArrowUpRightIcon,
   HeartIcon,
+  LogInIcon,
   MenuIcon,
+  ShieldCheckIcon,
   XIcon,
 } from 'lucide-react'
 import { cn } from 'cn'
@@ -78,20 +80,32 @@ const NAV_ACCENTS = ['bg-ld-pink', 'bg-ld-lemon', 'bg-ld-sky', 'bg-ld-mint'] as 
 function LandingHeader() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [activeHref, setActiveHref] = useState<string | null>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!menuOpen) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false)
+      if (event.key !== 'Escape') return
+      setMenuOpen(false)
+      window.requestAnimationFrame(() => menuButtonRef.current?.focus())
     }
     const onResize = () => {
       if (window.innerWidth >= 1280) setMenuOpen(false)
     }
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target
+      if (!(target instanceof Node)) return
+      if (menuRef.current?.contains(target) || menuButtonRef.current?.contains(target)) return
+      setMenuOpen(false)
+    }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('resize', onResize)
+    document.addEventListener('pointerdown', onPointerDown)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('resize', onResize)
+      document.removeEventListener('pointerdown', onPointerDown)
     }
   }, [menuOpen])
 
@@ -181,6 +195,13 @@ function LandingHeader() {
             <GithubStarLink compact className="md:hidden" />
             <GithubStarLink className="hidden md:inline-flex" />
             <Link
+              to="/login"
+              className="hidden min-h-11 items-center gap-1.5 rounded-full border-2 border-ld-ink bg-white px-3.5 text-sm font-bold text-ld-ink shadow-[2px_2px_0_var(--ld-ink)] transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-ld-lemon active:translate-y-0 sm:inline-flex"
+            >
+              <LogInIcon aria-hidden="true" className="size-4" />
+              {copy.landing.nav.login}
+            </Link>
+            <Link
               to="/chat"
               className="hidden min-h-11 items-center gap-1.5 rounded-full border-2 border-ld-ink bg-ld-ink px-4 text-sm font-bold text-white shadow-[2px_2px_0_var(--ld-ink)] transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-[#2c2a36] active:translate-y-0 sm:inline-flex"
             >
@@ -188,10 +209,12 @@ function LandingHeader() {
               <ArrowUpRightIcon aria-hidden="true" className="size-4" />
             </Link>
             <button
+              ref={menuButtonRef}
               type="button"
               onClick={() => setMenuOpen((value) => !value)}
               aria-expanded={menuOpen}
               aria-controls="landing-mobile-menu"
+              aria-haspopup="true"
               aria-label={menuOpen ? copy.landing.nav.menuClose : copy.landing.nav.menuOpen}
               className="inline-flex size-11 items-center justify-center rounded-full border-2 border-ld-ink bg-white text-ld-ink shadow-[2px_2px_0_var(--ld-ink)] transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-ld-lemon active:translate-y-0 xl:hidden"
             >
@@ -206,9 +229,10 @@ function LandingHeader() {
 
         {menuOpen ? (
           <div
+            ref={menuRef}
             id="landing-mobile-menu"
             data-slot="landing-mobile-menu"
-            className="ld-menu-in absolute inset-x-0 top-[calc(100%+0.6rem)] z-50 rounded-[24px] border-2 border-ld-ink bg-[#fffdf8] p-3 shadow-[4px_4px_0_var(--ld-ink),0_28px_50px_-28px_rgba(10,20,50,0.45)] xl:hidden"
+            className="ld-menu-in absolute inset-x-0 top-[calc(100%+0.6rem)] z-50 max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain rounded-[24px] border-2 border-ld-ink bg-[#fffdf8] p-3 shadow-[4px_4px_0_var(--ld-ink),0_28px_50px_-28px_rgba(10,20,50,0.45)] xl:hidden"
           >
             <nav aria-label={copy.landing.nav.ariaLabel} className="flex flex-col">
               {NAV_LINKS.map((link, index) => (
@@ -232,13 +256,24 @@ function LandingHeader() {
             <div className="mt-3 grid gap-2 border-t border-ld-line pt-3 sm:grid-cols-2">
               <GithubStarLink className="w-full" />
               <Link
+                to="/login"
+                onClick={() => setMenuOpen(false)}
+                className="ld-btn ld-btn-secondary min-h-12 w-full"
+              >
+                <LogInIcon aria-hidden="true" className="size-4" />
+                {copy.landing.nav.login}
+              </Link>
+              <Link
                 to="/chat"
                 onClick={() => setMenuOpen(false)}
-                className="ld-btn ld-btn-primary min-h-12 w-full"
+                className="ld-btn ld-btn-primary min-h-12 w-full sm:col-span-2"
               >
                 {copy.landing.nav.openChat}
                 <ArrowUpRightIcon aria-hidden="true" className="size-4" />
               </Link>
+              <p className="min-w-0 text-center font-hand text-xs leading-snug font-bold text-ld-muted sm:col-span-2">
+                {copy.landing.nav.loginNote}
+              </p>
             </div>
           </div>
         ) : null}
@@ -327,29 +362,35 @@ function FooterColumn({
 }) {
   return (
     <div className="min-w-0">
-      <p className="font-mono text-[11px] font-semibold tracking-[0.08em] text-ld-muted uppercase">
+      <p className="font-mono text-[11px] font-semibold tracking-[0.12em] text-white/50 uppercase">
         {title}
       </p>
-      <ul className="mt-4 flex flex-col gap-1.5">
-        {links.map((link) => (
-          <li key={link.label}>
-            {link.to ? (
-              <Link
-                to={link.to}
-                className="inline-flex min-h-9 items-center text-sm font-medium text-ld-ink/75 transition-[color,transform] duration-150 hover:translate-x-0.5 hover:text-ld-ink"
-              >
-                {link.label}
-              </Link>
-            ) : (
-              <a
-                href={link.href}
-                className="inline-flex min-h-9 items-center text-sm font-medium text-ld-ink/75 transition-[color,transform] duration-150 hover:translate-x-0.5 hover:text-ld-ink"
-              >
-                {link.label}
-              </a>
-            )}
-          </li>
-        ))}
+      <ul className="mt-3.5 flex flex-col gap-0.5">
+        {links.map((link) => {
+          const className =
+            'group inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-white/75 transition-[color,transform] duration-150 hover:translate-x-0.5 hover:text-ld-lemon'
+          const marker = (
+            <span
+              aria-hidden="true"
+              className="size-1 shrink-0 rounded-full bg-white/30 transition-colors duration-150 group-hover:bg-ld-lemon"
+            />
+          )
+          return (
+            <li key={link.label}>
+              {link.to ? (
+                <Link to={link.to} className={className}>
+                  {marker}
+                  {link.label}
+                </Link>
+              ) : (
+                <a href={link.href} className={className}>
+                  {marker}
+                  {link.label}
+                </a>
+              )}
+            </li>
+          )
+        })}
       </ul>
     </div>
   )
@@ -362,58 +403,91 @@ function LandingFooter() {
   return (
     <footer
       data-slot="landing-footer"
-      className="relative overflow-hidden border-t border-ld-line bg-ld-bg"
+      className="ld-footer-surface relative overflow-hidden text-white"
     >
-      <PixelSparkle tone="pink" className="ld-float absolute top-10 right-8 hidden size-5 md:block" />
-      <PixelFlower tone="lemon" center="pink" className="ld-float ld-float-slow absolute right-28 bottom-10 hidden size-7 lg:block" />
-      <SquiggleDoodle tone="var(--ld-sky)" className="absolute top-12 left-1/2 hidden h-3 w-20 -rotate-6 xl:block" />
-      <div className="ld-wrap relative py-12 sm:py-16">
-        <div className="grid min-w-0 gap-10 md:grid-cols-[1.35fr_0.8fr_0.8fr_0.8fr]">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <PixelSparkle tone="lemon" className="ld-float absolute top-10 right-[12%] hidden size-5 md:block" />
+        <PixelSparkle tone="pink" className="ld-float ld-float-slow absolute top-24 right-[28%] hidden size-3.5 lg:block" />
+        <PixelFlower tone="sky" center="lemon" className="ld-float ld-float-slow absolute bottom-24 left-[46%] hidden size-7 lg:block" />
+        <SquiggleDoodle
+          tone="var(--ld-mint)"
+          className="absolute top-14 left-[8%] hidden h-3 w-20 -rotate-6 opacity-60 xl:block"
+        />
+      </div>
+
+      <div className="ld-wrap relative py-14 sm:py-16">
+        <div className="grid min-w-0 gap-10 lg:grid-cols-[1.35fr_0.68fr_0.68fr_0.62fr] lg:gap-8">
           <div className="min-w-0">
             <Link
               to="/"
               aria-label={copy.landing.nav.homeAria}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full"
+              className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-full"
             >
-              <span className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-ld-ink bg-ld-lemon shadow-[2px_2px_0_var(--ld-ink)]">
+              <span className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white/85 bg-ld-lemon shadow-[2px_2px_0_rgba(255,255,255,0.28)]">
                 <NiniCat mood="idle" track className="pointer-events-none" />
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0.5 right-0.5 size-2.5 rounded-full border border-ld-ink bg-ld-pink"
+                />
               </span>
-              <LandingWordmark />
+              <span className="flex min-w-0 items-baseline gap-1">
+                <span className="font-display text-[24px] leading-none text-white">NiNi</span>
+                <span className="font-sans text-xl leading-none font-extrabold tracking-[-0.055em] text-white">
+                  ExamBuddy
+                </span>
+              </span>
             </Link>
-            <p className="mt-3 font-hand text-base font-bold">{f.tagline}</p>
-            <p className="mt-1.5 max-w-xs text-sm leading-relaxed text-ld-muted">
+
+            <p className="mt-4 font-hand text-xl leading-tight font-bold text-ld-lemon">
+              {f.tagline}
+            </p>
+            <p className="mt-2 max-w-sm text-sm leading-relaxed text-white/70">
               {f.description}
             </p>
-            <div className="mt-4 flex min-w-0 flex-wrap items-center gap-2">
-              <GithubStarLink />
+
+            <div className="mt-5 flex min-w-0 flex-wrap gap-2">
+              <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white">
+                <LogInIcon aria-hidden="true" className="size-3.5 shrink-0 text-ld-lemon" />
+                {f.badges.login}
+              </span>
+              <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white">
+                <ShieldCheckIcon aria-hidden="true" className="size-3.5 shrink-0 text-ld-mint" />
+                {f.badges.data}
+              </span>
+            </div>
+
+            <div className="mt-5 flex min-w-0 flex-wrap items-center gap-2">
+              <GithubStarLink className="border-white/85 bg-white/10 text-white shadow-[2px_2px_0_rgba(255,255,255,0.24)] hover:bg-ld-lemon hover:text-ld-ink" />
               <a
                 href={MAKER_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={f.makerAria}
                 data-slot="landing-maker-link"
-                className="group inline-flex min-h-11 min-w-0 items-center gap-2.5 rounded-full border-2 border-ld-ink bg-white py-1 pr-3.5 pl-1.5 text-left text-ld-ink shadow-[2px_2px_0_var(--ld-ink)] transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-ld-pink/40 active:translate-y-0"
+                className="group inline-flex min-h-11 min-w-0 items-center gap-2.5 rounded-full border-2 border-white/85 bg-white/10 py-1 pr-3.5 pl-1.5 text-left text-white shadow-[2px_2px_0_rgba(255,255,255,0.24)] transition-[transform,background-color,color] duration-150 hover:-translate-y-0.5 hover:bg-ld-pink hover:text-ld-ink active:translate-y-0"
               >
                 <span
                   aria-hidden="true"
-                  className="flex size-7 shrink-0 items-center justify-center rounded-full border border-ld-ink bg-ld-pink"
+                  className="flex size-7 shrink-0 items-center justify-center rounded-full border border-ld-ink bg-ld-pink text-ld-ink"
                 >
-                  <HeartIcon className="size-3.5 fill-ld-ink text-ld-ink transition-transform duration-200 group-hover:scale-110" />
+                  <HeartIcon className="size-3.5 fill-ld-ink transition-transform duration-200 group-hover:scale-110" />
                 </span>
                 <span className="flex min-w-0 flex-col leading-tight">
                   <span className="text-sm font-bold">{f.makerLabel}</span>
-                  <span className="font-mono text-[10px] font-medium text-ld-muted">
+                  <span className="font-mono text-[10px] font-medium text-white/60 group-hover:text-ld-ink/70">
                     gautamvhavle.xyz
                   </span>
                 </span>
               </a>
             </div>
           </div>
+
           <FooterColumn
-            title={f.appTitle}
+            title={f.productTitle}
             links={[
               { label: f.links.chat, to: '/chat' },
               { label: f.links.library, to: '/library' },
+              { label: f.links.flashcards, to: '/flashcards' },
               { label: f.links.characters, to: '/characters' },
               { label: f.links.progress, to: '/progress' },
             ]}
@@ -424,20 +498,30 @@ function LandingFooter() {
               { label: f.explore.how, href: '#kaise' },
               { label: f.explore.tools, href: '#tools' },
               { label: f.explore.teachers, href: '#teachers' },
+              { label: f.explore.privacy, href: '#privacy' },
               { label: f.explore.faq, href: '#faq' },
             ]}
           />
           <FooterColumn
-            title={f.startTitle}
+            title={f.accountTitle}
             links={[
-              { label: f.start.intro, to: '/welcome' },
-              { label: f.start.chat, to: '/chat' },
+              { label: f.account.login, to: '/login' },
+              { label: f.account.signup, to: '/login' },
+              { label: f.account.intro, to: '/welcome' },
+              { label: f.account.settings, to: '/settings' },
             ]}
           />
         </div>
-        <div className="mt-10 flex flex-col gap-2 border-t border-ld-line pt-5 text-xs text-ld-muted sm:flex-row sm:items-center sm:justify-between">
-          <p>{f.copyright.replace('{year}', String(COPYRIGHT_YEAR))}</p>
-          <p className="font-hand text-sm font-bold">{f.note}</p>
+
+        <div className="mt-11 flex flex-col gap-3 border-t border-white/15 pt-5 text-xs text-white/55 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+            <p>{f.copyright.replace('{year}', String(COPYRIGHT_YEAR))}</p>
+            <span aria-hidden="true" className="hidden h-3 w-px bg-white/20 sm:block" />
+            <p className="font-hand text-sm font-bold text-white/75">{f.note}</p>
+          </div>
+          <p className="font-hand text-sm leading-snug font-bold text-white/75">
+            {f.madeWith}
+          </p>
         </div>
       </div>
     </footer>

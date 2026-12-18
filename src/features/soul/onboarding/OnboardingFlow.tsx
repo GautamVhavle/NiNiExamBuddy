@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import type { Variants } from 'motion/react'
 import { ArrowLeftIcon, ArrowRightIcon, XIcon } from 'lucide-react'
 import { BUILT_IN_PERSONAS } from '@shared/personas'
-import type { Soul } from '@shared/types'
+import type { PersonaConfig, Soul } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -60,6 +60,8 @@ export type OnboardingFlowProps<Result = void> = {
   autoFocusFirst?: boolean
   /** `page`: full-screen `/welcome`. `dialog`: Settings overlay. `embedded`: kitchen sink box. */
   variant?: OnboardingVariant
+  /** Characters offered in the buddy step; defaults to the six built-ins. */
+  personas?: readonly PersonaConfig[]
   onDone: (soul: Soul, personaId: string) => Result | Promise<Result>
   /** Called after the ADMITTED ceremony; navigate or close the dialog here. */
   onFinished?: (result: Result) => void
@@ -98,6 +100,7 @@ export function OnboardingFlow<Result = void>({
   initial,
   autoFocusFirst = true,
   variant = 'page',
+  personas = BUILT_IN_PERSONAS,
   onDone,
   onFinished,
   onSkip,
@@ -335,7 +338,7 @@ export function OnboardingFlow<Result = void>({
       case 'goal':
         return <GoalStep step={step} {...stepProps} />
       case 'buddy':
-        return <BuddyStep step={step} {...stepProps} />
+        return <BuddyStep step={step} {...stepProps} personas={personas} />
     }
   }
 

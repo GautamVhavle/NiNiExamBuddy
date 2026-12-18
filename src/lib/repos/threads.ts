@@ -167,15 +167,15 @@ export async function purgeThread(id: string): Promise<boolean> {
  * as `purgeDeleted`. Used by Settings › Data & privacy › "Saari chats uda de".
  * Returns the number of threads removed.
  */
-export async function deleteAllThreads(): Promise<number> {
-  return withStorage(async () => {
+export async function deleteAllThreads(): Promise<number | null> {
+  return withStorage<number | null>(async () => {
     return db.transaction('rw', PURGE_TABLES, async (): Promise<number> => {
       const ids = (await db.threads.toArray()).map((thread) => thread.id)
       if (ids.length === 0) return 0
       await cascadeDeleteThreads(ids)
       return ids.length
     })
-  }, 0)
+  }, null)
 }
 
 /** Threads currently soft-deleted (mid undo window, e.g. left over from a reload). */

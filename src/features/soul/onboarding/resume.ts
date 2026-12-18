@@ -1,7 +1,7 @@
 // Unfinished "Pehle intro" progress in sessionStorage (page variant only).
 // Restored data is validated field by field; any mismatch starts fresh.
 import { LIMITS } from '@shared/limits'
-import { BUILT_IN_PERSONAS } from '@shared/personas'
+import { scopedKey } from '@/lib/user-scope'
 import {
   ADDRESS_OPTIONS,
   clampRoastLevel,
@@ -84,8 +84,9 @@ export function parseResume(raw: string | null): ResumeState | null {
   if (typeof d.examDate !== 'string' || (d.examDate !== '' && !/^\d{4}-\d{2}$/.test(d.examDate))) {
     return null
   }
+  // Built-in or custom character id; the buddy step re-checks the selection on screen.
   const personaId = d.personaId
-  if (typeof personaId !== 'string' || !BUILT_IN_PERSONAS.some((persona) => persona.id === personaId)) {
+  if (typeof personaId !== 'string' || personaId.trim().length === 0 || personaId.length > 64) {
     return null
   }
 
@@ -111,7 +112,7 @@ export function parseResume(raw: string | null): ResumeState | null {
 export function readResume(): ResumeState | null {
   if (typeof window === 'undefined') return null
   try {
-    return parseResume(window.sessionStorage.getItem(RESUME_KEY))
+    return parseResume(window.sessionStorage.getItem(scopedKey(RESUME_KEY)))
   } catch {
     return null
   }
@@ -121,7 +122,7 @@ export function writeResume(state: ResumeState): void {
   if (typeof window === 'undefined') return
   try {
     window.sessionStorage.setItem(
-      RESUME_KEY,
+      scopedKey(RESUME_KEY),
       JSON.stringify({ v: RESUME_VERSION, stepIndex: state.stepIndex, draft: state.draft }),
     )
   } catch {
@@ -132,7 +133,7 @@ export function writeResume(state: ResumeState): void {
 export function clearResume(): void {
   if (typeof window === 'undefined') return
   try {
-    window.sessionStorage.removeItem(RESUME_KEY)
+    window.sessionStorage.removeItem(scopedKey(RESUME_KEY))
   } catch {
     // Nothing to clear when storage is blocked.
   }

@@ -115,7 +115,7 @@ Short Hinglish facts (≤ 120 chars) of kind `preference | struggle | strength |
 - Side-call returns `MemoryOps = { add: {text, kind}[] (≤ 3), update: {id, text}[], remove: string[] }` from the latest exchange + current memories (with ids).
 - **Cadence** (`wantMemoryOps`): the first turn of a new thread, every 4th user turn, and the turn right after any feedback stamp. Never when `settings.memoryEnabled` is false.
 - **Store only** durable, learning-relevant facts the learner stated or clearly demonstrated ("Mitosis vs meiosis mein confuse hota hai", "Cricket analogies pasand hain", "NEET 2027 ka target"). **Never store:** health, mental health, religion, caste, ethnicity, sexuality, politics, family matters, money, location, school, contact details, anything about other people, or temporary states.
-- The server runs a deny-list regex over `add`/`update` text as a second filter.
+- The server runs a deny-list regex over `add`/`update` text as a second filter. The pure list lives in `shared/memory-safety.ts` so client onboarding seed memories apply the same guard before they reach IndexedDB.
 - The client applies ops and shows a chip under the reply: "🧠 Yaad rakh liya: …" with **Bhool ja** (undo).
 - Quiz misses add `struggle` memories client-side, no LLM call ("<concept> mein abhi kachcha hai").
 

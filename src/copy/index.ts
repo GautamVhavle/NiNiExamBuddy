@@ -158,6 +158,8 @@ export const copy = {
       faq: 'Sawaal',
       openChat: 'Chat kholo',
       openChatShort: 'Chat',
+      login: 'Login',
+      loginNote: 'Google ya email se ek baar login, phir seedha padhai.',
       menuOpen: 'Menu kholo',
       menuClose: 'Menu band kar',
       homeAria: 'NiNiExamBuddy home',
@@ -167,7 +169,7 @@ export const copy = {
     },
     hero: {
       eyebrow: 'Tera Hinglish study buddy',
-      status: ['Tere device pe', 'Free', 'No ads'],
+      status: ['Google ya email se login', 'Free', 'Tere device pe'],
       titleTop: 'padhai, but',
       titleMid: 'make it a',
       titleBottom: 'roast.',
@@ -178,7 +180,7 @@ export const copy = {
       start: 'Intro shuru karo',
       startReturning: 'Chat shuru karo',
       browseTools: 'Tools dekho',
-      hint: '60 second intro • Free • Data tere device pe',
+      hint: 'Google ya email se free login • 60 second intro • Data tere device pe',
       demoLabel: 'Live demo',
       demoHint: 'Tab pe click karke ghum le',
       windowTitle: 'NiNiExamBuddy',
@@ -515,12 +517,12 @@ export const copy = {
       titleBefore: 'Tera data,',
       titleHighlight: 'tere device pe.',
       description:
-        'Chats, notes, progress aur settings tere browser ke andar rehte hain, har account ka apna. Login ek baar, Google ya email se. Bas tracking ka drama nahi.',
+        'Chats, notes, progress aur settings tere browser ke andar rehte hain, har signed-in account ka apna. Login ek baar, Google ya email se, Auth0 ke through. Bas tracking ka drama nahi.',
       honest:
         'Jab tu sawaal poochhta hai, tab zaroori context AI reply ke liye server ke through provider tak jaata hai. Wahan store nahi hota.',
       stats: [
         { value: '₹0', label: 'Koi paywall nahi' },
-        { value: '0', label: 'Signups, emails, spam' },
+        { value: '2', label: 'Login ke raste: Google ya email' },
         { value: '1', label: 'Tera device, tera data' },
       ],
       points: [
@@ -530,6 +532,7 @@ export const copy = {
       ],
       panelTitle: 'Data ka hisaab, seedha.',
       panelRows: [
+        { label: 'Login', value: 'Auth0 · Google ya email' },
         { label: 'Chats aur notes', value: 'Tere browser mein' },
         { label: 'Progress aur settings', value: 'Tere browser mein' },
         { label: 'AI reply ka context', value: 'Sirf request ke waqt' },
@@ -567,7 +570,7 @@ export const copy = {
         },
         {
           q: 'Kya isme signup karna padta hai?',
-          a: 'Haan, ek baar login karna padta hai, Google ya email se. Uske baad app tere browser mein chalti hai aur data device pe rehta hai.',
+          a: 'Haan, ek baar login karna padta hai, Google ya email se. Login Auth0 sambhalta hai, password app kabhi nahi dekhta. Uske baad app tere browser mein chalti hai aur har account ka data alag rehta hai.',
         },
         {
           q: 'Kya ye free hai?',
@@ -579,7 +582,7 @@ export const copy = {
         },
         {
           q: 'Mera data kahan jaata hai?',
-          a: 'Chats, notes, progress aur settings tere browser ke andar rehte hain. Jab tu sawaal poochhta hai, tab zaroori context AI reply ke liye server ke through provider tak jaata hai; hamare paas koi database nahi hai.',
+          a: 'Chats, notes, progress aur settings tere browser ke andar rehte hain, har signed-in account ka apna local data. Login Auth0 karta hai. Jab tu sawaal poochhta hai, tab zaroori context AI reply ke liye server ke through provider tak jaata hai; hamare paas koi database nahi hai.',
         },
         {
           q: 'Photo aur PDF samajhti hai?',
@@ -608,13 +611,19 @@ export const copy = {
     },
     footer: {
       tagline: 'Padhai, but make it a roast.',
-      description: 'Tera Hinglish study buddy, tere browser ke andar.',
-      appTitle: 'App',
+      description:
+        'Tera Hinglish study buddy, tere account ke andar, tere browser mein.',
+      badges: {
+        login: 'Google ya email se login',
+        data: 'Data tere device pe, per account',
+      },
+      productTitle: 'Product',
       exploreTitle: 'Explore',
-      startTitle: 'Shuru karo',
+      accountTitle: 'Account',
       links: {
         chat: 'Chat kholo',
         library: 'Mera Stash',
+        flashcards: 'Flashcards',
         characters: 'Characters',
         progress: 'Progress',
       },
@@ -622,13 +631,17 @@ export const copy = {
         how: 'Kaise chalta hai',
         tools: 'Tools',
         teachers: 'Teachers',
+        privacy: 'Data aur privacy',
         faq: 'Sawaal',
       },
-      start: {
+      account: {
+        login: 'Login',
+        signup: 'Naya account',
         intro: 'Pehle intro',
-        chat: 'Chat kholo',
+        settings: 'Settings',
       },
-      note: 'Sab kuch tere browser mein rehta hai.',
+      note: 'Sab kuch tere browser mein rehta hai, har account ke liye alag.',
+      madeWith: 'Chai, thodi si neend aur ek NiNi ke saath bana.',
       copyright: '© {year} NiNiExamBuddy',
       makerLabel: 'Banaya Gautam Vhavle ne',
       makerAria: 'Gautam Vhavle ki website gautamvhavle.xyz kholo',
@@ -2274,7 +2287,8 @@ export const copy = {
       examGoal: 'Jaise: CAT 2026, DSA interview, Class 12 boards, system design',
     },
     customAdd: 'Jod de',
-    customSubjectAria: 'Custom subject likh',
+    customScarySubjectAria: 'Custom subject likh jisse darr lagta hai',
+    customStrongSubjectAria: 'Custom subject likh jisme tu strong hai',
     customInterestAria: 'Custom interest likh',
     addressOptions: {
       bhai: { label: 'Bhai', description: 'Phir bolungi: "Samjha?" (masculine)' },
@@ -3125,6 +3139,8 @@ export const copy = {
     importTooLarge: 'Backup file bahut badi hai (max 25 MB). Chhoti file chun.',
     importUnsupportedVersion: 'Backup ka version samajh nahi aaya. App update karke try kar.',
     importReadFailed: 'File read nahi ho payi. Phir se try kar.',
+    importSaveFailed:
+      'Backup save nahi ho paya. Storage full ya blocked ho sakti hai. Khali jagah banao aur phir try kar.',
   },
   empty: {
     helper: 'Neeche apna doubt ya topic likh, ya Stash se file bhej.',

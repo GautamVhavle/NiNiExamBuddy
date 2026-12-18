@@ -601,7 +601,7 @@ function CreateActionButton({
     <Button
       type="button"
       size="sm"
-      className="min-h-11 shrink-0 gap-1.5 px-2.5 sm:px-3"
+      className="min-h-11 min-w-11 shrink-0 justify-center gap-1.5 px-2.5 sm:px-3"
       aria-label={ariaLabel}
       onClick={onClick}
     >

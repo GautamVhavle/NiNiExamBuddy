@@ -486,7 +486,7 @@ export function PrivacySection() {
   const p = copy.landing.privacy
   const statTones = ['bg-ld-lemon', 'bg-ld-mint', 'bg-ld-sky'] as const
   return (
-    <section aria-labelledby="landing-privacy-title" className="ld-section">
+    <section id="privacy" aria-labelledby="landing-privacy-title" className="ld-section">
       <div className="ld-wrap">
         <Reveal className="relative mx-auto flex max-w-4xl flex-col items-center text-center">
           <PixelSparkle tone="pink" className="ld-float absolute top-2 -left-8 hidden size-5 md:block" />

@@ -3,7 +3,7 @@
 // lifecycle (`editing` -> `saving` -> `celebrating` -> `done`).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LIMITS } from '@shared/limits'
-import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
+import { DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { Soul } from '@shared/types'
 import { haptic } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
@@ -74,10 +74,8 @@ export function useOnboardingDraft<Result>({
   onSkip,
 }: UseOnboardingDraftOptions<Result>): OnboardingDraftApi {
   const [defaultPersonaId] = useState(() => {
-    const saved = useSettings.getState().defaultPersonaId
-    return BUILT_IN_PERSONAS.some((persona) => persona.id === saved)
-      ? saved
-      : DEFAULT_PERSONA_ID
+    const saved = useSettings.getState().defaultPersonaId.trim()
+    return saved.length > 0 ? saved : DEFAULT_PERSONA_ID
   })
 
   const [restored] = useState(() => (resume && !initial ? readResume() : null))

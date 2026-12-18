@@ -1,6 +1,7 @@
 import { motion } from 'motion/react'
 import { cn } from 'cn'
 import { BUILT_IN_PERSONAS } from '@shared/personas'
+import type { PersonaConfig } from '@shared/types'
 import { PersonaAvatar } from '@/features/personas/PersonaAvatar'
 import { QuestionnaireChoice, QuestionnaireChoiceDescription, QuestionnaireChoices } from '@/components/ui/questionnaire'
 import { haptic } from '@/lib/motion'
@@ -13,7 +14,8 @@ export function BuddyStep({
   error,
   reduced,
   update,
-}: StepComponentProps<BuddyStepConfig>) {
+  personas = BUILT_IN_PERSONAS,
+}: StepComponentProps<BuddyStepConfig> & { personas?: readonly PersonaConfig[] }) {
   const { capture } = usePointerActivation()
 
   return (
@@ -22,7 +24,7 @@ export function BuddyStep({
         {...capture}
         className="flex min-w-0 snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain scroll-fade-x px-1 py-2 lg:grid lg:grid-cols-3 lg:gap-2 lg:overflow-visible lg:px-0"
       >
-        {BUILT_IN_PERSONAS.map((persona, index) => {
+        {personas.map((persona, index) => {
           const checked = draft.personaId === persona.id
           return (
             <ListItem

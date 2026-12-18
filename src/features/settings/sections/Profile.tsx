@@ -37,6 +37,7 @@ import { Slider } from '@/components/ui/slider'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { copy } from '@/copy'
 import { OnboardingFlow } from '@/features/soul/OnboardingFlow'
+import { usePersonas } from '@/features/personas/usePersonas'
 import {
   ADDRESS_OPTIONS,
   HINGLISH_OPTIONS,
@@ -159,6 +160,7 @@ function ListEditor({ legend, values, options, placeholder, onChange }: ListEdit
 
 export default function ProfileSection() {
   const liveSoul = useSoul()
+  const personas = usePersonas()
   const flash = useSavedFlash()
   const section = copy.settings.profile
   const nameId = useId()
@@ -330,6 +332,7 @@ export default function ProfileSection() {
             initial={draft ?? undefined}
             autoFocusFirst={false}
             variant="dialog"
+            personas={personas.all}
             onDone={handleIntroDone}
             onFinished={handleIntroFinished}
             onSkip={closeIntro}

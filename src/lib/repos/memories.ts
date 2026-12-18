@@ -83,14 +83,14 @@ export async function removeMemory(id: string): Promise<boolean> {
 }
 
 /** Deletes every long-term memory (Settings › Yaadein › "Sab bhula de"). */
-export async function deleteAllMemories(): Promise<number> {
-  return withStorage(async () => {
+export async function deleteAllMemories(): Promise<number | null> {
+  return withStorage<number | null>(async () => {
     return db.transaction('rw', db.memories, async (): Promise<number> => {
       const count = await db.memories.count()
       await db.memories.clear()
       return count
     })
-  }, 0)
+  }, null)
 }
 
 /** Marks memories as used now (ranking signal for selectSoulPayload). */
