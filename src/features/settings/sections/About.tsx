@@ -29,6 +29,7 @@ import {
 import { ItemGroup } from '@/components/ui/item'
 import { Spinner } from '@/components/ui/spinner'
 import { copy } from '@/copy'
+import { apiUrl } from '@/lib/api-base'
 import { usePlatform } from '@/lib/platform'
 import { GITHUB_REPO_URL, MAKER_URL } from '@/lib/links'
 import { ShortcutsList } from '@/features/shell/ShortcutsList'
@@ -55,7 +56,7 @@ export default function AboutSection() {
     const controller = new AbortController()
     void (async () => {
       try {
-        const response = await fetch('/api/health', { signal: controller.signal })
+        const response = await fetch(apiUrl('/api/health'), { signal: controller.signal })
         if (!response.ok) throw new Error('health failed')
         const payload: unknown = await response.json()
         const parsed = readVersion(payload)

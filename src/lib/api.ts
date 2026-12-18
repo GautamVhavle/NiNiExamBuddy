@@ -20,6 +20,7 @@ import type {
 } from '@shared/types'
 import { copy } from '@/copy'
 import { authFetch } from '@/features/auth/token'
+import { apiUrl } from '@/lib/api-base'
 
 const ERROR_CODES: readonly ApiErrorCode[] = [
   'BAD_REQUEST',
@@ -136,7 +137,7 @@ export async function postJson<T>(
 ): Promise<T> {
   let response: Response
   try {
-    response = await authFetch(path, {
+    response = await authFetch(apiUrl(path), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(body),
@@ -296,7 +297,7 @@ async function streamSse(
 ): Promise<number> {
   let response: Response
   try {
-    response = await authFetch(path, {
+    response = await authFetch(apiUrl(path), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
       body: JSON.stringify(body),

@@ -127,7 +127,7 @@ Every built-in can be remixed, and **Apna character bana** opens a two-pane edit
   </picture>
 </p>
 
-- **One stateless function.** `api/index.ts` is the only Vercel Function. The browser owns all data; `/api/chat` receives a budgeted context and streams reasoning, text, sources, suggestions, title, memory ops and compaction updates back. Side-calls can never fail the main reply.
+- **One stateless API.** `api/index.ts` is the Vercel Function entry and `server/run.ts` serves the same Hono app on Cloud Run (`Dockerfile`). The browser owns all data; `/api/chat` receives a budgeted context and streams reasoning, text, sources, suggestions, title, memory ops and compaction updates back. Side-calls can never fail the main reply.
 - **Stable-prefix prompts, tiered budgets.** Rules, persona, soul and thread memory sit before the history window, and per-turn study context is attached server-side. Five levels from Chhota Recharge to Baahubali Brain set token budgets and model routing, with automatic compaction and retrieval in the browser via MiniSearch.
 - **Full details.** [`docs/architecture.md`](docs/architecture.md) covers the chat lifecycle, context layers, trim order, side-call timeouts and API table. [`docs/ai-engineering.md`](docs/ai-engineering.md) has every prompt rule and routing decision.
 
@@ -138,7 +138,7 @@ Every built-in can be remixed, and **Apna character bana** opens a two-pane edit
 | --- | --- |
 | Frontend | React 19.3 · Vite 8.4 · TypeScript 7.0 · Tailwind CSS 4.3 · Motion 15.0 · React Router 8.5 |
 | UI | shadcn/ui + Base UI (`@base-ui/react` 1.9) · Streamdown 2.8 (KaTeX, Shiki, Mermaid) · Sonner 2.0 |
-| Backend | One Vercel Function · Hono 5.0 · zod 4.6 · AI SDK 7.1 |
+| Backend | Hono 5.0 on Vercel Function or Cloud Run · zod 4.6 · AI SDK 7.1 |
 | AI | LangChain.js 1.5 · `@langchain/deepseek` 1.1 · optional LangSmith tracing |
 | Auth | Auth0 SPA SDK (`@auth0/auth0-react` 2.31) · `jose` 6.3 JWT verification |
 | Local data and retrieval | Dexie 4.4 (IndexedDB) · Zustand 5.1 · MiniSearch 7.2 · unpdf 3.1 · mammoth 1.13 · browser-image-compression 2.0 |
@@ -155,7 +155,7 @@ set -a; . ./.env.local; set +a
 vercel dev --yes --listen 3000
 ```
 
-Open <http://localhost:3000>. For frontend-only work use `npm run dev` (API routes will not exist). Vercel CLI 53.x does not read `.env.local` itself, so export the variables as shown or copy the file to `.env`.
+Open <http://localhost:3000>. For frontend-only work use `npm run dev` (API routes will not exist). Vercel CLI 53.x does not read `.env.local` itself, so export the variables as shown or copy the file to `.env`. `npm run server` starts the same Hono API on port 8080 for Cloud Run parity; point `VITE_API_BASE_URL` at it when using `npm run dev`.
 
 ```bash
 npm run typecheck

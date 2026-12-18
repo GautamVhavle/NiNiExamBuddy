@@ -1,6 +1,6 @@
 # Architecture
 
-NiNiExamBuddy is a static React SPA that talks to one stateless Vercel Function. The browser owns all data. The function is a pure request to stream transformer.
+NiNiExamBuddy is a static React SPA that talks to one stateless Hono API. The browser owns all data. The API is a pure request to stream transformer; it runs as a Vercel Function (`api/index.ts`) or as a Cloud Run container (`server/run.ts`).
 
 ```mermaid
 flowchart LR
@@ -9,18 +9,18 @@ flowchart LR
     DB[("IndexedDB / Dexie<br/>localStorage settings")]
     UI <--> DB
   end
-  UI -->|"POST /api/chat, /api/quiz, /api/studio/*"| FN["api/index.ts<br/>one Vercel Function (Hono 5)"]
+  UI -->|"POST /api/chat, /api/quiz, /api/studio/*"| FN["Hono 5 API<br/>Vercel Function or Cloud Run"]
   FN -->|"LangChain.js + AI SDK 7"| MODEL["OpenCode Go<br/>DeepSeek"]
   FN -.->|"optional traces"| LS["LangSmith"]
 ```
 
 ## Runtime shape
 
-- Every file in root `api/` becomes its own Vercel Function, so `api/index.ts` is the only one. Shared server code lives in `server/` and contracts live in `shared/`.
-- The function is stateless: no chat state in function memory. The browser sends the budgeted context with every request and the function streams long responses (300 s limit, 250 MB uncompressed bundle on Hobby).
+- Every file in root `api/` becomes its own Vercel Function, so `api/index.ts` is the only one. Shared server code lives in `server/` and contracts live in `shared/`. `server/run.ts` exposes the same Hono app over Node with `@hono/node-server` for Cloud Run (`Dockerfile`, port `8080`); Vercel remains the fallback entrypoint during migration.
+- The API is stateless: no chat state in function or container memory. The browser sends the budgeted context with every request and the API streams long responses (300 s limit). On Cloud Run the browser calls the service directly via `VITE_API_BASE_URL`; `CORS_ORIGINS` allowlists the Vercel frontend origin and `server/http/origins.ts` shares that allowlist with the cross-origin request guard.
 - Provider details are isolated in `server/ai/models.ts` plus `OPENCODE_BASE_URL`, so switching providers is a one-file change. Models: `deepseek-v4.1-flash` (text + images, effort `none | low | high | max`) and `deepseek-v4-pro` (text only, effort `high | max`). Every provider request carries a `User-Agent` and `x-opencode-session: <threadId>`; reasoning arrives in `reasoning_content`.
 - `server/ai/chat-stream.ts` maps LangChain stream chunks directly to the AI SDK UI message stream. The optional `@langchain/langgraph` peer of `@ai-sdk/langchain` is not installed, so `toUIMessageStream` is not used.
-- `server/http/` owns the boundary: `readJsonBody` byte cap, typed `ApiErrorBody` errors, JSON content-type and same-origin guards.
+- `server/http/` owns the boundary: `readJsonBody` byte cap, typed `ApiErrorBody` errors, JSON content-type and same-origin/CORS allowlist guards.
 - `shared/` holds types, zod schemas, tiers, built-in personas, limits, progress rules, prompt version and token helpers used by both sides.
 
 ## Chat request lifecycle
@@ -70,7 +70,7 @@ Side-calls (`server/ai/side-calls.ts`) use `deepseek-v4.1-flash` with reasoning 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/health` | Liveness and app version: `{ "ok": true, "version": "0.1.0" }`. Public, needs no provider key. |
-| `POST` | `/api/chat` | Streams a UI message response: reasoning, text, `source-document` parts, data parts, finish metadata. Requires a bearer token, JSON content-type and same-origin. |
+| `POST` | `/api/chat` | Streams a UI message response: reasoning, text, `source-document` parts, data parts, finish metadata. Requires a bearer token, JSON content-type and an allowed origin (same-origin or `CORS_ORIGINS`). |
 | `POST` | `/api/quiz` | Generates a validated multiple-choice quiz (3 to 10 questions) and returns JSON. Same guard and auth as `/api/chat`. |
 | `POST` | `/api/studio/generate` | Streams SSE events for a cheat sheet, mini game or one-page visualisation: `progress`, `done` (artifact with HTML) or `error`. Same auth. |
 | `POST` | `/api/studio/revise` | Streams a revised artifact from a follow-up instruction. Same auth. |

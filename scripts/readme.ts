@@ -55,7 +55,7 @@ function buildStackBlock(): string {
   const rows = [
     `| Frontend | React ${v('react')} · Vite ${v('vite')} · TypeScript ${v('typescript')} · Tailwind CSS ${v('tailwindcss')} · Motion ${v('motion')} · React Router ${v('react-router')} |`,
     `| UI | shadcn/ui + Base UI (\`@base-ui/react\` ${v('@base-ui/react')}) · Streamdown ${v('streamdown')} (KaTeX, Shiki, Mermaid) · Sonner ${v('sonner')} |`,
-    `| Backend | One Vercel Function · Hono ${v('hono')} · zod ${v('zod')} · AI SDK ${v('ai')} |`,
+    `| Backend | Hono ${v('hono')} on Vercel Function or Cloud Run · zod ${v('zod')} · AI SDK ${v('ai')} |`,
     `| AI | LangChain.js ${v('@langchain/core')} · \`@langchain/deepseek\` ${v('@langchain/deepseek')} · optional LangSmith tracing |`,
     `| Auth | Auth0 SPA SDK (\`@auth0/auth0-react\` ${v('@auth0/auth0-react')}) · \`jose\` ${v('jose')} JWT verification |`,
     `| Local data and retrieval | Dexie ${v('dexie')} (IndexedDB) · Zustand ${v('zustand')} · MiniSearch ${v('minisearch')} · unpdf ${v('unpdf')} · mammoth ${v('mammoth')} · browser-image-compression ${v('browser-image-compression')} |`,

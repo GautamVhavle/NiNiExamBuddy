@@ -2,6 +2,7 @@ import { DefaultChatTransport } from 'ai'
 import type { ChatIntent, ChatRequestBody, NiniUIMessage } from '@shared/types'
 import { buildChatRequest } from '@/features/chat/build-request'
 import { authFetch } from '@/features/auth/token'
+import { apiUrl } from '@/lib/api-base'
 
 /**
  * Extra body passed through `sendMessage(message, { body: { intent, threadId? } })`.
@@ -40,7 +41,7 @@ export function createChatTransport(
   options: CreateChatTransportOptions = {},
 ): DefaultChatTransport<NiniUIMessage> {
   return new DefaultChatTransport<NiniUIMessage>({
-    api: '/api/chat',
+    api: apiUrl('/api/chat'),
     // Resolves a fresh bearer token per request and recovers a 401 session.
     fetch: authFetch,
     prepareSendMessagesRequest: async ({ id, messages, body }) => {

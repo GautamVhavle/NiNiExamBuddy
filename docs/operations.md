@@ -1,12 +1,13 @@
 # Setup, deploy and operate
 
-Everything needed to run NiNiExamBuddy locally, ship it to Vercel and keep the API safe. It is also the deep-dive linked from the README.
+Everything needed to run NiNiExamBuddy locally, ship the frontend to Vercel, run the backend on Vercel Functions or Google Cloud Run, and keep the API safe. It is also the deep-dive linked from the README.
 
 ## Prerequisites
 
 - Node.js `^20.19.0 || >=22.12.0` (what Vite 8 supports; this repo was developed on Node 24).
 - npm.
 - [Vercel CLI](https://vercel.com/docs/cli) for full-stack local dev (`npm i -g vercel`, or prefix commands with `npx vercel`).
+- [Google Cloud CLI](https://cloud.google.com/sdk/docs/install) when deploying the API to Cloud Run (`brew install --cask google-cloud-sdk` on macOS).
 
 ## Install and configure
 
@@ -24,17 +25,23 @@ cp .env.example .env.local
 # full stack: Vite frontend + /api Vercel Functions on http://localhost:3000
 set -a; . ./.env.local; set +a; vercel dev --yes --listen 3000
 
+# alternative: Node API server on http://localhost:8080 (same app as Cloud Run)
+npm run server
+# then point the Vite dev server at it (separate terminal):
+VITE_API_BASE_URL=http://localhost:8080 npm run dev
+
 # frontend only: /api routes will not exist, so chat, quiz and studio calls fail
 npm run dev
 ```
 
-> **Heads-up:** Vercel CLI 53.x does **not** read `.env.local` itself. Export the variables before `vercel dev` as shown above, or copy `.env.local` to `.env` (also gitignored). Use `vercel dev` for any API work and for the prompt smoke checks.
+> **Heads-up:** Vercel CLI 53.x does **not** read `.env.local` itself. Export the variables before `vercel dev` as shown above, or copy `.env.local` to `.env` (also gitignored). Use `vercel dev` for any API work and for the prompt smoke checks. The Node server loads `.env.local` with Node's `--env-file-if-exists` flag and listens on `PORT` (default `8080`); localhost origins are allowed automatically when `NODE_ENV` is not `production`.
 
 ## Scripts
 
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server (frontend only) |
+| `npm run server` | Node API server (`server/run.ts`) on port 8080, same Hono app as Cloud Run |
 | `vercel dev --yes --listen 3000` | Vite dev server plus `/api/*` Vercel Function locally (export env vars first) |
 | `npm run typecheck` | `tsc -b` across the app, node and api tsconfigs |
 | `npm run lint` | oxlint |
@@ -71,7 +78,7 @@ SMOKE_AUTH_TOKEN="<access token>" npx tsx scripts/smoke-studio.ts --out /tmp/stu
 
 ## Environment variables
 
-Set these in `.env.local` for local `vercel dev` and in Vercel project settings for deployments. Never use a `VITE_*` prefix for anything secret: Vite inlines those into the browser bundle.
+Set these in `.env.local` for local dev, in Vercel project settings for Vercel deployments, and in Cloud Run environment variables or Secret Manager for the Cloud Run backend. Never use a `VITE_*` prefix for anything secret: Vite inlines those into the browser bundle.
 
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
@@ -88,6 +95,8 @@ Set these in `.env.local` for local `vercel dev` and in Vercel project settings 
 | `VITE_AUTH0_AUDIENCE` | Yes (client) | none | API audience requested for access tokens (`https://niniexambuddy.vercel.app/api`). |
 | `AUTH0_DOMAIN` | Yes (server) | none | Tenant domain used by `server/auth.ts` for the issuer and JWKS URL. Never sent to the browser. |
 | `AUTH0_AUDIENCE` | Yes (server) | none | Expected `aud` claim in access tokens. |
+| `CORS_ORIGINS` | No (recommended for Cloud Run) | empty (same-origin only; localhost allowed outside production) | Comma-separated browser origins allowed to call the API cross-origin. Production Vercel frontend: `https://niniexambuddy.vercel.app`. |
+| `VITE_API_BASE_URL` | No (client) | empty (same-origin `/api/*`) | Cloud Run service origin, for example `https://nini-api-xxxxx.a.run.app`, with no trailing slash. Public, baked into the bundle; empty keeps `/api/*` relative for Vercel or local dev. |
 | `SMOKE_AUTH_TOKEN` | Scripts only | none | Bearer token for `scripts/smoke-chat.ts`. Keep it in the shell only; never add it to `.env.local`, Vercel or git. |
 
 Legacy `LANGCHAIN_TRACING_V2`, `LANGCHAIN_TRACING`, `LANGCHAIN_API_KEY`, `LANGCHAIN_PROJECT`, `LANGCHAIN_HIDE_INPUTS` and `LANGCHAIN_HIDE_OUTPUTS` aliases are honoured too. Any of the four tracing flags works with either `LANGSMITH_API_KEY` or `LANGCHAIN_API_KEY`. Tracing details are below.
@@ -164,6 +173,40 @@ Tokens expire; an expired or wrong-audience token prints `[HTTP 401]`.
 
 ## Deployment
 
+### Cloud Run backend (Google Cloud)
+
+The backend can run as a stateless Cloud Run service while the frontend stays on Vercel. `server/run.ts` serves the same Hono app as `api/index.ts` through `@hono/node-server`; `Dockerfile` builds a Node 24 image. The browser calls the Cloud Run origin directly through `VITE_API_BASE_URL`, so no Vercel Function is required in this mode.
+
+- Project: **`nini-exam-buddy`**. Suggested region: **`asia-south1`** (Mumbai). Suggested service: **`nini-api`**.
+- Billing must be enabled on the project (an **open** Cloud Billing account linked to the project). Cloud Run, Cloud Build, Artifact Registry, Secret Manager and Billing Budgets APIs must be enabled.
+- Keep Auth0 unchanged: the API audience remains the identifier `https://niniexambuddy.vercel.app/api` (it is not the endpoint URL), so existing tokens and callback URLs keep working.
+- Store `OPENCODE_API_KEY` and `LANGSMITH_API_KEY` in Secret Manager (or as Cloud Run env vars if you accept them being visible in service config); set `OPENCODE_BASE_URL`, `LANGSMITH_*`, `AUTH0_DOMAIN`, `AUTH0_AUDIENCE`, `APP_VERSION` and `CORS_ORIGINS=https://niniexambuddy.vercel.app` as env vars. Never put secrets in `VITE_*`.
+
+Build and deploy from the repo root:
+
+```bash
+gcloud config set project nini-exam-buddy
+gcloud run deploy nini-api \
+  --source . \
+  --region asia-south1 \
+  --allow-unauthenticated \
+  --port 8080 \
+  --min-instances 0 \
+  --max-instances 3 \
+  --cpu 1 \
+  --memory 512Mi \
+  --concurrency 40 \
+  --timeout 300 \
+  --set-env-vars NODE_ENV=production,CORS_ORIGINS=https://niniexambuddy.vercel.app,...
+```
+
+- Cloud Run requests are public at the IAM layer because the browser sends an Auth0 bearer token, not a Google identity token. The app still enforces `Authorization` on every model route. Keep `--allow-unauthenticated` only for the service origin and add edge rate limiting or Cloud Armor if abuse appears.
+- `--max-instances 3`, `--min-instances 0`, `--cpu 1`, `--memory 512Mi` and `--concurrency 40` keep small traffic inside the Cloud Run free tier (2M requests, 180k vCPU-seconds and 360k GiB-seconds per month on request-based billing) and cap runaway spend. The service scales to zero when idle.
+- Cloud Run supports **spend cap budgets** (monthly, scoped to one project and `run.googleapis.com`): set one in Cloud Billing for project `nini-exam-buddy` at your cap (for example ₹100 or $1, matching the billing account currency). Spend caps pause Cloud Run usage after gross estimated spend exceeds 100%, but enforcement is not instant and in-flight requests finish. Add an alerts-only budget for the whole project as well if you want warnings for Cloud Build or Artifact Registry usage.
+- After the first deploy, copy the `https://nini-api-...a.run.app` origin into Vercel's `VITE_API_BASE_URL` production env, add it to `connect-src` in `vercel.json`, redeploy the frontend, and verify `/api/health`, chat streaming, quiz and studio SSE. Remove the Vercel Function only after the Cloud Run path is verified.
+
+### Vercel
+
 - The Vercel project is **`niniexambuddy`** (<https://niniexambuddy.vercel.app>), connected to GitHub repo `GautamVhavle/NiNiExamBuddy`. Pushes to `main` auto-deploy through the Vercel Git integration; `vercel --prod` deploys manually.
 - Add the provider key yourself for **both** production and preview environments (agents never handle the raw key):
 
@@ -195,7 +238,7 @@ Tokens expire; an expired or wrong-audience token prints `[HTTP 401]`.
 
 ## Abuse protection
 
-The API is one stateless function (`api/index.ts`) that wraps the boundary with `readJsonBody` (a 3.8 MB request-body cap, under Vercel's 4.5 MB limit) and zod validation before any model call. Both paid model routes (`POST /api/chat`, `POST /api/quiz`, plus `/api/studio/*`) also require `Content-Type: application/json` (415 otherwise), reject cross-origin browser requests (`Origin` must match the request host and `Sec-Fetch-Site` must be `same-origin` or `none`; 403 otherwise) and require a valid Auth0 bearer token (401 `UNAUTHORIZED` otherwise). Non-browser callers that send no `Origin` or `Sec-Fetch-Site` (curl, scripts) are still allowed, but they must send `Authorization: Bearer <token>`. There is no server database and no in-memory rate-limit store, so edge abuse protection still lives in Vercel's firewall in addition to auth. **Apply this yourself** (agents never touch your Vercel account).
+The API is one stateless Hono app (`api/index.ts` on Vercel, `server/run.ts` on Cloud Run) that wraps the boundary with `readJsonBody` (a 3.8 MB request-body cap) and zod validation before any model call. Both paid model routes (`POST /api/chat`, `POST /api/quiz`, plus `/api/studio/*`) also require `Content-Type: application/json` (415 otherwise), reject cross-origin browser requests unless `Origin` matches the request host or is listed in `CORS_ORIGINS` (403 otherwise) and require a valid Auth0 bearer token (401 `UNAUTHORIZED` otherwise). Non-browser callers that send no `Origin` or `Sec-Fetch-Site` (curl, scripts) are still allowed, but they must send `Authorization: Bearer <token>`. There is no server database and no in-memory rate-limit store, so edge abuse protection still lives in Vercel's firewall (when using Vercel) or Cloud Run instance limits / Cloud Armor (when using Cloud Run) in addition to auth. **Apply this yourself** (agents never touch your cloud accounts).
 
 ### Rate-limit `/api/*` in Vercel Firewall (recommended: 30 req/min per IP)
 
@@ -265,7 +308,7 @@ Why each piece is needed:
 - `style-src 'unsafe-inline'`: KaTeX, mermaid and React inline `style` attributes.
 - `img-src data: blob:`: attachment thumbnails, character avatars and image previews are data and blob URLs; `media-src blob:` covers audio and video object URLs.
 - `worker-src 'self' blob:`: `browser-image-compression` and `canvas-confetti` spawn blob workers; `unpdf` and PDF.js run their fake worker in-thread; Shiki uses its JavaScript regex engine (no wasm).
-- `connect-src 'self' https://lightningzzz.us.auth0.com`: the SPA talks to its own `/api/*` and the Auth0 tenant (Universal Login redirects, PKCE token exchange and refresh token rotation). `frame-src 'self' https://lightningzzz.us.auth0.com` covers the SDK's silent-auth fallback. The tenant domain is public and hardcoded in `vercel.json`; update it if the tenant ever changes.
+- `connect-src 'self' https://lightningzzz.us.auth0.com`: the SPA talks to its own `/api/*` and the Auth0 tenant (Universal Login redirects, PKCE token exchange and refresh token rotation). When the frontend calls a Cloud Run backend directly, add the Cloud Run origin here too (and set `VITE_API_BASE_URL`). `frame-src 'self' https://lightningzzz.us.auth0.com` covers the SDK's silent-auth fallback. The tenant domain is public and hardcoded in `vercel.json`; update it if the tenant ever changes.
 
 Notes:
 

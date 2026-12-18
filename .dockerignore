@@ -1,0 +1,16 @@
+.git
+.github
+.vercel
+.env
+.env.*
+node_modules
+dist
+dist-ssr
+scratch
+tmp
+docs
+public
+src
+scripts
+PLAN.md
+README.md

@@ -3,6 +3,7 @@
 // bypass CORS preflight, while allowing same-origin browser requests and non-browser
 // callers (curl, smoke script) that send no Origin / Sec-Fetch-Site headers.
 import type { ApiErrorBody } from '../../shared/types.ts'
+import { isAllowedOrigin, normaliseOrigin } from './origins.ts'
 
 const JSON_CONTENT_TYPE = /^application\/json(?:\s*;.*)?$/i
 const ALLOWED_FETCH_SITES = new Set(['same-origin', 'none'])
@@ -18,14 +19,6 @@ function firstHeaderValue(value: string | null): string | null {
   if (value === null) return null
   const first = value.split(',')[0]?.trim()
   return first && first.length > 0 ? first : null
-}
-
-function normaliseOrigin(value: string): string | null {
-  try {
-    return new URL(value).origin
-  } catch {
-    return null
-  }
 }
 
 function requestOrigin(request: Request): string | null {
@@ -45,28 +38,37 @@ function requestOrigin(request: Request): string | null {
   return normaliseOrigin(`${protocol}://${host}`)
 }
 
-function isSameOriginRequest(request: Request): boolean {
+function isAllowedRequest(request: Request): boolean {
   const fetchSite = request.headers.get('sec-fetch-site')?.trim().toLowerCase()
-  if (fetchSite && !ALLOWED_FETCH_SITES.has(fetchSite)) return false
-
   const originHeader = request.headers.get('origin')
-  if (originHeader === null) return true
+
+  if (originHeader === null) {
+    return !fetchSite || ALLOWED_FETCH_SITES.has(fetchSite)
+  }
+
   const origin = normaliseOrigin(originHeader)
+  if (!origin) return false
+
+  // Direct Cloud Run calls from the Vercel frontend are cross-site but
+  // explicitly allowlisted through CORS_ORIGINS.
+  if (isAllowedOrigin(origin)) return true
+
+  if (fetchSite && !ALLOWED_FETCH_SITES.has(fetchSite)) return false
   const expected = requestOrigin(request)
-  return origin !== null && expected !== null && origin === expected
+  return expected !== null && origin === expected
 }
 
 /**
  * Requires `application/json` (case-insensitive, parameters allowed) and rejects
- * cross-origin browser requests. Returns an `ApiErrorBody` response to short-circuit the
- * handler, or null when the request may proceed.
+ * cross-origin browser requests that are not allowlisted. Returns an `ApiErrorBody`
+ * response to short-circuit the handler, or null when the request may proceed.
  */
 export function guardModelRequest(request: Request): Response | null {
   const contentType = request.headers.get('content-type')?.trim() ?? ''
   if (!JSON_CONTENT_TYPE.test(contentType)) {
     return errorResponse(415, CONTENT_TYPE_MESSAGE)
   }
-  if (!isSameOriginRequest(request)) {
+  if (!isAllowedRequest(request)) {
     return errorResponse(403, CROSS_ORIGIN_MESSAGE)
   }
   return null

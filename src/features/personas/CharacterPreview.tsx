@@ -15,6 +15,7 @@ import { nanoid } from 'nanoid'
 import { SparklesIcon, SquareIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { authFetch } from '@/features/auth/token'
+import { apiUrl } from '@/lib/api-base'
 import { DEFAULT_TIER, TIERS } from '@shared/tiers'
 import type {
   ChatRequestBody,
@@ -174,7 +175,7 @@ export function CharacterPreview({ draft, className }: CharacterPreviewProps) {
         wantMemoryOps: false,
       }
 
-      const response = await authFetch('/api/chat', {
+      const response = await authFetch(apiUrl('/api/chat'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
