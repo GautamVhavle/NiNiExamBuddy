@@ -69,6 +69,7 @@ Rules:
 | Logo / avatar tap | NiNi plays a new trick each click: hearts, fish, yarn swat, butterfly, blep, yawn, sneeze, laser pounce, paw wave or star eyes; clicking a trick prop pokes it (fish → crumbs, yarn → bounce, butterfly flies off) |
 | Quiz generating | NiNi in `creating` mood, pencil scribbling beside the rotating loading lines |
 | Theme switch | NiNi's palette flips light ↔ dark with the document theme (whiskers, outline, bubbles and shading all swap) |
+| Share card opens | Dialog/Drawer shows the paper-shaped loading skeleton, then the 1080x1350 PNG enters on `presets.enterUp` / `spring.gentle` (reduced: fade only); no confetti or haptic inside the dialog |
 
 ## 4. Layout primitives (build once in Phase 2, use everywhere)
 
@@ -125,6 +126,9 @@ Rules:
 | Forms | `Field`, `Input`, `Textarea`, `Slider`, `Switch`, `ToggleGroup`, `RadioGroup`, `Select` |
 | Feedback | `sonner` toasts (bottom-centre on phones, bottom-right on desktop) |
 | Progress | `Progress`, custom ring (SVG) for daily goal |
+| Share card preview | `ShareCardDialog` (`src/components/experience/ShareCardDialog.tsx`): phone bottom `Drawer`, desktop `Dialog`; lazy-imports `renderShareCard` (`src/lib/share-card.ts`) for a 1080x1350 theme-token Rough Copy PNG with real pixel rasterisers (`paintCatFace` / `paintBuddy`); loading skeleton, ready preview from an object URL revoked on close, error retry; **Download kar** uses `downloadBlob` (`src/lib/download.ts`); **Share kar** shares files only when `navigator.canShare` allows, else copies `shareText` or shows the unsupported toast |
+| Celebration confetti | `celebrate('win' or 'milestone', { reduced, origin? })` (`src/lib/celebrate.ts`): themed `canvas-confetti` burst, lazy chunk, one burst per event at `zIndex: 80`, skipped entirely when `reduced`; never haptics |
+| Blob downloads | `downloadBlob(blob, filename)` (`src/lib/download.ts`): temporary object URL, anchor click, URL always revoked |
 
 ## 7. Screen specs
 
@@ -248,4 +252,4 @@ Full humour system and every screen's lines: [`docs/copy-deck.md`](copy-deck.md)
 
 ## 9. Kitchen sink (`/dev/kitchen-sink`, dev builds only)
 
-One page rendering every primitive and brand component, every message type (long reasoning, math, tables, code, mermaid, images, errors, interrupted), every state (empty/loading/error), the quiz card states and the settings rows — with a theme switcher (6 themes), width switcher (360 / 390 / 768 / 1440 frames) and a reduced-motion toggle. **Every UI task adds its components here** and is verified here in at least one light and one dark theme at 360 px and 1440 px before commit.
+One page rendering every primitive and brand component, every message type (long reasoning, math, tables, code, mermaid, images, errors, interrupted), every state (empty/loading/error), the quiz card states, the share card dialog (admit payload, loading and ready states) and the settings rows — with a theme switcher (6 themes), width switcher (360 / 390 / 768 / 1440 frames) and a reduced-motion toggle. **Every UI task adds its components here** and is verified here in at least one light and one dark theme at 360 px and 1440 px before commit.

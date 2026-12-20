@@ -6,8 +6,10 @@ import { createChat } from '@shadcn/helpers/ai-sdk'
 import {
   ArrowLeftIcon,
   BellIcon,
+  IdCardIcon,
   MoonIcon,
   SearchIcon,
+  Share2Icon,
   SparklesIcon,
   TypeIcon,
 } from 'lucide-react'
@@ -37,6 +39,7 @@ import { RuledSheet } from '@/components/brand/RuledSheet'
 import { Stamp, type StampTone } from '@/components/brand/Stamp'
 import { StickyNote } from '@/components/brand/StickyNote'
 import { AppFrame } from '@/components/layout/AppFrame'
+import { ShareCardDialog } from '@/components/experience/ShareCardDialog'
 import { AuthConfigMissing } from '@/features/auth/AuthConfigMissing'
 import { AuthLoading } from '@/features/auth/AuthLoading'
 import { LoginCard } from '@/features/auth/LoginCard'
@@ -142,6 +145,7 @@ import { previousDay } from '@/features/progress/record'
 import type { DailyMissionState, DayStatus } from '@/features/progress/record'
 import { localDay } from '@/lib/repos/progress'
 import type { ConceptRecord, Notebook, QuizRecord, StudyDoc, Thread } from '@/lib/db'
+import type { ShareCardPayload } from '@/lib/share-card'
 import { presets, useMotionPrefs } from '@/lib/motion'
 import { openCommandSearch } from '@/stores/command-search'
 import { useSettings, type SettingsData } from '@/stores/settings'
@@ -167,6 +171,34 @@ const DEMO_SOUL: Soul = {
 
 // ~7 000 chars: past 80% of LIMITS.userTextChars (6 400), still sendable.
 const KS_LONG_DRAFT = 'Algebra ka ek tough concept simple words mein samjha de. '.repeat(120)
+
+type KsAdmitPayload = Extract<ShareCardPayload, { kind: 'admit' }>
+
+const KS_ADMIT_PAYLOAD: KsAdmitPayload = {
+  kind: 'admit',
+  name: SAMPLE_NAME,
+  addressLabel: 'Bhai',
+  stageLabel: 'Class 11-12 Science',
+  buddyName: 'NiNi',
+  buddyId: 'nini',
+  roastLevel: 3,
+  interests: ['cricket', 'Bollywood', 'late-night chai'],
+  examGoal: 'JEE 2027',
+  examDate: '2027-04',
+}
+
+const KS_ADMIT_LONG_PAYLOAD: KsAdmitPayload = {
+  kind: 'admit',
+  name: 'Aarav Sharma Long Nickname Wala',
+  addressLabel: 'Bas naam se',
+  stageLabel: 'Koi aur exam (CAT, GATE…)',
+  buddyName: 'Filmy Director',
+  buddyId: 'filmy-bhai',
+  roastLevel: 5,
+  interests: ['cricket', 'Bollywood memes', 'late-night chai', 'hostel mess food', 'physics derivations'],
+  examGoal: 'CAT 2026 aur final year exams',
+  examDate: '2027-02-18',
+}
 
 const DEMO_NOTEBOOKS: readonly Notebook[] = [
   {
@@ -2198,6 +2230,83 @@ function FlashcardsSinkSample() {
   )
 }
 
+function ShareCardSinkSample() {
+  const [open, setOpen] = useState(false)
+  const [payload, setPayload] = useState<ShareCardPayload | null>(null)
+  const admit = KS_ADMIT_PAYLOAD
+
+  const show = (next: ShareCardPayload | null) => {
+    setPayload(next)
+    setOpen(true)
+  }
+
+  const shareText =
+    payload && payload.kind === 'admit'
+      ? `${copy.shareCard.titles.admit}: ${payload.name} · ${copy.shareCard.admit.header}`
+      : undefined
+
+  return (
+    <div data-slot="share-card-sample" className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-3 sm:max-w-md">
+        <div className="flex min-w-0 items-center gap-2">
+          <IdCardIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <p className="min-w-0 truncate font-display text-base text-foreground">
+            {copy.shareCard.titles.admit} · {admit.name}
+          </p>
+        </div>
+        <div className="flex min-w-0 flex-col gap-1 text-sm">
+          <p className="min-w-0 font-medium text-foreground wrap-break-word">
+            {admit.stageLabel} · {admit.addressLabel}
+          </p>
+          <p className="min-w-0 text-muted-foreground wrap-break-word">
+            {admit.interests.join(', ')}
+          </p>
+          <p className="min-w-0 text-muted-foreground wrap-break-word">
+            {admit.buddyName} ·{' '}
+            {copy.shareCard.admit.vibe.replace('{level}', String(admit.roastLevel))}
+          </p>
+          <p className="min-w-0 text-muted-foreground wrap-break-word">
+            {[admit.examGoal, admit.examDate].filter(Boolean).join(' · ')}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            className="min-h-11 gap-1.5"
+            onClick={() => show(KS_ADMIT_PAYLOAD)}
+          >
+            <Share2Icon aria-hidden="true" />
+            {copy.shareCard.titles.admit} khol
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 gap-1.5"
+            onClick={() => show(null)}
+          >
+            <Share2Icon aria-hidden="true" />
+            Loading state
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 gap-1.5"
+            onClick={() => show(KS_ADMIT_LONG_PAYLOAD)}
+          >
+            <Share2Icon aria-hidden="true" />
+            Long copy
+          </Button>
+        </div>
+      </div>
+      <ShareCardDialog
+        open={open}
+        onOpenChange={setOpen}
+        payload={payload}
+        shareText={shareText}
+      />
+    </div>
+  )
+}
 
 export function KitchenSink() {
   const theme = useSettings((state) => state.theme)
@@ -2380,6 +2489,14 @@ export function KitchenSink() {
                 description="Branded login card, full-screen auth loading and the missing-config panel (docs/design-system.md §7)."
               >
                 <AuthStatesSample />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Experience"
+                title="Share card dialog"
+                description="Admit card PNG in a phone Drawer or desktop Dialog: loading state opens without a payload, ready state renders the real 1080x1350 card."
+              >
+                <ShareCardSinkSample />
               </PageSection>
 
               <PageSection

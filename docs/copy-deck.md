@@ -180,6 +180,14 @@ An admission interview with NiNi: every question lives in a sticky-note bubble w
 - Finale: "Form jama ho raha hai..." · "ADMITTED" · "Admission pakka, {name}! Ab bhaagne ka option nahi hai." · "Chal padhte hain".
 - Reaction examples (pools in `copy.onboarding.reactions`; each key has a plain soft line first, then 1 to 3 roast lines): stage jee "JEE? Matlab coaching, chai aur 3 baje wali motivation reels. Samajh gayi." · stage working "Office ke baad padhai? Respect. Meeting jitni lambi nahi samjhaungi." · stage curious "Bina exam ke padhna? Tu toh asli gyaani nikla." · scary Physics "Physics? Newton aur Ohm dono ke saath dosti karni padegi." · scary empty "Kisi se darr nahi? Confidence dekh ke main hi darr gayi." · strong Maths "Maths? Numbers se darna chhod, main step-by-step kholungi." · interest Cricket "Cricket! Ab har formula ko over aur run mein todungi." · style exam-hacks "Seedha marks ki baat. Jugaadu Senior proud hai." · roast 0 "Bilkul shanti. Main itni sweet bhi ho sakti hoon." · roast 5 "Full roast? Concept ki band bajegi, tujhe sirf pyaar milega." · buddy sharma-ji-ka-beta "Sharma ji ka beta? Bold choice. Comparison free mein milega."
 
+### Share card
+- Dialog: title `Share card` · description `Preview dekh, phir download ya share kar.` · close `Band kar` · preview alt `Tera share card ka preview`
+- Card titles: `Admit card` · `Report card` · `Progress poster`
+- States: rendering `Card ban raha hai…` · render failed `Card nahi ban paya. Phir se try kar.` · retry `Phir se try kar`
+- Actions: download `Download kar` · share `Share kar` · sharing `Share khul raha hai…`
+- Toasts: downloaded `Save ho gaya: {file}` · download failed `Save nahi ho paya. Phir se try kar.` · unsupported share `Share yahan support nahi hai. Download kar le ya text copy kar le.` · text copied `Text copy ho gaya.`
+- Admit canvas: header `NiNi Coaching Centre` · kicker `Admit card` · photo `Photo` · labels `Naam` · `Bulaun` · `Scene` · `Duniya` · `Teacher` · `Vibe` · `Goal` · vibe `Hinglish mix · Roast {level}/5` · stamp `ADMITTED` · footer `NiNiExamBuddy` · empty `____`
+
 ### Settings helper lines (`ItemDescription`)
 - Theme: Copy ka rang badal. Marks nahi badlenge, sorry.
 - Font size: Chashma ho toh bada kar le.
