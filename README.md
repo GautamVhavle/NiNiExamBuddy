@@ -116,7 +116,7 @@ The live link opens on the public landing page at `/`, with an interactive produ
 | **Filmy Director** | Har concept ek blockbuster. Popcorn ready rakh. | *Lights, camera, concept!* |
 <!-- AUTO:cast:end -->
 
-Every built-in can be remixed, and **Apna character bana** opens a two-pane editor (form on the left, live preview chat on the right, or tabs on phones). NiNi's canvas is alive at 60 fps: she breathes, blinks, twitches her ears, follows your cursor with her gaze and head tilt, reacts to pokes and plays tricks with fish, yarn, butterflies, lasers and sparkles. Pixel teachers follow your pointer too.
+Every built-in can be remixed, and **Apna character bana** opens a two-pane editor (form on the left, live preview chat on the right, or tabs on phones). NiNi's canvas is alive at 60 fps: she breathes, blinks (sometimes twice), twitches her ears, glances around and fidgets when you pause, and follows your cursor with her eyes leading and her head tilt trailing. Tap her for tricks with fish, yarn, butterflies, lasers and sparkles. Every pixel teacher does the same: idle looks, little hops, double blinks, cursor leans and heart eyes when poked.
 
 ## How it works
 

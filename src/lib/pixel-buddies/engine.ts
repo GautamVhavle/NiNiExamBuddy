@@ -74,7 +74,9 @@ const MOOD_EXPRESSION: Record<BuddyMood, BuddyExpression> = {
 function reactionExpression(kind: BuddyReaction, age: number): BuddyExpression | null {
   switch (kind) {
     case 'poke':
-      return age < 0.16 ? { eyes: 'wide', mouth: 'o' } : { eyes: 'happy', mouth: 'open' }
+      if (age < 0.16) return { eyes: 'wide', mouth: 'o' }
+      if (age < 0.44) return { eyes: 'heart', mouth: 'open' }
+      return { eyes: 'happy', mouth: 'open' }
     case 'hop':
     case 'wobble':
       return { eyes: 'open', mouth: 'o' }
@@ -158,6 +160,7 @@ let pointerX = 0
 let pointerY = 0
 let pointerActive = false
 let pointerBound = false
+let pointerSeq = 0
 let finePointer: boolean | null = null
 
 function hasFinePointer(): boolean {
@@ -180,6 +183,7 @@ function bindPointer(): void {
       pointerX = event.clientX
       pointerY = event.clientY
       pointerActive = true
+      pointerSeq += 1
     },
     { passive: true },
   )
@@ -275,8 +279,19 @@ export function createPixelBuddy(options: PixelBuddyOptions): PixelBuddyControll
 
   let gazeX = 0
   let gazeY = 0
+  let headX = 0
+  let pointerLastActiveAt = -100
+  let lastPointerSeq = -1
+  let lookTargetX = 0
+  let lookTargetY = 0
+  let lookUntil = 0
+  let nextLookAt = 0.8 + Math.random() * 1.6
   let blinkTimer = 2.4 + Math.random() * 2.2
+  let doubleBlinkAt = 0
   let blinkUntil = 0
+  let fidgetTimer = 2.8 + Math.random() * 3.4
+  let droopValue = 0
+  const bobPhase = Math.random() * Math.PI * 2
   let reaction: ReactionState | null = null
   let moodClock = 0
   let sleepClock = 0
@@ -489,19 +504,42 @@ export function createPixelBuddy(options: PixelBuddyOptions): PixelBuddyControll
     mood = next
     moodClock = 0
     sleepClock = 0
+    fidgetTimer = 2.6 + Math.random() * 3.2
+    doubleBlinkAt = 0
+    lookUntil = 0
+    lookTargetX = 0
+    lookTargetY = 0
+    nextLookAt = time + 0.9 + Math.random() * 1.4
     if (next === 'celebrating') {
       moodClock = 0.5
       spawnBurst(0.8)
     } else if (next === 'sleeping') {
       sleepClock = 0.55
+    } else if (!reduced) {
+      // Small acknowledgement so a mood switch reads as a reaction, not a swap.
+      if (next === 'curious') {
+        hopSpring.vel += 9
+        squashSpring.vel += 0.6
+        skewSpring.vel += 3
+      } else if (next === 'thinking') {
+        skewSpring.vel += 4.5
+        squashSpring.vel += 0.6
+      } else if (next === 'working') {
+        squashSpring.vel += 1.6
+      }
     }
     if (reduced) renderStatic()
   }
 
   function updateGaze(dt: number): void {
+    if (pointerSeq !== lastPointerSeq) {
+      lastPointerSeq = pointerSeq
+      if (pointerActive) pointerLastActiveAt = time
+    }
     let targetX = 0
     let targetY = 0
-    if (track && pointerActive && hasFinePointer()) {
+    const pointerFresh = track && pointerActive && hasFinePointer() && time - pointerLastActiveAt < 1.5
+    if (pointerFresh) {
       const rect = canvas.getBoundingClientRect()
       if (rect.width > 0) {
         const dx = pointerX - (rect.left + rect.width / 2)
@@ -511,10 +549,70 @@ export function createPixelBuddy(options: PixelBuddyOptions): PixelBuddyControll
         targetX = clamp(dx / reach, -1, 1)
         targetY = clamp(dy / reach, -1, 1)
       }
+      if (lookUntil !== 0 || lookTargetX !== 0 || lookTargetY !== 0) {
+        lookTargetX = 0
+        lookTargetY = 0
+        lookUntil = 0
+        nextLookAt = time + 0.9
+      }
+    } else if (time < lookUntil) {
+      targetX = lookTargetX
+      targetY = lookTargetY
+    } else if (time >= nextLookAt) {
+      lookTargetX = 0
+      lookTargetY = 0
+      nextLookAt = time + 1.7 + Math.random() * 2.4
+      // Idle look-around keeps every avatar alive on touch screens too.
+      if (Math.random() < 0.62) {
+        lookTargetX = (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.5)
+        lookTargetY =
+          Math.random() < 0.55
+            ? 0
+            : (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.35)
+        lookUntil = time + 0.6 + Math.random() * 0.9
+        nextLookAt = lookUntil + 1.0 + Math.random() * 1.8
+      }
     }
     const k = 1 - Math.exp(-dt * 10)
     gazeX += (targetX - gazeX) * k
     gazeY += (targetY - gazeY) * k
+    const hk = 1 - Math.exp(-dt * 5.5)
+    headX += (gazeX - headX) * hk
+  }
+
+  function playFidget(): void {
+    const roll = Math.random()
+    if (mood === 'sad') {
+      squashSpring.vel += 1.1
+      return
+    }
+    if (mood === 'working') {
+      squashSpring.vel += 1.9 + Math.random() * 0.8
+      return
+    }
+    if (mood === 'thinking') {
+      if (roll < 0.5) skewSpring.vel += (Math.random() < 0.5 ? -1 : 1) * 4.5
+      else if (roll < 0.8) squashSpring.vel += 1.8
+      else doubleBlinkAt = time + 0.03
+      return
+    }
+    if (roll < 0.28) {
+      hopSpring.vel += 12 + Math.random() * 6
+      squashSpring.vel += 0.8
+    } else if (roll < 0.52) {
+      skewSpring.vel += (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 2.5)
+    } else if (roll < 0.68) {
+      squashSpring.vel += 2 + Math.random()
+    } else if (roll < 0.82) {
+      doubleBlinkAt = time + 0.03
+    } else if (roll < 0.94) {
+      lookTargetX = Math.random() < 0.5 ? -1 : 1
+      lookTargetY = Math.random() < 0.4 ? -0.6 : 0
+      lookUntil = time + 0.8 + Math.random() * 0.4
+      nextLookAt = lookUntil + 1.2 + Math.random() * 1.6
+    } else {
+      skewSpring.vel += (Math.random() < 0.5 ? -1 : 1) * 7
+    }
   }
 
   function currentExpression(): BuddyExpression {
@@ -684,13 +782,19 @@ export function createPixelBuddy(options: PixelBuddyOptions): PixelBuddyControll
     updateGaze(dt)
     updateParticles(dt)
 
-    // blink scheduling
+    // blink scheduling: cadence follows the mood, sometimes a quick double
     if (mood !== 'sleeping' && mood !== 'celebrating' && (!reaction || reaction.kind === 'blink')) {
       blinkTimer -= dt
       if (blinkTimer <= 0) {
         blinkUntil = time + 0.13
-        blinkTimer = 2.2 + Math.random() * 2.8
+        const factor = mood === 'curious' ? 0.8 : mood === 'thinking' ? 1.15 : mood === 'working' ? 0.85 : mood === 'sad' ? 1.3 : 1
+        blinkTimer = (2.3 + Math.random() * 2.7) * factor
+        if (Math.random() < 0.2) doubleBlinkAt = time + 0.3
       }
+    }
+    if (doubleBlinkAt > 0 && time >= doubleBlinkAt) {
+      doubleBlinkAt = 0
+      if (!reaction && mood !== 'sleeping' && mood !== 'celebrating') blinkUntil = time + 0.12
     }
 
     // reaction timeline
@@ -723,6 +827,19 @@ export function createPixelBuddy(options: PixelBuddyOptions): PixelBuddyControll
         sleepClock = 0
         spawnZ()
       }
+    }
+
+    // idle fidgets: tiny hop, weight shift, nod, double blink or glance
+    const canFidget =
+      mood === 'idle' || mood === 'curious' || mood === 'thinking' || mood === 'working' || mood === 'sad'
+    if (canFidget && !reaction) {
+      fidgetTimer -= dt
+      if (fidgetTimer <= 0) {
+        fidgetTimer = 3.6 + Math.random() * 4.6
+        playFidget()
+      }
+    } else if (reaction) {
+      fidgetTimer = Math.max(fidgetTimer, 1.2)
     }
 
     // springs
@@ -767,42 +884,54 @@ export function createPixelBuddy(options: PixelBuddyOptions): PixelBuddyControll
     let breathe = 0
     let leanX = 0
     let extraSkew = 0
-    let droop = 0
+    let droopTarget = 0
     switch (mood) {
       case 'idle':
-        bob = Math.sin(time * 2.1) * 0.35
-        breathe = Math.sin(time * 2.1) * 0.012
-        leanX = gazeX * 0.35
+        bob = (Math.sin(time * 2.1 + bobPhase) + 0.18 * Math.sin(time * 2.1 + bobPhase - 1.1)) * 0.35
+        breathe = Math.sin(time * 2.1 + bobPhase) * 0.012
+        leanX = headX * 0.5
+        extraSkew = headX * 0.5
         break
       case 'curious':
-        bob = Math.sin(time * 2.8) * 0.3
-        leanX = gazeX * 1.1
+        bob = Math.sin(time * 2.8 + bobPhase) * 0.3
+        breathe = Math.sin(time * 2.8 + bobPhase) * 0.008
+        leanX = headX * 1.1
+        extraSkew = headX * 0.55
         break
       case 'thinking':
-        bob = Math.sin(time * 1.6) * 0.35
-        breathe = Math.sin(time * 1.6) * 0.01
+        bob = Math.sin(time * 1.6 + bobPhase) * 0.35
+        breathe = Math.sin(time * 1.6 + bobPhase) * 0.01
+        leanX = headX * 0.4
+        extraSkew = headX * 0.3
         break
       case 'working': {
-        const pulse = Math.sin(time * 7)
+        const pulse = Math.sin(time * 7 + bobPhase)
         bob = Math.max(0, pulse) * 0.9
         breathe = -pulse * 0.025
+        leanX = headX * 0.25
+        extraSkew = headX * 0.2
         break
       }
       case 'sleeping':
-        bob = Math.sin(time * 1.25) * 0.2
-        breathe = Math.sin(time * 1.25) * 0.03
+        bob = Math.sin(time * 1.25 + bobPhase) * 0.2
+        breathe = Math.sin(time * 1.25 + bobPhase) * 0.03
         break
       case 'sad':
-        droop = 0.8
-        bob = Math.sin(time * 1.4) * 0.15
-        extraSkew = Math.sin(time * 1.4) * 0.22
+        droopTarget = 0.8
+        bob = Math.sin(time * 1.4 + bobPhase) * 0.15
+        breathe = Math.sin(time * 1.4 + bobPhase) * 0.008
+        extraSkew = Math.sin(time * 1.4 + bobPhase) * 0.22 + headX * 0.15
+        leanX = headX * 0.2
         break
       case 'celebrating':
+        leanX = headX * 0.35
         break
     }
     if (reaction?.kind === 'dizzy') {
       extraSkew += Math.sin(time * 12) * 0.55
     }
+    droopValue += (droopTarget - droopValue) * (1 - Math.exp(-dt * 6))
+    const droop = droopValue
 
     const hop = Math.max(0, hopSpring.value)
     const lift = hop + bob - droop + roamLift
@@ -888,6 +1017,16 @@ export function createPixelBuddy(options: PixelBuddyOptions): PixelBuddyControll
         slideSpring.vel = 0
         gazeX = 0
         gazeY = 0
+        headX = 0
+        droopValue = 0
+        lookTargetX = 0
+        lookTargetY = 0
+        lookUntil = 0
+        nextLookAt = 0
+        doubleBlinkAt = 0
+        blinkUntil = 0
+        lastPointerSeq = -1
+        pointerLastActiveAt = -100
         roamX = 0
         roamMoving = false
       }

@@ -82,29 +82,48 @@ All of it lives in `src/lib/nini-cat/engine.ts` (`createNiniCat`), wrapped by
 - **Springs, not linear tweens:** hop `(stiffness 205, damping 10.5)`, squash
   `(330, 15)`, horizontal slide `(240, 12)`. Squash-and-stretch is anchored at
   the bottom of the grid so the cat feels like it has weight.
-- **Idle is alive:** ~4 s breathing cycle (scale + 1-cell vertical drift), blink
-  every 2.4–6 s with an occasional double blink, random ear twitches, and a
-  slow look-around when the pointer is idle.
+- **Idle is alive:** ~4 s breathing cycle (scale + 1-cell vertical drift, a
+  per-instance phase and a light second harmonic so characters never move in
+  sync), blinks every 2.3–6.2 s with mood-scaled cadence and about a 20% chance
+  of a quick double blink, and a random fidget every 3–7 s in calm moods (ear
+  flick, head tilt, tiny hop, double blink, quick glance or a soft sigh). When
+  the pointer is idle or absent for 1.5 s (always on touch, where fine pointers
+  are ignored) she looks around on her own: short glances with a hold, then
+  back to centre.
 - **Cursor tracking:** one shared `pointermove` listener (fine pointers only)
   maps the pointer into each canvas rect, reaches `max(230 px, 1.2 × width)`
   and clamps gaze to `±2 / ±1` cells with exponential smoothing — everywhere
-  on screen, never gated by distance; the head shears by ±1 row at the top,
-  shifted by an integer `xShift` so columns never tear. Pixel buddies use the
-  same always-track rule (`lookFromGaze` ±1 px) and `compactEyes` sprites
-  (Sharma Ji Ka Beta, Dadi Maa) slide their 2×2 pupils inside the 3×3
-  glasses lenses on both axes so every built-in character follows the pointer.
+  on screen, never gated by distance. Eyes lead and the head follows: gaze
+  smooths at `11` while the shear and `xShift` trail at `5.5`, so the tilt
+  arrives a beat after a fresh glance; the head still shears by ±1 row at the
+  top, shifted by an integer `xShift` so columns never tear. Pixel buddies use
+  the same always-track rule (`lookFromGaze` ±1 px), lead with their eyes and
+  lean plus skew their body after the pointer in every awake mood; their
+  `compactEyes` sprites (Sharma Ji Ka Beta, Dadi Maa) slide their 2×2 pupils
+  inside the 3×3 glasses lenses on both axes so every built-in character
+  follows the pointer.
 - **Moods** (`CAT_MOODS`) are data: a base face (eyes, mouth, brows), a pose
   (shear, shift, ear twitch), ambient behaviour (thinking/creating bubbles,
   creating pencil scribble, sleepy `z`, sad tear, smug sparks, shocked
-  exclamation) and a transition jolt when entering. Current set: `idle`,
-  `curious`, `thinking`, `creating`, `celebrating`, `smug`, `shocked`,
-  `sleepy`, `sad`, `peek`.
+  exclamation), smoothed entries (droop eases in and out, curious perks an ear
+  and hops, thinking tilts, smug settles, peek leans) and a transition jolt
+  when entering. Current set: `idle`, `curious`, `thinking`, `creating`,
+  `celebrating`, `smug`, `shocked`, `sleepy`, `sad`, `peek`.
 - **Tricks** (`CAT_TRICKS`): scripted timelines with beat flags and spawned
   props — `hearts`, `fish` (fly → hover → chomp → crumbs), `yarn`
   (drop → bounce → paw swat), `butterfly` (orbit → land on ear → fly off),
   `blep`, `yawn`, `sneeze`, `laser` (Lissajous dot → pounce), `paw` (rise and
-  wave), `star` (orbiting sparks). `trick()` with no argument draws from a
-  shuffled deck that never repeats the same trick twice in a row.
+  wave), `star` (orbiting sparks). Every trick starts with a quick ear perk.
+  `trick()` with no argument draws from a shuffled deck that never repeats the
+  same trick twice in a row.
+- **Pixel buddies & personas** (`src/lib/pixel-buddies/engine.ts`) share the
+  same motion model on their 32×32 grid: idle glances and fidgets (tiny hop,
+  weight shift, nod, double blink, glance, plus mood-specific sway for
+  thinking, pump for working and a sniffle for sad), mood-scaled blinking,
+  eased droop, a breath/bob phase per instance, cursor lean and head skew
+  (eyes lead, body follows), a small acknowledgement on mood change (`curious`
+  hops, `thinking` sways, `working` pumps) and heart eyes for the middle of
+  every `poke` reaction.
 - **Tappable props:** `interact(clientX, clientY)` hit-tests active prop
   bounding boxes (fish, yarn, butterfly, laser, paw) — poking a prop makes it
   react (sparks, hop, velocity kick) and returns that trick; clicking anywhere

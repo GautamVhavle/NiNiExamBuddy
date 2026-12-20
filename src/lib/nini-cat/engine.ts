@@ -299,11 +299,25 @@ export function createNiniCat(options: NiniCatOptions): NiniCatController {
 
   let gazeX = 0
   let gazeY = 0
+  let headX = 0
+  let pointerLastActiveAt = -100
+  let lastPointerSeq = -1
+  let lookTargetX = 0
+  let lookTargetY = 0
+  let lookUntil = 0
+  let nextLookAt = 0.8 + Math.random() * 1.6
   let blinkTimer = 2.2 + Math.random() * 2.4
+  let doubleBlinkAt = 0
   let blinkUntil = 0
-  let twitchTimer = 3 + Math.random() * 3.5
+  let fidgetTimer = 2.8 + Math.random() * 3.2
   let twitchUntil = 0
   let twitchDir = 1
+  let tiltStart = 0
+  let tiltUntil = 0
+  let tiltDir = 1
+  let sighUntil = 0
+  let droopValue = 0
+  const breathPhase = Math.random() * Math.PI * 2
   let zTimer = 0.5
   let tearTimer = 0.4
   let sparkTimer = 1.2
@@ -484,6 +498,12 @@ export function createNiniCat(options: NiniCatOptions): NiniCatController {
   function initTrick(kind: CatTrick): TrickRun {
     const tr: TrickRun = { kind, age: 0, duration: TRICK_DURATION[kind], flags: 0 }
     if (reduced) return tr
+    // Ear perk + steady gaze before every trick so it reads as a reaction.
+    twitchUntil = time + 0.18
+    twitchDir = Math.random() < 0.5 ? -1 : 1
+    tiltUntil = 0
+    sighUntil = 0
+    doubleBlinkAt = 0
     switch (kind) {
       case 'hearts':
         spawnHearts(3)
@@ -846,6 +866,14 @@ export function createNiniCat(options: NiniCatOptions): NiniCatController {
     questionTimer = 1.8
     hopTimer = 0.25
     scribbleTimer = 0.1
+    fidgetTimer = 2.6 + Math.random() * 3.2
+    doubleBlinkAt = 0
+    tiltUntil = 0
+    sighUntil = 0
+    lookUntil = 0
+    lookTargetX = 0
+    lookTargetY = 0
+    nextLookAt = time + 0.9 + Math.random() * 1.4
   }
 
   function enterMood(next: CatMood): void {
@@ -862,6 +890,48 @@ export function createNiniCat(options: NiniCatOptions): NiniCatController {
       spawnSparks(3, CENTER_X, 13)
     } else if (next === 'sad') {
       hopSpring.value = 0
+    } else if (next === 'curious') {
+      twitchUntil = time + 0.2
+      twitchDir = 1
+      tiltStart = time
+      tiltUntil = time + 0.55
+      tiltDir = 1
+      hopSpring.vel += 7
+    } else if (next === 'thinking') {
+      tiltStart = time
+      tiltUntil = time + 0.5
+      tiltDir = -1
+      squashSpring.vel += 0.6
+    } else if (next === 'smug') {
+      squashSpring.vel += 1.0
+    } else if (next === 'peek') {
+      tiltStart = time
+      tiltUntil = time + 0.45
+      tiltDir = 1
+    }
+  }
+
+  function playFidget(): void {
+    const roll = Math.random()
+    if (roll < 0.27) {
+      twitchUntil = time + 0.16
+      twitchDir = Math.random() < 0.5 ? -1 : 1
+    } else if (roll < 0.46) {
+      tiltStart = time
+      tiltUntil = time + 0.7
+      tiltDir = Math.random() < 0.5 ? -1 : 1
+    } else if (roll < 0.62) {
+      hopSpring.vel += 6 + Math.random() * 4
+      squashSpring.vel += 0.45
+    } else if (roll < 0.78) {
+      doubleBlinkAt = time + 0.04
+    } else if (roll < 0.9) {
+      lookTargetX = (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.4)
+      lookTargetY = Math.random() < 0.5 ? 0 : (Math.random() < 0.5 ? -1 : 1) * 0.45
+      lookUntil = time + 0.75 + Math.random() * 0.55
+      nextLookAt = lookUntil + 1.0 + Math.random() * 1.8
+    } else {
+      sighUntil = time + 0.9
     }
   }
 
@@ -914,14 +984,14 @@ export function createNiniCat(options: NiniCatOptions): NiniCatController {
         if (Math.random() < 0.18) spawnParticle('star', 33, 11, { vy: -1.2, life: 0.6 })
       }
     }
-    // Keep idle cycles alive: blink + ear twitch (twitch only when calm)
+    // Keep idle cycles alive: occasional ear flick, tilt, hop, double blink,
+    // glance or sigh. Trick timelines own the body while they run.
     const calm = !tr && (mood === 'idle' || mood === 'curious' || mood === 'peek' || mood === 'thinking' || mood === 'creating' || mood === 'smug')
     if (calm) {
-      twitchTimer -= dt
-      if (twitchTimer <= 0) {
-        twitchTimer = 3.2 + Math.random() * 3.8
-        twitchUntil = time + 0.15
-        twitchDir = Math.random() < 0.5 ? -1 : 1
+      fidgetTimer -= dt
+      if (fidgetTimer <= 0) {
+        fidgetTimer = 3.2 + Math.random() * 4.2
+        playFidget()
       }
     }
   }
@@ -1130,10 +1200,25 @@ export function createNiniCat(options: NiniCatOptions): NiniCatController {
 
   // ------------------------------------------------------------ frame tick
 
+  function pickIdleLook(): void {
+    if (Math.random() < 0.26) return
+    lookTargetX = (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.5)
+    lookTargetY =
+      Math.random() < 0.5 ? 0 : (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.35)
+    lookUntil = time + 0.65 + Math.random() * 1.05
+    nextLookAt = lookUntil + 0.9 + Math.random() * 1.9
+  }
+
   function updateGaze(dt: number): void {
+    if (pointerSeq !== lastPointerSeq) {
+      lastPointerSeq = pointerSeq
+      if (pointerActive) pointerLastActiveAt = time
+    }
     let targetX = 0
     let targetY = 0
-    if (track && pointerActive && hasFinePointer() && !reduced) {
+    const pointerFresh =
+      track && pointerActive && hasFinePointer() && !reduced && time - pointerLastActiveAt < 1.5
+    if (pointerFresh) {
       // Read layout only when the pointer moved or after a short staleness window.
       if (rectDirty || cachedRectSeq !== pointerSeq || time - cachedRectAt > 0.5) {
         const rect = canvas.getBoundingClientRect()
@@ -1149,10 +1234,27 @@ export function createNiniCat(options: NiniCatOptions): NiniCatController {
         targetX = clamp(dx / reach, -1, 1)
         targetY = clamp(dy / reach, -1, 1)
       }
+      if (lookUntil !== 0 || lookTargetX !== 0 || lookTargetY !== 0) {
+        lookTargetX = 0
+        lookTargetY = 0
+        lookUntil = 0
+        nextLookAt = time + 1.0
+      }
+    } else if (time < lookUntil) {
+      targetX = lookTargetX
+      targetY = lookTargetY
+    } else if (time >= nextLookAt) {
+      lookTargetX = 0
+      lookTargetY = 0
+      nextLookAt = time + 1.8 + Math.random() * 2.4
+      pickIdleLook()
     }
-    const k = 1 - Math.exp(-dt * 11)
+    const k = 1 - Math.exp(-dt * (pointerFresh ? 11 : 9))
     gazeX += (targetX - gazeX) * k
     gazeY += (targetY - gazeY) * k
+    // Eyes lead, head follows: a slight lag makes the tilt read as weight.
+    const hk = 1 - Math.exp(-dt * 5.5)
+    headX += (gazeX - headX) * hk
   }
 
   function tick(dt: number): void {
@@ -1163,13 +1265,28 @@ export function createNiniCat(options: NiniCatOptions): NiniCatController {
     updateMoodAmbient(dt)
     if (activeTrick) updateTrick(dt)
 
-    // blink scheduling
+    // blink scheduling: cadence follows the mood, sometimes a quick double
     if (mood !== 'sleepy') {
       blinkTimer -= dt
       if (blinkTimer <= 0) {
         blinkUntil = time + 0.13
-        blinkTimer = 2.2 + Math.random() * 2.8
+        const factor =
+          mood === 'smug'
+            ? 1.3
+            : mood === 'shocked'
+              ? 0.55
+              : mood === 'curious' || mood === 'creating'
+                ? 0.85
+                : mood === 'sad'
+                  ? 1.2
+                  : 1
+        blinkTimer = (2.3 + Math.random() * 2.6) * factor
+        if (Math.random() < 0.2) doubleBlinkAt = time + 0.29
       }
+    }
+    if (doubleBlinkAt > 0 && time >= doubleBlinkAt) {
+      doubleBlinkAt = 0
+      if (!activeTrick && mood !== 'sleepy') blinkUntil = time + 0.12
     }
 
     // spring physics
@@ -1182,16 +1299,16 @@ export function createNiniCat(options: NiniCatOptions): NiniCatController {
     }
 
     const tr = activeTrick
-    let targetShear = gazeX * 0.78
+    let targetShear = headX * 0.78
     let breatheSpeed = 1.65
     let breatheAmp = 0.016
     let extraLift = 0
-    let droop = 0
+    let droopTarget = 0
     let extraOffsetX = 0
 
     switch (mood) {
       case 'curious':
-        targetShear = gazeX * 1.18
+        targetShear = headX * 1.18
         breatheSpeed = 2.0
         breatheAmp = 0.014
         break
@@ -1213,7 +1330,7 @@ export function createNiniCat(options: NiniCatOptions): NiniCatController {
         breatheAmp = 0.01
         break
       case 'smug':
-        targetShear = -0.35 + gazeX * 0.4
+        targetShear = -0.35 + headX * 0.4
         breatheSpeed = 1.3
         breatheAmp = 0.015
         break
@@ -1225,18 +1342,18 @@ export function createNiniCat(options: NiniCatOptions): NiniCatController {
         break
       case 'sleepy':
         targetShear = -0.25
-        droop = 0.7
+        droopTarget = 0.7
         breatheSpeed = 0.95
         breatheAmp = 0.034
         break
       case 'sad':
         targetShear = -0.35 + Math.sin(time * 1.2) * 0.12
-        droop = 0.8
+        droopTarget = 0.8
         breatheSpeed = 1.2
         breatheAmp = 0.014
         break
       case 'peek':
-        targetShear = gazeX * 0.6 + Math.sin(time * 1.5) * 0.25
+        targetShear = headX * 0.6 + Math.sin(time * 1.5) * 0.25
         breatheSpeed = 1.8
         breatheAmp = 0.016
         break
@@ -1245,23 +1362,40 @@ export function createNiniCat(options: NiniCatOptions): NiniCatController {
         break
     }
 
+    let tilt = 0
+    if (time < tiltUntil) {
+      const span = Math.max(0.001, tiltUntil - tiltStart)
+      tilt = Math.sin(clamp((time - tiltStart) / span, 0, 1) * Math.PI) * tiltDir
+    }
+    if (!tr && tilt !== 0) targetShear += tilt * 0.68
+
     if (tr) {
       const tShear = trickShear(tr)
       if (tShear !== null) targetShear = tShear
       if (tr.kind === 'yawn' && tr.age < 1.75) extraLift += 0.5
     }
 
+    const droopK = 1 - Math.exp(-dt * 6)
+    droopValue += (droopTarget - droopValue) * droopK
+    const droop = droopValue
+
+    if (time < sighUntil) {
+      breatheAmp *= 1.5
+      extraLift += 0.16
+    }
+
     const twitching = time < twitchUntil
     const earTwitch = twitching ? twitchDir : 0
-    const xShift = Math.round(gazeX * (mood === 'smug' ? 0.4 : 0.9))
+    const xShift = Math.round(headX * (mood === 'smug' ? 0.4 : 0.9))
 
-    const breath = Math.sin(time * breatheSpeed)
+    const phase = time * breatheSpeed + breathPhase
+    const breath = Math.sin(phase) + 0.16 * Math.sin(phase * 2 + 0.6)
     const squash = clamp(squashSpring.value, -1.2, 1.5)
     const sy = 1 - squash * 0.14 + breath * breatheAmp
     const sx = 1 + squash * 0.12 - breath * breatheAmp * 0.55
 
     const hop = Math.max(0, hopSpring.value)
-    const bob = Math.sin(time * breatheSpeed) * 0.22
+    const bob = Math.sin(phase) * 0.22
     const lift = hop + extraLift - droop + bob
     const offsetX = slideSpring.value + extraOffsetX
 
@@ -1482,6 +1616,17 @@ export function createNiniCat(options: NiniCatOptions): NiniCatController {
         slideSpring.vel = 0
         gazeX = 0
         gazeY = 0
+        headX = 0
+        droopValue = 0
+        lookTargetX = 0
+        lookTargetY = 0
+        lookUntil = 0
+        nextLookAt = 0
+        lastPointerSeq = -1
+        pointerLastActiveAt = -100
+        doubleBlinkAt = 0
+        tiltUntil = 0
+        sighUntil = 0
         blinkUntil = 0
         twitchUntil = 0
         rectDirty = true
