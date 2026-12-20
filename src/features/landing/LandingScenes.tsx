@@ -163,8 +163,38 @@ export function LandingDayScene({ className }: SceneProps) {
   )
 }
 
+/** Standalone pixel crescent moon for places where the dusk scene is cropped. */
+export function DuskMoon({ className }: SceneProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 92 80"
+      className={className}
+      shapeRendering="crispEdges"
+      focusable="false"
+    >
+      <rect x="40" y="0" width="48" height="8" fill="#ffe37a" />
+      <rect x="24" y="8" width="48" height="8" fill="#ffe37a" />
+      <rect x="16" y="16" width="40" height="8" fill="#ffe37a" />
+      <rect x="8" y="24" width="32" height="8" fill="#ffe37a" />
+      <rect x="0" y="32" width="24" height="16" fill="#ffe37a" />
+      <rect x="8" y="48" width="24" height="8" fill="#ffe37a" />
+      <rect x="16" y="56" width="32" height="8" fill="#ffe37a" />
+      <rect x="24" y="64" width="40" height="8" fill="#ffe37a" />
+      <rect x="40" y="72" width="48" height="8" fill="#ffe37a" />
+      <rect x="60" y="16" width="32" height="8" fill="#ffe37a" />
+      <rect x="48" y="24" width="40" height="16" fill="#ffe37a" />
+      <rect x="48" y="40" width="40" height="16" fill="#ffe37a" />
+      <rect x="56" y="56" width="32" height="8" fill="#ffe37a" />
+    </svg>
+  )
+}
+
 /** Twilight sky for teacher cards and the closing CTA: moon, stars and soft clouds. */
-export function LandingDuskScene({ className }: SceneProps) {
+export function LandingDuskScene({
+  className,
+  moon = true,
+}: SceneProps & { moon?: boolean }) {
   // Clouds stay bold at the sides and soften while drifting through the
   // centred copy column so white text stays readable.
   const maskId = `ld-dusk-cloud-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
@@ -201,22 +231,24 @@ export function LandingDuskScene({ className }: SceneProps) {
       <PixelStar x={620} y={220} size={4} color="#ffe37a" />
       <PixelStar x={1056} y={336} size={4} color="#ffe37a" />
 
-      {/* pixel crescent moon */}
-      <g transform="translate(1000 58)" shapeRendering="crispEdges">
-        <rect x="40" y="0" width="48" height="8" fill="#ffe37a" />
-        <rect x="24" y="8" width="48" height="8" fill="#ffe37a" />
-        <rect x="16" y="16" width="40" height="8" fill="#ffe37a" />
-        <rect x="8" y="24" width="32" height="8" fill="#ffe37a" />
-        <rect x="0" y="32" width="24" height="16" fill="#ffe37a" />
-        <rect x="8" y="48" width="24" height="8" fill="#ffe37a" />
-        <rect x="16" y="56" width="32" height="8" fill="#ffe37a" />
-        <rect x="24" y="64" width="40" height="8" fill="#ffe37a" />
-        <rect x="40" y="72" width="48" height="8" fill="#ffe37a" />
-        <rect x="60" y="16" width="32" height="8" fill="#ffe37a" />
-        <rect x="48" y="24" width="40" height="16" fill="#ffe37a" />
-        <rect x="48" y="40" width="40" height="16" fill="#ffe37a" />
-        <rect x="56" y="56" width="32" height="8" fill="#ffe37a" />
-      </g>
+      {/* pixel crescent moon, kept inside the safe area so narrow "slice" crops don't clip it */}
+      {moon ? (
+        <g transform="translate(896 58)" shapeRendering="crispEdges">
+          <rect x="40" y="0" width="48" height="8" fill="#ffe37a" />
+          <rect x="24" y="8" width="48" height="8" fill="#ffe37a" />
+          <rect x="16" y="16" width="40" height="8" fill="#ffe37a" />
+          <rect x="8" y="24" width="32" height="8" fill="#ffe37a" />
+          <rect x="0" y="32" width="24" height="16" fill="#ffe37a" />
+          <rect x="8" y="48" width="24" height="8" fill="#ffe37a" />
+          <rect x="16" y="56" width="32" height="8" fill="#ffe37a" />
+          <rect x="24" y="64" width="40" height="8" fill="#ffe37a" />
+          <rect x="40" y="72" width="48" height="8" fill="#ffe37a" />
+          <rect x="60" y="16" width="32" height="8" fill="#ffe37a" />
+          <rect x="48" y="24" width="40" height="16" fill="#ffe37a" />
+          <rect x="48" y="40" width="40" height="16" fill="#ffe37a" />
+          <rect x="56" y="56" width="32" height="8" fill="#ffe37a" />
+        </g>
+      ) : null}
 
       <g mask={`url(#${maskId})`}>
         <PixelCloud

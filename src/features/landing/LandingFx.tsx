@@ -26,14 +26,36 @@ export function ScrollProgress() {
 }
 
 export function BackToTop() {
-  const [visible, setVisible] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
+  const [nearEnd, setNearEnd] = useState(false)
   const { reduced } = useMotionPrefs()
+  const visible = scrolled && !nearEnd
 
   useEffect(() => {
-    const onScroll = () => setVisible(window.scrollY > 760)
+    const onScroll = () => setScrolled(window.scrollY > 760)
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  useEffect(() => {
+    const targets = Array.from(
+      document.querySelectorAll('[data-slot="landing-final"], [data-slot="landing-footer"]'),
+    )
+    if (targets.length === 0 || typeof IntersectionObserver === 'undefined') return
+    const shown = new Set<Element>()
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) shown.add(entry.target)
+          else shown.delete(entry.target)
+        }
+        setNearEnd(shown.size > 0)
+      },
+      { rootMargin: '0px 0px -12% 0px' },
+    )
+    targets.forEach((target) => observer.observe(target))
+    return () => observer.disconnect()
   }, [])
 
   return (
@@ -52,13 +74,13 @@ export function BackToTop() {
             haptic('tap')
             window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
           }}
-          className="group fixed right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-ld-ink bg-ld-lemon px-4 text-sm font-bold text-ld-ink shadow-[3px_3px_0_var(--ld-ink)] transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-white active:translate-y-0"
+          className="group fixed right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border-2 border-ld-ink bg-ld-lemon px-3 text-sm font-bold text-ld-ink shadow-[3px_3px_0_var(--ld-ink)] transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-white active:translate-y-0 sm:px-4"
         >
           <ArrowUpIcon
             aria-hidden="true"
             className="size-4 transition-transform duration-200 group-hover:-translate-y-0.5"
           />
-          <span>{copy.landing.nav.backToTop}</span>
+          <span className="hidden sm:inline">{copy.landing.nav.backToTop}</span>
         </motion.button>
       ) : null}
     </AnimatePresence>

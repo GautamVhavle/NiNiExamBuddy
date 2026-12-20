@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 
-export type DemoTab = 'chat' | 'quiz' | 'game' | 'cheatsheet' | 'visual'
+export type DemoTab = 'chat' | 'quiz' | 'game' | 'cheatsheet' | 'visual' | 'flashcards'
 
 export type LandingDemoContextValue = {
   activeTab: DemoTab

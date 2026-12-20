@@ -60,7 +60,7 @@
 }
 
 .ld-section {
-  margin-top: clamp(76px, 10vw, 132px);
+  margin-top: clamp(64px, 8vw, 112px);
 }
 
 .ld-kicker {
@@ -191,6 +191,75 @@
     rgba(72, 118, 204, 0.16) calc(1.7rem - 1px),
     rgba(72, 118, 204, 0.16) 1.7rem
   );
+}
+
+/* Real RuledSheet look: ruled paper with the red margin line at the left. */
+.ld-sheet {
+  background-color: #fffdf8;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(1.7rem - 1px),
+    rgba(72, 118, 204, 0.16) calc(1.7rem - 1px),
+    rgba(72, 118, 204, 0.16) 1.7rem
+  );
+}
+
+.ld-sheet::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset-block: 0;
+  left: 2rem;
+  width: 2px;
+  background: #ff8194;
+}
+
+@media (min-width: 640px) {
+  .ld-sheet::before {
+    left: 2.5rem;
+  }
+}
+
+.ld-sheet-prose :where(p) {
+  line-height: 1.7rem;
+}
+
+.ld-highlight {
+  background: linear-gradient(
+    180deg,
+    transparent 24%,
+    var(--ld-lemon) 24%,
+    var(--ld-lemon) 90%,
+    transparent 90%
+  );
+  color: inherit;
+  padding-inline: 0.1em;
+  border-radius: 2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.ld-flip-scene {
+  perspective: 1400px;
+}
+
+.ld-flip-card {
+  transform-style: preserve-3d;
+  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ld-flip-card[data-flipped='true'] {
+  transform: rotateY(180deg);
+}
+
+.ld-flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.ld-flip-back {
+  transform: rotateY(180deg);
 }
 
 .ld-dotted {

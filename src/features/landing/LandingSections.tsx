@@ -21,7 +21,7 @@ import {
 import { cn } from 'cn'
 import { copy } from '@/copy'
 import { Mascot } from '@/components/brand/Mascot'
-import { LandingDayScene, LandingDuskScene } from './LandingScenes'
+import { DuskMoon, LandingDayScene, LandingDuskScene } from './LandingScenes'
 import { PersonaAvatar } from '@/features/personas/PersonaAvatar'
 import { BUILT_IN_PERSONAS } from '@shared/personas'
 import type { PersonaConfig } from '@shared/types'
@@ -123,7 +123,7 @@ export function StatementSection() {
         <SquiggleDoodle tone="var(--ld-lemon)" className="absolute top-4 right-14 hidden h-3 w-20 rotate-6 lg:block" />
         <Reveal className="mx-auto flex max-w-5xl flex-col items-center text-center">
           <span className="ld-kicker">{s.eyebrow}</span>
-          <motion.p
+          <motion.h2
             id="landing-statement-title"
             variants={reduced ? undefined : container}
             initial={reduced ? false : 'hidden'}
@@ -160,7 +160,7 @@ export function StatementSection() {
             >
               {s.lineD}
             </motion.span>
-          </motion.p>
+          </motion.h2>
           <p className="mt-6 font-hand text-base font-bold text-ld-muted sm:text-lg">
             {s.note}
           </p>
@@ -181,14 +181,14 @@ export function TeachersSection() {
             <LandingDuskScene className="pointer-events-none absolute inset-0 h-full w-full" />
             <div className="relative px-2.5 py-6 sm:px-7 sm:py-10 md:px-12 md:py-14">
               <div className="mx-auto max-w-5xl rounded-[26px] border-2 border-ld-ink bg-[#fffdf8] p-5 shadow-[7px_7px_0_rgba(23,22,28,0.82)] sm:p-8 md:p-10">
-                <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+                <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] md:items-center md:gap-8">
                   <div className="max-w-2xl min-w-0">
                     <span className="ld-kicker">{t.eyebrow}</span>
                     <h2 id="landing-teachers-title" className="ld-h2 mt-4">
                       {t.title}
                     </h2>
                   </div>
-                  <p className="ld-body max-w-sm text-sm sm:text-base md:pb-1">
+                  <p className="ld-body max-w-sm text-sm sm:text-base">
                     {t.description}
                   </p>
                 </div>
@@ -288,14 +288,14 @@ export function AudienceSection() {
             />
             <PixelSparkle tone="pink" className="ld-float absolute top-5 right-6 hidden size-5 sm:block" />
             <PixelFlower tone="sky" center="white" className="ld-float ld-float-slow absolute right-16 bottom-6 hidden size-7 md:block" />
-            <div className="relative flex min-w-0 flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <div className="relative grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)] lg:items-center lg:gap-8">
               <div className="max-w-2xl min-w-0">
                 <span className="ld-kicker bg-white/70">{a.eyebrow}</span>
                 <h2 id="landing-audience-title" className="ld-h2 mt-4">
                   {a.title}
                 </h2>
               </div>
-              <p className="ld-body max-w-lg text-ld-ink/75 lg:pb-1">
+              <p className="ld-body max-w-lg text-ld-ink/75">
                 {a.description}
               </p>
             </div>
@@ -353,7 +353,9 @@ export function ModesSection() {
                   <div className="flex items-center gap-2">
                     <Mascot size="sm" mood="default" decorative />
                     <div className="min-w-0">
-                      <p className="font-hand text-xs leading-none font-bold">NiNi</p>
+                      <p className="font-hand text-xs leading-none font-bold">
+                        {m.typeMock.persona}
+                      </p>
                       <p className="mt-0.5 font-mono text-[9px] tracking-wide text-ld-muted uppercase">
                         {m.typeMock.label}
                       </p>
@@ -363,13 +365,24 @@ export function ModesSection() {
                       className="ml-auto size-2 rounded-full bg-[#37b56a]"
                     />
                   </div>
-                  <p className="mt-2.5 rounded-xl border border-ld-line bg-ld-card/70 px-2.5 py-2 text-xs font-semibold">
-                    {m.typeMock.user}
-                  </p>
-                  <div className="mt-2 flex items-center gap-1.5 rounded-full border border-ld-line bg-white px-2.5 py-2 text-[10px] text-ld-muted">
-                    <MessageSquareIcon aria-hidden="true" className="size-3.5 shrink-0" />
-                    <span className="truncate">{m.typeMock.hint}</span>
+                  <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-ld-line bg-ld-card/70 px-2.5 py-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold">{m.typeMock.user}</p>
+                      <p className="mt-1 flex items-start gap-1 text-[10px] text-ld-muted">
+                        <MessageSquareIcon aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
+                        <span className="min-w-0">{m.typeMock.hint}</span>
+                      </p>
+                    </div>
+                    <span
+                      aria-hidden="true"
+                      className="flex size-7 shrink-0 items-center justify-center rounded-full border-2 border-ld-ink bg-ld-blue text-white shadow-[1.5px_1.5px_0_var(--ld-ink)]"
+                    >
+                      <ArrowRightIcon className="size-3.5" />
+                    </span>
                   </div>
+                  <span className="mt-2 inline-flex max-w-full truncate rounded-full border border-ld-line bg-ld-card/70 px-2 py-0.5 font-mono text-[9px] font-semibold text-ld-ink/70">
+                    {m.typeMock.tier}
+                  </span>
                 </div>
               </div>
               <ModeText title={m.cards[0].title} body={m.cards[0].body} />
@@ -393,9 +406,12 @@ export function ModesSection() {
                 />
                 <div className="absolute inset-x-4 bottom-4 rounded-[20px] border-2 border-ld-ink bg-white p-3 shadow-[4px_4px_0_var(--ld-ink)]">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 font-hand text-xs font-bold">
-                      <CameraIcon aria-hidden="true" className="size-3.5" />
+                    <span className="inline-flex min-w-0 items-center gap-1.5 font-hand text-xs font-bold">
+                      <CameraIcon aria-hidden="true" className="size-3.5 shrink-0" />
                       {m.photoMock.label}
+                      <span className="truncate font-mono text-[9px] font-semibold text-ld-muted">
+                        {m.photoMock.file}
+                      </span>
                     </span>
                     <span className="rounded-full bg-ld-mint px-2 py-0.5 font-hand text-[10px] font-bold">
                       {m.photoMock.badge}
@@ -424,15 +440,18 @@ export function ModesSection() {
               <div className="relative h-[250px] overflow-hidden rounded-[26px] border-2 border-ld-ink bg-[linear-gradient(180deg,#ffb3ca_0%,#ffd9e6_55%,#d9ccff_100%)] transition-[transform,box-shadow] duration-300 group-hover/mode:-translate-y-1 group-hover/mode:shadow-[0_22px_40px_-28px_rgba(16,34,82,0.5)] sm:h-[280px]">
                 <span
                   aria-hidden="true"
-                  className="absolute top-6 left-7 text-2xl"
+                  className="absolute top-4 left-6 flex h-16 w-12 -rotate-6 flex-col justify-center gap-1 rounded-lg border-2 border-ld-ink/70 bg-white/85 px-2 shadow-[3px_3px_0_rgba(23,22,28,0.3)]"
                 >
-                  📁
+                  <span className="h-1.5 w-7 rounded-full bg-ld-ink/25" />
+                  <span className="h-1.5 w-5 rounded-full bg-ld-ink/15" />
                 </span>
                 <span
                   aria-hidden="true"
-                  className="absolute top-10 right-8 text-lg opacity-80"
+                  className="absolute top-6 right-7 flex h-20 w-14 rotate-3 flex-col justify-center gap-1 rounded-lg border-2 border-ld-ink/70 bg-white/70 px-2 shadow-[3px_3px_0_rgba(23,22,28,0.22)]"
                 >
-                  📄
+                  <span className="h-1.5 w-8 rounded-full bg-ld-ink/25" />
+                  <span className="h-1.5 w-6 rounded-full bg-ld-ink/15" />
+                  <span className="h-1.5 w-7 rounded-full bg-ld-ink/10" />
                 </span>
                 <div className="absolute inset-x-4 bottom-4 rounded-[20px] border-2 border-ld-ink bg-white p-3 shadow-[4px_4px_0_var(--ld-ink)]">
                   <div className="flex items-center justify-between gap-2">
@@ -444,22 +463,27 @@ export function ModesSection() {
                       {m.stashMock.folders.length} folders
                     </span>
                   </div>
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1">
+                  <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
                     {m.stashMock.folders.map((folder, index) => (
-                      <span
-                        key={folder}
-                        className="inline-flex items-center gap-1 rounded-md border border-ld-line bg-ld-card/70 px-2 py-1 text-[10px] font-semibold"
-                      >
+                      <span key={folder} className="inline-flex items-center gap-1.5">
                         {index > 0 ? (
-                          <span aria-hidden="true" className="text-ld-muted">
-                            /
+                          <span
+                            aria-hidden="true"
+                            className="shrink-0 text-[10px] text-ld-muted"
+                          >
+                            ›
                           </span>
                         ) : null}
-                        {folder}
+                        <span className="rounded-md border border-ld-line bg-ld-card/70 px-2 py-1 text-[10px] font-semibold whitespace-nowrap">
+                          {folder}
+                        </span>
                       </span>
                     ))}
                   </div>
-                  <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-ld-line bg-ld-card/60 px-2.5 py-2">
+                  <p className="mt-1.5 font-mono text-[9px] font-semibold tracking-wide text-ld-muted uppercase">
+                    {m.stashMock.meta}
+                  </p>
+                  <div className="mt-2 flex items-center gap-2 rounded-xl border border-ld-line bg-ld-card/60 px-2.5 py-2">
                     <FileTextIcon
                       aria-hidden="true"
                       className="size-4 shrink-0 text-ld-blue"
@@ -468,7 +492,7 @@ export function ModesSection() {
                       {m.stashMock.file}
                     </span>
                     <span className="rounded-full bg-ld-mint px-2 py-0.5 font-hand text-[10px] font-bold">
-                      ready
+                      {m.stashMock.ready}
                     </span>
                   </div>
                 </div>
@@ -526,7 +550,7 @@ export function PrivacySection() {
 
         <div className="mt-4 grid min-w-0 gap-4 lg:grid-cols-[1.15fr_0.85fr]">
           <Reveal>
-            <div className="ld-card h-full min-w-0 p-5 sm:p-7">
+            <div className="ld-card flex h-full min-w-0 flex-col p-5 sm:p-7">
               <div className="flex items-center gap-2.5">
                 <ShieldCheckIcon aria-hidden="true" className="size-5 shrink-0 text-ld-blue" />
                 <p className="font-hand text-lg leading-tight font-bold">
@@ -549,6 +573,45 @@ export function PrivacySection() {
                   </li>
                 ))}
               </ul>
+              <div className="mt-auto pt-5">
+                <div
+                  data-slot="landing-privacy-flow"
+                  className="rounded-2xl border-2 border-dashed border-ld-ink/15 bg-white/60 p-3.5"
+                >
+                  <p className="font-hand text-sm leading-none font-bold">
+                    {p.flow.title}
+                  </p>
+                  <div className="mt-2.5 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-stretch">
+                    <div className="min-w-0 flex-1 rounded-xl border-2 border-ld-ink bg-white p-2.5 shadow-[2px_2px_0_var(--ld-ink)]">
+                      <p className="text-xs font-bold">{p.flow.browser}</p>
+                      <ul className="mt-2 flex flex-wrap gap-1">
+                        {p.flow.browserItems.map((item) => (
+                          <li
+                            key={item}
+                            className="rounded-full border border-ld-line bg-ld-card/70 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-ld-muted"
+                          >
+                            {item}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <ArrowRightIcon
+                      aria-hidden="true"
+                      className="mx-auto hidden size-4 shrink-0 self-center text-ld-muted sm:block"
+                    />
+                    <div className="min-w-0 flex-1 rounded-xl border-2 border-ld-ink bg-ld-lemon/70 p-2.5 shadow-[2px_2px_0_var(--ld-ink)]">
+                      <p className="text-xs font-bold">{p.flow.provider}</p>
+                      <p className="mt-1 inline-flex items-center gap-1 font-mono text-[9px] font-semibold tracking-wide text-ld-ink/75 uppercase">
+                        <SparklesIcon aria-hidden="true" className="size-3" />
+                        {p.flow.request}
+                      </p>
+                      <p className="mt-1 text-[11px] leading-snug text-ld-ink/70">
+                        {p.flow.note}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </Reveal>
           <Reveal delay={0.06}>
@@ -770,9 +833,14 @@ export function FinalCtaSection({
 }) {
   const f = copy.landing.final
   return (
-    <section aria-labelledby="landing-final-title" className="mt-20 sm:mt-28">
+    <section
+      data-slot="landing-final"
+      aria-labelledby="landing-final-title"
+      className="mt-20 sm:mt-28"
+    >
       <div className="ld-sky-dusk ld-final-sky relative overflow-hidden">
-        <LandingDuskScene className="pointer-events-none absolute inset-0 h-full w-full" />
+        <LandingDuskScene moon={false} className="pointer-events-none absolute inset-0 h-full w-full" />
+        <DuskMoon className="ld-float ld-float-slow pointer-events-none absolute top-6 right-[6%] w-14 sm:top-10 sm:w-16 md:top-12 md:w-20 lg:right-[8%] lg:w-24" />
         <PixelSparkle tone="lemon" className="ld-float absolute top-14 left-[8%] hidden size-5 md:block" />
         <PixelFlower tone="pink" center="lemon" className="ld-float ld-float-slow absolute right-[7%] bottom-24 hidden size-8 lg:block" />
         <div className="ld-wrap relative py-16 text-center sm:py-24 md:py-28">

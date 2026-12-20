@@ -192,8 +192,8 @@ function LandingHeader() {
           </nav>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <GithubStarLink compact className="md:hidden" />
-            <GithubStarLink className="hidden md:inline-flex" />
+            <GithubStarLink compact className="lg:hidden" />
+            <GithubStarLink className="hidden lg:inline-flex" />
             <Link
               to="/login"
               className="hidden min-h-11 items-center gap-1.5 rounded-full border-2 border-ld-ink bg-white px-3.5 text-sm font-bold text-ld-ink shadow-[2px_2px_0_var(--ld-ink)] transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-ld-lemon active:translate-y-0 sm:inline-flex"
