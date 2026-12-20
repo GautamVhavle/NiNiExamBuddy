@@ -37,6 +37,8 @@ export type OnboardingDraftApi = {
   error: StepError | null
   phase: OnboardingPhase
   pick: OnboardingPick | null
+  /** True when this mount restored an unfinished draft from sessionStorage. */
+  restored: boolean
   update: (patch: Partial<OnboardingDraft>, pick?: string) => void
   toggle: (key: ListKey, value: string) => boolean
   addCustom: (key: ListKey, value: string, baseOptions: readonly string[]) => boolean
@@ -348,6 +350,7 @@ export function useOnboardingDraft<Result>({
       error,
       phase,
       pick,
+      restored: restored !== null,
       update,
       toggle,
       addCustom,
@@ -368,6 +371,7 @@ export function useOnboardingDraft<Result>({
       error,
       phase,
       pick,
+      restored,
       update,
       toggle,
       addCustom,

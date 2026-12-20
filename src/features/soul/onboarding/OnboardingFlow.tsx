@@ -38,6 +38,7 @@ import { AdmitCard, AdmitRibbon } from './AdmitCard'
 import { OnboardingFinale } from './Finale'
 import { NiniHost } from './NiniHost'
 import type { NiniAsideTone } from './NiniHost'
+import { ResumeHint } from './ResumeHint'
 import { BuddyStep } from './steps/BuddyStep'
 import { GoalStep } from './steps/GoalStep'
 import { InterestsStep } from './steps/InterestsStep'
@@ -80,13 +81,19 @@ const STEP_MOOD: Record<OnboardingStepId, MascotMood> = {
   buddy: 'celebrating',
 }
 
+// Step panels slide within the 360 ms enter budget and exit at about 60% of
+// it; reduced motion swaps to a short opacity fade.
 const STEP_VARIANTS: Variants = {
   enter: (direction: number) => ({ x: 28 * direction, opacity: 0 }),
-  center: { x: 0, opacity: 1, transition: spring.gentle },
+  center: {
+    x: 0,
+    opacity: 1,
+    transition: { duration: duration.slow, ease: ease.out },
+  },
   exit: (direction: number) => ({
     x: -20 * direction,
     opacity: 0,
-    transition: { duration: duration.fast, ease: ease.out },
+    transition: { duration: duration.base, ease: ease.out },
   }),
 }
 
@@ -128,6 +135,7 @@ export function OnboardingFlow<Result = void>({
     error,
     phase,
     pick,
+    restored,
     update,
     toggle,
     addCustom,
@@ -153,7 +161,15 @@ export function OnboardingFlow<Result = void>({
   const [nudging, setNudging] = useState(false)
   const [wiggle, setWiggle] = useState(0)
   const [visited, setVisited] = useState<ReadonlySet<OnboardingStepId>>(() => new Set())
+  const [showResumeHint, setShowResumeHint] = useState(restored)
   const roastRef = useRef(draft.roastLevel)
+
+  // A restored draft gets one small sticky hint above the host, then it hides.
+  useEffect(() => {
+    if (!restored) return
+    const timeout = window.setTimeout(() => setShowResumeHint(false), 4000)
+    return () => window.clearTimeout(timeout)
+  }, [restored])
 
   const isLast = stepIndex >= total - 1
   const editing = phase === 'editing'
@@ -233,6 +249,7 @@ export function OnboardingFlow<Result = void>({
   const progressValue = copy.onboarding.progressValue
     .replace('{current}', String(stepIndex + 1))
     .replace('{total}', String(total))
+  const progressFraction = (stepIndex + 1) / total
   const stepLabel = copy.onboarding.stepLabel
     .replace('{current}', String(stepIndex + 1))
     .replace('{total}', String(total))
@@ -480,19 +497,26 @@ export function OnboardingFlow<Result = void>({
                   aria-valuetext={progressValue}
                   className="min-w-0 flex-1"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="relative block h-2.5 w-full overflow-hidden rounded-full border border-foreground/25 bg-paper"
-                  >
-                    <motion.span
-                      data-slot="onboarding-progress-fill"
-                      className="absolute inset-0 origin-left rounded-full bg-hl-2"
-                      initial={false}
-                      animate={{ scaleX: (stepIndex + 1) / total }}
-                      transition={reduced ? { duration: 0 } : spring.gentle}
-                    />
+                  <span aria-hidden="true" className="relative block h-2.5 w-full">
+                    <span className="absolute inset-0 overflow-hidden rounded-full border border-foreground/35 bg-paper">
+                      <motion.span
+                        data-slot="onboarding-progress-fill"
+                        className="absolute inset-0 origin-left rounded-full bg-hl-2"
+                        initial={false}
+                        animate={{ scaleX: progressFraction }}
+                        transition={reduced ? { duration: 0 } : spring.gentle}
+                      />
+                      <motion.span
+                        data-slot="onboarding-progress-tip"
+                        className="pointer-events-none absolute inset-y-0 -left-1 w-full"
+                        initial={false}
+                        animate={{ x: `${progressFraction * 100}%` }}
+                        transition={reduced ? { duration: 0 } : spring.gentle}
+                      >
+                        <span className="absolute top-1/2 left-0 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-foreground bg-hl-2" />
+                      </motion.span>
+                    </span>
                   </span>
-                  <span className="sr-only">{progressValue}</span>
                 </QuestionnaireProgress>
 
                 <span
@@ -521,6 +545,7 @@ export function OnboardingFlow<Result = void>({
             <div className="mx-auto flex min-h-0 w-full max-w-6xl min-w-0 flex-1 flex-col px-4 sm:px-6">
               <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-8">
                 <div className="relative mx-auto flex min-h-0 w-full max-w-[600px] min-w-0 flex-col lg:mx-0 lg:max-w-none">
+                  <ResumeHint visible={showResumeHint} reduced={reduced} />
                   <AnimatePresence
                     mode="popLayout"
                     initial={false}

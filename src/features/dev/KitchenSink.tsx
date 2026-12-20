@@ -123,7 +123,9 @@ import { ThemeCardGrid, type ThemeChoice } from '@/features/settings/ThemePrevie
 import { OnboardingFlow } from '@/features/soul/OnboardingFlow'
 import { AdmitCard } from '@/features/soul/onboarding/AdmitCard'
 import { OnboardingFinale } from '@/features/soul/onboarding/Finale'
+import { ResumeHint } from '@/features/soul/onboarding/ResumeHint'
 import { createOnboardingDraft } from '@/features/soul/onboarding-steps'
+import type { OnboardingDraft, OnboardingStepId } from '@/features/soul/onboarding-steps'
 import { DocCard, DocCardSkeleton } from '@/features/study/DocCard'
 import { StashPicker } from '@/features/study/StashPicker'
 import { CommandSearch } from '@/features/shell/CommandSearch'
@@ -1209,6 +1211,121 @@ const ONBOARDING_SAMPLE_DRAFT = createOnboardingDraft({
   updatedAt: 0,
 })
 
+/** Field-by-field demo: each press fills one more Admit card row (swipe + tick). */
+const ADMIT_INK_SEQUENCE: readonly {
+  stepId: OnboardingStepId
+  patch: Partial<OnboardingDraft>
+}[] = [
+  { stepId: 'name', patch: { name: 'Riya', addressAs: 'behen' } },
+  { stepId: 'stage', patch: { stage: 'class-11-12-science' } },
+  { stepId: 'scary', patch: { scarySubjects: ['Physics', 'Organic Chemistry'] } },
+  { stepId: 'strong', patch: { strongSubjects: ['Maths'] } },
+  { stepId: 'interests', patch: { interests: ['Cricket', 'Anime'] } },
+  { stepId: 'style', patch: { learnStyle: 'analogies' } },
+  { stepId: 'vibe', patch: { hinglish: 'balanced', roastLevel: 4 } },
+  {
+    stepId: 'goal',
+    patch: { examGoal: 'JEE Advanced 2027, IIT Bombay CSE', examDate: '2027-04' },
+  },
+]
+
+function AdmitInkSample() {
+  const { reduced } = useMotionPrefs()
+  const [count, setCount] = useState(0)
+  const draft = useMemo(() => {
+    let next = createOnboardingDraft()
+    for (let index = 0; index < count; index += 1) {
+      const entry = ADMIT_INK_SEQUENCE[index]
+      if (entry) next = { ...next, ...entry.patch }
+    }
+    return next
+  }, [count])
+  const activeStepId = count > 0 ? ADMIT_INK_SEQUENCE[count - 1]?.stepId : undefined
+
+  return (
+    <div
+      data-slot="admit-ink-sample"
+      className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3"
+    >
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.onboardingAdmitInkLabel}
+        </span>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="font-mono text-xs text-muted-foreground">
+            {copy.kitchen.onboardingAdmitInkCount
+              .replace('{done}', String(count))
+              .replace('{total}', String(ADMIT_INK_SEQUENCE.length))}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            disabled={count >= ADMIT_INK_SEQUENCE.length}
+            onClick={() => setCount((value) => Math.min(value + 1, ADMIT_INK_SEQUENCE.length))}
+          >
+            {copy.kitchen.onboardingAdmitInkNext}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-11"
+            disabled={count === 0}
+            onClick={() => setCount(0)}
+          >
+            {copy.kitchen.onboardingAdmitInkReset}
+          </Button>
+        </div>
+      </div>
+      <AdmitCard
+        draft={draft}
+        activeStepId={activeStepId}
+        reduced={reduced}
+        className="w-full max-w-xs"
+      />
+    </div>
+  )
+}
+
+function ResumeHintSample() {
+  const { reduced } = useMotionPrefs()
+  const [run, setRun] = useState(0)
+  const [visible, setVisible] = useState(true)
+
+  useEffect(() => {
+    if (!visible) return
+    const timeout = window.setTimeout(() => setVisible(false), 4000)
+    return () => window.clearTimeout(timeout)
+  }, [visible, run])
+
+  return (
+    <div
+      data-slot="resume-hint-sample"
+      className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3"
+    >
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.onboardingResumeHintLabel}
+        </span>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          onClick={() => {
+            setRun((value) => value + 1)
+            setVisible(true)
+          }}
+        >
+          {copy.kitchen.onboardingResumeHintReplay}
+        </Button>
+      </div>
+      <div className="flex min-h-16 min-w-0 flex-col">
+        <ResumeHint key={run} visible={visible} reduced={reduced} />
+      </div>
+    </div>
+  )
+}
+
 function OnboardingSamples() {
   const [flowKey, setFlowKey] = useState(0)
   const [showCard, setShowCard] = useState(true)
@@ -1260,6 +1377,9 @@ function OnboardingSamples() {
         </span>
         <AdmitCard draft={ONBOARDING_SAMPLE_DRAFT} reduced={reduced} className="w-full max-w-xs" />
       </div>
+
+      <AdmitInkSample />
+      <ResumeHintSample />
 
       <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
         <div className="flex min-w-0 items-center justify-between gap-2">

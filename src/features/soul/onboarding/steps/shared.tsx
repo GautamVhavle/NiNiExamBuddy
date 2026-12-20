@@ -109,7 +109,7 @@ export function ListItem({
   )
 }
 
-function SelectedCheck({ checked, reduced }: { checked: boolean; reduced: boolean }) {
+export function SelectedCheck({ checked, reduced }: { checked: boolean; reduced: boolean }) {
   if (!checked) return null
   return (
     <motion.span
@@ -143,7 +143,7 @@ export function ChoiceChip({
   return (
     <motion.div
       tabIndex={-1}
-      whileTap={reduced ? undefined : { scale: 0.96 }}
+      whileTap={reduced ? undefined : { scale: 0.98 }}
       className="h-full min-w-0"
     >
       <QuestionnaireChoice
@@ -188,7 +188,7 @@ export function ChoiceCard({
   return (
     <motion.div
       tabIndex={-1}
-      whileTap={reduced ? undefined : { scale: 0.96 }}
+      whileTap={reduced ? undefined : { scale: 0.98 }}
       className="h-full min-w-0"
     >
       <QuestionnaireChoice
@@ -201,13 +201,15 @@ export function ChoiceCard({
         className={cn(CARD_CHOICE_CLASS, 'h-full w-full', className)}
       >
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="flex min-w-0 items-center gap-1.5">
+          <span className="flex min-w-0 items-center gap-1.5 [@media(max-width:359px)]:flex-col [@media(max-width:359px)]:items-start">
             {leading}
-            <span className="min-w-0 text-sm leading-snug font-semibold wrap-break-word">
-              {title}
-            </span>
-            <span className="ml-auto text-primary">
-              <SelectedCheck checked={checked} reduced={reduced} />
+            <span className="flex min-w-0 flex-1 items-start gap-1 [@media(max-width:359px)]:w-full">
+              <span className="min-w-0 flex-1 text-sm leading-snug font-semibold wrap-break-word">
+                {title}
+              </span>
+              <span className="flex shrink-0 text-primary">
+                <SelectedCheck checked={checked} reduced={reduced} />
+              </span>
             </span>
           </span>
           {description ? (

@@ -4,13 +4,14 @@
 import type { Ref } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { cn } from 'cn'
-import { IdCardIcon } from 'lucide-react'
+import { CheckIcon, IdCardIcon } from 'lucide-react'
 import { BUILT_IN_PERSONAS } from '@shared/personas'
+import { Highlight } from '@/components/brand/Highlight'
 import { Mascot } from '@/components/brand/Mascot'
 import { PersonaAvatar } from '@/features/personas/PersonaAvatar'
 import { Button } from '@/components/ui/button'
 import { copy } from '@/copy'
-import { ease, presets, spring } from '@/lib/motion'
+import { presets, spring } from '@/lib/motion'
 import {
   ADDRESS_OPTIONS,
   HINGLISH_OPTIONS,
@@ -135,7 +136,7 @@ export function AdmitCard({ draft, activeStepId, onJump, reduced = false, classN
             const index = stepIndexOf(field.stepId)
             const active = field.stepId === activeStepId
             const rowClass = cn(
-              'grid min-h-11 w-full min-w-0 grid-cols-[3.75rem_minmax(0,1fr)] items-center gap-1.5 rounded-md px-1 py-1 text-left',
+              'grid min-h-11 w-full min-w-0 grid-cols-[3.75rem_minmax(0,1fr)_auto] items-center gap-1.5 rounded-md px-1 py-1 text-left',
               active && 'bg-hl-1/30',
             )
             const content = (
@@ -149,25 +150,31 @@ export function AdmitCard({ draft, activeStepId, onJump, reduced = false, classN
                   className="min-w-0 text-sm leading-snug wrap-break-word"
                 >
                   {filled ? (
-                    <motion.span
-                      data-slot="admit-value-fill"
-                      initial={reduced ? false : { backgroundSize: '0% 100%' }}
-                      animate={{ backgroundSize: '100% 100%' }}
-                      transition={reduced ? { duration: 0 } : { duration: 0.35, ease: ease.out }}
-                      className="inline rounded-[3px] bg-no-repeat px-[3px] font-semibold text-hl-ink"
-                      style={{
-                        backgroundImage:
-                          'linear-gradient(transparent 10%, var(--hl-1) 10%, var(--hl-1) 92%, transparent 92%)',
-                        backgroundPosition: '0 0',
-                      }}
-                    >
-                      {field.value}
-                    </motion.span>
+                    <span data-slot="admit-value-fill" className="inline min-w-0">
+                      <Highlight key={field.value} className="min-w-0">
+                        {field.value}
+                      </Highlight>
+                    </span>
                   ) : (
                     <span className="font-mono text-xs text-muted-foreground">
                       {card.empty}
                     </span>
                   )}
+                </span>
+                <span className="flex min-w-0 items-center justify-center text-success">
+                  {filled ? (
+                    <motion.span
+                      key={`tick:${field.value}`}
+                      aria-hidden="true"
+                      data-slot="admit-tick"
+                      initial={reduced ? false : { opacity: 0, scale: 0.5 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={reduced ? { duration: 0 } : spring.snappy}
+                      className="flex shrink-0"
+                    >
+                      <CheckIcon className="size-3.5" strokeWidth={3} />
+                    </motion.span>
+                  ) : null}
                 </span>
               </>
             )
@@ -240,12 +247,15 @@ export function AdmitRibbon({
               initial={reduced ? false : 'hidden'}
               animate="visible"
               data-slot="admit-tag"
+              title={field.value}
               className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-[6px] border-2 border-foreground/70 bg-paper px-2 py-1.5 text-xs leading-none text-foreground shadow-ink"
             >
               <span className="shrink-0 font-mono text-[0.625rem] font-semibold tracking-wide text-muted-foreground uppercase">
                 {field.label}
               </span>
-              <span className="min-w-0 max-w-[9rem] truncate font-medium">{field.value}</span>
+              <span className="line-clamp-2 min-w-0 text-left leading-tight font-medium wrap-break-word">
+                {field.value}
+              </span>
             </motion.span>
           ))
         ) : (

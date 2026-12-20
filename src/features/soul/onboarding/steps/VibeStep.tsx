@@ -5,7 +5,7 @@ import { Slider } from '@/components/ui/slider'
 import { haptic, presets } from '@/lib/motion'
 import { clampRoastLevel } from '../../onboarding-steps'
 import type { VibeStep as VibeStepConfig } from '../../onboarding-steps'
-import { SEGMENT_CHOICE_CLASS, type StepComponentProps } from './shared'
+import { SEGMENT_CHOICE_CLASS, SelectedCheck, type StepComponentProps } from './shared'
 
 export function VibeStep({ step, draft, reduced, update }: StepComponentProps<VibeStepConfig>) {
   const hinglish = step.hinglishOptions.find((option) => option.value === draft.hinglish)
@@ -19,22 +19,42 @@ export function VibeStep({ step, draft, reduced, update }: StepComponentProps<Vi
           {step.hinglishQuestion}
         </p>
         <QuestionnaireChoices className="grid grid-cols-3 gap-1 rounded-xl border-2 border-foreground/80 bg-background p-1 shadow-ink">
-          {step.hinglishOptions.map((option) => (
-            <QuestionnaireChoice
-              key={option.value}
-              value={option.value}
-              checked={draft.hinglish === option.value}
-              onChange={() => {
-                haptic('tap')
-                update({ hinglish: option.value }, 'hinglish')
-              }}
-              className={SEGMENT_CHOICE_CLASS}
-            >
-              <span className="block min-w-0 text-center text-xs leading-tight font-semibold sm:text-sm">
-                {option.label}
-              </span>
-            </QuestionnaireChoice>
-          ))}
+          {step.hinglishOptions.map((option) => {
+            const checked = draft.hinglish === option.value
+            return (
+              <motion.div
+                key={option.value}
+                tabIndex={-1}
+                whileTap={reduced ? undefined : { scale: 0.98 }}
+                className="min-w-0"
+              >
+                <QuestionnaireChoice
+                  value={option.value}
+                  checked={checked}
+                  onChange={() => {
+                    haptic('tap')
+                    update({ hinglish: option.value }, 'hinglish')
+                  }}
+                  className={cn(
+                    SEGMENT_CHOICE_CLASS,
+                    'h-full w-full',
+                    checked && 'shadow-ink',
+                  )}
+                >
+                  <span className="flex min-w-0 items-center justify-center gap-1">
+                    {checked ? (
+                      <span className="flex shrink-0 text-primary">
+                        <SelectedCheck checked={checked} reduced={reduced} />
+                      </span>
+                    ) : null}
+                    <span className="block min-w-0 text-center text-xs leading-tight font-semibold sm:text-sm">
+                      {option.label}
+                    </span>
+                  </span>
+                </QuestionnaireChoice>
+              </motion.div>
+            )
+          })}
         </QuestionnaireChoices>
         <div
           data-slot="vibe-sample"
