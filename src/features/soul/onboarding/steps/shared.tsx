@@ -140,17 +140,19 @@ export function ChoiceChip({
   className?: string
   children: ReactNode
 }) {
+  const { pointerRef, capture } = usePointerActivation()
   return (
     <motion.div
       tabIndex={-1}
       whileTap={reduced ? undefined : { scale: 0.98 }}
+      {...capture}
       className="h-full min-w-0"
     >
       <QuestionnaireChoice
         value={value}
         checked={checked}
         onChange={() => {
-          haptic('tap')
+          if (pointerRef.current) haptic('tap')
           onSelect()
         }}
         className={cn(CHIP_CHOICE_CLASS, 'h-full w-full', className)}
@@ -185,17 +187,19 @@ export function ChoiceCard({
   demoLabel?: string
   className?: string
 }) {
+  const { pointerRef, capture } = usePointerActivation()
   return (
     <motion.div
       tabIndex={-1}
       whileTap={reduced ? undefined : { scale: 0.98 }}
+      {...capture}
       className="h-full min-w-0"
     >
       <QuestionnaireChoice
         value={value}
         checked={checked}
         onChange={() => {
-          haptic('tap')
+          if (pointerRef.current) haptic('tap')
           onSelect()
         }}
         className={cn(CARD_CHOICE_CLASS, 'h-full w-full', className)}

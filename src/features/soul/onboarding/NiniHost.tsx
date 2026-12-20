@@ -11,7 +11,8 @@ import type { MascotMood } from '@/components/brand/Mascot'
 import type { NiniCatHandle } from '@/components/brand/NiniCat'
 import { QuestionnaireTitle } from '@/components/ui/questionnaire'
 import { ease, presets } from '@/lib/motion'
-import type { OnboardingStepId } from '../onboarding-steps'
+import type { CopyTone } from '@/stores/settings'
+import type { OnboardingStepId, ToneText } from '../onboarding-steps'
 
 export type NiniAsideTone = 'aside' | 'nudge' | 'reaction'
 
@@ -19,11 +20,13 @@ export type NiniHostProps = {
   stepId: OnboardingStepId
   question: string
   questionId: string
-  /** The step's static aside, announced with the question once per step. */
-  stepAside: string
-  /** What the aside slot shows right now: nudge, reaction or the step aside. */
-  aside: string
+  /** The step's static aside, with a masti and a plain Seedha line. */
+  stepAside: ToneText
+  /** What the aside slot shows right now: nudge, reaction or null for the step aside. */
+  aside: string | null
   asideTone: NiniAsideTone
+  /** Active copy tone; picks the Seedha or masti step aside. */
+  copyTone: CopyTone
   mood: MascotMood
   reduced: boolean
   /** Play NiNi's trick once the question finishes typing (first visit per step only). */
@@ -43,6 +46,7 @@ export function NiniHost({
   stepAside,
   aside,
   asideTone,
+  copyTone,
   mood,
   reduced,
   playTrick,
@@ -50,6 +54,8 @@ export function NiniHost({
   wiggle,
 }: NiniHostProps) {
   const words = useMemo(() => question.split(/\s+/).filter(Boolean), [question])
+  const stepAsideText = copyTone === 'seedha' ? stepAside.seedha : stepAside.masti
+  const activeAside = aside ?? stepAsideText
   const [visibleWords, setVisibleWords] = useState(() =>
     reduced || words.length <= 1 ? words.length : 0,
   )
@@ -156,7 +162,7 @@ export function NiniHost({
             <span className="sr-only">{question}</span>
           </QuestionnaireTitle>
           <motion.p
-            key={aside}
+            key={activeAside}
             data-slot="nini-aside"
             data-tone={asideTone}
             variants={presets.fadeSwap}
@@ -167,12 +173,12 @@ export function NiniHost({
               asideTone === 'nudge' ? 'font-bold text-destructive' : 'text-foreground/80',
             )}
           >
-            {aside}
+            {activeAside}
           </motion.p>
         </motion.div>
       </motion.div>
       <span className="sr-only" aria-live="polite">
-        {question} {stepAside}
+        {question} {stepAsideText}
       </span>
     </div>
   )

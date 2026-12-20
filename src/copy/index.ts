@@ -1387,7 +1387,13 @@ export const copy = {
       'Mascot, personalised welcome headline and soul-based profile chips, continue card and skipped-intro card. No starter suggestions in an empty chat.',
     onboardingTitle: 'Pehle intro, onboarding & intro card',
     onboardingDescription:
-      '9-step Questionnaire flow with animated items, card composition and Baad mein skip, the dismissible "Intro de de" empty-chat card, the Admit card ink fill (swipe + tick) and the draft-resume hint.',
+      '9-step Questionnaire flow with animated items, card composition and Baad mein skip, the Seedha toggle chip (live copyTone switch with toast), both-tone asides and reactions, the dismissible "Intro de de" empty-chat card, the Admit card ink fill (swipe + tick) and the draft-resume hint.',
+    onboardingToneLabel: 'Dono tones: Masti vs Seedha',
+    onboardingToneMasti: 'Masti',
+    onboardingToneSeedha: 'Seedha',
+    onboardingToneAside: 'Aside',
+    onboardingToneReaction: 'Reaction',
+    onboardingToneNudge: 'Validation nudge',
     onboardingCardLabel: 'Skipped intro card (empty chat)',
     onboardingFlowLabel: 'Pehle intro flow, live sample',
     onboardingReset: 'Flow reset kar',
@@ -2403,6 +2409,16 @@ export const copy = {
       'Sab kuch sirf tere device pe save hota hai, tere account ke andar. Koi drama nahi.',
     experience: {
       resumeHint: 'Wahin se jahan chhoda tha.',
+      seedha: 'Seedha',
+      seedhaAria: 'Seedha mode',
+      seedhaOn: [
+        'Seedha mode on. Ab bina taane, saaf baat.',
+        'Seedha mode on. Exam week ke liye shaant copy.',
+      ],
+      seedhaOff: [
+        'Masti mode on. Copy phir se chatpati.',
+        'Masti mode on. Thoda mazaak wapas.',
+      ],
     },
     skip: 'Baad mein',
     backAria: 'Pichhle sawaal pe wapas jao',
@@ -2424,15 +2440,42 @@ export const copy = {
       buddy: 'Ab apna study buddy chun. Main bhi option mein hoon, hint hint.',
     },
     asides: {
-      name: 'Nickname bhi chalega. Roll number mat dena.',
-      stage: 'Koi race nahi? General bhi valid jawab hai.',
-      scary: 'Sach bata, yahan koi teacher nahi dekh raha.',
-      strong: 'Thoda flex allowed hai.',
-      interests: 'Cricket, memes, rasoi, sab chalega.',
-      style: 'Galat jawab nahi hai, bas tera tarika.',
-      vibe: 'Slider ghuma, main sample sunati hoon.',
-      goal: 'Nahi hai toh bhi chalega, chill bhi ek goal hai.',
-      buddy: 'Baad mein Settings se badal sakta hai.',
+      name: {
+        masti: 'Nickname bhi chalega. Roll number mat dena.',
+        seedha: 'Naam ya nickname likh de, aage isi se bulaungi.',
+      },
+      stage: {
+        masti: 'Koi race nahi? General bhi valid jawab hai.',
+        seedha: 'Apna level chun le. General bhi ek valid option hai.',
+      },
+      scary: {
+        masti: 'Sach bata, yahan koi teacher nahi dekh raha.',
+        seedha: 'Jo subject mushkil lagta hai, woh chun le.',
+      },
+      strong: {
+        masti: 'Thoda flex allowed hai.',
+        seedha: 'Jis subject mein tu comfortable hai, woh chun le.',
+      },
+      interests: {
+        masti: 'Cricket, memes, rasoi, sab chalega.',
+        seedha: 'Apne interests chun le, inhi se analogies banaungi.',
+      },
+      style: {
+        masti: 'Galat jawab nahi hai, bas tera tarika.',
+        seedha: 'Koi bhi tarika theek hai, jo samajhne mein aasan lage.',
+      },
+      vibe: {
+        masti: 'Slider ghuma, main sample sunati hoon.',
+        seedha: 'Hinglish ka mix aur roast level set kar de.',
+      },
+      goal: {
+        masti: 'Nahi hai toh bhi chalega, chill bhi ek goal hai.',
+        seedha: 'Goal ya deadline ho toh likh de. Optional hai.',
+      },
+      buddy: {
+        masti: 'Baad mein Settings se badal sakta hai.',
+        seedha: 'Apna study buddy chun le. Baad mein Settings se badal sakta hai.',
+      },
     },
     hints: {
       name: 'Bas ek naam ya nickname, 30 akshar tak.',
@@ -2550,16 +2593,46 @@ export const copy = {
       saveFailed: 'Save nahi ho paya. Storage check kar ke phir se try kar.',
     },
     nudges: {
-      nameEmpty: "Naam ke bina admit card pe kya likhun, 'Mr. Mystery'?",
-      nameLong: 'Itna lamba naam? Chhota nickname hi de de.',
-      address: "Ek chun le, warna main confuse hoke 'aap' bolne lagungi.",
-      stage: 'Ek race toh chun, General bhi chalega.',
-      interests: 'Ek interest toh de, warna analogies ghar se laaun?',
-      style: 'Ek tarika chun le, sab valid hain.',
-      buddy: 'Ek buddy toh chun le, akela padhna boring hai.',
-      listMax: 'Bas {max} tak, warna poori copy bhar jayegi.',
-      customTooLong: 'Itna lamba? Chhota likh de ({max} akshar tak).',
-      saveFailed: 'Form atak gaya. Ek baar phir try kar.',
+      nameEmpty: {
+        masti: "Naam ke bina admit card pe kya likhun, 'Mr. Mystery'?",
+        seedha: 'Naam toh likh de.',
+      },
+      nameLong: {
+        masti: 'Itna lamba naam? Chhota nickname hi de de.',
+        seedha: 'Chhota nickname likh de.',
+      },
+      address: {
+        masti: "Ek chun le, warna main confuse hoke 'aap' bolne lagungi.",
+        seedha: 'Ek chun le: bhai, behen, dost ya bas naam se.',
+      },
+      stage: {
+        masti: 'Ek race toh chun, General bhi chalega.',
+        seedha: 'Ek level chun le.',
+      },
+      interests: {
+        masti: 'Ek interest toh de, warna analogies ghar se laaun?',
+        seedha: 'Ek interest chun le.',
+      },
+      style: {
+        masti: 'Ek tarika chun le, sab valid hain.',
+        seedha: 'Ek style chun le.',
+      },
+      buddy: {
+        masti: 'Ek buddy toh chun le, akela padhna boring hai.',
+        seedha: 'Ek study buddy chun le.',
+      },
+      listMax: {
+        masti: 'Bas {max} tak, warna poori copy bhar jayegi.',
+        seedha: 'Ek list mein {max} se zyada nahi.',
+      },
+      customTooLong: {
+        masti: 'Itna lamba? Chhota likh de ({max} akshar tak).',
+        seedha: 'Chhota likh de ({max} akshar tak).',
+      },
+      saveFailed: {
+        masti: 'Form atak gaya. Ek baar phir try kar.',
+        seedha: 'Save nahi ho paya. Storage check kar ke phir se try kar.',
+      },
     },
     admitCard: {
       title: 'NiNi Coaching Centre: Admit card',

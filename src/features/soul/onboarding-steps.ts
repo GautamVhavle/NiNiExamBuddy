@@ -39,11 +39,14 @@ export type OnboardingDraft = {
 /** Where a validation message belongs: the step id, its address group, or the save button. */
 export type StepErrorField = OnboardingStepId | 'address' | 'general'
 
+/** One line of copy with a masti version and a plain, joke-free Seedha version. */
+export type ToneText = { readonly masti: string; readonly seedha: string }
+
 /** One validation failure: message under its control group, short nudge in NiNi's bubble. */
 export type StepError = {
   field: StepErrorField
   message: string
-  nudge: string
+  nudge: ToneText
 }
 
 export type AddressOption = {
@@ -77,8 +80,8 @@ type BaseStep = {
   id: OnboardingStepId
   /** The question NiNi asks, in the speech bubble (Figtree 600). */
   question: string
-  /** NiNi's sarcastic aside under the question (Kalam). */
-  aside: string
+  /** NiNi's aside under the question (Kalam): masti line plus a plain Seedha line. */
+  aside: ToneText
   validate: (draft: OnboardingDraft) => StepError | null
 }
 
@@ -180,10 +183,11 @@ export function onboardingError(field: StepErrorField, key: OnboardingErrorKey):
         : {}
   const fill = (text: string) =>
     Object.entries(vars).reduce((out, [name, value]) => out.replace(`{${name}}`, value), text)
+  const nudge = copy.onboarding.nudges[key]
   return {
     field,
     message: fill(copy.onboarding.errors[key]),
-    nudge: fill(copy.onboarding.nudges[key]),
+    nudge: { masti: fill(nudge.masti), seedha: fill(nudge.seedha) },
   }
 }
 

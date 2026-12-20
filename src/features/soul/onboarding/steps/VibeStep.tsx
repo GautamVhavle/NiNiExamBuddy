@@ -5,9 +5,10 @@ import { Slider } from '@/components/ui/slider'
 import { haptic, presets } from '@/lib/motion'
 import { clampRoastLevel } from '../../onboarding-steps'
 import type { VibeStep as VibeStepConfig } from '../../onboarding-steps'
-import { SEGMENT_CHOICE_CLASS, SelectedCheck, type StepComponentProps } from './shared'
+import { SEGMENT_CHOICE_CLASS, SelectedCheck, usePointerActivation, type StepComponentProps } from './shared'
 
 export function VibeStep({ step, draft, reduced, update }: StepComponentProps<VibeStepConfig>) {
+  const { pointerRef, capture } = usePointerActivation()
   const hinglish = step.hinglishOptions.find((option) => option.value === draft.hinglish)
   const sample = hinglish?.sample ?? ''
   const roastSample = step.roastSamples[draft.roastLevel] ?? ''
@@ -18,7 +19,10 @@ export function VibeStep({ step, draft, reduced, update }: StepComponentProps<Vi
         <p className="min-w-0 font-hand text-base leading-snug font-bold text-foreground">
           {step.hinglishQuestion}
         </p>
-        <QuestionnaireChoices className="grid grid-cols-3 gap-1 rounded-xl border-2 border-foreground/80 bg-background p-1 shadow-ink">
+        <QuestionnaireChoices
+          {...capture}
+          className="grid grid-cols-3 gap-1 rounded-xl border-2 border-foreground/80 bg-background p-1 shadow-ink"
+        >
           {step.hinglishOptions.map((option) => {
             const checked = draft.hinglish === option.value
             return (
@@ -32,7 +36,7 @@ export function VibeStep({ step, draft, reduced, update }: StepComponentProps<Vi
                   value={option.value}
                   checked={checked}
                   onChange={() => {
-                    haptic('tap')
+                    if (pointerRef.current) haptic('tap')
                     update({ hinglish: option.value }, 'hinglish')
                   }}
                   className={cn(

@@ -1326,6 +1326,70 @@ function ResumeHintSample() {
   )
 }
 
+function OnboardingToneSample() {
+  const aside = copy.onboarding.asides.name
+  const reaction = copy.onboarding.reactions.stage.jee
+  const nudge = copy.onboarding.nudges.nameEmpty
+  const rows = [
+    {
+      key: 'masti',
+      label: copy.kitchen.onboardingToneMasti,
+      aside: aside.masti,
+      reaction: reaction[1] ?? reaction[0] ?? '',
+      nudge: nudge.masti,
+    },
+    {
+      key: 'seedha',
+      label: copy.kitchen.onboardingToneSeedha,
+      aside: aside.seedha,
+      reaction: reaction[0] ?? '',
+      nudge: nudge.seedha,
+    },
+  ] as const
+
+  return (
+    <div
+      data-slot="onboarding-tone-sample"
+      className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3"
+    >
+      <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
+        {copy.kitchen.onboardingToneLabel}
+      </span>
+      <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+        {rows.map((row) => (
+          <div
+            key={row.key}
+            data-tone={row.key}
+            className="flex min-w-0 flex-col gap-1.5 rounded-md border border-border bg-paper p-3"
+          >
+            <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
+              {row.label}
+            </span>
+            <p className="min-w-0 text-sm leading-snug wrap-break-word">
+              <span className="font-mono text-[10px] tracking-wide text-muted-foreground uppercase">
+                {copy.kitchen.onboardingToneAside}:{' '}
+              </span>
+              {row.aside}
+            </p>
+            <p className="min-w-0 font-hand text-sm leading-snug wrap-break-word">
+              <span className="font-mono text-[10px] tracking-wide text-muted-foreground uppercase">
+                {copy.kitchen.onboardingToneReaction}:{' '}
+              </span>
+              {row.reaction}
+            </p>
+            <p className="min-w-0 text-xs leading-snug text-muted-foreground wrap-break-word">
+              <span className="font-mono text-[10px] tracking-wide uppercase">
+                {copy.kitchen.onboardingToneNudge}:{' '}
+              </span>
+              {row.nudge}
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function OnboardingSamples() {
   const [flowKey, setFlowKey] = useState(0)
   const [showCard, setShowCard] = useState(true)
@@ -1334,6 +1398,7 @@ function OnboardingSamples() {
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
+      <OnboardingToneSample />
       <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
         <span className="font-hand text-xs font-bold text-muted-foreground">
           {copy.kitchen.onboardingCardLabel}

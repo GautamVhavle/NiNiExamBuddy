@@ -6,8 +6,10 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { Variants } from 'motion/react'
 import { ArrowLeftIcon, ArrowRightIcon, XIcon } from 'lucide-react'
+import { toast } from 'sonner'
 import { BUILT_IN_PERSONAS } from '@shared/personas'
 import type { PersonaConfig, Soul } from '@shared/types'
+import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -29,9 +31,11 @@ import {
   QuestionnaireProgress,
 } from '@/components/ui/questionnaire'
 import { Spinner } from '@/components/ui/spinner'
-import { copy } from '@/copy'
+import { Toggle } from '@/components/ui/toggle'
+import { copy, pickLine } from '@/copy'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { duration, ease, spring, useMotionPrefs } from '@/lib/motion'
+import { useSettings } from '@/stores/settings'
 import type { MascotMood } from '@/components/brand/Mascot'
 import type { OnboardingStepId } from '../onboarding-steps'
 import { AdmitCard, AdmitRibbon } from './AdmitCard'
@@ -49,7 +53,7 @@ import { StrongStep } from './steps/StrongStep'
 import { StyleStep } from './steps/StyleStep'
 import { VibeStep } from './steps/VibeStep'
 import { StepErrorText } from './steps/shared'
-import { useReaction } from './reactions'
+import { reactionMood, useReaction } from './reactions'
 import { useOnboardingDraft } from './use-onboarding-draft'
 
 export type OnboardingVariant = 'page' | 'dialog' | 'embedded'
@@ -103,6 +107,45 @@ const REDUCED_STEP_VARIANTS: Variants = {
   exit: { opacity: 0, transition: { duration: duration.fast, ease: ease.out } },
 }
 
+/** Intro top-bar chip: binds to the existing `settings.copyTone`, no new key. */
+function SeedhaToggle({ disabled }: { disabled?: boolean }) {
+  const copyTone = useSettings((state) => state.copyTone)
+  const setSettings = useSettings((state) => state.set)
+
+  const handlePressedChange = (pressed: boolean) => {
+    const next = pressed ? 'seedha' : 'masti'
+    if (next === copyTone) return
+    setSettings({ copyTone: next })
+    toast(
+      pickLine(
+        next === 'seedha'
+          ? copy.onboarding.experience.seedhaOn
+          : copy.onboarding.experience.seedhaOff,
+        `onboarding-seedha:${next}`,
+      ),
+    )
+  }
+
+  return (
+    <Toggle
+      type="button"
+      data-slot="seedha-toggle"
+      pressed={copyTone === 'seedha'}
+      onPressedChange={handlePressedChange}
+      disabled={disabled}
+      aria-label={copy.onboarding.experience.seedhaAria}
+      className={cn(
+        'h-auto min-h-11 min-w-0 shrink-0 rounded-md border-2 border-foreground/80 px-2.5 font-hand text-sm font-bold whitespace-nowrap text-foreground shadow-ink',
+        'hover:bg-muted/50 aria-pressed:border-primary aria-pressed:bg-hl-1 aria-pressed:text-hl-ink',
+        'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring',
+        'motion-reduce:transition-none',
+      )}
+    >
+      {copy.onboarding.experience.seedha}
+    </Toggle>
+  )
+}
+
 export function OnboardingFlow<Result = void>({
   initial,
   autoFocusFirst = true,
@@ -113,6 +156,7 @@ export function OnboardingFlow<Result = void>({
   onSkip,
 }: OnboardingFlowProps<Result>) {
   const { reduced } = useMotionPrefs()
+  const copyTone = useSettings((state) => state.copyTone)
   const isMobile = useIsMobile()
   const page = variant === 'page'
   const short = variant === 'dialog'
@@ -233,6 +277,9 @@ export function OnboardingFlow<Result = void>({
     roastRef.current = draft.roastLevel
   }, [pick, draft.roastLevel])
 
+  const reaction = useReaction(step.id, draft, pick)
+  const reactionPick = pick?.stepId === step.id ? (pick.value === '' ? null : pick.value) : null
+  const baseMood = STEP_MOOD[step.id]
   const mood: MascotMood =
     phase === 'saving'
       ? 'creating'
@@ -240,11 +287,14 @@ export function OnboardingFlow<Result = void>({
         ? 'sad'
         : nudging
           ? 'shocked'
-          : STEP_MOOD[step.id]
-
-  const reaction = useReaction(step.id, draft, pick)
+          : error
+            ? baseMood
+            : reaction && pick?.stepId === step.id
+              ? reactionMood(step.id, draft, reactionPick, baseMood)
+              : baseMood
+  const errorNudge = error ? (copyTone === 'seedha' ? error.nudge.seedha : error.nudge.masti) : null
   const asideTone: NiniAsideTone = error ? 'nudge' : reaction ? 'reaction' : 'aside'
-  const aside = error ? error.nudge : (reaction ?? step.aside)
+  const aside = errorNudge ?? reaction ?? null
 
   const progressValue = copy.onboarding.progressValue
     .replace('{current}', String(stepIndex + 1))
@@ -526,6 +576,8 @@ export function OnboardingFlow<Result = void>({
                   {stepLabel}
                 </span>
 
+                <SeedhaToggle disabled={busy} />
+
                 {page ? (
                   <Button
                     ref={skipBtnRef}
@@ -570,6 +622,7 @@ export function OnboardingFlow<Result = void>({
                         stepAside={step.aside}
                         aside={aside}
                         asideTone={asideTone}
+                        copyTone={copyTone}
                         mood={mood}
                         reduced={reduced}
                         playTrick={playTrick}

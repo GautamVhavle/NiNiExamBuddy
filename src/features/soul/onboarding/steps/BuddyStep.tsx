@@ -23,7 +23,7 @@ export function BuddyStep({
   update,
   personas = BUILT_IN_PERSONAS,
 }: StepComponentProps<BuddyStepConfig> & { personas?: readonly PersonaConfig[] }) {
-  const { capture } = usePointerActivation()
+  const { pointerRef, capture } = usePointerActivation()
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
@@ -49,7 +49,7 @@ export function BuddyStep({
                   value={persona.id}
                   checked={checked}
                   onChange={() => {
-                    haptic('tap')
+                    if (pointerRef.current) haptic('tap')
                     update({ personaId: persona.id }, persona.id)
                   }}
                   className={cn(
