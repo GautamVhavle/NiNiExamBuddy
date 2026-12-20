@@ -1409,6 +1409,9 @@ export const copy = {
     onboardingFinaleLabel: 'ADMITTED finale preview',
     onboardingFinaleButton: 'Finale dikhao',
     onboardingFinaleReset: 'Finale band kar',
+    onboardingFinaleShortLabel: 'Settings rerun short finale, 320px',
+    onboardingFinaleShortButton: 'Short finale dikhao',
+    onboardingFinaleShortReset: 'Short finale band kar',
     errorTurnTitle: 'ErrorTurn, Phir se try kar',
     errorTurnDescription:
       'Assistant-style error turn for rate limit, upstream and interrupted replies.',
@@ -2667,6 +2670,8 @@ export const copy = {
       success: 'Admission pakka, {name}! Ab bhaagne ka option nahi hai.',
       cta: 'Chal padhte hain',
       saving: 'Form jama ho raha hai...',
+      share: 'Share kar',
+      shareAria: 'Admit card share kar',
     },
     reactions: {
       stage: {

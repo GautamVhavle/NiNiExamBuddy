@@ -5,13 +5,14 @@ import type { Ref } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { cn } from 'cn'
 import { CheckIcon, IdCardIcon } from 'lucide-react'
-import { BUILT_IN_PERSONAS } from '@shared/personas'
+import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import { Highlight } from '@/components/brand/Highlight'
 import { Mascot } from '@/components/brand/Mascot'
 import { PersonaAvatar } from '@/features/personas/PersonaAvatar'
 import { Button } from '@/components/ui/button'
 import { copy } from '@/copy'
 import { presets, spring } from '@/lib/motion'
+import type { ShareCardPayload } from '@/lib/share-card'
 import {
   ADDRESS_OPTIONS,
   HINGLISH_OPTIONS,
@@ -72,6 +73,31 @@ export function admitFields(draft: OnboardingDraft): AdmitField[] {
     },
     { stepId: 'goal', label: rows.goal, value: goal },
   ]
+}
+
+export type AdmitSharePayload = Extract<ShareCardPayload, { kind: 'admit' }>
+
+/** Admit card payload for ShareCardDialog, built from the live draft. */
+export function admitSharePayload(draft: OnboardingDraft): AdmitSharePayload {
+  const address = ADDRESS_OPTIONS.find((option) => option.value === draft.addressAs)?.label ?? ''
+  const stage = STAGE_OPTIONS.find((option) => option.value === draft.stage)?.label ?? ''
+  // Built-in buddy label and id; custom or missing buddies fall back to NiNi.
+  const persona = BUILT_IN_PERSONAS.find((item) => item.id === draft.personaId)
+  const examGoal = draft.examGoal.trim()
+  const examDate = draft.examDate.trim()
+
+  return {
+    kind: 'admit',
+    name: draft.name.trim(),
+    addressLabel: address,
+    stageLabel: stage,
+    buddyName: persona?.name ?? copy.onboarding.niniName,
+    buddyId: persona?.id ?? DEFAULT_PERSONA_ID,
+    roastLevel: draft.roastLevel,
+    interests: [...draft.interests],
+    ...(examGoal.length > 0 ? { examGoal } : {}),
+    ...(examDate.length > 0 ? { examDate } : {}),
+  }
 }
 
 export type AdmitCardProps = {

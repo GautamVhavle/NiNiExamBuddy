@@ -295,6 +295,8 @@ export default function ProfileSection() {
 
   // Reuses the Base UI Dialog primitive (focus trap, inert background, Esc and
   // focus return to the trigger) styled as a full-screen page on every size.
+  // z-overlay (not z-dialog) keeps the nested ShareCardDialog phone Drawer on
+  // the same layer so its later portal paints above this rerun overlay.
   const introOverlay = (
     <Dialog
       open={introOpen}
@@ -306,7 +308,7 @@ export default function ProfileSection() {
       <DialogContent
         showCloseButton={false}
         data-slot="settings-intro-overlay"
-        className="top-0 left-0 flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none bg-background p-0 ring-0 sm:max-w-none"
+        className="top-0 left-0 z-overlay flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none bg-background p-0 ring-0 sm:max-w-none"
       >
         <DialogHeader className="flex shrink-0 flex-row items-center justify-between gap-2 space-y-0 border-b border-border px-4 py-2 pt-[max(env(safe-area-inset-top),0.5rem)]">
           <DialogTitle className="min-w-0 font-hand text-sm font-bold text-muted-foreground wrap-break-word">

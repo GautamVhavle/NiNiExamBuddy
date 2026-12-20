@@ -1394,6 +1394,9 @@ function OnboardingSamples() {
   const [flowKey, setFlowKey] = useState(0)
   const [showCard, setShowCard] = useState(true)
   const [showFinale, setShowFinale] = useState(false)
+  const [finaleShareOpen, setFinaleShareOpen] = useState(false)
+  const [showShortFinale, setShowShortFinale] = useState(false)
+  const [shortShareOpen, setShortShareOpen] = useState(false)
   const { reduced } = useMotionPrefs()
 
   return (
@@ -1456,7 +1459,10 @@ function OnboardingSamples() {
             size="sm"
             variant="outline"
             className="min-h-11"
-            onClick={() => setShowFinale((value) => !value)}
+            onClick={() => {
+              if (showFinale) setFinaleShareOpen(false)
+              setShowFinale((value) => !value)
+            }}
           >
             {showFinale ? copy.kitchen.onboardingFinaleReset : copy.kitchen.onboardingFinaleButton}
           </Button>
@@ -1468,6 +1474,42 @@ function OnboardingSamples() {
               reduced={reduced}
               short={false}
               onContinue={() => setShowFinale(false)}
+              shareOpen={finaleShareOpen}
+              onShareOpenChange={setFinaleShareOpen}
+            />
+          </div>
+        ) : null}
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.onboardingFinaleShortLabel}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="min-h-11"
+            onClick={() => {
+              if (showShortFinale) setShortShareOpen(false)
+              setShowShortFinale((value) => !value)
+            }}
+          >
+            {showShortFinale
+              ? copy.kitchen.onboardingFinaleShortReset
+              : copy.kitchen.onboardingFinaleShortButton}
+          </Button>
+        </div>
+        {showShortFinale ? (
+          <div className="mx-auto flex h-[70dvh] max-h-[720px] min-h-[520px] w-full max-w-[320px] min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-background">
+            <OnboardingFinale
+              draft={ONBOARDING_SAMPLE_DRAFT}
+              reduced={reduced}
+              short
+              onContinue={() => setShowShortFinale(false)}
+              shareOpen={shortShareOpen}
+              onShareOpenChange={setShortShareOpen}
             />
           </div>
         ) : null}

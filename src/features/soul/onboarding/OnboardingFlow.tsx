@@ -161,13 +161,62 @@ export function OnboardingFlow<Result = void>({
   const page = variant === 'page'
   const short = variant === 'dialog'
   const ceremonyMs = short ? (reduced ? 500 : 800) : reduced ? 600 : 1400
+  const [shareOpen, setShareOpen] = useState(false)
+  const shareOpenRef = useRef(false)
+  const pendingFinishRef = useRef<{ result: Result } | null>(null)
+  const finishTimerRef = useRef<number | null>(null)
+  const onFinishedRef = useRef(onFinished)
+
+  useEffect(() => {
+    onFinishedRef.current = onFinished
+  })
+
+  // Keep the ceremony mounted while ShareCardDialog is open; finish right
+  // after the share dialog closes (focus returns before navigation/close).
+  const finishAfterShare = useCallback((result: Result) => {
+    if (shareOpenRef.current) {
+      pendingFinishRef.current = { result }
+      return
+    }
+    onFinishedRef.current?.(result)
+  }, [])
+
+  const handleShareOpenChange = useCallback((open: boolean) => {
+    shareOpenRef.current = open
+    setShareOpen(open)
+    if (open) {
+      if (finishTimerRef.current !== null) {
+        window.clearTimeout(finishTimerRef.current)
+        finishTimerRef.current = null
+      }
+      return
+    }
+    if (finishTimerRef.current !== null || !pendingFinishRef.current) return
+    finishTimerRef.current = window.setTimeout(() => {
+      finishTimerRef.current = null
+      if (shareOpenRef.current) return
+      const pending = pendingFinishRef.current
+      pendingFinishRef.current = null
+      if (pending) onFinishedRef.current?.(pending.result)
+    }, duration.fast * 1000)
+  }, [])
+
+  useEffect(
+    () => () => {
+      if (finishTimerRef.current !== null) {
+        window.clearTimeout(finishTimerRef.current)
+        finishTimerRef.current = null
+      }
+    },
+    [],
+  )
 
   const api = useOnboardingDraft<Result>({
     initial,
     resume: page,
     ceremonyMs,
     onDone,
-    onFinished,
+    onFinished: finishAfterShare,
     onSkip,
   })
   const {
@@ -499,6 +548,8 @@ export function OnboardingFlow<Result = void>({
           reduced={reduced}
           short={short}
           onContinue={continueNow}
+          shareOpen={shareOpen}
+          onShareOpenChange={handleShareOpenChange}
         />
       ) : (
         <Questionnaire
