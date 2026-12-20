@@ -35,8 +35,13 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 import { copy } from '@/copy'
-import { duration, ease, useMotionPrefs } from '@/lib/motion'
+import { duration, ease, spring, useMotionPrefs } from '@/lib/motion'
 import { usePlatform } from '@/lib/platform'
 import { openCommandSearch, useCommandSearch } from '@/stores/command-search'
 import { isSectionCollapsed, useSidebarPrefs } from '@/stores/sidebar-prefs'
@@ -66,6 +71,10 @@ type SidebarNavLinkProps = {
   active: boolean
   onNavigate: () => void
   emphasis?: boolean
+  /** Rich tooltip content (desktop); defaults to the plain label. */
+  tooltipContent?: ReactNode
+  /** Keep the tooltip visible while the sidebar is expanded too (desktop). */
+  showTooltipExpanded?: boolean
 }
 
 function SidebarNavLink({
@@ -75,8 +84,17 @@ function SidebarNavLink({
   active,
   onNavigate,
   emphasis = false,
+  tooltipContent,
+  showTooltipExpanded = false,
 }: SidebarNavLinkProps) {
   const { isMobile } = useSidebar()
+  const tooltip = isMobile
+    ? undefined
+    : tooltipContent
+      ? showTooltipExpanded
+        ? { children: tooltipContent, hidden: false }
+        : { children: tooltipContent }
+      : label
 
   return (
     <SidebarMenuItem>
@@ -86,12 +104,12 @@ function SidebarNavLink({
         isActive={active}
         // Tooltips are desktop-only: on phones the hidden TooltipTrigger would
         // swallow the first Escape press meant to close the sidebar sheet.
-        tooltip={isMobile ? undefined : label}
+        tooltip={tooltip}
         size="default"
         className={
           emphasis
-            ? `${MENU_BUTTON} min-h-11 rounded-xl bg-sidebar-primary text-sidebar-primary-foreground shadow-soft hover:bg-sidebar-primary/90 hover:text-sidebar-primary-foreground active:bg-sidebar-primary/90 data-active:bg-sidebar-primary data-active:text-sidebar-primary-foreground`
-            : `${MENU_BUTTON} rounded-xl`
+            ? `${MENU_BUTTON} sidebar-nav-emphasis min-h-11! rounded-xl border-2 border-foreground/80 bg-sidebar-primary text-sidebar-primary-foreground shadow-ink hover:bg-sidebar-primary/95 hover:text-sidebar-primary-foreground data-active:bg-sidebar-primary data-active:text-sidebar-primary-foreground`
+            : `${MENU_BUTTON} sidebar-nav-link rounded-xl`
         }
       >
         {icon}
@@ -126,6 +144,22 @@ export function AppSidebar() {
   const studioOpen = studioForcedOpen || !studioCollapsed
   const { reduced } = useMotionPrefs()
   const platform = usePlatform()
+  const paletteKey = copy.shortcuts.keys.palette[platform.apple ? 'mac' : 'other']
+  const searchTooltip = (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <span className="min-w-0 truncate">{copy.sidebar.search}</span>
+      <Kbd>{paletteKey}</Kbd>
+    </span>
+  )
+  const newChatTooltip = (
+    <span className="flex min-w-0 flex-col gap-0.5">
+      <span className="font-medium">{copy.sidebar.newChat}</span>
+      <span className="flex items-center gap-1 text-background/80">
+        <Kbd>{paletteKey}</Kbd>
+        <span>{copy.sidebar.newChatShortcut}</span>
+      </span>
+    </span>
+  )
 
   const closeSheet = useCallback(() => setOpenMobile(false), [setOpenMobile])
 
@@ -240,6 +274,8 @@ export function AppSidebar() {
               active={isActive('/chat')}
               onNavigate={closeSheet}
               emphasis
+              tooltipContent={newChatTooltip}
+              showTooltipExpanded
             />
             <SidebarMenuItem>
               <SidebarMenuButton
@@ -250,7 +286,7 @@ export function AppSidebar() {
                 aria-keyshortcuts={
                   platform.desktop ? (platform.apple ? 'Meta+K' : 'Control+K') : undefined
                 }
-                tooltip={isMobile ? undefined : copy.sidebar.search}
+                tooltip={isMobile ? undefined : { children: searchTooltip }}
                 className={`${MENU_BUTTON} rounded-xl border border-sidebar-border/85 bg-sidebar/45 text-sidebar-foreground/80 hover:border-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-accent-foreground`}
                 onClick={() => {
                   closeSheet()
@@ -295,13 +331,15 @@ export function AppSidebar() {
                 >
                   <LayersIcon />
                   <span className="min-w-0 flex-1 truncate text-left">{copy.sidebar.studio}</span>
-                  <ChevronRightIcon
+                  <motion.span
                     aria-hidden="true"
-                    className={cn(
-                      'size-3.5 shrink-0 text-sidebar-foreground/60 transition-transform duration-150 motion-reduce:transition-none',
-                      studioOpen && 'rotate-90',
-                    )}
-                  />
+                    initial={false}
+                    animate={{ rotate: studioOpen ? 90 : 0 }}
+                    transition={reduced ? { duration: 0 } : spring.snappy}
+                    className="inline-flex shrink-0 text-sidebar-foreground/60"
+                  >
+                    <ChevronRightIcon className="size-3.5" />
+                  </motion.span>
                 </SidebarMenuButton>
                 <AnimatePresence initial={false}>
                   {studioOpen ? (
@@ -352,22 +390,32 @@ export function AppSidebar() {
             <div className="hidden group-data-[collapsible=icon]:block">
               <SidebarMenuItem>
                 <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        aria-label={copy.sidebar.studio}
-                        title={copy.sidebar.studio}
-                        className={cn(
-                          'mx-auto size-11 shrink-0 justify-center rounded-xl p-0 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground aria-expanded:bg-sidebar-accent aria-expanded:text-sidebar-accent-foreground',
-                          studioRouteActive && 'bg-sidebar-accent text-sidebar-accent-foreground',
-                        )}
-                      />
-                    }
-                  >
-                    <LayersIcon aria-hidden="true" />
-                  </DropdownMenuTrigger>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <DropdownMenuTrigger
+                          render={
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              aria-label={copy.sidebar.studio}
+                              data-active={studioRouteActive ? 'true' : undefined}
+                              className={cn(
+                                'sidebar-nav-link mx-auto size-11 shrink-0 justify-center rounded-xl p-0 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground aria-expanded:bg-sidebar-accent aria-expanded:text-sidebar-accent-foreground',
+                                studioRouteActive &&
+                                  'bg-sidebar-accent text-sidebar-accent-foreground',
+                              )}
+                            />
+                          }
+                        />
+                      }
+                    >
+                      <LayersIcon aria-hidden="true" />
+                    </TooltipTrigger>
+                    <TooltipContent side="right" align="center" sideOffset={4}>
+                      {copy.sidebar.studio}
+                    </TooltipContent>
+                  </Tooltip>
                   <DropdownMenuContent side="right" align="start" sideOffset={8} className="min-w-48">
                     <DropdownMenuItem
                       className="min-h-11 sm:min-h-9"

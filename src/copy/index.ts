@@ -1694,6 +1694,7 @@ export const copy = {
   },
   sidebar: {
     newChat: 'Naya chat',
+    newChatShortcut: 'palette se bhi',
     search: 'Chats dhoondh…',
     pinnedHeader: 'Dil ke kareeb',
     notebooks: 'Folders',

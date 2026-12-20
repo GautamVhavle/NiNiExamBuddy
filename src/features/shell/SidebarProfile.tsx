@@ -27,6 +27,10 @@ import { usePlatform } from '@/lib/platform'
 import { clearActiveScope } from '@/lib/user-scope'
 import { PointsChip } from '@/features/progress/PointsChip'
 import { useShortcuts } from '@/stores/shortcuts'
+import { SidebarAccountHeader } from './SidebarAccountHeader'
+
+/** 44 px menu rows on touch, comfortable 36 px rows on desktop mouse. */
+const PROFILE_ITEM = 'min-h-11 sm:min-h-9'
 
 export type SidebarProfileProps = {
   /** Closes the mobile sidebar sheet after navigating. */
@@ -119,20 +123,15 @@ export function SidebarProfile({ onNavigate }: SidebarProfileProps) {
                 className="size-3.5 shrink-0 text-sidebar-foreground/60 group-data-[collapsible=icon]:hidden"
               />
             </DropdownMenuTrigger>
-            <DropdownMenuContent side="top" align="start" sideOffset={6} className="min-w-56">
-              <div className="flex min-w-0 flex-col gap-0.5 px-2 py-1.5">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {copy.auth.account.label}
-                </span>
-                <span
-                  className="truncate text-sm text-foreground"
-                  title={accountEmail ?? undefined}
-                >
-                  {accountEmail ?? copy.auth.account.fallbackEmail}
-                </span>
-              </div>
+            <DropdownMenuContent
+              side="top"
+              align="start"
+              sideOffset={6}
+              className="w-64 max-w-[calc(100vw-1.5rem)]"
+            >
+              <SidebarAccountHeader email={accountEmail} />
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="min-h-11 sm:min-h-9" onClick={() => go('/settings')}>
+              <DropdownMenuItem className={PROFILE_ITEM} onClick={() => go('/settings')}>
                 <SettingsIcon aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">{copy.sidebar.profile.settings}</span>
                 {platform.desktop ? (
@@ -141,10 +140,7 @@ export function SidebarProfile({ onNavigate }: SidebarProfileProps) {
                   </DropdownMenuShortcut>
                 ) : null}
               </DropdownMenuItem>
-              <DropdownMenuItem
-                className="min-h-11 sm:min-h-9"
-                onClick={openShortcuts}
-              >
+              <DropdownMenuItem className={PROFILE_ITEM} onClick={openShortcuts}>
                 <KeyboardIcon aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">{copy.sidebar.profile.shortcuts}</span>
                 {platform.desktop ? (
@@ -152,19 +148,20 @@ export function SidebarProfile({ onNavigate }: SidebarProfileProps) {
                 ) : null}
               </DropdownMenuItem>
               {!hasSoul ? (
-                <DropdownMenuItem className="min-h-11 sm:min-h-9" onClick={() => go('/welcome')}>
+                <DropdownMenuItem className={PROFILE_ITEM} onClick={() => go('/welcome')}>
                   <SparklesIcon aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate">{copy.sidebar.profile.intro}</span>
                 </DropdownMenuItem>
               ) : null}
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="min-h-11 sm:min-h-9" onClick={() => go('/settings/data')}>
+              <DropdownMenuItem className={PROFILE_ITEM} onClick={() => go('/settings/data')}>
                 <DownloadIcon aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">{copy.sidebar.profile.backup}</span>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                className="min-h-11 sm:min-h-9"
+                variant="destructive"
+                className={cn(PROFILE_ITEM, 'font-medium')}
                 disabled={loggingOut}
                 onClick={() => void handleLogout()}
               >

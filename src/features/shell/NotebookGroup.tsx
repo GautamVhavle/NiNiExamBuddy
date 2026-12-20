@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from 'react'
 import type { CSSProperties, DragEvent, ReactNode } from 'react'
 import { cn } from 'cn'
-import { AnimatePresence } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { Link, useLocation } from 'react-router'
 import {
   ChevronRightIcon,
@@ -26,7 +26,7 @@ import {
 import { SidebarMenu } from '@/components/ui/sidebar'
 import { copy } from '@/copy'
 import type { Notebook, Thread } from '@/lib/db'
-import { useMotionPrefs } from '@/lib/motion'
+import { spring, useMotionPrefs } from '@/lib/motion'
 import { notebookAccent, notebookTint } from '@/lib/notebook-style'
 import { notebookPath } from '@/lib/notebook-tree'
 import { useSidebarPrefs } from '@/stores/sidebar-prefs'
@@ -131,14 +131,15 @@ export const NotebookGroup = memo(function NotebookGroup({
           title={copy.folders.toggleChats}
           className="flex size-11 shrink-0 items-center justify-center rounded-lg text-sidebar-foreground/75 outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring md:pointer-fine:size-7"
         >
-          <ChevronRightIcon
+          <motion.span
             aria-hidden="true"
-            className={cn(
-              'size-4 shrink-0',
-              open && 'rotate-90',
-              !reduced && 'transition-transform duration-150 motion-reduce:transition-none',
-            )}
-          />
+            initial={false}
+            animate={{ rotate: open ? 90 : 0 }}
+            transition={reduced ? { duration: 0 } : spring.snappy}
+            className="inline-flex shrink-0"
+          >
+            <ChevronRightIcon className="size-4 shrink-0" />
+          </motion.span>
         </CollapsibleTrigger>
 
         <Link
@@ -210,7 +211,7 @@ export const NotebookGroup = memo(function NotebookGroup({
         </div>
       </div>
 
-      <CollapsibleContent>
+      <CollapsibleContent className="sidebar-collapsible-panel">
         <div
           className="mt-0.5 ml-[1.15rem] min-w-0 border-l-2 pl-1.5"
           style={{ borderColor: notebookTint(notebook.colorIndex, 44) }}

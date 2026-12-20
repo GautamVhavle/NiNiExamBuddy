@@ -99,7 +99,8 @@ Pools are `readonly string[]` with the plain line first.
 - 17–22: Shaam ho gayi, syllabus abhi bhi wahi hai.
 - 22–02: Raat ka padhai mode. Ullu bhi impressed hai. 🦉
 - 02–05: Raat ke {time} baje? Ya toh topper ho ya kal exam hai.
-- Naya chat button: Naya chat · Search: Chats dhoondh… · Pinned header: Dil ke kareeb · Folders: Folders (button: Naya folder) · Chats: Chats (buckets: Aaj / Kal / Is hafte / Pehle)
+- Naya chat button: Naya chat (desktop tooltip adds `{keys} palette se bhi`, `copy.sidebar.newChatShortcut`; keys come from `copy.shortcuts.keys.palette`) · Search: Chats dhoondh… (tooltip adds the same `{keys}`) · Pinned header: Dil ke kareeb · Folders: Folders (button: Naya folder) · Chats: Chats (buckets: Aaj / Kal / Is hafte / Pehle)
+- Profile menu account header: existing `copy.auth.account.label` (`Account`), email or `copy.auth.account.fallbackEmail`, group label `copy.auth.account.signedIn` (`Is account se logged in`); **Log out** uses the destructive row styling, no copy change.
 - Folder dialog: Naya folder · Folder badal · Icon chun (Icons / Emoji tabs) · Mix kar de · Rang chun (Peela, Gulabi, Hara, Neela, Narangi, Firozi, Baingani) · Folder bana de
 - Corner labels: Dil ke kareeb · Folders · Chats · Aaj · Kal · Is hafte · Pehle
 

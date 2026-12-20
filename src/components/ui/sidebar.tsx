@@ -6,6 +6,7 @@ import { useRender } from "@base-ui/react/use-render"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
+import { useScrollShadows } from "@/hooks/use-scroll-shadows"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import {
@@ -43,6 +44,7 @@ function Sidebar({
   collapsible?: "offcanvas" | "icon" | "none"
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+  const mobileScrollRef = useScrollShadows<HTMLDivElement>(isMobile)
 
   if (collapsible === "none") {
     return (
@@ -79,7 +81,13 @@ function Sidebar({
             <SheetTitle>{copy.sidebar.mobileTitle}</SheetTitle>
             <SheetDescription>{copy.sidebar.mobileDescription}</SheetDescription>
           </SheetHeader>
-          <div className="no-scrollbar flex h-full w-full flex-col overflow-y-auto overscroll-contain">{children}</div>
+          <div
+            ref={mobileScrollRef}
+            data-slot="sidebar-mobile-scroll"
+            className="sidebar-scroll-area no-scrollbar flex h-full w-full flex-col overflow-y-auto overscroll-contain"
+          >
+            {children}
+          </div>
         </SheetContent>
       </Sheet>
     )
@@ -220,12 +228,14 @@ function SidebarSeparator({
 }
 
 function SidebarContent({ className, ...props }: React.ComponentProps<"div">) {
+  const scrollRef = useScrollShadows<HTMLDivElement>()
   return (
     <div
+      ref={scrollRef}
       data-slot="sidebar-content"
       data-sidebar="content"
       className={cn(
-        "no-scrollbar flex min-h-0 flex-1 flex-col gap-0 overflow-auto overscroll-contain group-data-[collapsible=icon]:overflow-hidden",
+        "sidebar-scroll-area no-scrollbar flex min-h-0 flex-1 flex-col gap-0 overflow-auto overscroll-contain group-data-[collapsible=icon]:overflow-hidden",
         className
       )}
       {...props}

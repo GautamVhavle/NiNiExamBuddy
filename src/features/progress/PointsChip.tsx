@@ -104,7 +104,7 @@ export function PointsChip({
   const iconRail = collapsed && !compact
   const linkClassName = compact
     ? cn(
-        'sidebar-row flex min-w-11 shrink-0 items-center justify-center gap-1 rounded-xl border border-sidebar-border bg-sidebar-accent/45 px-2.5 font-hand text-xs font-bold text-sidebar-foreground transition-colors outline-none hover:bg-sidebar-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-sidebar-ring',
+        'sidebar-row flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-xl border border-sidebar-border bg-sidebar-accent/45 px-2.5 font-hand text-xs font-bold text-sidebar-foreground transition-colors outline-none hover:bg-sidebar-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-sidebar-ring',
         className,
       )
     : cn(

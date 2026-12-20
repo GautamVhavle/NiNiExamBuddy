@@ -111,25 +111,21 @@ export const ThreadItem = memo(function ThreadItem({
                 style={{ backgroundColor: accent }}
               />
             )}
-            {pending ? (
+            <span className="min-w-0 flex-1 text-left">
               <span
+                data-slot="thread-title"
                 className={cn(
-                  'min-w-0 flex-1 truncate text-left',
-                  reduced ? 'shimmer-none' : 'shimmer motion-reduce:shimmer-none',
+                  'inline-block max-w-full truncate align-bottom',
+                  pending
+                    ? reduced
+                      ? 'shimmer-none'
+                      : 'shimmer motion-reduce:shimmer-none'
+                    : !reduced && 'animate-in fade-in duration-150 motion-reduce:animate-none',
                 )}
               >
                 {displayTitle}
               </span>
-            ) : (
-              <span
-                className={cn(
-                  'min-w-0 flex-1 truncate text-left',
-                  !reduced && 'animate-in fade-in duration-150 motion-reduce:animate-none',
-                )}
-              >
-                {displayTitle}
-              </span>
-            )}
+            </span>
             {thread.pinned ? (
               <span className="sr-only">{copy.sidebar.thread.pinnedBadge}</span>
             ) : null}

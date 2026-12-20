@@ -4,7 +4,7 @@ import { cn } from 'cn'
 import { AnimatePresence, motion } from 'motion/react'
 import { ChevronRightIcon } from 'lucide-react'
 import { copy } from '@/copy'
-import { duration, ease, useMotionPrefs } from '@/lib/motion'
+import { duration, ease, spring, useMotionPrefs } from '@/lib/motion'
 import { isSectionCollapsed, useSidebarPrefs } from '@/stores/sidebar-prefs'
 import type { SidebarSectionId } from '@/stores/sidebar-prefs'
 
@@ -66,13 +66,15 @@ export function SidebarSection({
           <span className="min-w-0 truncate font-hand text-xs font-bold tracking-wide text-sidebar-foreground/70 group-hover/section-header:text-sidebar-foreground">
             {label}
           </span>
-          <ChevronRightIcon
+          <motion.span
             aria-hidden="true"
-            className={cn(
-              'size-3.5 shrink-0 text-sidebar-foreground/60 transition-[transform,opacity] duration-150 group-hover/section-header:opacity-100 group-focus-visible/section-header:opacity-100 motion-reduce:transition-none md:pointer-fine:opacity-0',
-              !collapsed && 'rotate-90',
-            )}
-          />
+            initial={false}
+            animate={{ rotate: collapsed ? 0 : 90 }}
+            transition={reduced ? { duration: 0 } : spring.snappy}
+            className="inline-flex shrink-0 text-sidebar-foreground/60 transition-opacity duration-150 group-hover/section-header:opacity-100 group-focus-visible/section-header:opacity-100 motion-reduce:transition-none md:pointer-fine:opacity-0"
+          >
+            <ChevronRightIcon className="size-3.5" />
+          </motion.span>
         </button>
         {action ? <div className="flex shrink-0 items-center">{action}</div> : null}
       </div>

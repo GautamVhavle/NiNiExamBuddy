@@ -168,12 +168,33 @@
    must always stay 44 px (e.g. the primary Naya chat button). */
 .sidebar-row {
   min-height: 2.75rem;
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (min-width: 768px) and (pointer: fine) {
   .sidebar-row {
     min-height: 2.25rem;
   }
+}
+
+/* Desktop mouse rows lift by a hair; pressed rows compress on every pointer. */
+@media (hover: hover) and (pointer: fine) {
+  .sidebar-row:hover {
+    transform: translateY(-1px);
+  }
+}
+
+.sidebar-row:active {
+  transform: scale(0.99);
+}
+
+.sidebar-nav-emphasis:active {
+  transform: translateY(2px) scale(0.99);
+  box-shadow: none;
 }
 
 /* Drag-and-drop target for a dragged chat row (folders, and the Recent
@@ -208,8 +229,10 @@
 .sidebar-folder-row {
   border: 1px solid transparent;
   transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sidebar-folder-row:hover {
@@ -271,7 +294,11 @@
 
 .sidebar-thread-row {
   position: relative;
-  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sidebar-thread-row:hover {
@@ -279,22 +306,134 @@
   color: var(--sidebar-foreground);
 }
 
-.sidebar-thread-row[data-active='true'],
-.sidebar-thread-row[data-active='true']:hover {
-  background-color: color-mix(in oklch, var(--row-accent, var(--sidebar-primary)) 20%, var(--sidebar));
+/* Base UI marks the active row with `data-active=""`, so match presence. */
+.sidebar-thread-row[data-active],
+.sidebar-thread-row[data-active]:hover {
+  background-color: color-mix(in oklch, var(--row-accent, var(--sidebar-primary)) 22%, var(--sidebar));
   color: var(--sidebar-foreground);
-  font-weight: 600;
+  font-weight: 700;
 }
 
-.sidebar-thread-row[data-active='true']::before {
+/* Rough Copy highlighter stripe at the left edge, slightly tilted like a marker. */
+.sidebar-thread-row[data-active]::before {
   content: '';
   position: absolute;
-  top: 22%;
-  bottom: 22%;
-  left: 0;
-  width: 3px;
+  top: 18%;
+  bottom: 18%;
+  left: 0.1875rem;
+  width: 0.25rem;
   border-radius: 999px;
   background: var(--row-accent, var(--sidebar-primary));
+  transform: rotate(7deg);
+}
+
+/* Matching highlighter swipe behind the active title text only. */
+.sidebar-thread-row[data-active] [data-slot='thread-title'] {
+  background-image: linear-gradient(
+    to right,
+    color-mix(in oklch, var(--row-accent, var(--sidebar-primary)) 16%, transparent) 0%,
+    color-mix(in oklch, var(--row-accent, var(--sidebar-primary)) 8%, transparent) 90%,
+    transparent 100%
+  );
+  background-repeat: no-repeat;
+  background-size: 100% 0.6em;
+  background-position: 0 82%;
+  border-radius: 0.2rem;
+}
+
+/* Collapsed icon rail: active nav icons keep a visible tint + ink stripe. */
+@media (min-width: 768px) {
+  [data-collapsible='icon'] .sidebar-nav-link[data-active] {
+    background-color: color-mix(in oklch, var(--sidebar-primary) 20%, var(--sidebar));
+    color: var(--sidebar-foreground);
+    box-shadow: inset 3px 0 0 var(--sidebar-primary);
+  }
+
+  [data-collapsible='icon'] .sidebar-nav-link[data-active]:hover {
+    background-color: color-mix(in oklch, var(--sidebar-primary) 26%, var(--sidebar));
+  }
+}
+
+/* Folder rows expand through the Base UI panel height variable (transform and
+   opacity only elsewhere; reduced motion snaps because transitions are 1 ms). */
+.sidebar-collapsible-panel {
+  overflow: hidden;
+  height: var(--collapsible-panel-height);
+  transition:
+    height 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sidebar-collapsible-panel[data-starting-style],
+.sidebar-collapsible-panel[data-ending-style] {
+  height: 0;
+  opacity: 0;
+}
+
+/* Scroll shadows: sticky edge gradients toggled by `useScrollShadows`
+   (`data-scrolled-top` / `data-scrolled-bottom`), no scroll listener per frame. */
+.sidebar-scroll-area {
+  position: relative;
+  isolation: isolate;
+}
+
+.sidebar-scroll-area::before,
+.sidebar-scroll-area::after {
+  content: '';
+  position: sticky;
+  z-index: 1;
+  display: block;
+  flex: none;
+  width: 100%;
+  height: 0.875rem;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sidebar-scroll-area::before {
+  top: 0;
+  margin-bottom: -0.875rem;
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--ink-shadow) 20%, transparent),
+    transparent
+  );
+}
+
+.sidebar-scroll-area::after {
+  bottom: 0;
+  margin-top: -0.875rem;
+  background-image: linear-gradient(
+    to top,
+    color-mix(in oklab, var(--ink-shadow) 20%, transparent),
+    transparent
+  );
+}
+
+.sidebar-scroll-area[data-scrolled-top]::before,
+.sidebar-scroll-area[data-scrolled-bottom]::after {
+  opacity: 1;
+}
+
+/* Phone sheet: the sticky footer owns the bottom edge, so its top carries the
+   "more below" shadow instead of the hidden bottom gradient. */
+[data-slot='sidebar-mobile-scroll'][data-scrolled-bottom] > [data-slot='sidebar-footer'] {
+  box-shadow: 0 -10px 14px -12px color-mix(in oklab, var(--ink-shadow) 30%, transparent);
+}
+
+:root[data-motion='reduced'] .sidebar-row:hover,
+:root[data-motion='reduced'] .sidebar-row:active,
+:root[data-motion='reduced'] .sidebar-nav-emphasis:active {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-row:hover,
+  .sidebar-row:active,
+  .sidebar-nav-emphasis:active {
+    transform: none;
+  }
 }
 
 /* Reduced motion: settings.motion='reduced' mirrors onto <html data-motion>, and

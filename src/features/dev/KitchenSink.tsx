@@ -7,11 +7,16 @@ import {
   ArrowLeftIcon,
   BellIcon,
   IdCardIcon,
+  LibraryIcon,
+  LogOutIcon,
   MoonIcon,
+  PlusIcon,
   SearchIcon,
   Share2Icon,
   SparklesIcon,
+  TrendingUpIcon,
   TypeIcon,
+  UsersIcon,
 } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { toast } from 'sonner'
@@ -54,6 +59,7 @@ import { Badge } from '@/components/ui/badge'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
 import { ItemGroup } from '@/components/ui/item'
+import { Kbd } from '@/components/ui/kbd'
 import {
   Message,
   MessageAvatar,
@@ -66,6 +72,8 @@ import {
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
   SidebarProvider,
 } from '@/components/ui/sidebar'
 import { Spinner } from '@/components/ui/spinner'
@@ -133,6 +141,7 @@ import { StashPicker } from '@/features/study/StashPicker'
 import { CommandSearch } from '@/features/shell/CommandSearch'
 import { NotebookDialog } from '@/features/shell/NotebookDialog'
 import { NotebookGroup } from '@/features/shell/NotebookGroup'
+import { SidebarAccountHeader } from '@/features/shell/SidebarAccountHeader'
 import { SidebarSection } from '@/features/shell/SidebarSection'
 import { StorageBanner } from '@/features/shell/StorageBanner'
 import { ThreadItem } from '@/features/shell/ThreadItem'
@@ -151,7 +160,9 @@ import type { DailyMissionState, DayStatus } from '@/features/progress/record'
 import { localDay } from '@/lib/repos/progress'
 import type { ConceptRecord, Notebook, QuizRecord, StudyDoc, Thread } from '@/lib/db'
 import type { ShareCardPayload } from '@/lib/share-card'
+import { useScrollShadows } from '@/hooks/use-scroll-shadows'
 import { presets, useMotionPrefs } from '@/lib/motion'
+import { usePlatform } from '@/lib/platform'
 import { openCommandSearch } from '@/stores/command-search'
 import { useSettings, type SettingsData } from '@/stores/settings'
 
@@ -265,6 +276,30 @@ const DEMO_THREADS: readonly Thread[] = [
     createdAt: 1,
     updatedAt: 1,
   },
+]
+
+const KS_LONG_THREAD: Thread = {
+  id: 'ks-thread-long',
+  notebookId: null,
+  title: 'Thermodynamics ka pehla law, entropy aur free expansion ka poora confusion',
+  titleStatus: 'done',
+  personaId: 'nini',
+  tier: 'medium',
+  pinned: false,
+  userTurns: 5,
+  createdAt: 1,
+  updatedAt: 5,
+}
+
+const KS_SIDEBAR_SCROLL_THREADS: readonly Thread[] = [
+  { ...DEMO_THREADS[1], id: 'ks-scroll-1', pinned: false },
+  KS_LONG_THREAD,
+  { ...DEMO_THREADS[1], id: 'ks-scroll-2', title: 'Electrostatics revision: Gauss law ke sawaal' },
+  { ...DEMO_THREADS[1], id: 'ks-scroll-3', title: 'Integration by parts, kab kya choose karein' },
+  { ...DEMO_THREADS[1], id: 'ks-scroll-4', title: 'Optics ka ray diagram practice' },
+  { ...DEMO_THREADS[1], id: 'ks-scroll-5', title: 'Mole concept ke numericals' },
+  { ...DEMO_THREADS[1], id: 'ks-scroll-6', title: 'Cell cycle aur mitosis ka quick revision' },
+  { ...DEMO_THREADS[1], id: 'ks-scroll-7', title: 'Newton laws ka ek page summary' },
 ]
 
 const KS_DOC_TIME = Date.parse('2026-12-15T10:00:00+05:30')
@@ -2614,6 +2649,145 @@ function BootSamples() {
   )
 }
 
+function SidebarRailPreview() {
+  return (
+    <div
+      data-slot="sidebar-rail-preview"
+      data-collapsible="icon"
+      className="flex w-15 max-w-full min-w-0 flex-col items-center gap-1 rounded-xl border border-sidebar-border bg-sidebar p-1.5"
+    >
+      <SidebarProvider defaultOpen={false} className="min-h-0 w-auto">
+        <SidebarMenu className="items-center gap-1">
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              type="button"
+              aria-label={copy.sidebar.newChat}
+              tooltip={copy.sidebar.newChat}
+              className="sidebar-row sidebar-nav-emphasis size-11! justify-center rounded-xl border-2 border-foreground/80 bg-sidebar-primary text-sidebar-primary-foreground shadow-ink"
+            >
+              <PlusIcon aria-hidden="true" />
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              type="button"
+              aria-label={copy.sidebar.search}
+              tooltip={copy.sidebar.search}
+              className="sidebar-nav-link sidebar-row size-11! justify-center rounded-xl"
+            >
+              <SearchIcon aria-hidden="true" />
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              type="button"
+              aria-label={copy.nav.library}
+              tooltip={copy.nav.library}
+              className="sidebar-nav-link sidebar-row size-11! justify-center rounded-xl"
+            >
+              <LibraryIcon aria-hidden="true" />
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              type="button"
+              isActive
+              aria-label={copy.nav.progress}
+              tooltip={copy.nav.progress}
+              className="sidebar-nav-link sidebar-row size-11! justify-center rounded-xl"
+            >
+              <TrendingUpIcon aria-hidden="true" />
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              type="button"
+              aria-label={copy.nav.characters}
+              tooltip={copy.nav.characters}
+              className="sidebar-nav-link sidebar-row size-11! justify-center rounded-xl"
+            >
+              <UsersIcon aria-hidden="true" />
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarProvider>
+    </div>
+  )
+}
+
+function SidebarNewChatPreview() {
+  const platform = usePlatform()
+  const paletteKey = copy.shortcuts.keys.palette[platform.apple ? 'mac' : 'other']
+  const tooltip = (
+    <span className="flex min-w-0 flex-col gap-0.5">
+      <span className="font-medium">{copy.sidebar.newChat}</span>
+      <span className="flex items-center gap-1 text-background/80">
+        <Kbd>{paletteKey}</Kbd>
+        <span>{copy.sidebar.newChatShortcut}</span>
+      </span>
+    </span>
+  )
+  return (
+    <div className="w-64 max-w-full min-w-0 rounded-xl border border-sidebar-border bg-sidebar p-2">
+      <SidebarProvider className="min-h-0 w-full">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              type="button"
+              aria-label={copy.sidebar.newChat}
+              tooltip={{ children: tooltip, hidden: false }}
+              className="sidebar-row sidebar-nav-emphasis min-h-11! w-full justify-start rounded-xl border-2 border-foreground/80 bg-sidebar-primary px-2.5 text-sidebar-primary-foreground shadow-ink"
+            >
+              <PlusIcon aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate text-left">{copy.sidebar.newChat}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarProvider>
+    </div>
+  )
+}
+
+function SidebarScrollPreview() {
+  const scrollRef = useScrollShadows<HTMLDivElement>()
+  return (
+    <div
+      ref={scrollRef}
+      data-slot="sidebar-scroll-preview"
+      className="sidebar-scroll-area h-56 w-64 max-w-full min-w-0 overflow-y-auto rounded-xl border border-sidebar-border bg-sidebar p-1 text-sidebar-foreground"
+    >
+      <SidebarProvider className="min-h-0 w-full">
+        <SidebarMenu>
+          {KS_SIDEBAR_SCROLL_THREADS.map((thread, index) => (
+            <ThreadItem
+              key={thread.id}
+              thread={thread}
+              notebooks={DEMO_NOTEBOOKS}
+              active={index === 1}
+              onNavigate={() => {}}
+            />
+          ))}
+        </SidebarMenu>
+      </SidebarProvider>
+    </div>
+  )
+}
+
+function SidebarProfilePreview() {
+  return (
+    <div className="flex w-64 max-w-full min-w-0 flex-col gap-1 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-soft">
+      <SidebarAccountHeader email="aarav.sharma.jee.prep.2026.long.email@student-mail-example.com" />
+      <div className="flex min-h-11 items-center gap-1.5 rounded-md px-1.5 text-sm sm:min-h-9">
+        <span className="min-w-0 flex-1 truncate">{copy.sidebar.profile.settings}</span>
+      </div>
+      <div className="flex min-h-11 items-center gap-1.5 rounded-md px-1.5 text-sm font-medium text-destructive sm:min-h-9">
+        <LogOutIcon aria-hidden="true" className="size-4 shrink-0" />
+        <span className="min-w-0 flex-1 truncate">{copy.auth.account.logout}</span>
+      </div>
+    </div>
+  )
+}
+
 export function KitchenSink() {
   const theme = useSettings((state) => state.theme)
   const motionPref = useSettings((state) => state.motion)
@@ -3266,7 +3440,7 @@ export function KitchenSink() {
                               <ThreadItem
                                 thread={DEMO_THREADS[2]}
                                 notebooks={DEMO_NOTEBOOKS}
-                                active
+                                active={false}
                                 onNavigate={() => {}}
                               />
                             </SidebarMenu>
@@ -3274,6 +3448,12 @@ export function KitchenSink() {
                         </SidebarGroup>
                         <SidebarSection id="recent" label={copy.sidebar.recent}>
                           <SidebarMenu className="px-2">
+                            <ThreadItem
+                              thread={KS_LONG_THREAD}
+                              notebooks={DEMO_NOTEBOOKS}
+                              active
+                              onNavigate={() => {}}
+                            />
                             <ThreadItem
                               thread={DEMO_THREADS[1]}
                               notebooks={DEMO_NOTEBOOKS}
@@ -3316,6 +3496,32 @@ export function KitchenSink() {
                     >
                       {copy.sidebar.search}
                     </Button>
+                  </div>
+                </div>
+                <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:flex-wrap">
+                  <div className="flex min-w-0 flex-col gap-2">
+                    <SidebarRailPreview />
+                    <p className="w-56 max-w-full font-hand text-xs leading-relaxed text-muted-foreground">
+                      Collapsed rail: 44 px icon targets, tooltips, active icon keeps its ink stripe.
+                    </p>
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-2">
+                    <SidebarNewChatPreview />
+                    <p className="w-64 max-w-full font-hand text-xs leading-relaxed text-muted-foreground">
+                      Naya chat: ink shadow press and a tooltip with the palette shortcut hint.
+                    </p>
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-2">
+                    <SidebarScrollPreview />
+                    <p className="w-64 max-w-full font-hand text-xs leading-relaxed text-muted-foreground">
+                      Scroll shadows fade in at the top and bottom edges of the scrolling sidebar.
+                    </p>
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-2">
+                    <SidebarProfilePreview />
+                    <p className="w-64 max-w-full font-hand text-xs leading-relaxed text-muted-foreground">
+                      Profile menu: long email truncates with title; Log out row stays destructive.
+                    </p>
                   </div>
                 </div>
                 <NotebookDialog
