@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { useAuth0 } from '@auth0/auth0-react'
+import { copy } from '@/copy'
 import { AuthLoading } from './AuthLoading'
 import { LoginScreen } from './LoginScreen'
 
@@ -34,5 +35,5 @@ export default function CallbackRoute() {
   if (!isLoading && (error || queryError)) return <LoginScreen returnTo="/chat" />
   if (!isLoading && !isAuthenticated) return <Navigate to="/login" replace />
   if (!isLoading && isAuthenticated && !hasAuthResponse) return <Navigate to="/chat" replace />
-  return <AuthLoading />
+  return <AuthLoading status={copy.auth.callback.working} />
 }

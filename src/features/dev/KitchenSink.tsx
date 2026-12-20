@@ -40,6 +40,7 @@ import { Stamp, type StampTone } from '@/components/brand/Stamp'
 import { StickyNote } from '@/components/brand/StickyNote'
 import { AppFrame } from '@/components/layout/AppFrame'
 import { ShareCardDialog } from '@/components/experience/ShareCardDialog'
+import { ThemeDoodles } from '@/components/experience/ThemeDoodles'
 import { AuthConfigMissing } from '@/features/auth/AuthConfigMissing'
 import { AuthLoading } from '@/features/auth/AuthLoading'
 import { LoginCard } from '@/features/auth/LoginCard'
@@ -2176,24 +2177,38 @@ function ProgressSamples() {
 }
 
 function AuthStatesSample() {
+  const handlers = {
+    google: async () => undefined,
+    email: async () => undefined,
+    signup: async () => undefined,
+  }
+
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <div className="mx-auto w-full max-w-md rounded-[1.75rem] border border-border bg-background px-4 py-8">
-        <LoginCard
-          handlers={{
-            google: async () => undefined,
-            email: async () => undefined,
-            signup: async () => undefined,
-          }}
-        />
+    <div data-slot="auth-states-sample" className="flex min-w-0 flex-col gap-6">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-3">
+        <div className="mx-auto w-full min-w-0 max-w-md rounded-[1.75rem] border border-border bg-background px-4 py-8">
+          <LoginCard handlers={handlers} />
+        </div>
+        <div className="mx-auto w-full min-w-0 max-w-md rounded-[1.75rem] border border-border bg-background px-4 py-8">
+          <LoginCard handlers={handlers} error />
+        </div>
+        <div className="mx-auto w-full min-w-0 max-w-md rounded-[1.75rem] border border-border bg-background px-4 py-8">
+          <LoginCard handlers={handlers} initialPending="email" />
+        </div>
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid min-w-0 gap-4 md:grid-cols-2">
         <div className="h-80 overflow-hidden rounded-xl border border-border [&_[data-slot=auth-loading]]:min-h-full">
           <AuthLoading />
         </div>
         <div className="h-80 overflow-hidden rounded-xl border border-border [&_[data-slot=auth-config-missing]]:min-h-full">
           <AuthConfigMissing />
         </div>
+      </div>
+      <div
+        data-slot="theme-doodles-sample"
+        className="relative h-56 min-w-0 overflow-hidden rounded-xl border border-border bg-background"
+      >
+        <ThemeDoodles scene="login" className="absolute inset-0 opacity-70" />
       </div>
     </div>
   )
@@ -2486,7 +2501,7 @@ export function KitchenSink() {
               <PageSection
                 eyebrow="Auth"
                 title="Login & session states"
-                description="Branded login card, full-screen auth loading and the missing-config panel (docs/design-system.md §7)."
+                description="Branded login card states (normal, error, pending), the auth loading desk scene, missing-config note and themed doodles for the active theme (docs/design-system.md §7)."
               >
                 <AuthStatesSample />
               </PageSection>

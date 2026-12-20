@@ -44,6 +44,19 @@ export const copy = {
       subtitle: 'Ek second, tera study desk set kar rahe hain.',
       aria: 'Login check ho raha hai',
     },
+    experience: {
+      redirecting: [
+        'Copy khul rahe hain…',
+        'Ek second, tera desk set kar rahe hain…',
+        'Chai garam hai, copy khulne wali hai…',
+      ],
+      loadingLines: [
+        'Copy khul rahe hain…',
+        'Tera desk set kar rahe hain…',
+        'Page palat rahe hain…',
+      ],
+      trustChips: ['Free', 'Data tere device pe', 'Google ya email'],
+    },
     callback: {
       working: 'Login confirm ho raha hai…',
     },

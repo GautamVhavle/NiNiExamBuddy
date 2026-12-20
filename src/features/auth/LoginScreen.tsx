@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router'
 import { useAuth0 } from '@auth0/auth0-react'
 import { copy } from '@/copy'
+import { ThemeDoodles } from '@/components/experience/ThemeDoodles'
 import { LoginCard } from './LoginCard'
 import type { LoginHandlers } from './LoginCard'
 
@@ -53,7 +54,8 @@ export function LoginScreen({ returnTo }: LoginScreenProps) {
       data-slot="login-screen"
       className="relative flex min-h-dvh w-full flex-col bg-background text-foreground"
     >
-      <header className="flex items-center justify-between px-4 py-4 sm:px-6">
+      <ThemeDoodles scene="login" className="absolute inset-0 opacity-50" />
+      <header className="relative flex items-center justify-between px-4 py-4 sm:px-6">
         <Link
           to="/"
           aria-label={copy.common.logoLabel}
@@ -66,7 +68,7 @@ export function LoginScreen({ returnTo }: LoginScreenProps) {
         </Link>
       </header>
 
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 pt-2 pb-[max(env(safe-area-inset-bottom),1.5rem)] sm:px-6">
+      <main className="relative mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 pt-2 pb-[max(env(safe-area-inset-bottom),1.5rem)] sm:px-6">
         <LoginCard handlers={handlers} error={Boolean(error) || queryError} />
       </main>
     </div>
