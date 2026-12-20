@@ -1,5 +1,6 @@
 import type * as React from 'react'
 import { cn } from 'cn'
+import { usePageTitle } from '@/hooks/use-page-title'
 
 export type PageShellProps = {
   title: React.ReactNode
@@ -13,7 +14,8 @@ export type PageShellProps = {
 
 /**
  * Every non-chat route: sticky header (back?, title, actions) + scroll body
- * with a centred 760 px column (docs/design-system.md §4).
+ * with a centred 760 px column (docs/design-system.md §4). A string `title`
+ * is the screen's single tab-title owner (`{title} · NiNiExamBuddy`).
  */
 export function PageShell({
   title,
@@ -23,6 +25,8 @@ export function PageShell({
   className,
   contentClassName,
 }: PageShellProps) {
+  usePageTitle(typeof title === 'string' ? title : null)
+
   return (
     <div
       data-slot="page-shell"

@@ -3115,7 +3115,7 @@ export function KitchenSink() {
               <PageSection
                 eyebrow="Layout"
                 title="AppFrame, PageShell, PageSection & SettingRow"
-                description="Every non-chat route uses PageShell; settings rows use Item and stack on phones."
+                description="Every non-chat route uses PageShell; its string title also drives the tab title via usePageTitle, the shell announces each pathname change once via RouteAnnouncer, and settings rows use Item and stack on phones."
               >
                 <div className="h-[620px] min-w-0 overflow-hidden rounded-xl border border-border bg-background">
                   <AppFrame className="h-full">

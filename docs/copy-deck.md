@@ -126,6 +126,11 @@ Pools are `readonly string[]` with the plain line first.
 - Route loading (`copy.empty.loading.routeLines`, plain first, rotated in `RouteLoading`; Seedha and reduced motion hold the first line): Page khul raha hai… · Tera desk set kar rahe hain… · Copy palat ke dekhte hain…
 - Route loading status aria (`copy.empty.loading.routeAria`): Naya page khul raha hai
 
+### Page titles, route announcements & focus
+- Route names (`copy.a11y.routeNames`): `Naya chat` (draft `/chat`), `Chat` (`/c/:id` threads), `Saari chats`, `Mera Stash`, `Characters`, `Character`, `Folders`, `Progress`, `Mini games`, `Cheat sheets`, `Visualisations`, `Flashcards`, `Settings`, `Exam centre`, `Pehle intro`, `Studio`, `Login`, `Page mila nahi`.
+- Tab title format: `{screen} · NiNiExamBuddy`; pending chat titles use `Naya chat`; landing keeps its `index.html` title unchanged. 404 header and title: `Page mila nahi`. Shell route changes announce the page name once in a polite `role="status"` region; chat replies keep their own live region.
+- Skip link: `Seedha content pe jao` (first Tab in the shell, targets `#main-content`, clear focus ring).
+
 ### Quiz
 - Launcher title: Quiz le mera · Difficulty: Aasan · Theek-thaak · Dimaag hila de
 - Correct (rotate): Sahi jawab! Topper vibes. · Ekdum sahi. Sharma ji nervous hain. · Bilkul! Ab ise bhoolna mat.

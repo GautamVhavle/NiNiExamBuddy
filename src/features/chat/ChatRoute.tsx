@@ -15,6 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { AppHeader } from '@/features/shell/AppHeader'
 import { stripEmDashes } from '@shared/text'
 import { copy } from '@/copy'
+import { usePageTitle } from '@/hooks/use-page-title'
 import { loadMessages, useLastAssistantInputTokens } from '@/lib/repos/messages'
 import { getNotebook, useNotebooks } from '@/lib/repos/notebooks'
 import type { NotebookColorIndex } from '@/lib/notebook-style'
@@ -259,18 +260,6 @@ export default function ChatRoute() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeThreadId, loadAttempt])
 
-  if (routeThreadId === undefined && onboarding === 'checking') {
-    return (
-      <>
-        <AppHeader title={copy.empty.loading.titlePending} titlePending />
-        <ChatSkeleton variant="empty" />
-      </>
-    )
-  }
-  if (routeThreadId === undefined && onboarding === 'pending') {
-    return <Navigate to="/welcome" replace />
-  }
-
   const isLive = routeThreadId !== undefined && liveThreadId === routeThreadId
   const loadedConversation = loaded?.threadId === activeId ? loaded : null
   const deleted = liveThread?.deletedAt !== undefined
@@ -292,6 +281,28 @@ export default function ChatRoute() {
     routeThreadId === undefined ||
     (liveThread !== undefined && !deleted && liveThread.titleStatus === 'pending')
   const meterTier = liveThread?.tier ?? defaultTier
+
+  // Chat owns its own tab title through ChatRoute (single owner for `/chat`,
+  // `/c/:id` and the draft -> thread replace); ChatView never sets it.
+  const documentTitle =
+    liveThread !== undefined && !deleted
+      ? stripEmDashes(liveThread.title)
+      : routeThreadId === undefined || isLive
+        ? copy.empty.loading.titlePending
+        : copy.nav.chat
+  usePageTitle(documentTitle, { pending: titlePending })
+
+  if (routeThreadId === undefined && onboarding === 'checking') {
+    return (
+      <>
+        <AppHeader title={copy.empty.loading.titlePending} titlePending />
+        <ChatSkeleton variant="empty" />
+      </>
+    )
+  }
+  if (routeThreadId === undefined && onboarding === 'pending') {
+    return <Navigate to="/welcome" replace />
+  }
 
   let body: ReactNode
   // ChatView renders its own AppHeader (with shortcuts, quiz and meter) when it

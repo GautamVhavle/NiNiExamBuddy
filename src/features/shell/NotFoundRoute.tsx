@@ -10,7 +10,7 @@ import { copy } from '@/copy'
 export default function NotFoundRoute() {
   return (
     <PageShell
-      title="404"
+      title={copy.a11y.routeNames.notFound}
       back={<SidebarTrigger aria-label={copy.sidebar.toggle} className="size-11 shrink-0" />}
     >
       <EmptyState

@@ -1,8 +1,17 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ComponentType } from 'react'
-import { createBrowserRouter, Link, Outlet, useLocation, useRouteError } from 'react-router'
+import {
+  createBrowserRouter,
+  Link,
+  NavigationType,
+  Outlet,
+  useLocation,
+  useNavigationType,
+  useRouteError,
+} from 'react-router'
 import type { RouteObject } from 'react-router'
 import { AppFrame } from '@/components/layout/AppFrame'
+import { RouteAnnouncer } from '@/components/layout/RouteAnnouncer'
 import { RouteLoadingScene } from '@/components/experience/RouteLoadingScene'
 import { buttonVariants } from '@/components/ui/button'
 import { SidebarProvider } from '@/components/ui/sidebar-core'
@@ -52,6 +61,37 @@ function SidebarFallback() {
   )
 }
 
+const TEXT_ENTRY_INPUT_TYPES = new Set([
+  'date',
+  'datetime-local',
+  'email',
+  'month',
+  'number',
+  'password',
+  'search',
+  'tel',
+  'text',
+  'time',
+  'url',
+  'week',
+])
+
+/** True only for controls the learner actually types into (not checkbox/file/button inputs). */
+function isTypingTarget(node: Element | null): boolean {
+  if (!(node instanceof HTMLElement)) return false
+  if (node.isContentEditable || node.tagName === 'TEXTAREA') return true
+  return node.tagName === 'INPUT' && TEXT_ENTRY_INPUT_TYPES.has((node as HTMLInputElement).type)
+}
+
+/** Base UI Dialog/Sheet/Drawer popups expose `data-open` while they are open. */
+function hasOpenDialog(): boolean {
+  return (
+    document.querySelector(
+      '[role="dialog"][data-open], [role="alertdialog"][data-open], [aria-modal="true"][data-open], dialog[open]',
+    ) !== null
+  )
+}
+
 /**
  * Shell layout route: SidebarProvider → AppFrame → route content.
  * Route content cross-fades with a 150 ms opacity fade driven from the route
@@ -62,14 +102,32 @@ function SidebarFallback() {
  * commit half-applied — navigations then look stuck or freeze the page with
  * nothing logged. A Web Animations fade never blocks the commit, and reduced
  * motion skips it entirely.
+ *
+ * Also owns shell page identity: `RouteAnnouncer` announces pathname changes
+ * once, and PUSH navigations move focus to `<main>` only when focus was lost
+ * (body/detached node), never while typing, over an open dialog, on hash links
+ * or on POP (back/forward keeps browser scroll restoration).
  */
 function ShellLayout() {
   const { reduced } = useMotionPrefs()
   const shellReady = useAfterRoutePaint()
-  const { pathname } = useLocation()
+  const { pathname, hash } = useLocation()
+  const navigationType = useNavigationType()
   const mainRef = useRef<HTMLElement>(null)
   const lastAnimatedPath = useRef(pathname)
+  const lastFocusPath = useRef(pathname)
+  const lastFocusedRef = useRef<Element | null>(null)
   const providerStyle = { '--sidebar-width-icon': '3.75rem' } as CSSProperties
+
+  // Remember the last focused control so we can tell whether the learner was
+  // typing when the focused node got detached by a route change.
+  useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      lastFocusedRef.current = event.target instanceof Element ? event.target : null
+    }
+    document.addEventListener('focusin', onFocusIn, true)
+    return () => document.removeEventListener('focusin', onFocusIn, true)
+  }, [])
 
   useEffect(() => {
     if (lastAnimatedPath.current === pathname) return
@@ -83,6 +141,23 @@ function ShellLayout() {
     })
     return () => animation.cancel()
   }, [pathname, reduced])
+
+  useEffect(() => {
+    if (lastFocusPath.current === pathname) return
+    lastFocusPath.current = pathname
+    if (navigationType !== NavigationType.Push) return
+    if (hash) return
+    const active = document.activeElement
+    const focusStillOnControl =
+      active !== null &&
+      active !== document.body &&
+      active !== document.documentElement &&
+      active.isConnected
+    if (focusStillOnControl) return
+    if (isTypingTarget(lastFocusedRef.current)) return
+    if (hasOpenDialog()) return
+    mainRef.current?.focus({ preventScroll: true })
+  }, [hash, navigationType, pathname])
 
   return (
     <SidebarProvider className="h-dvh min-h-0" style={providerStyle}>
@@ -108,6 +183,7 @@ function ShellLayout() {
           <Outlet />
         </main>
       </AppFrame>
+      <RouteAnnouncer />
       {shellReady ? (
         <Suspense fallback={null}>
           <RankBanner />

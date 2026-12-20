@@ -34,7 +34,7 @@ export function AppFrame({ sidebar, className, children, ...props }: AppFramePro
     >
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-toast focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-lg focus:border focus:border-ring focus:bg-primary focus:px-3 focus:text-sm focus:font-medium focus:text-primary-foreground"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-toast focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-lg focus:border focus:border-ring focus:bg-primary focus:px-3 focus:text-sm focus:font-medium focus:text-primary-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
         {copy.common.skipToContent}
       </a>

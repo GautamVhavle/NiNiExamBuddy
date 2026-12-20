@@ -15,6 +15,28 @@ export const copy = {
     saved: 'Saved ✓',
     skipToContent: 'Seedha content pe jao',
   },
+  a11y: {
+    routeNames: {
+      newChat: 'Naya chat',
+      chat: 'Chat',
+      allChats: 'Saari chats',
+      library: 'Mera Stash',
+      characters: 'Characters',
+      character: 'Character',
+      folders: 'Folders',
+      progress: 'Progress',
+      games: 'Mini games',
+      cheatSheets: 'Cheat sheets',
+      visualisations: 'Visualisations',
+      flashcards: 'Flashcards',
+      settings: 'Settings',
+      quiz: 'Exam centre',
+      welcome: 'Pehle intro',
+      studio: 'Studio',
+      login: 'Login',
+      notFound: 'Page mila nahi',
+    },
+  },
   auth: {
     login: {
       title: 'Copy kholne se pehle, ek chhota',
@@ -3869,7 +3891,6 @@ export const copy = {
       legacyTitle: 'Ye purani item hai',
       legacyBody: 'Ise app ke andar khol, wahan poora dikh jayega.',
       openLibrary: 'Library khol',
-      tabTitle: '{name} · NiNi Studio',
     },
   },
   notifications: {

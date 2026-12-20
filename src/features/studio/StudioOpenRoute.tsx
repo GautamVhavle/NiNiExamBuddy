@@ -16,6 +16,7 @@ import type { StudioArtifactMeta } from '@shared/types'
 import { buttonVariants } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { copy } from '@/copy'
+import { formatPageTitle } from '@/hooks/use-page-title'
 import type { FlashcardDeckRecord, StudioKind } from '@/lib/db'
 import {
   getCheatSheet,
@@ -85,7 +86,7 @@ export function StudioOpenRoute() {
           return
         }
         setState({ status: 'deck', deck })
-        document.title = t.tabTitle.replace('{name}', deck.title)
+        document.title = formatPageTitle(deck.title)
         return
       }
       const record =
@@ -105,13 +106,13 @@ export function StudioOpenRoute() {
         return
       }
       setState({ status: 'ready', html, title: record.title, topic: record.topic, meta: record.meta })
-      document.title = t.tabTitle.replace('{name}', record.title)
+      document.title = formatPageTitle(record.title)
     }
     void load()
     return () => {
       cancelled = true
     }
-  }, [kind, id, t.tabTitle])
+  }, [kind, id])
 
   const libraryPath = LIBRARY_PATH[kind ?? 'game']
 
