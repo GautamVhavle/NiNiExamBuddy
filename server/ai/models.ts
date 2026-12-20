@@ -20,6 +20,7 @@ export type ModelPurpose =
   | 'quiz'
   | 'studio-build'
   | 'studio-repair'
+  | 'studio-verify'
   | 'flashcards'
 
 /** Studio purposes whose output is a raw HTML document. */
@@ -35,6 +36,7 @@ export const STUDIO_HTML_PURPOSES: ReadonlySet<ModelPurpose> = new Set([
  */
 export const MODEL_CHOICE_EFFORT_LOCKED_PURPOSES: ReadonlySet<ModelPurpose> = new Set([
   ...STUDIO_HTML_PURPOSES,
+  'studio-verify',
   'flashcards',
 ])
 
@@ -82,7 +84,9 @@ export const PURPOSE_PARAMS: Record<ModelPurpose, PurposeParams> = {
   memory: { model: FLASH_MODEL, effort: 'none', temperature: 0.1, maxOutputTokens: 400, timeoutMs: 8_000 },
   quiz: { model: 'quiz-tier', effort: 'tiered-light', temperature: 0.7, maxOutputTokens: 16_000, timeoutMs: 270_000 },
   'studio-build': { model: 'quiz-tier', effort: 'none', temperature: 0.8, maxOutputTokens: 14_000, timeoutMs: 230_000 },
-  'studio-repair': { model: FLASH_MODEL, effort: 'none', temperature: 0.3, maxOutputTokens: 14_000, timeoutMs: 150_000 },
+  'studio-repair': { model: FLASH_MODEL, effort: 'none', temperature: 0.3, maxOutputTokens: 18_000, timeoutMs: 150_000 },
+  // Separate QA pass after the build (cheat sheets and visuals): structured verdict only, never HTML.
+  'studio-verify': { model: FLASH_MODEL, effort: 'none', temperature: 0.1, maxOutputTokens: 1_800, timeoutMs: 45_000 },
   // Structured flip-card decks: same model routing as quiz, no reasoning burn.
   flashcards: { model: 'quiz-tier', effort: 'none', temperature: 0.75, maxOutputTokens: 8_000, timeoutMs: 150_000 },
 }

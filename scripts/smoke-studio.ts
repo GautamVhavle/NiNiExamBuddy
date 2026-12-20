@@ -151,6 +151,7 @@ type SseOutcome = {
   artifact: StudioArtifact | null
   errorCode: string | null
   progressEvents: number
+  stages: string[]
 }
 
 function parseFrames(buffer: string): { frames: string[]; rest: string } {
@@ -205,6 +206,7 @@ async function generate(
         artifact: null,
         errorCode: `HTTP ${response.status}${detail ? ` ${detail}` : ''}`,
         progressEvents: 0,
+        stages: [],
       },
     }
   }
@@ -216,6 +218,7 @@ async function generate(
     artifact: null,
     errorCode: null,
     progressEvents: 0,
+    stages: [],
   }
   let lastPrinted = 0
 
@@ -226,6 +229,11 @@ async function generate(
     try {
       event = JSON.parse(frame.slice(6)) as StudioStreamEvent
     } catch {
+      return
+    }
+    if (event.type === 'stage') {
+      outcome.stages.push(event.stage)
+      console.log(`  … stage: ${event.stage}`)
       return
     }
     if (event.type === 'progress') {
@@ -354,7 +362,7 @@ async function run(): Promise<void> {
       const svgCount = countMatches(artifact.html, /<svg\b/gi)
       const canvasCount = countMatches(artifact.html, /<canvas\b/gi)
       console.log(
-        `  static check: ok · ${(ms / 1000).toFixed(1)}s · ${artifact.html.length.toLocaleString('en-IN')} chars · progress=${outcome.progressEvents} · repaired=${Boolean(artifact.repaired)}`,
+        `  static check: ok · ${(ms / 1000).toFixed(1)}s · ${artifact.html.length.toLocaleString('en-IN')} chars · progress=${outcome.progressEvents} · stages=${outcome.stages.join('>') || '-'} · repaired=${Boolean(artifact.repaired)}`,
       )
       console.log(
         `  title="${artifact.title}" mechanic="${artifact.mechanic ?? '-'}" style="${artifact.artStyle ?? '-'}" svg=${svgCount} canvas=${canvasCount}`,

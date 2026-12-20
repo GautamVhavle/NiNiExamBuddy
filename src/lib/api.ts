@@ -234,6 +234,7 @@ function isStudioArtifact(value: unknown): value is StudioArtifact {
 function isStudioStreamEvent(value: unknown): value is StudioStreamEvent {
   if (!isRecord(value) || typeof value.type !== 'string') return false
   if (value.type === 'progress') return typeof value.chars === 'number'
+  if (value.type === 'stage') return value.stage === 'verifying' || value.stage === 'fixing'
   if (value.type === 'done') return isStudioArtifact(value.artifact)
   if (value.type === 'error') {
     return typeof value.code === 'string' && ERROR_CODES.includes(value.code as ApiErrorCode)

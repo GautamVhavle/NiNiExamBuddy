@@ -329,6 +329,8 @@ export type StudioRepairRequestBody = StudioBaseRequestBody & {
 /** Server-sent events emitted by /api/studio/generate, /revise and /repair. */
 export type StudioStreamEvent =
   | { type: 'progress'; chars: number }
+  /** Cheat sheets and visuals: the separate AI verification / fix stage started. */
+  | { type: 'stage'; stage: 'verifying' | 'fixing' }
   | { type: 'done'; artifact: StudioArtifact }
   | { type: 'error'; code: ApiErrorCode }
 

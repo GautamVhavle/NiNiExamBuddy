@@ -32,11 +32,19 @@ import {
   buildReviseHtmlPrompt,
   buildVisualHtmlPrompt,
 } from './prompts/studio.ts'
-import type { StudioPrompt } from './prompts/studio.ts'
+import type { StudioBasePromptInput, StudioPrompt } from './prompts/studio.ts'
+import { injectStudioKit, stripStudioKit } from './studio-kit.ts'
+import { verifyFeedbackLines, verifyStudioArtifact } from './studio-verify.ts'
+import type { StudioVerifyResult } from './studio-verify.ts'
 import type { PersonaConfig, SoulPayload, StudioDeviceInfo, ContextChunk } from '../../shared/types.ts'
 
 const IDLE_TIMEOUT_MS = 45_000
 const PROGRESS_INTERVAL_MS = 500
+/** Overall wall-clock budget for build + verify + fix (Vercel maxDuration is 300 s). */
+const TOTAL_STUDIO_BUDGET_MS = 280_000
+const MIN_FIX_BUDGET_MS = 25_000
+/** Outputs shorter than this are treated as empty and cannot be repaired. */
+const MIN_REPAIRABLE_HTML_CHARS = 600
 
 export type StudioArtifactBase = {
   threadId: string
@@ -235,7 +243,7 @@ function chunkFinishReason(chunk: AIMessageChunk): string | null {
 // Model plumbing
 // ---------------------------------------------------------------------------
 
-function modelFor(input: StudioArtifactBase, purpose: ModelPurpose) {
+function modelFor(input: StudioArtifactBase, purpose: ModelPurpose, timeoutOverrideMs?: number) {
   const { model } = createChatModel({
     tier: input.tier,
     purpose,
@@ -248,7 +256,11 @@ function modelFor(input: StudioArtifactBase, purpose: ModelPurpose) {
     hasImages: false,
     modelPreference: input.model,
   })
-  return { model, timeoutMs, modelId }
+  const budget =
+    timeoutOverrideMs !== undefined && timeoutOverrideMs > 0
+      ? Math.min(timeoutMs, timeoutOverrideMs)
+      : timeoutMs
+  return { model, timeoutMs: budget, modelId }
 }
 
 function messagesFor(prompt: StudioPrompt): BaseMessage[] {
@@ -275,8 +287,10 @@ async function runHtmlStream(opts: {
   emit: StudioStreamEmitter
   signal: AbortSignal
   user: AuthUser
+  /** Caps the purpose timeout (used to stay inside the overall request budget). */
+  timeoutMs?: number
 }): Promise<StreamRun> {
-  const { model, timeoutMs } = modelFor(opts.input, opts.purpose)
+  const { model, timeoutMs } = modelFor(opts.input, opts.purpose, opts.timeoutMs)
   const guard = createStreamGuard(opts.signal, timeoutMs, IDLE_TIMEOUT_MS)
   let text = ''
   let finishReason: string | null = null
@@ -481,38 +495,107 @@ function compileScripts(html: string): string | null {
   return null
 }
 
+const INLINE_HANDLER_PATTERN = /\son[a-z]+\s*=\s*["']/i
+
+function countOccurrences(text: string, pattern: RegExp): number {
+  return (text.match(pattern) ?? []).length
+}
+
+function styleBlockText(html: string): string {
+  const blocks: string[] = []
+  const re = /<style\b[^>]*>([\s\S]*?)<\/style>/gi
+  let match: RegExpExecArray | null
+  while ((match = re.exec(html)) !== null) blocks.push(match[1] ?? '')
+  return blocks.join('\n')
+}
+
+function staticStructureIssues(html: string, kind: StudioArtifactKind): string[] {
+  const issues: string[] = []
+  if (countOccurrences(html, /<style\b/gi) !== countOccurrences(html, /<\/style>/gi)) {
+    issues.push('a <style> tag is not closed')
+  }
+  const css = styleBlockText(html)
+  if (countOccurrences(css, /{/g) !== countOccurrences(css, /}/g)) {
+    issues.push('CSS braces are unbalanced (broken or truncated <style> block)')
+  }
+  if (kind === 'game') return issues
+
+  if (/<script\b/i.test(html)) {
+    issues.push('cheat sheets and visuals must be static: remove every <script> tag')
+  }
+  if (INLINE_HANDLER_PATTERN.test(html)) {
+    issues.push('cheat sheets and visuals must not use on* event attributes')
+  }
+  if (!/<svg\b/i.test(html)) {
+    issues.push('missing an original labelled inline SVG diagram')
+  }
+  if (/\b(?:html|body)\b[^{}]*\{[^{}]*overflow(?:-[xy])?\s*:\s*(?:hidden|clip)/i.test(html)) {
+    issues.push('page disables scrolling with overflow:hidden/clip on html or body')
+  }
+  return issues
+}
+
 /**
- * Cheap server-side check of a generated HTML artifact (plan Task 4 Step 3):
- * document shape, size, forbidden APIs/resources and JS syntax (compiled, not run).
+ * Server-side static gate for generated HTML artifacts: document completeness,
+ * size, forbidden APIs/resources, CSS/JS syntax, static-only rules for cheat
+ * sheets and visuals, then NiNi Studio Kit injection. Any repairable issue is
+ * handed to the AI verify/fix stage with the exact reasons.
  */
 export function checkArtifactHtml(
   rawHtml: string,
   kind: StudioArtifactKind,
   fallback?: { title?: string; topic?: string },
 ): ArtifactCheckResult {
-  const html = normaliseHtmlDocument(rawHtml)
-  if (!/^<!doctype\s+html/i.test(html) || !/<\/html>\s*$/i.test(html)) {
-    return { ok: false, reason: 'document is incomplete (missing <!doctype html> or closing </html>)', repairable: false }
-  }
-  if (html.length < LIMITS.studioHtmlMinChars || html.length > LIMITS.studioHtmlMaxChars) {
+  const html = stripStudioKit(normaliseHtmlDocument(rawHtml))
+  if (html.length < MIN_REPAIRABLE_HTML_CHARS) {
     return {
       ok: false,
-      reason: `document length ${html.length} is outside ${LIMITS.studioHtmlMinChars}-${LIMITS.studioHtmlMaxChars} characters`,
+      reason: `document is empty or far too short (${html.length} chars)`,
       repairable: false,
     }
   }
+  if (html.length > LIMITS.studioHtmlMaxChars) {
+    return {
+      ok: false,
+      reason: `document is too large (${html.length} chars, max ${LIMITS.studioHtmlMaxChars})`,
+      repairable: false,
+    }
+  }
+
+  const issues: string[] = []
+  const complete = /^<!doctype\s+html/i.test(html) && /<\/html>\s*$/i.test(html)
+  if (!complete) {
+    issues.push('document is incomplete (missing <!doctype html> or closing </html>)')
+  }
+  if (html.length < LIMITS.studioHtmlMinChars) {
+    issues.push(`document is very short (${html.length} chars) and likely missing sections`)
+  }
+  issues.push(...staticStructureIssues(html, kind))
   const found = FORBIDDEN_PATTERNS.filter((item) => item.pattern.test(html)).map((item) => item.label)
   if (found.length > 0) {
-    return { ok: false, reason: `forbidden API or resource used: ${[...new Set(found)].join(', ')}`, repairable: true }
+    issues.push(`forbidden API or resource used: ${[...new Set(found)].join(', ')}`)
   }
-  const syntaxError = compileScripts(html)
-  if (syntaxError) {
-    return { ok: false, reason: `JavaScript syntax error: ${syntaxError}`, repairable: true }
+  if (kind === 'game') {
+    const syntaxError = compileScripts(html)
+    if (syntaxError) issues.push(`JavaScript syntax error: ${syntaxError}`)
+  }
+
+  if (issues.length > 0) {
+    return { ok: false, reason: [...new Set(issues)].join('; '), repairable: true }
+  }
+
+  const withKit = injectStudioKit(stripEmDashes(html), kind)
+  if (withKit.length > LIMITS.studioHtmlMaxChars) {
+    return {
+      ok: false,
+      reason: `document with the studio kit is too large (${withKit.length} chars)`,
+      repairable: false,
+    }
   }
   return {
     ok: true,
-    html: stripEmDashes(html),
-    meta: readArtifactMeta(html, kind, fallback),
+    html: withKit,
+    meta: readArtifactMeta(withKit, kind, fallback),
   }
 }
 
@@ -537,17 +620,51 @@ function buildPromptFor(input: StudioArtifactStreamInput): StudioPrompt {
   return buildVisualHtmlPrompt({ ...base, mode: input.mode ?? 'nini' })
 }
 
-async function repairOnce(opts: {
+function promptBase(input: StudioArtifactBase): StudioBasePromptInput {
+  return {
+    persona: input.persona,
+    soul: input.soul,
+    prompt: input.prompt,
+    ...(input.topic ? { topic: input.topic } : {}),
+    device: input.device,
+    transcript: input.transcript,
+    context: input.context,
+  }
+}
+
+type FixOutcome = {
+  html: string
+  meta: StudioArtifactMeta
+  modelId: string
+  ms: number
+}
+
+/**
+ * The fix call (studio-repair): one streamed rewrite that receives the broken
+ * or flagged HTML plus the exact feedback (verifier issues, static check
+ * failures or runtime frame errors) and the original request/context. Returns
+ * null when the fix is rejected by the static gate or the upstream fails.
+ */
+async function fixArtifact(opts: {
   kind: StudioArtifactKind
   mode?: VisualMode
   input: StudioArtifactBase
   html: string
-  errors: string[]
+  feedback: string[]
   emit: StudioStreamEmitter
   signal: AbortSignal
   user: AuthUser
-}): Promise<{ html: string; meta: StudioArtifactMeta } | null> {
-  const prompt = buildRepairPrompt({ kind: opts.kind, html: opts.html.slice(0, LIMITS.studioHtmlMaxChars), errors: opts.errors })
+  timeoutMs?: number
+}): Promise<FixOutcome | null> {
+  const startedAt = Date.now()
+  opts.emit({ type: 'stage', stage: 'fixing' })
+  const prompt = buildRepairPrompt({
+    kind: opts.kind,
+    ...(opts.mode ? { mode: opts.mode } : {}),
+    html: stripStudioKit(normaliseHtmlDocument(opts.html)).slice(0, LIMITS.studioHtmlMaxChars),
+    errors: opts.feedback,
+    base: promptBase(opts.input),
+  })
   const run = await runHtmlStream({
     purpose: 'studio-repair',
     kind: opts.kind,
@@ -556,11 +673,24 @@ async function repairOnce(opts: {
     emit: opts.emit,
     signal: opts.signal,
     user: opts.user,
+    ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
   })
-  if (run.clientAborted || run.errorCode || run.finishReason === 'length') return null
+  if (run.clientAborted || run.errorCode) return null
+  if (run.finishReason === 'length') {
+    console.error(`[studio] ${opts.kind} fix truncated (finish_reason=length)`)
+    return null
+  }
   const check = checkArtifactHtml(run.text, opts.kind, { topic: opts.input.topic })
-  if (!check.ok) return null
-  return { html: check.html, meta: check.meta }
+  if (!check.ok) {
+    console.error(`[studio] ${opts.kind} fix rejected: ${check.reason.slice(0, 200)}`)
+    return null
+  }
+  return {
+    html: check.html,
+    meta: check.meta,
+    modelId: modelFor(opts.input, 'studio-repair').modelId,
+    ms: Date.now() - startedAt,
+  }
 }
 
 function logDone(opts: {
@@ -578,10 +708,130 @@ function logDone(opts: {
   )
 }
 
+type FinalizeOutcome = {
+  artifact: StudioArtifact | null
+  repaired: boolean
+  modelId: string
+  verify: StudioVerifyResult | null
+}
+
 /**
- * Generates a fresh studio HTML artifact: one streamed build, a static check,
- * and at most one repair. Emits `progress`, then `done` or `error`. Never
- * throws for expected failures and never emits after abort.
+ * Quality gate for cheat sheets and one-page visuals after the build/revise
+ * call: static check -> separate AI verification call -> when anything is
+ * flagged, one fix call with that feedback -> static check + kit injection.
+ * Returns null only when no valid document can be produced.
+ */
+async function finalizeVerified(opts: {
+  kind: 'cheatsheet' | 'visual'
+  mode?: VisualMode
+  input: StudioArtifactBase
+  draftText: string
+  truncated: boolean
+  emit: StudioStreamEmitter
+  signal: AbortSignal
+  user: AuthUser
+  startedAt: number
+  requestPromptOverride?: string
+}): Promise<FinalizeOutcome> {
+  const { kind, input } = opts
+  const buildModelId = modelFor(input, 'studio-build').modelId
+  const draftCheck = checkArtifactHtml(opts.draftText, kind, { topic: input.topic })
+  const staticIssues: string[] = []
+  if (!draftCheck.ok) staticIssues.push(draftCheck.reason)
+  if (opts.truncated) {
+    staticIssues.push(
+      'the build output was cut off before the end (finish_reason=length); the document is incomplete',
+    )
+  }
+
+  const draftArtifact = (): StudioArtifact | null =>
+    draftCheck.ok ? { ...draftCheck.meta, kind, html: draftCheck.html } : null
+
+  if (!draftCheck.ok && !draftCheck.repairable) {
+    console.error(`[studio] ${kind} draft unusable: ${draftCheck.reason.slice(0, 200)}`)
+    return { artifact: null, repaired: false, modelId: buildModelId, verify: null }
+  }
+
+  // 1) Separate AI verification pass (structured verdict, never HTML).
+  opts.emit({ type: 'stage', stage: 'verifying' })
+  const verifyBase: StudioBasePromptInput = {
+    ...promptBase(input),
+    ...(opts.requestPromptOverride ? { prompt: opts.requestPromptOverride } : {}),
+  }
+  const verified = await verifyStudioArtifact({
+    kind,
+    ...(opts.mode ? { mode: opts.mode } : {}),
+    base: verifyBase,
+    threadId: input.threadId,
+    tier: input.tier,
+    signal: opts.signal,
+    user: opts.user,
+    html: opts.draftText,
+    staticIssues,
+  })
+  if (opts.signal.aborted) {
+    return { artifact: null, repaired: false, modelId: buildModelId, verify: null }
+  }
+  const verify = verified.result
+  const verifyLines = verify ? verifyFeedbackLines(verify) : []
+  console.info(
+    `[studio] ${kind} verify ms=${verified.ms} verdict=${verify?.verdict ?? 'unavailable'} issues=${verify?.issues.length ?? 0} static=${staticIssues.length} truncated=${opts.truncated ? 1 : 0}`,
+  )
+
+  const feedback = [
+    ...new Set([...staticIssues, ...verifyLines].map((line) => line.trim()).filter(Boolean)),
+  ].slice(0, 10)
+
+  if (feedback.length === 0) {
+    // Verifier unavailable or happy and the static gate passed: ship the draft.
+    return { artifact: draftArtifact(), repaired: false, modelId: buildModelId, verify }
+  }
+
+  // 2) The next AI call fixes every flagged issue with the feedback.
+  const remaining = TOTAL_STUDIO_BUDGET_MS - (Date.now() - opts.startedAt)
+  if (remaining >= MIN_FIX_BUDGET_MS) {
+    const fixed = await fixArtifact({
+      kind,
+      ...(opts.mode ? { mode: opts.mode } : {}),
+      input,
+      html: opts.draftText,
+      feedback,
+      emit: opts.emit,
+      signal: opts.signal,
+      user: opts.user,
+      timeoutMs: remaining,
+    })
+    if (opts.signal.aborted) {
+      return { artifact: null, repaired: false, modelId: buildModelId, verify }
+    }
+    if (fixed) {
+      console.info(`[studio] ${kind} fixed ms=${fixed.ms} chars=${fixed.html.length}`)
+      return {
+        artifact: { ...fixed.meta, kind, html: fixed.html, repaired: true },
+        repaired: true,
+        modelId: fixed.modelId,
+        verify,
+      }
+    }
+    console.error(`[studio] ${kind} fix unavailable or rejected`)
+  } else {
+    console.error(`[studio] ${kind} fix skipped (budget)`)
+  }
+
+  const fallback = draftArtifact()
+  if (fallback) {
+    // Only verifier polish was requested and the draft passed the static gate: ship the draft.
+    return { artifact: fallback, repaired: false, modelId: buildModelId, verify }
+  }
+  return { artifact: null, repaired: false, modelId: buildModelId, verify }
+}
+
+/**
+ * Generates a fresh studio HTML artifact. Cheat sheets and visuals run the
+ * build -> AI verify -> AI fix (when flagged) -> kit pipeline; games keep the
+ * build -> static check -> one repair pipeline. Emits `progress`, `stage`,
+ * then `done` or `error`. Never throws for expected failures and never emits
+ * after abort.
  */
 export async function streamStudioArtifact(
   input: StudioArtifactStreamInput,
@@ -610,12 +860,44 @@ export async function streamStudioArtifact(
     emit({ type: 'error', code: run.errorCode })
     return
   }
-  if (run.finishReason === 'length') {
+  const truncated = run.finishReason === 'length'
+
+  if (input.kind !== 'game') {
+    const outcome = await finalizeVerified({
+      kind: input.kind,
+      ...(input.mode ? { mode: input.mode } : {}),
+      input,
+      draftText: run.text,
+      truncated,
+      emit,
+      signal,
+      user,
+      startedAt,
+    })
+    if (signal.aborted) return
+    if (!outcome.artifact) {
+      emit({ type: 'error', code: 'UPSTREAM_ERROR' })
+      return
+    }
+    logDone({
+      kind: input.kind,
+      input,
+      modelId: outcome.modelId,
+      meta: outcome.artifact,
+      chars: outcome.artifact.html.length,
+      repaired: outcome.repaired,
+      startedAt,
+      stage: 'done',
+    })
+    emit({ type: 'done', artifact: outcome.artifact })
+    return
+  }
+
+  if (truncated) {
     console.error(`[studio] ${input.kind} truncated (finish_reason=length)`)
     emit({ type: 'error', code: 'UPSTREAM_ERROR' })
     return
   }
-
   const check = checkArtifactHtml(run.text, input.kind, { topic: input.topic })
   if (check.ok) {
     const artifact: StudioArtifact = { ...check.meta, kind: input.kind, html: check.html }
@@ -633,34 +915,45 @@ export async function streamStudioArtifact(
     return
   }
 
-  console.error(`[studio] ${input.kind} check failed repairable=${check.repairable}: ${check.reason.slice(0, 200)}`)
+  console.error(
+    `[studio] ${input.kind} check failed repairable=${check.repairable}: ${check.reason.slice(0, 200)}`,
+  )
   if (!check.repairable) {
     emit({ type: 'error', code: 'UPSTREAM_ERROR' })
     return
   }
-
-  const repaired = await repairOnce({
-    kind: input.kind,
-    mode: input.mode,
-    input,
-    html: normaliseHtmlDocument(run.text),
-    errors: [check.reason],
-    emit,
-    signal,
-    user,
-  })
-  if (signal.aborted) return
-  if (!repaired) {
+  const remaining = TOTAL_STUDIO_BUDGET_MS - (Date.now() - startedAt)
+  if (remaining < MIN_FIX_BUDGET_MS) {
     emit({ type: 'error', code: 'UPSTREAM_ERROR' })
     return
   }
-  const artifact: StudioArtifact = { ...repaired.meta, kind: input.kind, html: repaired.html, repaired: true }
+  const fixed = await fixArtifact({
+    kind: input.kind,
+    input,
+    html: run.text,
+    feedback: [check.reason],
+    emit,
+    signal,
+    user,
+    timeoutMs: remaining,
+  })
+  if (signal.aborted) return
+  if (!fixed) {
+    emit({ type: 'error', code: 'UPSTREAM_ERROR' })
+    return
+  }
+  const artifact: StudioArtifact = {
+    ...fixed.meta,
+    kind: input.kind,
+    html: fixed.html,
+    repaired: true,
+  }
   logDone({
     kind: input.kind,
     input,
-    modelId: modelFor(input, 'studio-repair').modelId,
-    meta: repaired.meta,
-    chars: repaired.html.length,
+    modelId: fixed.modelId,
+    meta: fixed.meta,
+    chars: fixed.html.length,
     repaired: true,
     startedAt,
     stage: 'done',
@@ -682,7 +975,7 @@ export async function streamReviseStudioArtifact(
     soul: input.soul,
     device: input.device,
     title: input.title,
-    previousHtml: input.previousHtml,
+    previousHtml: stripStudioKit(input.previousHtml),
     changeRequest: input.prompt,
     originalTopic: input.topic,
     transcript: input.transcript,
@@ -703,11 +996,48 @@ export async function streamReviseStudioArtifact(
     emit({ type: 'error', code: run.errorCode })
     return
   }
-  if (run.finishReason === 'length') {
+  const truncated = run.finishReason === 'length'
+
+  if (input.kind !== 'game') {
+    const outcome = await finalizeVerified({
+      kind: input.kind,
+      ...(input.mode ? { mode: input.mode } : {}),
+      input,
+      draftText: run.text,
+      truncated,
+      emit,
+      signal,
+      user,
+      startedAt,
+      requestPromptOverride: `Revision update: ${input.prompt}`.slice(0, LIMITS.studioPromptChars),
+    })
+    if (signal.aborted) return
+    if (!outcome.artifact) {
+      emit({ type: 'error', code: 'UPSTREAM_ERROR' })
+      return
+    }
+    logDone({
+      kind: input.kind,
+      input,
+      modelId: outcome.modelId,
+      meta: outcome.artifact,
+      chars: outcome.artifact.html.length,
+      repaired: outcome.repaired,
+      startedAt,
+      stage: 'revise',
+    })
+    emit({ type: 'done', artifact: outcome.artifact })
+    return
+  }
+
+  if (truncated) {
     emit({ type: 'error', code: 'UPSTREAM_ERROR' })
     return
   }
-  const check = checkArtifactHtml(run.text, input.kind, { topic: input.topic, title: input.title })
+  const check = checkArtifactHtml(run.text, input.kind, {
+    topic: input.topic,
+    title: input.title,
+  })
   if (check.ok) {
     logDone({
       kind: input.kind,
@@ -722,30 +1052,41 @@ export async function streamReviseStudioArtifact(
     emit({ type: 'done', artifact: { ...check.meta, kind: input.kind, html: check.html } })
     return
   }
-  console.error(`[studio] ${input.kind} revise check failed repairable=${check.repairable}: ${check.reason.slice(0, 200)}`)
+  console.error(
+    `[studio] ${input.kind} revise check failed repairable=${check.repairable}: ${check.reason.slice(0, 200)}`,
+  )
   if (!check.repairable) {
     emit({ type: 'error', code: 'UPSTREAM_ERROR' })
     return
   }
-  const repaired = await repairOnce({
-    kind: input.kind,
-    mode: input.mode,
-    input,
-    html: normaliseHtmlDocument(run.text),
-    errors: [check.reason],
-    emit,
-    signal,
-    user,
-  })
-  if (signal.aborted) return
-  if (!repaired) {
+  const remaining = TOTAL_STUDIO_BUDGET_MS - (Date.now() - startedAt)
+  if (remaining < MIN_FIX_BUDGET_MS) {
     emit({ type: 'error', code: 'UPSTREAM_ERROR' })
     return
   }
-  emit({ type: 'done', artifact: { ...repaired.meta, kind: input.kind, html: repaired.html, repaired: true } })
+  const fixed = await fixArtifact({
+    kind: input.kind,
+    ...(input.mode ? { mode: input.mode } : {}),
+    input,
+    html: run.text,
+    feedback: [check.reason],
+    emit,
+    signal,
+    user,
+    timeoutMs: remaining,
+  })
+  if (signal.aborted) return
+  if (!fixed) {
+    emit({ type: 'error', code: 'UPSTREAM_ERROR' })
+    return
+  }
+  emit({
+    type: 'done',
+    artifact: { ...fixed.meta, kind: input.kind, html: fixed.html, repaired: true },
+  })
 }
 
-/** Repairs a broken artifact (runtime errors reported by the frame or static check failures). */
+/** Fixes a broken artifact (runtime errors reported by the frame or static check failures). */
 export async function streamRepairStudioArtifact(
   input: StudioArtifactRepairInput,
   emit: StudioStreamEmitter,
@@ -753,30 +1094,35 @@ export async function streamRepairStudioArtifact(
   user: AuthUser,
 ): Promise<void> {
   const startedAt = Date.now()
-  const repaired = await repairOnce({
+  const remaining = Math.max(MIN_FIX_BUDGET_MS, TOTAL_STUDIO_BUDGET_MS - (Date.now() - startedAt))
+  const fixed = await fixArtifact({
     kind: input.kind,
-    mode: input.mode,
+    ...(input.mode ? { mode: input.mode } : {}),
     input,
     html: input.html,
-    errors: input.errors,
+    feedback: input.errors,
     emit,
     signal,
     user,
+    timeoutMs: remaining,
   })
   if (signal.aborted) return
-  if (!repaired) {
+  if (!fixed) {
     emit({ type: 'error', code: 'UPSTREAM_ERROR' })
     return
   }
   logDone({
     kind: input.kind,
     input,
-    modelId: modelFor(input, 'studio-repair').modelId,
-    meta: repaired.meta,
-    chars: repaired.html.length,
+    modelId: fixed.modelId,
+    meta: fixed.meta,
+    chars: fixed.html.length,
     repaired: true,
     startedAt,
     stage: 'repair',
   })
-  emit({ type: 'done', artifact: { ...repaired.meta, kind: input.kind, html: repaired.html, repaired: true } })
+  emit({
+    type: 'done',
+    artifact: { ...fixed.meta, kind: input.kind, html: fixed.html, repaired: true },
+  })
 }

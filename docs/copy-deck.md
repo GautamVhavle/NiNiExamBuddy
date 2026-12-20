@@ -136,6 +136,7 @@ Pools are `readonly string[]` with the plain line first.
 ### Studio tools and flashcards
 - Composer tools row: `Flashcards banao` / `Is chat ke concept se flip cards`.
 - Create dialog: title `Flashcards banao`, description `Colorful flip cards: ek taraf sawaal, doosri taraf jawaab.`, placeholder `Jaise: Thermodynamics ke 8 flashcards banao: laws, formulas aur common traps…`, note `Flip cards banenge aur Flashcards library mein save honge.`, submit `Flashcards banao`, saved `Flashcards ban gaye aur save ho gaye`, open library `Flashcards khol`.
+- Create dialog stages (games, cheat sheets, visuals): hint `Thoda time lag sakta hai (1-2 minute). Dialog khula rakh.`; `Idea soch rahi hoon…` → `Bana rahi hoon, thoda wait…` with `{count} characters likhe ja chuke hain` → cheat sheets/visuals `Verify kar rahi hoon, sab kuch sahi hai ya nahi…` → when issues are flagged `Jo galat tha, woh theek kar rahi hoon…` → `Check kar rahi hoon…`. Cancel `Cancel kar`, cancelled `Cancel ho gaya.`, failed `Ban nahi paya. Phir try kar.`, saved-local `Sab tere device pe save hota hai.`.
 - Library (`/flashcards`): eyebrow `Flip karke yaad karo`, title `Flashcards`, description `Thick, colorful cards: sawaal ek taraf, jawaab doosri taraf. Flip karo, khud ko test karo.`, action `Naye flashcards`, empty title `Abhi koi flashcard deck nahi`, empty description `Chat ke tools se ya yahan se pehla deck banao. Sawaal ek taraf, jawaab doosri taraf.`, empty CTA `Pehla deck banao`, open `Khol`, count badge `{n} cards`, first question `Pehla sawaal: {question}`, labels `Sawaal` / `Jawaab`.
 - Viewer: kickers `Sawaal` / `Jawaab`, flip hints `Tap karke jawaab dekh` / `Wapas sawaal dekhne ke liye tap kar`, flip buttons `Jawaab dekh` / `Sawaal dekh`, steps `Pichla` / `Agla`, shuffle `Ulta karo`, reset `Phir se`, marks `Yaad hai` / `Dobara`, statuses `Yaad` / `Dobara` / `Baaki`, hint label `Hint`, counter `{current} / {total}`, card aria `Card {current} / {total}: {question}. Tap karke jawaab dekh.`, live `Card {current} / {total}: {question}`.
 - Completion card: title `Deck khatam!`, summary `{known} yaad, {again} dobara`, all-known `Sab {known} yaad! Ekdum solid revision.`, re-queue `Dobara karo ({n})`, restart `Poora deck phir se`, close `Band kar`, progress aria `Deck ka progress`, dot status `Card {current} / {total}: {status}`, study hint `Tap = flip, arrows = aage piche, S = shuffle, R = reset`.
@@ -183,7 +184,7 @@ An admission interview with NiNi: every question lives in a sticky-note bubble w
 - Theme: Copy ka rang badal. Marks nahi badlenge, sorry.
 - Font size: Chashma ho toh bada kar le.
 - Motion: Animations band karni hain? Theek hai, boring insaan. (Seedha: Animations kam ya band karo.)
-- Show thinking: NiNi kya soch raha hai, live dekh.
+- Show thinking: NiNi kya soch rahi hai, live dekh.
 - Idle nudges: Chup ho jaane pe NiNi tujhe poke karega.
 - Gamification: Points, streaks, ranks. Band kar sakta hai, judge nahi karunga.
 - Copy tone: Masti ya seedha — jokes chahiye ya nahi.

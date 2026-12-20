@@ -79,14 +79,16 @@ const SAFE_THREAD_ID = /^[A-Za-z0-9_-]{1,128}$/
 /** Expected artifact length (chars) per kind; drives the progress bar estimate. */
 const EXPECTED_CHARS: Record<StudioKind, number> = {
   game: 15000,
-  cheatsheet: 11000,
-  visual: 12000,
+  cheatsheet: 14000,
+  visual: 16000,
   flashcard: 3500,
 }
 
 type StreamStage =
   | { kind: 'thinking' }
   | { kind: 'building'; chars: number }
+  | { kind: 'verifying' }
+  | { kind: 'fixing'; chars: number }
   | { kind: 'checking' }
 
 export type StudioCreateContext = {
@@ -270,17 +272,23 @@ export function StudioCreateDialog({
   }, [open])
 
   const stageProgress =
-    stage.kind === 'building'
+    stage.kind === 'building' || stage.kind === 'fixing'
       ? Math.min(95, Math.max(6, Math.round((stage.chars / EXPECTED_CHARS[kind]) * 100)))
-      : stage.kind === 'checking'
-        ? 95
-        : 0
+      : stage.kind === 'verifying'
+        ? 96
+        : stage.kind === 'checking'
+          ? 98
+          : 0
   const stageText =
     stage.kind === 'thinking'
       ? create.stageThinking
       : stage.kind === 'building'
         ? create.stageBuilding
-        : create.stageChecking
+        : stage.kind === 'verifying'
+          ? create.stageVerifying
+          : stage.kind === 'fixing'
+            ? create.stageFixing
+            : create.stageChecking
   const selectedModel = copy.studio.models.options[model]
   const contextCount = context?.messages?.length ?? 0
   const contextMessage =
@@ -340,7 +348,19 @@ export function StudioCreateDialog({
     const onEvent = (streamEvent: StudioStreamEvent) => {
       if (controller.signal.aborted) return
       if (streamEvent.type === 'progress') {
-        setStage({ kind: 'building', chars: streamEvent.chars })
+        setStage((current) =>
+          current.kind === 'fixing'
+            ? { kind: 'fixing', chars: streamEvent.chars }
+            : { kind: 'building', chars: streamEvent.chars },
+        )
+        return
+      }
+      if (streamEvent.type === 'stage') {
+        setStage(
+          streamEvent.stage === 'verifying'
+            ? { kind: 'verifying' }
+            : { kind: 'fixing', chars: 0 },
+        )
         return
       }
       if (streamEvent.type === 'done') {
@@ -570,7 +590,10 @@ export function StudioCreateDialog({
               <p className="shimmer min-w-0 font-display text-lg leading-tight text-foreground wrap-break-word">
                 {stageText}
               </p>
-              {stage.kind === 'building' || stage.kind === 'checking' ? (
+              {stage.kind === 'building' ||
+              stage.kind === 'verifying' ||
+              stage.kind === 'fixing' ||
+              stage.kind === 'checking' ? (
                 <div className="flex w-full max-w-xs min-w-0 flex-col gap-1.5">
                   <div
                     role="progressbar"
@@ -585,7 +608,7 @@ export function StudioCreateDialog({
                       style={{ width: `${stageProgress}%` }}
                     />
                   </div>
-                  {stage.kind === 'building' ? (
+                  {stage.kind === 'building' || stage.kind === 'fixing' ? (
                     <p className="font-hand text-xs text-muted-foreground">
                       {create.charsWritten.replace('{count}', stage.chars.toLocaleString('en-IN'))}
                     </p>
