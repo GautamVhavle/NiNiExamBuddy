@@ -3,9 +3,9 @@ import type { CSSProperties, ComponentType } from 'react'
 import { createBrowserRouter, Link, Outlet, useLocation, useRouteError } from 'react-router'
 import type { RouteObject } from 'react-router'
 import { AppFrame } from '@/components/layout/AppFrame'
+import { RouteLoadingScene } from '@/components/experience/RouteLoadingScene'
 import { buttonVariants } from '@/components/ui/button'
 import { SidebarProvider } from '@/components/ui/sidebar-core'
-import { Spinner } from '@/components/ui/spinner'
 import { copy } from '@/copy'
 import { useAfterRoutePaint } from '@/hooks/use-after-route-paint'
 import { duration, ease, useMotionPrefs } from '@/lib/motion'
@@ -162,11 +162,7 @@ function RouteError() {
 
 /** Shown while a lazy route module loads on first paint. */
 function RouteLoading() {
-  return (
-    <div className="flex min-h-dvh w-full items-center justify-center bg-background text-foreground">
-      <Spinner aria-label={copy.empty.loading.skeletonAria} className="size-6 text-muted-foreground" />
-    </div>
-  )
+  return <RouteLoadingScene />
 }
 
 const shellRoutes: RouteObject[] = [

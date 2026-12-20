@@ -913,6 +913,9 @@ export const copy = {
         'Dimaag chal raha hai…',
         'Ullu mode on…',
         'Notes palat rahi hoon…',
+        'Jawab draft kar rahi hoon…',
+        'Tere liye jawab taiyaar kar rahi hoon…',
+        'Chai ghol ke jawab likh rahi hoon…',
       ],
       'sharma-ji-ka-beta': [
         'Soch raha hoon…',
@@ -1385,6 +1388,13 @@ export const copy = {
     emptyStateTitle: 'Chat empty state',
     emptyStateDescription:
       'Mascot, personalised welcome headline and soul-based profile chips, continue card and skipped-intro card. No starter suggestions in an empty chat.',
+    bootTitle: 'Boot, route loading & first chat',
+    bootDescription:
+      'RouteLoading paper page scene (ThemeDoodles, quiet header rule, three skeleton lines, live NiNi sm + rotating route lines), ChatSkeleton for a loading thread and the empty desk, and the welcome thinking row.',
+    routeLoadingLabel: 'RouteLoading, paper page skeleton + live NiNi',
+    chatSkeletonLabel: 'Chat skeleton, loading thread shape + composer',
+    chatEmptySkeletonLabel: 'Chat skeleton, empty desk shape + composer',
+    welcomeThinkingLabel: 'Welcome thinking row, NiNi pool (Seedha holds line 1)',
     onboardingTitle: 'Pehle intro, onboarding & intro card',
     onboardingDescription:
       '9-step Questionnaire flow with animated items, card composition and Baad mein skip, the Seedha toggle chip (live copyTone switch with toast), both-tone asides and reactions, the dismissible "Intro de de" empty-chat card, the Admit card ink fill (swipe + tick) and the draft-resume hint.',
@@ -3472,6 +3482,12 @@ export const copy = {
       ],
       titlePending: 'Naya chat',
       skeletonAria: 'Load ho raha hai',
+      routeAria: 'Naya page khul raha hai',
+      routeLines: [
+        'Page khul raha hai…',
+        'Tera desk set kar rahe hain…',
+        'Copy palat ke dekhte hain…',
+      ],
     },
   },
   studio: {

@@ -18,6 +18,7 @@ import { useSettings } from '@/stores/settings'
 import { usePersonas } from '@/features/personas/usePersonas'
 import { useOnboardingStatus } from './onboarding-gate'
 import { OnboardingFlow } from './OnboardingFlow'
+import { RouteLoadingScene } from '@/components/experience/RouteLoadingScene'
 
 type SeedMemory = { text: string; kind: MemoryKind }
 
@@ -146,7 +147,7 @@ export default function WelcomeRoute() {
   if (onboarding === 'done' && !finishing) {
     return <Navigate to="/chat" replace />
   }
-  if (onboarding === 'checking') return null
+  if (onboarding === 'checking') return <RouteLoadingScene />
 
   return (
     <div

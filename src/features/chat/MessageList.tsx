@@ -4,7 +4,7 @@
 // the reader scrolls up mid-stream. Completed turns are memoised.
 import { Suspense, lazy, memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { cn } from 'cn'
 import { DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { Feedback, NiniDataParts, NiniUIMessage, PersonaConfig } from '@shared/types'
@@ -73,17 +73,21 @@ function hasVisibleAssistantContent(message: NiniUIMessage): boolean {
 
 function PendingTurn({ persona }: { persona: PersonaConfig }) {
   const labels = thinkingLabelsFor(persona.id)
+  const copyTone = useSettings((state) => state.copyTone)
   const [index, setIndex] = useState(0)
 
   useEffect(() => {
-    if (labels.length < 2) return
+    if (copyTone === 'seedha' || labels.length < 2) return
     const timer = window.setInterval(() => {
       setIndex((current) => (current + 1) % labels.length)
     }, 2800)
     return () => window.clearInterval(timer)
-  }, [labels])
+  }, [copyTone, labels])
 
-  const label = labels[index % labels.length] ?? copy.chat.thinking
+  const label =
+    copyTone === 'seedha'
+      ? (labels[0] ?? copy.chat.thinking)
+      : (labels[index % labels.length] ?? copy.chat.thinking)
 
   return (
     <Message
@@ -108,13 +112,19 @@ function PendingTurn({ persona }: { persona: PersonaConfig }) {
           className="flex min-w-0 items-center gap-2 font-hand text-base text-muted-foreground"
         >
           <span className="sr-only">{copy.chat.thinking}</span>
-          <span
-            key={label}
-            aria-hidden="true"
-            className="min-w-0 animate-in fade-in duration-300 wrap-break-word [overflow-wrap:anywhere] motion-reduce:animate-none"
-          >
-            {label}
-          </span>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={label}
+              aria-hidden="true"
+              variants={presets.fadeSwap}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="min-w-0 wrap-break-word [overflow-wrap:anywhere]"
+            >
+              {label}
+            </motion.span>
+          </AnimatePresence>
         </div>
       </RuledSheet>
     </Message>

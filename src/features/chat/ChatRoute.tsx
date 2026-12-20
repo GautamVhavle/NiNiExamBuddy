@@ -6,8 +6,11 @@ import type { ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { nanoid } from 'nanoid'
 import type { NiniUIMessage, TierId } from '@shared/types'
+import { RuledSheet } from '@/components/brand/RuledSheet'
 import { EmptyState } from '@/components/layout/EmptyState'
+import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Message, MessageAvatar } from '@/components/ui/message'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AppHeader } from '@/features/shell/AppHeader'
 import { stripEmDashes } from '@shared/text'
@@ -52,30 +55,87 @@ function stripStored(message: StoredMessage): NiniUIMessage {
   return clean
 }
 
-function ChatSkeleton() {
+export type ChatSkeletonVariant = 'thread' | 'empty'
+
+function ChatComposerSkeleton() {
+  return (
+    <div
+      data-slot="chat-composer-skeleton"
+      aria-hidden="true"
+      className="relative z-composer shrink-0 border-t border-border px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:px-6"
+    >
+      <div className="mx-auto flex w-full max-w-(--chat-width) min-w-0 flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col rounded-lg border border-input bg-background">
+          <div className="flex min-h-11 items-center px-3 py-2.5">
+            <Skeleton className="h-4 w-44 max-w-[60%]" />
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 px-2.5 pt-2 pb-2">
+            <Skeleton className="size-11 shrink-0 rounded-full" />
+            <Skeleton className="size-11 shrink-0 rounded-full" />
+            <Skeleton className="ml-auto h-11 w-24 shrink-0 rounded-full sm:hidden" />
+            <Skeleton className="ml-auto hidden h-11 w-28 shrink-0 rounded-full sm:block" />
+            <Skeleton className="hidden h-11 w-32 shrink-0 rounded-full sm:block" />
+            <Skeleton className="size-11 shrink-0 rounded-full" />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Skeleton shaped like the chat it replaces: the thread variant mirrors a
+ * welcome/first turn (sticky note + pending RuledSheet) and the empty variant
+ * mirrors the empty desk; both reserve the composer bar so ChatView mounts
+ * without a layout jump.
+ */
+export function ChatSkeleton({ variant = 'thread' }: { variant?: ChatSkeletonVariant }) {
   return (
     <div
       data-slot="chat-loading"
+      data-variant={variant}
+      role="status"
       aria-busy="true"
       aria-label={copy.empty.loading.skeletonAria}
-      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4 sm:p-6"
+      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
     >
-      <div className="mx-auto flex w-full max-w-(--chat-width) min-w-0 flex-1 flex-col gap-4">
-        <div className="flex justify-end">
-          <Skeleton className="h-12 w-2/3 max-w-sm rounded-lg" />
-        </div>
-        <div className="flex min-w-0 flex-col gap-2">
-          <Skeleton className="h-4 w-28" />
-          <Skeleton className="h-28 w-full rounded-lg" />
-        </div>
-        <div className="flex justify-end">
-          <Skeleton className="h-10 w-1/2 max-w-xs rounded-lg" />
-        </div>
-        <div className="flex min-w-0 flex-col gap-2">
-          <Skeleton className="h-4 w-24" />
-          <Skeleton className="h-20 w-full rounded-lg" />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
+        <div className="mx-auto flex w-full max-w-(--chat-width) min-w-0 flex-1 flex-col gap-6">
+          {variant === 'empty' ? (
+            <div
+              aria-hidden="true"
+              className="flex min-w-0 flex-1 flex-col items-center justify-center gap-3 px-2 py-4 text-center"
+            >
+              <Skeleton className="size-24 rounded-full sm:size-28" />
+              <Skeleton className="h-7 w-56 max-w-[85%] rounded-md" />
+              <Skeleton className="h-4 w-72 max-w-[92%] rounded-md" />
+              <div className="flex min-w-0 flex-wrap items-center justify-center gap-1.5">
+                <Skeleton className="h-7 w-20 rounded-full" />
+                <Skeleton className="h-7 w-24 rounded-full" />
+                <Skeleton className="h-7 w-16 rounded-full" />
+              </div>
+            </div>
+          ) : (
+            <>
+              <div aria-hidden="true" className="flex min-w-0 justify-end">
+                <Bubble align="end" variant="sticky">
+                  <BubbleContent>
+                    <Skeleton className="h-6 w-36" />
+                  </BubbleContent>
+                </Bubble>
+              </div>
+              <Message aria-hidden="true" className="min-w-0 max-sm:flex-col">
+                <MessageAvatar className="mt-4 hidden size-11 min-w-11 self-start translate-y-0! bg-transparent! sm:flex" />
+                <RuledSheet className="min-w-0 gap-2">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-5 w-2/3" />
+                </RuledSheet>
+              </Message>
+            </>
+          )}
         </div>
       </div>
+      <ChatComposerSkeleton />
     </div>
   )
 }
@@ -200,7 +260,12 @@ export default function ChatRoute() {
   }, [routeThreadId, loadAttempt])
 
   if (routeThreadId === undefined && onboarding === 'checking') {
-    return <ChatSkeleton />
+    return (
+      <>
+        <AppHeader title={copy.empty.loading.titlePending} titlePending />
+        <ChatSkeleton variant="empty" />
+      </>
+    )
   }
   if (routeThreadId === undefined && onboarding === 'pending') {
     return <Navigate to="/welcome" replace />
@@ -209,12 +274,20 @@ export default function ChatRoute() {
   const isLive = routeThreadId !== undefined && liveThreadId === routeThreadId
   const loadedConversation = loaded?.threadId === activeId ? loaded : null
   const deleted = liveThread?.deletedAt !== undefined
-  const headerTitle =
+  const threadLoading = routeThreadId !== undefined && loadedConversation === null
+  const headerTitle: ReactNode =
     liveThread !== undefined && !deleted
       ? stripEmDashes(liveThread.title)
       : routeThreadId === undefined || isLive
         ? copy.empty.loading.titlePending
-        : copy.nav.chat
+        : threadLoading && liveThread === undefined
+          ? (
+              <span
+                aria-hidden="true"
+                className="inline-block h-5 w-36 max-w-full animate-pulse rounded-md bg-muted align-middle"
+              />
+            )
+          : copy.nav.chat
   const titlePending =
     routeThreadId === undefined ||
     (liveThread !== undefined && !deleted && liveThread.titleStatus === 'pending')

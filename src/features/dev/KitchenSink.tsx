@@ -39,6 +39,7 @@ import { RuledSheet } from '@/components/brand/RuledSheet'
 import { Stamp, type StampTone } from '@/components/brand/Stamp'
 import { StickyNote } from '@/components/brand/StickyNote'
 import { AppFrame } from '@/components/layout/AppFrame'
+import { RouteLoadingScene } from '@/components/experience/RouteLoadingScene'
 import { ShareCardDialog } from '@/components/experience/ShareCardDialog'
 import { ThemeDoodles } from '@/components/experience/ThemeDoodles'
 import { AuthConfigMissing } from '@/features/auth/AuthConfigMissing'
@@ -81,6 +82,7 @@ import { openShortcuts } from '@/stores/shortcuts'
 import { AssistantTurn } from '@/features/chat/AssistantTurn'
 import { AttachmentChips, DropOverlay } from '@/features/chat/AttachmentChips'
 import type { AttachmentDraft, DocumentAttachmentDraft } from '@/features/chat/AttachmentChips'
+import { ChatSkeleton } from '@/features/chat/ChatRoute'
 import { Composer } from '@/features/chat/Composer'
 import { ContextMeter } from '@/features/chat/ContextMeter'
 import { ChatEmptyState, OnboardingIntroCard } from '@/features/chat/EmptyState'
@@ -2550,6 +2552,68 @@ function ShareCardSinkSample() {
   )
 }
 
+const KS_WELCOME_MESSAGES: NiniUIMessage[] = [
+  {
+    id: 'ks-welcome-user',
+    role: 'user',
+    parts: [
+      {
+        type: 'text',
+        text: copy.onboarding.welcomeMessage.replace(
+          '{verb}',
+          copy.onboarding.welcomeVerb.neutral,
+        ),
+      },
+    ],
+    metadata: { createdAt: 1_700_000_000_000, intent: 'welcome' },
+  },
+]
+
+function BootSamples() {
+  return (
+    <div data-slot="boot-samples" className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.routeLoadingLabel}
+        </span>
+        <div className="h-80 min-w-0 overflow-hidden rounded-xl border border-border [&_[data-slot=route-loading]]:min-h-full">
+          <RouteLoadingScene />
+        </div>
+      </div>
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.chatSkeletonLabel}
+          </span>
+          <div className="flex h-80 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-background">
+            <ChatSkeleton />
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.chatEmptySkeletonLabel}
+          </span>
+          <div className="flex h-80 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-background">
+            <ChatSkeleton variant="empty" />
+          </div>
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.welcomeThinkingLabel}
+        </span>
+        <div className="flex h-80 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-background">
+          <MessageList
+            messages={KS_WELCOME_MESSAGES}
+            busy
+            pendingPersonaId={DEFAULT_PERSONA_ID}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function KitchenSink() {
   const theme = useSettings((state) => state.theme)
   const motionPref = useSettings((state) => state.motion)
@@ -2731,6 +2795,14 @@ export function KitchenSink() {
                 description="Branded login card states (normal, error, pending), the auth loading desk scene, missing-config note and themed doodles for the active theme (docs/design-system.md §7)."
               >
                 <AuthStatesSample />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Boot"
+                title={copy.kitchen.bootTitle}
+                description={copy.kitchen.bootDescription}
+              >
+                <BootSamples />
               </PageSection>
 
               <PageSection
