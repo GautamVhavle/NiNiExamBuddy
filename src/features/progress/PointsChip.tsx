@@ -104,12 +104,12 @@ export function PointsChip({
   const iconRail = collapsed && !compact
   const linkClassName = compact
     ? cn(
-        'sidebar-row flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-xl border border-sidebar-border bg-sidebar-accent/45 px-2.5 font-hand text-xs font-bold text-sidebar-foreground transition-colors outline-none hover:bg-sidebar-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-sidebar-ring',
+        'sidebar-row flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-sidebar-border bg-sidebar-accent/45 px-2.5 font-hand text-xs font-bold whitespace-nowrap text-sidebar-foreground transition-colors outline-none hover:bg-sidebar-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-sidebar-ring',
         className,
       )
     : cn(
-        'flex min-h-11 min-w-11 w-full items-center justify-center rounded-lg border border-sidebar-border bg-sidebar-accent/45 px-2 py-1 font-hand font-bold text-sidebar-foreground transition-colors outline-none hover:bg-sidebar-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-sidebar-ring',
-        collapsed ? 'flex-col gap-0 text-xs leading-tight' : 'gap-1.5 text-sm',
+        'flex min-h-11 min-w-11 w-full items-center justify-center rounded-lg border border-sidebar-border bg-sidebar-accent/45 px-2 py-1 font-hand font-bold whitespace-nowrap text-sidebar-foreground transition-colors outline-none hover:bg-sidebar-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-sidebar-ring',
+        collapsed ? 'flex-col gap-1 text-xs leading-tight' : 'gap-2 text-sm',
         className,
       )
 
@@ -135,19 +135,25 @@ export function PointsChip({
       >
         {iconRail ? (
           <>
-            <span aria-hidden="true" className="inline-flex items-center gap-0.5">
+            <span aria-hidden="true" className="inline-flex items-center gap-1">
               <motion.span animate={flameControls} className="inline-flex shrink-0">
                 <PixelGlyph glyph="flame" size={18} active={streak > 0} />
               </motion.span>
-              <span className="tabular-nums" data-slot="streak-value">
+              <span
+                className="inline-block min-w-[2ch] text-center tabular-nums"
+                data-slot="streak-value"
+              >
                 {streak}
               </span>
             </span>
-            <span aria-hidden="true" className="inline-flex items-center gap-0.5">
+            <span aria-hidden="true" className="inline-flex items-center gap-1">
               <motion.span animate={brainControls} className="inline-flex shrink-0">
                 <PixelGlyph glyph="brain" size={18} active={totalPoints > 0} />
               </motion.span>
-              <span className="tabular-nums" data-slot="points-value">
+              <span
+                className="inline-block min-w-[2ch] text-center tabular-nums"
+                data-slot="points-value"
+              >
                 {shownPoints}
               </span>
             </span>
@@ -155,22 +161,28 @@ export function PointsChip({
         ) : (
           <span
             aria-hidden="true"
-            className="inline-flex min-w-0 items-center justify-center gap-1.5"
+            className="inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap"
           >
             <span className="inline-flex items-center gap-1">
               <motion.span animate={flameControls} className="inline-flex shrink-0">
                 <PixelGlyph glyph="flame" size={18} active={streak > 0} />
               </motion.span>
-              <span className="tabular-nums" data-slot="streak-value">
+              <span
+                className="inline-block min-w-[2ch] text-center tabular-nums"
+                data-slot="streak-value"
+              >
                 {streak}
               </span>
             </span>
-            <span className="text-sidebar-foreground/45">·</span>
+            <span className="text-sidebar-foreground/60">·</span>
             <span className="inline-flex items-center gap-1">
               <motion.span animate={brainControls} className="inline-flex shrink-0">
                 <PixelGlyph glyph="brain" size={18} active={totalPoints > 0} />
               </motion.span>
-              <span className="tabular-nums" data-slot="points-value">
+              <span
+                className="inline-block min-w-[2ch] text-center tabular-nums"
+                data-slot="points-value"
+              >
                 {shownPoints}
               </span>
             </span>

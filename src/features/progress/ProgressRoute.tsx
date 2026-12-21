@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from 'cn'
+import { RANKS } from '@shared/progress'
 import type { NiniUIMessage } from '@shared/types'
 import { PixelBuddy } from '@/components/brand/PixelBuddy'
 import { PixelGlyph } from '@/components/brand/PixelGlyph'
@@ -487,6 +488,81 @@ export function RankCard({
   )
 }
 
+/** Compact rank ladder built from the shared `RANKS` table (no new rank math). */
+export function RankLadder({
+  totalPoints,
+  className,
+}: {
+  totalPoints: number
+  className?: string
+}) {
+  const rank = rankFor(totalPoints)
+  const currentIndex = RANKS.findIndex((item) => item.id === rank.id)
+
+  return (
+    <div
+      data-slot="rank-ladder"
+      data-rank={rank.id}
+      data-points={totalPoints}
+      className={cn('min-w-0 max-w-full', className)}
+    >
+      <ol
+        aria-label={copy.progress.rankLadderAria}
+        className="scroll-fade-x scrollbar-none flex min-w-0 snap-x snap-mandatory items-center gap-2 overflow-x-auto overscroll-x-contain pt-0.5 pb-2 sm:flex-wrap sm:overflow-visible sm:pb-0 sm:scroll-fade-none"
+      >
+        {RANKS.map((item, index) => {
+          const state =
+            index === currentIndex ? 'current' : index < currentIndex ? 'reached' : 'upcoming'
+          const current = state === 'current'
+          const reached = state !== 'upcoming'
+          const stateLabel = current
+            ? copy.progress.rankLadderCurrent
+            : reached
+              ? copy.progress.rankLadderReached
+              : copy.progress.rankLadderUpcoming
+          return (
+            <li key={item.id} className="flex shrink-0 snap-start items-center">
+              <span
+                data-slot="rank-ladder-item"
+                data-rank={item.id}
+                data-state={state}
+                aria-current={current ? 'step' : undefined}
+                title={copy.progress.rankLadderItemTitle
+                  .replace('{rank}', item.label)
+                  .replace('{points}', String(item.min))
+                  .replace('{state}', stateLabel)}
+                className={cn(
+                  'inline-flex min-w-0 items-center gap-1.5 rounded-full border-2 px-2.5 py-1.5 font-hand text-xs leading-none font-bold whitespace-nowrap',
+                  current
+                    ? 'border-foreground bg-hl-1 text-hl-ink shadow-ink'
+                    : reached
+                      ? 'border-foreground/60 bg-paper text-foreground'
+                      : 'border-dashed border-foreground/35 bg-paper text-muted-foreground',
+                )}
+              >
+                {reached ? (
+                  <CheckIcon
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0"
+                    strokeWidth={2.75}
+                  />
+                ) : (
+                  <CircleDashedIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                )}
+                <span>{item.label}</span>
+                <span className="tabular-nums">
+                  {copy.progress.rankLadderPoints.replace('{points}', String(item.min))}
+                </span>
+                <span className="sr-only">, {stateLabel}</span>
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
 export function TodayCluster({
   missions,
   streak,
@@ -820,6 +896,18 @@ export function ProgressSkeleton() {
           <Skeleton className="h-36 w-full rounded-xl" />
           <Skeleton className="h-36 w-full rounded-xl" />
           <Skeleton className="h-36 w-full rounded-xl sm:col-span-2" />
+        </div>
+      </div>
+      <div aria-hidden="true" className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Skeleton className="h-4 w-20 rounded-md" />
+          <Skeleton className="h-5 w-36 max-w-full rounded-md" />
+          <Skeleton className="h-4 w-full max-w-sm rounded-md" />
+        </div>
+        <div className="flex min-w-0 gap-2 overflow-hidden">
+          <Skeleton className="h-8 w-32 shrink-0 rounded-full" />
+          <Skeleton className="h-8 w-36 shrink-0 rounded-full" />
+          <Skeleton className="h-8 w-24 shrink-0 rounded-full" />
         </div>
       </div>
       <div aria-hidden="true" className="flex min-w-0 flex-col gap-4">
@@ -1162,7 +1250,13 @@ export default function ProgressRoute() {
               />
             </PageSection>
 
-            {/* Task 9.3 adds the Momentum chapter (rank ladder) here. */}
+            <PageSection
+              eyebrow={copy.progress.momentumEyebrow}
+              title={copy.progress.momentumTitle}
+              description={copy.progress.momentumDescription}
+            >
+              <RankLadder totalPoints={progress.totalPoints} />
+            </PageSection>
 
             <PageSection
               eyebrow={copy.progress.masteryEyebrow}

@@ -2051,7 +2051,7 @@ export const copy = {
     quizSampleToast: 'Sample quiz action',
     progressTitle: 'Progress, PointsChip, RankBanner & mastery map',
     progressDescription:
-      'PointsChip expanded/collapsed (count-up on change), RankBanner for all 5 ranks with stamp art + confetti, Progress hero (greeting, desk note aur exam countdown), Aaj ka hisaab cluster, live mission tick + Teeno done ribbon, streak week states, goal ring tween, broken streak sticky note, skeleton, new learner state aur gamification off state, plus mastery map aur quiz history samples.',
+      'PointsChip expanded/collapsed/compact (count-up, tabular numbers, koi naya loop nahi), RankBanner for all 5 ranks with stamp art, unlock line, ek milestone confetti burst aur Band kar close, Progress hero (greeting, desk note aur exam countdown), Aaj ka hisaab cluster, live mission tick + Teeno done ribbon, streak week states, goal ring tween, broken streak sticky note, Momentum rank ladder (live points), skeleton, new learner state aur gamification off state, plus mastery map aur quiz history samples.',
     progressChipLabel: 'PointsChip, sidebar header (points badha ke count-up dekh)',
     progressChipBump: 'Points badha',
     progressMissionLiveLabel:
@@ -2067,7 +2067,10 @@ export const copy = {
     progressGoalBump: 'Points +10',
     progressGoalReset: 'Ring reset kar',
     progressGoalLongLabel: 'Goal ring 100/100, lamba label aur koi flashing nahi',
-    progressRankLabel: 'RankBanner, sabhi ranks (tap to dismiss)',
+    progressRankLabel: 'RankBanner, sabhi ranks (tap, Esc ya Band kar se dismiss)',
+    progressLadderLabel: 'Momentum rank ladder: current highlight, reached ticks aur 320 px scroll',
+    progressLadderHint:
+      'Rank button dabake points badal, ladder aur rank card dono ka current state dekho.',
     progressHeroLabel: 'Progress hero: greeting, desk note aur exam countdown',
     progressOverviewLabel:
       'Aaj ka hisaab: daily missions, streak week, goal ring aur rank card cluster',
@@ -2991,6 +2994,23 @@ export const copy = {
     rankBarMaxAria: '{rank}, top rank hai',
     rankNext: 'Agla rank: {rank}, {remaining} points door.',
     rankMax: 'Top rank aa gaya. Ab bas revision.',
+    momentumEyebrow: 'Momentum',
+    momentumTitle: 'Rank ladder',
+    momentumDescription:
+      'Jahan tu abhi hai, wahan se agla stamp kitna door hai. Har rank ek naya stamp, koi pressure nahi.',
+    rankLadderAria: 'Rank ladder, Backbencher se Aryabhatta Mode tak',
+    rankLadderPoints: '{points}+',
+    rankLadderItemTitle: '{rank}, {points}+ Dimaag Points, {state}',
+    rankLadderCurrent: 'abhi yahan',
+    rankLadderReached: 'mil gaya',
+    rankLadderUpcoming: 'aana baaki',
+    rankUnlocks: {
+      backbencher: 'Pehla stamp mila: Backbencher. Shuruaat yahin se.',
+      monitor: 'Naya stamp mila: Class Monitor. Pehla promotion pakka.',
+      topper: 'Naya stamp mila: Topper. Mehnat dikhne lagi.',
+      sharma: 'Naya stamp mila: Sharma Ji Ka Beta Level. Sharma ji bhi impressed.',
+      aryabhatta: 'Naya stamp mila: Aryabhatta Mode. Top rank, ab bas revision.',
+    },
     masteryEyebrow: 'Mastery',
     masteryTitle: 'Mastery map',
     masteryDescription:

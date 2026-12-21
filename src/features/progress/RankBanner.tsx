@@ -1,37 +1,17 @@
 // src/features/progress/RankBanner.tsx, "Level up" paper banner: new rank
-// rubber stamp, confetti and tap-to-dismiss (design-system §3, copy-deck rank
-// up). Mounted once in the shell (connected to the rank-up store); the
-// controlled `rank`/`onDismiss` props power the kitchen-sink preview.
+// rubber stamp, one celebrate('milestone') burst and tap/Esc/visible Band kar
+// dismiss (design-system §3, copy-deck rank up). Mounted once in the shell
+// (connected to the rank-up store); the controlled `rank`/`onDismiss` props
+// power the kitchen-sink preview.
 import { useEffect, useRef } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { cn } from 'cn'
 import { copy } from '@/copy'
-import { fireConfetti, themeConfettiColors } from '@/lib/confetti'
+import { celebrate } from '@/lib/celebrate'
 import { duration, ease, spring, useMotionPrefs } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
 import { useRankUpStore } from './rank-up'
 import type { Rank } from './record'
-
-const CONFETTI_Z = 80 // mirrors the z-confetti token (design-system §2)
-
-function fireRankConfetti(): void {
-  try {
-    const colors = themeConfettiColors()
-    void fireConfetti({
-      particleCount: 60,
-      spread: 74,
-      startVelocity: 26,
-      ticks: 130,
-      scalar: 0.7,
-      gravity: 1,
-      origin: { x: 0.5, y: 0.12 },
-      colors: colors.length > 0 ? colors : undefined,
-      zIndex: CONFETTI_Z,
-    })
-  } catch {
-    // Confetti is a nicety; it must never block the banner.
-  }
-}
 
 export type RankBannerProps = {
   /** Controlled rank (KitchenSink preview); omitted reads the global store. */
@@ -50,6 +30,8 @@ export function RankBanner({ rank: rankProp, onDismiss, className }: RankBannerP
   const dismiss = onDismiss ?? storeDismiss
   const firedForRef = useRef<string | null>(null)
 
+  // One milestone burst per rank-up event through the shared helper; the ref
+  // keeps re-renders and reduced-motion toggles from firing a second burst.
   useEffect(() => {
     if (!rank) {
       firedForRef.current = null
@@ -57,7 +39,7 @@ export function RankBanner({ rank: rankProp, onDismiss, className }: RankBannerP
     }
     if (firedForRef.current === rank.id) return
     firedForRef.current = rank.id
-    if (!reduced) fireRankConfetti()
+    celebrate('milestone', { reduced, origin: { x: 0.5, y: 0.12 } })
   }, [rank, reduced])
 
   useEffect(() => {
@@ -74,6 +56,7 @@ export function RankBanner({ rank: rankProp, onDismiss, className }: RankBannerP
   if (!gamification && !controlled) return null
 
   const message = rank ? copy.progress.rankUp.replace('{rank}', rank.label) : ''
+  const unlockLine = rank ? copy.progress.rankUnlocks[rank.id] : ''
 
   return (
     <AnimatePresence>
@@ -82,8 +65,6 @@ export function RankBanner({ rank: rankProp, onDismiss, className }: RankBannerP
           key={rank.id}
           data-slot="rank-banner"
           data-rank={rank.id}
-          role="status"
-          aria-live="assertive"
           className={cn(
             'pointer-events-none fixed inset-x-0 top-0 z-toast px-3 pt-[max(env(safe-area-inset-top),0.75rem)]',
             className,
@@ -97,41 +78,57 @@ export function RankBanner({ rank: rankProp, onDismiss, className }: RankBannerP
               : { duration: duration.slow, ease: ease.out }
           }
         >
-          <motion.button
-            type="button"
-            onClick={dismiss}
-            aria-label={`${message}, ${copy.progress.rankUpDismiss}`}
-            className="pointer-events-auto mx-auto flex min-h-11 w-full max-w-xl min-w-0 cursor-pointer items-center gap-3 rounded-lg border-2 border-foreground/80 bg-paper px-4 py-3 text-left text-foreground shadow-ink outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring"
-          >
-            <motion.img
-              src={`/assets/ranks/${rank.id}.svg`}
-              alt=""
-              aria-hidden="true"
-              className="size-14 shrink-0 object-contain sm:size-16"
-              initial={
-                reduced
-                  ? { opacity: 1 }
-                  : { opacity: 0, scale: 1.5, rotate: -12 }
-              }
-              animate={
-                reduced
-                  ? { opacity: 1 }
-                  : { opacity: 1, scale: 1, rotate: -4 }
-              }
-              transition={spring.bouncy}
-            />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="font-hand text-xs font-bold tracking-wide text-margin uppercase">
-                {copy.progress.rankUpEyebrow}
+          <div className="pointer-events-auto mx-auto flex w-full max-w-xl min-w-0 flex-col gap-2 rounded-lg border-2 border-foreground/80 bg-paper px-4 py-3 text-foreground shadow-ink sm:flex-row sm:items-center sm:gap-3">
+            <button
+              type="button"
+              onClick={dismiss}
+              aria-label={`${message}, ${copy.progress.rankUpDismiss}`}
+              className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
+            >
+              <motion.img
+                src={`/assets/ranks/${rank.id}.svg`}
+                alt=""
+                aria-hidden="true"
+                className="size-14 shrink-0 object-contain sm:size-16"
+                initial={
+                  reduced
+                    ? { opacity: 1 }
+                    : { opacity: 0, scale: 1.5, rotate: -12 }
+                }
+                animate={
+                  reduced
+                    ? { opacity: 1 }
+                    : { opacity: 1, scale: 1, rotate: -4 }
+                }
+                transition={spring.bouncy}
+              />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="font-hand text-xs font-bold tracking-wide text-primary uppercase">
+                  {copy.progress.rankUpEyebrow}
+                </span>
+                <span className="min-w-0 font-display text-base leading-snug wrap-break-word sm:text-lg">
+                  {message}
+                </span>
+                <span
+                  data-slot="rank-unlock-line"
+                  className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word"
+                >
+                  {unlockLine}
+                </span>
               </span>
-              <span className="min-w-0 font-display text-base leading-snug wrap-break-word sm:text-lg">
-                {message}
-              </span>
-              <span className="font-hand text-xs text-muted-foreground">
-                {copy.progress.rankUpDismissHint}
-              </span>
-            </span>
-          </motion.button>
+            </button>
+            <button
+              type="button"
+              onClick={dismiss}
+              aria-label={copy.progress.rankUpDismiss}
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center self-end rounded-md border-2 border-foreground/60 bg-paper px-3 font-hand text-xs font-bold text-foreground transition-colors outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring sm:self-center"
+            >
+              {copy.common.close}
+            </button>
+          </div>
+          <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+            {message}
+          </p>
         </motion.div>
       ) : null}
     </AnimatePresence>

@@ -316,6 +316,8 @@ import {
   ProgressNewLearner,
   ProgressSkeleton,
   QuizHistoryItem,
+  RankCard,
+  RankLadder,
   StreakBrokenNotice,
   StreakCard,
   TodayCluster,
@@ -6245,6 +6247,36 @@ function ProgressSamples() {
             {copy.progress.rankUpDismissHint}
           </Button>
         ) : null}
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2">
+        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+          {copy.kitchen.progressLadderLabel}
+        </h3>
+        <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
+          {copy.kitchen.progressLadderHint}
+        </p>
+        <div className="flex min-w-0 flex-wrap gap-2">
+          {RANKS.map((rank) => (
+            <Button
+              key={rank.id}
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => setPoints(rank.min)}
+            >
+              {rank.label}
+            </Button>
+          ))}
+        </div>
+        <RankLadder totalPoints={points} />
+        <div className="w-[320px] max-w-full min-w-0 rounded-xl border border-border bg-background p-3">
+          <RankLadder totalPoints={points} />
+        </div>
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+          <RankCard totalPoints={points} />
+          <RankCard totalPoints={3400} />
+        </div>
       </div>
 
       <div className="flex min-w-0 flex-col gap-3">
