@@ -154,6 +154,7 @@ import {
   StudioWorkshopFailureCard,
   StudioWorkshopProgress,
 } from '@/features/studio/StudioCreateDialog'
+import { StudioFolderDialog } from '@/features/studio/StudioFolderDialog'
 import {
   CheatSheetCard,
   GameCard,
@@ -4588,7 +4589,11 @@ const STUDIO_VIEWER_PREVIEW_ERRORS = [
   'Layout audit: fixed 16:9 artboard wider than the phone viewport, content clipped at 390 px',
 ]
 
-function StudioViewerHeaderPreview() {
+function StudioViewerHeaderPreview({
+  fullscreen = { active: false, pseudo: false },
+}: {
+  fullscreen?: { active: boolean; pseudo: boolean }
+}) {
   const viewer = copy.studio.viewer
   const game = copy.studio.gamePlayer
   const common = copy.studio.common
@@ -4642,7 +4647,7 @@ function StudioViewerHeaderPreview() {
             kind="game"
             recordId="kitchen-sink-game"
             recordTitle={STUDIO_VIEWER_PREVIEW_TITLE}
-            fullscreen={{ active: false, pseudo: false, toggle: () => undefined }}
+            fullscreen={{ ...fullscreen, toggle: () => undefined }}
           />
         </>
       }
@@ -4666,6 +4671,16 @@ function StudioViewerSamples() {
         </div>
         <div className="w-full max-w-[320px] overflow-hidden rounded-xl border border-border bg-background">
           <StudioViewerHeaderPreview />
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          Pseudo-fullscreen exit state: the visible Fullscreen band label stays on narrow
+          headers so the exit is clear on phones (320 px)
+        </span>
+        <div className="w-full max-w-[320px] overflow-hidden rounded-xl border border-border bg-background">
+          <StudioViewerHeaderPreview fullscreen={{ active: true, pseudo: true }} />
         </div>
       </div>
 
@@ -4734,6 +4749,56 @@ function StudioViewerSamples() {
           </div>
         </div>
       </div>
+    </div>
+  )
+}
+
+function StudioFolderSamples() {
+  const [mode, setMode] = useState<'create' | 'edit' | 'sub' | null>(null)
+  const folderDialog = copy.studio.folderDialog
+  return (
+    <div data-slot="studio-folder-samples" className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          onClick={() => setMode('create')}
+        >
+          {folderDialog.createTitle} kholo
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          onClick={() => setMode('edit')}
+        >
+          {folderDialog.editTitle} kholo
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          onClick={() => setMode('sub')}
+        >
+          {folderDialog.createSubTitle} kholo
+        </Button>
+      </div>
+      <p className="min-w-0 font-hand text-xs leading-relaxed text-muted-foreground wrap-break-word">
+        Paper folder form with a live preview strip, inline validation and 44 px icon and colour
+        pickers. Phones get the bottom Drawer, tablet and desktop the centred Dialog. Saving uses
+        the same folder repo as the studio explorer.
+      </p>
+      <StudioFolderDialog
+        open={mode !== null}
+        kind="game"
+        folder={mode === 'edit' ? KS_STUDIO_FOLDER : null}
+        parentId={mode === 'sub' ? KS_STUDIO_FOLDER.id : null}
+        parentName={mode === 'sub' ? KS_STUDIO_FOLDER.name : null}
+        onOpenChange={(open) => {
+          if (!open) setMode(null)
+        }}
+      />
     </div>
   )
 }
@@ -6783,6 +6848,14 @@ export function KitchenSink() {
                 description="Create dialog workshop: paper prompt page, inspiration chips that only fill the prompt, stage checklist mapped to real pipeline events, ready tick and failure retry card. Phone full-height Drawer, desktop Dialog."
               >
                 <StudioWorkshopSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Studio"
+                title="Folder dialog & fullscreen exit"
+                description="Paper folder form: live preview strip, inline validation, 44 px icon and colour pickers and shuffle, phone bottom Drawer and desktop Dialog with the same create/edit folder operations. The pseudo-fullscreen header preview above shows the visible Fullscreen band exit label on narrow widths."
+              >
+                <StudioFolderSamples />
               </PageSection>
 
               <PageSection

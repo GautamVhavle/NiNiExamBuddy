@@ -116,7 +116,7 @@ export function StudioOpenRoute() {
       <div
         data-slot="studio-open-route"
         data-state="loading"
-        className="flex h-dvh min-h-0 flex-col bg-background"
+        className="flex h-dvh min-h-0 flex-col bg-background pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
       >
         {kind ? (
           <StudioViewerHeader
@@ -166,7 +166,7 @@ export function StudioOpenRoute() {
     return (
       <div
         data-slot="studio-open-route"
-        className="flex h-dvh min-h-0 flex-col bg-background"
+        className="flex h-dvh min-h-0 flex-col bg-background pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
       >
         <StudioViewerHeader
           kind={kind}

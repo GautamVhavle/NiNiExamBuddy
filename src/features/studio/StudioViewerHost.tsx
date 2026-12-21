@@ -23,7 +23,7 @@ function ViewerFallback({ kind }: { kind: StudioKind }) {
     <div
       data-slot="studio-viewer-boot"
       aria-busy="true"
-      className="fixed inset-0 z-dialog flex min-h-0 flex-col bg-paper px-3 pt-[max(env(safe-area-inset-top),0.75rem)] pb-[max(env(safe-area-inset-bottom),0.75rem)]"
+      className="fixed inset-0 z-dialog flex min-h-0 flex-col bg-paper pt-[max(env(safe-area-inset-top),0.75rem)] pb-[max(env(safe-area-inset-bottom),0.75rem)] pl-[max(env(safe-area-inset-left),0.75rem)] pr-[max(env(safe-area-inset-right),0.75rem)]"
     >
       <ArtifactFrameSkeleton kind={kind} announce className="min-h-0 flex-1" />
     </div>

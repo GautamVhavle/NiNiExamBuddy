@@ -2,8 +2,6 @@
 // document root (viewer dialogs are portaled into <body>, so the header stays
 // reachable); browsers without it (iOS Safari) flip a CSS overlay flag instead.
 import { useCallback, useEffect, useState } from 'react'
-import { toast } from 'sonner'
-import { copy } from '@/copy'
 
 export type FullscreenControls = {
   /** Native fullscreen or the CSS fallback overlay is on. */
@@ -24,6 +22,19 @@ export function useFullscreen(): FullscreenControls {
     return () => document.removeEventListener('fullscreenchange', sync)
   }, [])
 
+  // Closing the viewer while native fullscreen is on must not leave the app
+  // stuck in fullscreen with no exit affordance.
+  useEffect(() => {
+    return () => {
+      if (
+        document.fullscreenElement === document.documentElement &&
+        typeof document.exitFullscreen === 'function'
+      ) {
+        void document.exitFullscreen().catch(() => undefined)
+      }
+    }
+  }, [])
+
   const toggle = useCallback(() => {
     if (document.fullscreenElement) {
       void document.exitFullscreen().catch(() => undefined)
@@ -38,9 +49,10 @@ export function useFullscreen(): FullscreenControls {
       setPseudo(true)
       return
     }
+    // A rejected request (for example an embedded browser that blocks it)
+    // falls back to the fixed overlay instead of failing the action.
     void root.requestFullscreen().catch(() => {
       setPseudo(true)
-      toast.error(copy.studio.common.fullscreenFailed)
     })
   }, [pseudo])
 

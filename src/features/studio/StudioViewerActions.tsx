@@ -210,7 +210,14 @@ export function StudioViewerActions({
         label={fullscreenLabel}
         ariaLabel={fullscreenLabel}
         tooltip={fullscreenLabel}
-        labelClassName="hidden @5xl:inline"
+        labelClassName={
+          fullscreen.active ? 'hidden @min-[19.5rem]:inline' : 'hidden @5xl:inline'
+        }
+        className={
+          fullscreen.active
+            ? 'border-foreground/80 bg-hl-1 text-hl-ink hover:bg-hl-1/90 hover:text-hl-ink dark:border-foreground/80 dark:bg-hl-1 dark:text-hl-ink dark:hover:bg-hl-1/90 dark:hover:text-hl-ink'
+            : undefined
+        }
         onClick={fullscreen.toggle}
       >
         {fullscreen.active ? (

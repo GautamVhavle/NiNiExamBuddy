@@ -258,7 +258,7 @@ export function GamePlayer({ game, onOpenChange, onUpdated }: GamePlayerProps) {
           event.stopPropagation()
           closePanel()
         }}
-        className="fixed top-0 left-0 flex h-dvh max-h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-background p-0 data-[pseudo-fullscreen]:z-[999] sm:max-w-none"
+        className="fixed top-0 left-0 flex h-dvh max-h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-background p-0 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] sm:max-w-none"
       >
         <DialogDescription className="sr-only">{game.description}</DialogDescription>
         <StudioViewerHeader
