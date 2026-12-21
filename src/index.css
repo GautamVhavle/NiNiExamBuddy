@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "./styles/typeset.css";
 @import "./styles/themes.css";
+@import "./styles/markdown.css";
 
 @source "../node_modules/streamdown/dist/*.js";
 @source "../node_modules/@streamdown/math/dist/*.js";
@@ -143,18 +144,6 @@
 }
 
 @layer components {
-  /* KaTeX display math scrolls inside its own wrapper (design-system §5). */
-  .katex-display {
-    max-width: 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
-    padding-block: 0.25em;
-  }
-
-  .katex-display > .katex {
-    white-space: normal;
-  }
-
   /* While a reply streams, completed-turn stamps pause via CSS so no completed
      turn needs a React re-render (ChatView's handler also ignores the tap). */
   [data-transcript-busy='true'] [data-slot='feedback-stamps'] {

@@ -1,6 +1,8 @@
 // src/features/chat/Markdown.tsx, assistant markdown (docs/ai-elements.md §4.6).
 // Streamdown + KaTeX math + mermaid + shadcn Code Block via `components.code`,
-// `typeset typeset-nini`, highlighter bold, external links and `[S1]` Inline
+// `typeset typeset-nini` skinned as rough copy pages in `src/styles/markdown.css`
+// through `components.*` overrides (headings, lists, quotes, rules, tables,
+// images, details), highlighter bold, external links and `[S1]` Inline
 // Citation hover cards (HoverCard + Button, tap toggles on touch) built from the
 // message's `source-document` parts.
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
@@ -52,6 +54,16 @@ export type MarkdownProps = {
 const MarkdownAccentContext = createContext<MarkdownAccent>(0)
 const MarkdownSourceContext = createContext<ReadonlyMap<string, SourceDocumentPart>>(new Map())
 const MarkdownMermaidReadyContext = createContext(false)
+
+const DefaultCode = defaultComponents.code
+const DefaultLi = defaultComponents.li
+const DefaultImage = defaultComponents.img
+
+/** `ExtraProps` carries the markdown AST node; DOM elements must not receive it. */
+function splitNode<T extends ExtraProps>(props: T): Omit<T, 'node'> {
+  const { node: _node, ...rest } = props
+  return rest
+}
 
 // Math (KaTeX) and mermaid are heavy: their plugin chunks load only when a
 // message actually contains math or a mermaid fence. Non-matching replies pay
@@ -193,6 +205,127 @@ function labelText(children: ReactNode, fallback: string): string {
   return fallback
 }
 
+// Streamdown primitives mapped to rough copy classes (src/styles/markdown.css).
+// Only presentation changes here: parsing, plugins and citation linkifying stay
+// untouched, and every override keeps streaming-safe element structure.
+function headingClassName(
+  level: 1 | 2 | 3 | 4 | 5 | 6,
+  className?: string,
+): string {
+  return cn('md-heading', `md-h${level}`, level <= 3 && 'md-step', className)
+}
+
+function MarkdownH1({ className, ...props }: React.ComponentProps<'h1'> & ExtraProps) {
+  return <h1 className={headingClassName(1, className)} {...splitNode(props)} />
+}
+
+function MarkdownH2({ className, ...props }: React.ComponentProps<'h2'> & ExtraProps) {
+  return <h2 className={headingClassName(2, className)} {...splitNode(props)} />
+}
+
+function MarkdownH3({ className, ...props }: React.ComponentProps<'h3'> & ExtraProps) {
+  return <h3 className={headingClassName(3, className)} {...splitNode(props)} />
+}
+
+function MarkdownH4({ className, ...props }: React.ComponentProps<'h4'> & ExtraProps) {
+  return <h4 className={headingClassName(4, className)} {...splitNode(props)} />
+}
+
+function MarkdownH5({ className, ...props }: React.ComponentProps<'h5'> & ExtraProps) {
+  return <h5 className={headingClassName(5, className)} {...splitNode(props)} />
+}
+
+function MarkdownH6({ className, ...props }: React.ComponentProps<'h6'> & ExtraProps) {
+  return <h6 className={headingClassName(6, className)} {...splitNode(props)} />
+}
+
+function MarkdownUl({ className, ...props }: React.ComponentProps<'ul'> & ExtraProps) {
+  return <ul className={cn('md-ul', className)} {...splitNode(props)} />
+}
+
+// role="list" keeps list semantics when Safari sees list-style: none.
+function MarkdownOl({ className, ...props }: React.ComponentProps<'ol'> & ExtraProps) {
+  return (
+    <ol role="list" className={cn('md-ol', className)} {...splitNode(props)} />
+  )
+}
+
+// Wrap Streamdown's default li so single-paragraph items still unwrap, and
+// swap its py-1 for the list rhythm in markdown.css.
+function MarkdownLi({ className, ...props }: React.ComponentProps<'li'> & ExtraProps) {
+  return <DefaultLi {...props} className={cn('md-li py-0', className)} />
+}
+
+function MarkdownBlockquote({
+  className,
+  ...props
+}: React.ComponentProps<'blockquote'> & ExtraProps) {
+  return <blockquote className={cn('md-blockquote', className)} {...splitNode(props)} />
+}
+
+function MarkdownHr({ className, ...props }: React.ComponentProps<'hr'> & ExtraProps) {
+  return <hr className={cn('md-hr', className)} {...splitNode(props)} />
+}
+
+function MarkdownTable({ className, ...props }: React.ComponentProps<'table'> & ExtraProps) {
+  return (
+    <div
+      data-slot="markdown-table"
+      role="region"
+      aria-label={copy.markdown.tableScroll}
+      tabIndex={0}
+      className="md-table-wrap not-typeset scroll-fade-x max-w-full overflow-x-auto overscroll-x-contain"
+    >
+      <table className={cn('md-table', className)} {...splitNode(props)} />
+    </div>
+  )
+}
+
+function MarkdownThead({ className, ...props }: React.ComponentProps<'thead'> & ExtraProps) {
+  return <thead className={cn('md-thead', className)} {...splitNode(props)} />
+}
+
+function MarkdownTbody({ className, ...props }: React.ComponentProps<'tbody'> & ExtraProps) {
+  return <tbody className={cn('md-tbody', className)} {...splitNode(props)} />
+}
+
+function MarkdownTr({ className, ...props }: React.ComponentProps<'tr'> & ExtraProps) {
+  return <tr className={cn('md-tr', className)} {...splitNode(props)} />
+}
+
+function MarkdownTh({ className, ...props }: React.ComponentProps<'th'> & ExtraProps) {
+  return <th className={cn('md-th', className)} {...splitNode(props)} />
+}
+
+function MarkdownTd({ className, ...props }: React.ComponentProps<'td'> & ExtraProps) {
+  return <td className={cn('md-td', className)} {...splitNode(props)} />
+}
+
+// Wrap Streamdown's default image so the streaming placeholder and wrapper
+// stay intact; markdown.css caps size, rounds and borders the figure.
+function MarkdownImage({ className, ...props }: React.ComponentProps<'img'> & ExtraProps) {
+  return (
+    <DefaultImage
+      {...props}
+      className={cn('h-auto max-w-full rounded-lg', className)}
+    />
+  )
+}
+
+function MarkdownDetails({
+  className,
+  ...props
+}: React.ComponentProps<'details'> & ExtraProps) {
+  return <details className={cn('md-details', className)} {...splitNode(props)} />
+}
+
+function MarkdownSummary({
+  className,
+  ...props
+}: React.ComponentProps<'summary'> & ExtraProps) {
+  return <summary className={cn('md-summary', className)} {...splitNode(props)} />
+}
+
 /**
  * AI Elements Inline Citation (docs/ai-elements.md §4.6, vendored
  * ai-elements/inline-citation.md): HoverCard on a `Button size="xs"`. Hover and
@@ -271,7 +404,7 @@ function MarkdownLink({
       title={title}
       target="_blank"
       rel="noopener noreferrer"
-      className={cn('break-words [overflow-wrap:anywhere]', className)}
+      className={cn('md-link break-words [overflow-wrap:anywhere]', className)}
     >
       {children}
       <span className="sr-only"> ({copy.markdown.newTab})</span>
@@ -286,9 +419,11 @@ function MarkdownCodeBlock({ code, language }: { code: string; language: string 
   const languageLabel = language.trim().toLowerCase() || copy.markdown.plainCode
 
   return (
-    <CodeBlock className="not-typeset max-w-full">
+    <CodeBlock className="not-typeset max-w-full border-rule/70 bg-card/70">
       <CodeBlockHeader>
-        <CodeBlockTitle>{languageLabel}</CodeBlockTitle>
+        <CodeBlockTitle className="font-hand text-xs font-bold tracking-wide text-muted-foreground">
+          {languageLabel}
+        </CodeBlockTitle>
         <CodeBlockActions>
           <CodeBlockCopyButton
             value={code}
@@ -305,8 +440,6 @@ function MarkdownCodeBlock({ code, language }: { code: string; language: string 
     </CodeBlock>
   )
 }
-
-const DefaultCode = defaultComponents.code
 
 function MarkdownMermaid({ code }: { code: string }) {
   const incomplete = useIsCodeFenceIncomplete()
@@ -336,7 +469,10 @@ function MarkdownCode({
   if (!('data-block' in props)) {
     return (
       <code
-        className={cn('rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.9em]', className)}
+        className={cn(
+          'box-decoration-clone rounded-md border border-rule/60 bg-muted px-1.5 py-0.5 font-mono text-[0.86em] font-medium text-foreground wrap-break-word [overflow-wrap:anywhere]',
+          className,
+        )}
       >
         {children}
       </code>
@@ -354,9 +490,29 @@ function MarkdownCode({
 }
 
 const markdownComponents = {
-  code: MarkdownCode,
   a: MarkdownLink,
+  blockquote: MarkdownBlockquote,
+  code: MarkdownCode,
+  details: MarkdownDetails,
+  h1: MarkdownH1,
+  h2: MarkdownH2,
+  h3: MarkdownH3,
+  h4: MarkdownH4,
+  h5: MarkdownH5,
+  h6: MarkdownH6,
+  hr: MarkdownHr,
+  img: MarkdownImage,
+  li: MarkdownLi,
+  ol: MarkdownOl,
   strong: MarkdownStrong,
+  summary: MarkdownSummary,
+  table: MarkdownTable,
+  tbody: MarkdownTbody,
+  td: MarkdownTd,
+  th: MarkdownTh,
+  thead: MarkdownThead,
+  tr: MarkdownTr,
+  ul: MarkdownUl,
 }
 
 function MermaidError({ retry }: MermaidErrorComponentProps) {
@@ -407,12 +563,13 @@ export function Markdown({
             className={cn('typeset typeset-nini min-w-0 max-w-full', className)}
           >
             <Streamdown
-              className="min-w-0 [&_p]:[overflow-wrap:anywhere] [&_li]:[overflow-wrap:anywhere]"
+              className="min-w-0"
               plugins={plugins}
               components={markdownComponents}
               parseIncompleteMarkdown
               isAnimating={streaming}
               controls={false}
+              tableMaxHeight={0}
               translations={translations}
               mermaid={mermaidOptions}
             >

@@ -64,6 +64,10 @@ Pools are `readonly string[]` with the plain line first.
 - Message entrance: the user note keeps its slap; a new assistant sheet settles with opacity + 6px rise once on mount for new turns only. History on thread load, streamed tokens and scrolling never re-animate. Reduced motion: instant.
 - Kitchen sink labels (`copy.kitchen`): `scrollTitle` `Chat scroll, edge fades & turn entrance` · `scrollDescription` as above · `scrollThreadLabel` `60-message thread, scroll fades + paper jump tab (scroll up)` · `scrollNewTurn` `Naya turn bhejo` · `scrollReset` `Thread reset kar` · `scrollNewUser` `Entropy aur free expansion mein exact farq kya hai?` · `scrollNewAnswer` · `scrollFadeNote`.
 
+### Reply markdown (`Markdown`)
+- Table scroll region accessible name: `Table, side mein scroll kar` (`copy.markdown.tableScroll`).
+- Kitchen sink labels (`copy.kitchen`): `markdownTitle` `Reply markdown, rough copy pages` · `markdownDescription` as above · `markdownSampleLabel` `Full mixed reply: headings, lists, quotes, table, math, code, mermaid, image, details`.
+
 ### Composer attachments & drop overlay
 - Drop overlay (`copy.composer.dropOverlay`): headline pool plain first, read via `pickLine(..., 'drop-overlay:{tone}')`: `File yahan chhod de.` (plain / Seedha) · `Chhod de, main utha lungi.` (Masti). Secondary hint `Photo, PDF ya document yahan chhod de` (`copy.composer.dropOverlay.hint`). Paper sheet with dashed border and lucide `FileDownIcon`, no raw emoji.
 - Attachment chips reuse `copy.attachments.*`: ready check screen-reader label `Taiyaar` (`readyState`), kind extensions `PDF` / `DOCX` / `TXT` (`extension`), existing compress/extract/pages/size/truncation/error copy, and the scan CTA. Paste toast (`copy.attachments.pasteToast`): `Paste ho gaya, bhej de`.

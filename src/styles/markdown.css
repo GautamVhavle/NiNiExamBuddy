@@ -1,0 +1,441 @@
+/*
+ * Reply markdown, rough copy pages (docs/design-system.md §7, Task 4.1).
+ *
+ * Scoped to [data-slot='markdown'] and intentionally unlayered so it wins over
+ * Streamdown's default utility classes and the vendored typeset preset.
+ * Tokens only, relative sizes so settings.fontScale keeps working, and no
+ * layout selectors that depend on the streaming tail (:last-child / :has).
+ */
+
+[data-slot='markdown'] {
+  counter-reset: md-step;
+  max-width: 60ch;
+}
+
+[data-slot='markdown'] :where(p, li) {
+  overflow-wrap: anywhere;
+}
+
+[data-slot='markdown'] :where(td, th) {
+  overflow-wrap: break-word;
+}
+
+/* Headings: ladder steps with a Kalam marker, capped display sizes. */
+[data-slot='markdown'] .md-heading {
+  position: relative;
+  color: var(--color-foreground);
+  font-family: var(--font-family-display);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+[data-slot='markdown'] .md-h1 {
+  font-size: 1.28em;
+  line-height: 1.28;
+  margin-block-start: 1.5em;
+}
+
+[data-slot='markdown'] .md-h2 {
+  font-size: 1.18em;
+  line-height: 1.3;
+  margin-block-start: 1.55em;
+}
+
+[data-slot='markdown'] .md-h3 {
+  font-size: 1.07em;
+  line-height: 1.35;
+  margin-block-start: 1.4em;
+}
+
+[data-slot='markdown'] .md-h4 {
+  font-family: var(--font-family-sans);
+  font-size: 1em;
+  font-weight: 600;
+  line-height: 1.4;
+  margin-block-start: 1.25em;
+}
+
+[data-slot='markdown'] .md-h5 {
+  font-family: var(--font-family-sans);
+  font-size: 0.875em;
+  font-weight: 600;
+  line-height: 1.45;
+  margin-block-start: 1.15em;
+  color: var(--color-muted-foreground);
+}
+
+[data-slot='markdown'] .md-h6 {
+  font-family: var(--font-family-sans);
+  font-size: 0.78em;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-block-start: 1.1em;
+  color: var(--color-muted-foreground);
+}
+
+[data-slot='markdown'] .md-heading:first-child {
+  margin-block-start: 0;
+}
+
+/* Ladder-step marker: a little Kalam numeral tab, no raw icons. */
+[data-slot='markdown'] .md-step {
+  counter-increment: md-step;
+  padding-inline-start: 2em;
+}
+
+[data-slot='markdown'] .md-step::before {
+  content: counter(md-step, decimal-leading-zero);
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0.18em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.95em;
+  height: 1.6em;
+  padding-inline: 0.3em;
+  border-radius: 0.42em;
+  background-color: var(--color-hl-1);
+  color: var(--color-hl-ink);
+  font-family: var(--font-family-hand);
+  font-size: 0.68em;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  box-shadow: 0.1em 0.1em 0 color-mix(in oklab, var(--color-ink-shadow) 25%, transparent);
+  transform: rotate(-2deg);
+}
+
+/* Lists: unordered discs stay quiet, ordered items get paper step numbers. */
+[data-slot='markdown'] .md-ul,
+[data-slot='markdown'] .md-ol {
+  margin-block-start: var(--typeset-flow);
+}
+
+[data-slot='markdown'] .md-ul:first-child,
+[data-slot='markdown'] .md-ol:first-child {
+  margin-block-start: 0;
+}
+
+[data-slot='markdown'] .md-ul {
+  list-style-type: disc;
+  padding-inline-start: 1.3em;
+}
+
+[data-slot='markdown'] .md-ul .md-ul {
+  list-style-type: circle;
+}
+
+[data-slot='markdown'] .md-ul .md-ul .md-ul {
+  list-style-type: square;
+}
+
+[data-slot='markdown'] .md-ul > .md-li {
+  margin-block-start: 0.35em;
+  padding-inline-start: 0.15em;
+}
+
+[data-slot='markdown'] .md-ul > .md-li::marker {
+  color: var(--color-muted-foreground);
+}
+
+[data-slot='markdown'] .md-ol {
+  list-style: none;
+  counter-reset: md-ol;
+  padding-inline-start: 0;
+}
+
+[data-slot='markdown'] .md-ol > .md-li {
+  position: relative;
+  counter-increment: md-ol;
+  margin-block-start: 0.45em;
+  padding-inline-start: 1.95em;
+}
+
+[data-slot='markdown'] .md-ol > .md-li::before {
+  content: counter(md-ol);
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0.3em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6em;
+  height: 1.6em;
+  padding-inline: 0.25em;
+  border-radius: 0.45em;
+  background-color: color-mix(in oklab, var(--color-hl-1) 78%, transparent);
+  color: var(--color-hl-ink);
+  font-family: var(--font-family-hand);
+  font-size: 0.78em;
+  font-weight: 700;
+  line-height: 1;
+}
+
+[data-slot='markdown'] .md-li {
+  margin-block-start: 0.35em;
+  padding-block: 0;
+}
+
+[data-slot='markdown'] .md-ul .md-ul,
+[data-slot='markdown'] .md-ul .md-ol,
+[data-slot='markdown'] .md-ol .md-ul,
+[data-slot='markdown'] .md-ol .md-ol {
+  margin-block-start: 0.35em;
+}
+
+[data-slot='markdown'] .md-li > :where(p, ul, ol) {
+  margin-block-start: 0.35em;
+}
+
+/* Blockquote: a tinted sticky note for Exam trap / Yaad rakh callouts. */
+[data-slot='markdown'] .md-blockquote {
+  margin-block-start: var(--typeset-flow);
+  margin-inline: 0;
+  padding: 0.65em 0.85em;
+  border: 1px solid color-mix(in oklab, var(--color-foreground) 14%, transparent);
+  border-inline-start: 3px solid var(--color-margin);
+  border-radius: 0.375rem;
+  background-color: var(--color-sticky);
+  color: var(--color-foreground);
+  font-style: normal;
+}
+
+[data-slot='markdown'] .md-blockquote:first-child {
+  margin-block-start: 0;
+}
+
+[data-slot='markdown'] .md-blockquote > :first-child {
+  margin-block-start: 0;
+}
+
+/* Pencil rule instead of a hard hairline. */
+[data-slot='markdown'] .md-hr {
+  width: 100%;
+  height: 0.7rem;
+  margin-block-start: 1.7em;
+  border: 0;
+  background-color: color-mix(in oklab, var(--color-muted-foreground) 55%, transparent);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M1 6.2c6-2.4 13-2.9 21-1.5 7 1.2 12 1.4 20 .2 8-1.3 14-2.2 22-.8 7 1.2 13 1.3 20 .1 8-1.3 14-2.1 22-.6 5 .9 9 1.1 13 .2' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M1 6.2c6-2.4 13-2.9 21-1.5 7 1.2 12 1.4 20 .2 8-1.3 14-2.2 22-.8 7 1.2 13 1.3 20 .1 8-1.3 14-2.1 22-.6 5 .9 9 1.1 13 .2' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E");
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
+  -webkit-mask-size: 120px 100%;
+  mask-size: 120px 100%;
+  -webkit-mask-position: left center;
+  mask-position: left center;
+}
+
+[data-slot='markdown'] .md-hr:first-child {
+  margin-block-start: 0;
+}
+
+/* Links. */
+[data-slot='markdown'] .md-link {
+  color: var(--color-primary);
+  font-weight: 500;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: color-mix(in oklab, var(--color-primary) 45%, transparent);
+  text-underline-offset: 0.18em;
+  border-radius: 0.125em;
+}
+
+[data-slot='markdown'] .md-link:hover {
+  text-decoration-color: var(--color-primary);
+}
+
+[data-slot='markdown'] .md-link:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+/* Tables: ruled ledger inside a paper card, horizontal scroll stays local. */
+[data-slot='markdown'] .md-table-wrap {
+  --scroll-fade-size: 1.5rem;
+  max-width: 100%;
+  margin-block-start: var(--typeset-flow);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  border: 1px solid color-mix(in oklab, var(--color-rule) 70%, transparent);
+  border-radius: var(--radius-md);
+  background-color: var(--color-card);
+}
+
+[data-slot='markdown'] .md-table-wrap:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-md);
+}
+
+[data-slot='markdown'] .md-table {
+  width: 100%;
+  border-collapse: collapse;
+  border-spacing: 0;
+  color: var(--color-foreground);
+  font-family: var(--font-family-sans);
+  font-size: 0.95em;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-slot='markdown'] .md-table thead {
+  background-color: var(--color-sticky);
+}
+
+[data-slot='markdown'] .md-table th {
+  padding: 0.6em 0.85em;
+  text-align: start;
+  vertical-align: bottom;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-foreground);
+  border-block-end: 2px solid color-mix(in oklab, var(--color-foreground) 20%, transparent);
+}
+
+[data-slot='markdown'] .md-table td {
+  min-width: 7rem;
+  padding: 0.6em 0.85em;
+  text-align: start;
+  vertical-align: top;
+  color: var(--color-foreground);
+}
+
+[data-slot='markdown'] .md-table tbody tr + tr td,
+[data-slot='markdown'] .md-table tbody tr + tr th {
+  border-block-start: 1px solid var(--color-rule);
+}
+
+[data-slot='markdown'] .md-table th + th,
+[data-slot='markdown'] .md-table td + td {
+  border-inline-start: 1px solid color-mix(in oklab, var(--color-rule) 65%, transparent);
+}
+
+[data-slot='markdown'] .md-table :is(th, td)[align='center'] {
+  text-align: center;
+}
+
+[data-slot='markdown'] .md-table :is(th, td)[align='right'] {
+  text-align: end;
+}
+
+/* Display math: a subtle paper card with its own horizontal scroll cue. */
+[data-slot='markdown'] .katex-display {
+  margin-block-start: var(--typeset-flow);
+  padding: 0.7em 0.9em;
+  max-width: 100%;
+  border: 1px solid color-mix(in oklab, var(--color-rule) 70%, transparent);
+  border-radius: var(--radius-md);
+  background-color: var(--color-card);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  --scroll-fade-size: 1.5rem;
+  @apply scroll-fade-x;
+}
+
+[data-slot='markdown'] .katex-display > .katex {
+  white-space: normal;
+}
+
+/* Mermaid frame. */
+[data-slot='markdown'] [data-streamdown='mermaid-block'] {
+  margin-block-start: var(--typeset-flow);
+  padding: 0.5rem;
+  gap: 0.35rem;
+  max-width: 100%;
+  border: 1px solid color-mix(in oklab, var(--color-rule) 70%, transparent);
+  border-radius: var(--radius-md);
+  background-color: var(--color-card);
+}
+
+[data-slot='markdown'] [data-streamdown='mermaid-block'] > div:first-child {
+  height: auto;
+  padding-inline: 0.35rem;
+  color: var(--color-muted-foreground);
+}
+
+[data-slot='markdown'] [data-streamdown='mermaid-block'] > div:first-child span {
+  color: var(--color-muted-foreground);
+  font-family: var(--font-family-hand);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+[data-slot='markdown'] [data-streamdown='mermaid-block'] > div:nth-child(2) {
+  border-color: color-mix(in oklab, var(--color-rule) 70%, transparent);
+  border-radius: calc(var(--radius-md) - 0.125rem);
+  background-color: var(--color-paper);
+}
+
+/* Images: keep the wrapper's flow, cap size, round the corners. The wrapper
+   becomes a block so max-width: 100% resolves against the page, not a
+   shrink-to-fit inline-block. */
+[data-slot='markdown'] [data-streamdown='image-wrapper'] {
+  display: block;
+  margin-block-start: var(--typeset-flow);
+  max-width: 100%;
+}
+
+[data-slot='markdown'] [data-streamdown='image-wrapper'] img {
+  display: block;
+  height: auto;
+  max-width: 100%;
+  border: 1px solid color-mix(in oklab, var(--color-rule) 60%, transparent);
+  border-radius: var(--radius);
+}
+
+/* Details / summary callouts. */
+[data-slot='markdown'] .md-details {
+  margin-block-start: var(--typeset-flow);
+  padding-inline: 0.85em;
+  border: 1px solid color-mix(in oklab, var(--color-rule) 70%, transparent);
+  border-radius: var(--radius-md);
+  background-color: var(--color-card);
+}
+
+[data-slot='markdown'] .md-details[open] {
+  padding-block-end: 0.7em;
+}
+
+[data-slot='markdown'] .md-summary {
+  display: list-item;
+  min-height: 2.75rem;
+  padding-block: 0.7em;
+  cursor: pointer;
+  color: var(--color-foreground);
+  font-family: var(--font-family-hand);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+[data-slot='markdown'] .md-summary::marker {
+  color: var(--color-muted-foreground);
+}
+
+[data-slot='markdown'] .md-summary:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+[data-slot='markdown'] .md-details[open] > .md-summary {
+  border-block-end: 1px solid color-mix(in oklab, var(--color-rule) 70%, transparent);
+}
+
+[data-slot='markdown'] .md-details > :not(summary) {
+  margin-block-start: 0.55em;
+}
+
+/* First block in a reply never pushes away from the header. */
+[data-slot='markdown'] .md-table-wrap:first-child,
+[data-slot='markdown'] .katex-display:first-child,
+[data-slot='markdown'] [data-streamdown='mermaid-block']:first-child,
+[data-slot='markdown'] [data-streamdown='image-wrapper']:first-child,
+[data-slot='markdown'] .md-details:first-child {
+  margin-block-start: 0;
+}

@@ -1033,6 +1033,7 @@ export const copy = {
     mermaidLabel: 'Diagram',
     mermaidError: 'Diagram banane mein gadbad ho gayi. Code check kar ke phir try kar.',
     mermaidRetry: 'Phir se try kar',
+    tableScroll: 'Table, side mein scroll kar',
   },
   notices: {
     'tier-fallback': 'Ye level text-only hai, isliye photo wala sawaal Chhota/Medium level pe solve kiya.',
@@ -1442,6 +1443,11 @@ export const copy = {
     chatTitle: 'Turns, markdown & AI Elements',
     chatDescription:
       'Scripted createChat transcript: long reasoning, math, table, TS code, mermaid, 2 000-char string, photo, notices, interrupted turn, live stream aur error.',
+    markdownTitle: 'Reply markdown, rough copy pages',
+    markdownDescription:
+      'Ladder-step h2/h3 with Kalam markers, paper step numbers, sticky blockquotes, pencil rules, ledger tables, math cards, code and mermaid frames, images and details, plus [S1] citations, in one long mixed reply. Check all 6 themes at 360 and 1440 px.',
+    markdownSampleLabel:
+      'Full mixed reply: headings, lists, quotes, table, math, code, mermaid, image, details',
     nextTurn: 'Agla scripted turn',
     reset: 'Reset chat',
     editPreview: 'Edit se text yahan aaya (asli chat mein composer mein jaata hai):',

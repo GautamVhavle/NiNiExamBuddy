@@ -499,6 +499,73 @@ const KS_CITATION_MARKDOWN = [
   '```',
 ].join('\n')
 
+const KS_RICH_MARKDOWN = [
+  'Chalo **photosynthesis** ko ek hi rough copy page pe khatam karte hain [S1]. Pehle ek line mein: plant apna khana khud banata hai, aur humne 10 saal se usi pe marks kamaye hain.',
+  '',
+  '## Seedhi baat',
+  '',
+  'Light reaction mein sooraj ki energy **ATP** aur NADPH mein pack hoti hai, phir Calvin cycle usse glucose banata hai. Sooraj ke bina kyun nahi chalta, woh neeche notebook note mein likha hai.',
+  '',
+  '### Breakdown',
+  '',
+  '1. **Light reaction** thylakoid membrane mein hota hai, paani todta hai aur oxygen chhodta hai.',
+  '2. Calvin cycle stroma mein chalta hai, carbon dioxide ko glucose mein badalta hai.',
+  '3. Din mein dono saath chalte hain, raat mein sirf breathing wala scene rehta hai.',
+  '',
+  '- Paani ki jagah: thylakoid',
+  '- Carbon ki jagah: stroma',
+  '- Result: glucose, jo exam mein kabhi seedha nahi poochha jaata',
+  '',
+  '> **Exam trap:** Calvin cycle ko "dark reaction" bol ke raat wala samajh lena. Ye light ke bina bhi chalta hai, par din mein hi hota hai.',
+  '',
+  '> **Yaad rakh:** Pehle floodlight, phir kitchen. Light reaction light todta hai, Calvin cycle food banata hai.',
+  '',
+  '---',
+  '',
+  '### Mini example',
+  '',
+  '| Step | Kahan hota hai | Kya banta hai | Kya chahiye |',
+  '| --- | --- | --- | --- |',
+  '| Light reaction | Thylakoid membrane | ATP + NADPH | Light aur paani |',
+  '| Calvin cycle | Stroma | Glucose | Carbon dioxide aur ATP |',
+  '| Dono milke | Chloroplast | Plant ka lunch | Thoda dhyaan |',
+  '',
+  'Display math ka dhamaka:',
+  '',
+  '$$',
+  '\\text{6CO}_2 + 6\\text{H}_2\\text{O} \\xrightarrow{\\text{light}} \\text{C}_6\\text{H}_{12}\\text{O}_6 + 6\\text{O}_2',
+  '$$',
+  '',
+  'Yaad rakhne ka code version:',
+  '',
+  '```ts',
+  '// [S1] code fence ke andar citation literal rehta hai',
+  'export function glucose(light: boolean, water: number): number {',
+  '  return light && water > 0 ? 1 : 0',
+  '}',
+  '```',
+  '',
+  '```mermaid',
+  'graph LR',
+  '  A[Sooraj] --> B[Light reaction]',
+  '  B --> C[Calvin cycle]',
+  '  C --> D[Glucose]',
+  '```',
+  '',
+  'Inline code mein `[S1]` literal rehta hai aur real citation yahan aata hai [S2]. Video ya diagram dekhna ho toh [NASA ki page](https://science.nasa.gov) khol le.',
+  '',
+  '![Photosynthesis ka diagram](/assets/apple-touch-icon.png)',
+  '',
+  '<details>',
+  '<summary>Check question ka jawab dekho</summary>',
+  '',
+  'Light reaction thylakoid mein hota hai aur Calvin cycle stroma mein. Dono chloroplast ke andar chalte hain.',
+  '',
+  '</details>',
+  '',
+  'Aur ek lamba line test, taaki wrapping aur measure dono theek dikhein: agar exam mein photosynthesis ka diagram banane ko bole aur naam bhool jaye, toh pehle light reaction wale side pe sooraj banao, phir Calvin cycle wale side pe glucose ka box, aur beech mein ATP aur NADPH ka arrow, bas itna hi kaafi hai.',
+].join('\n')
+
 const closestWidth = (): FrameWidth => {
   if (typeof window === 'undefined') return 1440
   const vw = window.innerWidth
@@ -1005,6 +1072,28 @@ function StashPickerSample() {
         docs={SAMPLE_STUDY_DOCS}
         onPicked={(docs) => setPicked(docs.map((doc) => doc.name))}
       />
+    </div>
+  )
+}
+
+function RichMarkdownSample() {
+  return (
+    <div className="flex min-w-0 max-w-(--chat-width) flex-col gap-2">
+      <span className="font-hand text-xs font-bold text-muted-foreground">
+        {copy.kitchen.markdownSampleLabel}
+      </span>
+      <Message className="min-w-0" data-role="assistant">
+        <MessageAvatar className="mt-4 self-start translate-y-0!">
+          <Mascot mood="smug" />
+        </MessageAvatar>
+        <RuledSheet className="min-w-0 gap-2">
+          <MessageHeader className="flex min-w-0 items-center gap-2">
+            <span className="font-display text-sm leading-none text-foreground">NiNi</span>
+            <span className="font-hand text-xs text-muted-foreground">10:42 PM</span>
+          </MessageHeader>
+          <Markdown text={KS_RICH_MARKDOWN} sources={SAMPLE_SOURCES} accent={0} />
+        </RuledSheet>
+      </Message>
     </div>
   )
 }
@@ -4241,6 +4330,14 @@ export function KitchenSink() {
                     </MessageFooter>
                   </RuledSheet>
                 </Message>
+              </PageSection>
+
+              <PageSection
+                eyebrow="Chat"
+                title={copy.kitchen.markdownTitle}
+                description={copy.kitchen.markdownDescription}
+              >
+                <RichMarkdownSample />
               </PageSection>
 
               <PageSection

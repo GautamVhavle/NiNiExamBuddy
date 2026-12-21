@@ -119,12 +119,13 @@ Chat header (`AppHeader`): sidebar trigger · title · `ShortcutsButton` (deskto
 
 ### 4.6 Markdown
 ```tsx
-<div className="typeset typeset-nini" data-accent={accent}>
-  <Streamdown plugins={{ math, mermaid }} components={{ code: MarkdownCode, a: MarkdownLink, strong: MarkdownStrong }} parseIncompleteMarkdown>
+<div className="typeset typeset-nini" data-accent={accent} data-slot="markdown">
+  <Streamdown plugins={{ math, mermaid }} components={markdownComponents} parseIncompleteMarkdown tableMaxHeight={0}>
     {linkifyCitations(text)}
   </Streamdown>
 </div>
 ```
+- `markdownComponents` keeps `code`, `a`, `strong` above and adds token-styled overrides for `h1`-`h6`, `ul`, `ol`, `li` (wraps `defaultComponents.li`), `blockquote`, `hr`, `table` (owns the `max-w-full overflow-x-auto` wrapper), `thead`/`tbody`/`tr`/`th`/`td`, `img` (wraps `defaultComponents.img` so the streaming placeholder stays) and `details`/`summary`; the visual rules live in `src/styles/markdown.css` scoped to `[data-slot='markdown']` (docs/design-system.md §7). Parsing, plugins, streaming and `[S1]` handling are unchanged.
 - `MarkdownCode` = the Code Block § Markdown recipe verbatim (`useIsCodeFenceIncomplete`, `useHighlightedCode`, `CodeBlockCopyButton disabled={incomplete}`). Language `mermaid` → render via the mermaid plugin path (if a custom `code` component bypasses the plugin, lazy-render a `MermaidDiagram` with the `mermaid` package once the fence is complete; show the CodeBlock while incomplete).
 - `linkifyCitations` rewrites `[S1]` → `[S1](#cite-S1)`; `MarkdownLink` renders `#cite-*` hrefs as the **Inline Citation** `HoverCard` (title = doc name + locator, body = first 160 chars of the chunk) and all other links as external links with `rel="noreferrer"` + sr-only "(naye tab mein khulega)".
 - `MarkdownStrong` → `<Highlight colorIndex={accent}>`.
