@@ -2051,9 +2051,22 @@ export const copy = {
     quizSampleToast: 'Sample quiz action',
     progressTitle: 'Progress, PointsChip, RankBanner & mastery map',
     progressDescription:
-      'PointsChip expanded/collapsed (count-up on change), RankBanner for all 5 ranks with stamp art + confetti, Progress hero (greeting, desk note aur exam countdown), Aaj ka hisaab cluster, broken streak sticky note, skeleton, new learner state aur gamification off state, plus mastery map aur quiz history samples.',
+      'PointsChip expanded/collapsed (count-up on change), RankBanner for all 5 ranks with stamp art + confetti, Progress hero (greeting, desk note aur exam countdown), Aaj ka hisaab cluster, live mission tick + Teeno done ribbon, streak week states, goal ring tween, broken streak sticky note, skeleton, new learner state aur gamification off state, plus mastery map aur quiz history samples.',
     progressChipLabel: 'PointsChip, sidebar header (points badha ke count-up dekh)',
     progressChipBump: 'Points badha',
+    progressMissionLiveLabel:
+      'Daily missions live: agla mission puro, green tick stamp aur Teeno done ribbon dekho',
+    progressMissionNext: 'Agla mission puro',
+    progressMissionReset: 'Missions reset kar',
+    progressMissionHistoricalLabel:
+      'Teeno done pehle se (historical load: koi tick pop ya confetti nahi)',
+    progressStreakLiveLabel:
+      'Streak week: done, today, missed aur upcoming states (flame count ke paas)',
+    progressStreakBump: 'Streak +1 (flame bump dekho)',
+    progressGoalLiveLabel: 'Live controls: streak +1 (flame bump) aur goal points +10 (ring tween)',
+    progressGoalBump: 'Points +10',
+    progressGoalReset: 'Ring reset kar',
+    progressGoalLongLabel: 'Goal ring 100/100, lamba label aur koi flashing nahi',
     progressRankLabel: 'RankBanner, sabhi ranks (tap to dismiss)',
     progressHeroLabel: 'Progress hero: greeting, desk note aur exam countdown',
     progressOverviewLabel:
@@ -2910,6 +2923,11 @@ export const copy = {
     streakPlusOne: '{streak} din ki streak! Chain mat todna.',
     streakBroken: 'Streak toot gayi, koi na. Aaj se naya chapter.',
     dailyGoalMet: 'Aaj ka target done. Ab Netflix guilt-free. 🍿',
+    dailyGoalHit: [
+      'Aaj ka target done.',
+      'Aaj ka target done. Ab Netflix guilt-free. 🍿',
+      'Target poora! Aaj ka hisaab set.',
+    ],
     dailyGoalToast: 'Aaj ka target poora! {points}/{goal} Dimaag Points.',
     missionCompleteToast: 'Aaj ke teeno mission done! +{points} Dimaag Points bonus.',
     rankUp: 'Promotion! Ab tu {rank} hai.',
@@ -2934,9 +2952,13 @@ export const copy = {
     streakDaysAria: 'Aakhri 7 din ka streak record',
     dayQualified: 'qualify hua',
     dayMissed: 'miss hua',
+    dayPending: 'abhi baaki',
+    dayUpcoming: 'aana baaki',
+    dayAria: '{date}: {state}',
     todayLabel: 'Aaj',
     dailyGoalTitle: 'Aaj ka target',
     dailyGoalValue: '{points} / {goal}',
+    dailyGoalRingValue: '{points}/{goal}',
     dailyGoalAria: 'Aaj ke Dimaag Points: {points} / {goal}',
     dailyGoalUnit: 'Dimaag Points',
     dailyGoalPending: 'Target ke liye {remaining} points baaki.',
@@ -2945,6 +2967,7 @@ export const copy = {
     dailyMissionsProgress: '{done}/{total} done',
     dailyMissionsReward: 'Teeno done pe +{points} bonus',
     dailyMissionsComplete: 'Teeno done! +{points} Dimaag Points bonus mil gaya.',
+    dailyMissionsRibbon: 'Teeno done!',
     dailyMissionsDone: 'Done',
     dailyMissionsPending: 'Baaki',
     dailyMissions: {

@@ -6,15 +6,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { nanoid } from 'nanoid'
-import { motion } from 'motion/react'
-import { ease } from '@/lib/motion'
+import { motion, useAnimationControls } from 'motion/react'
+import { duration, ease, spring, useMotionPrefs } from '@/lib/motion'
 import { toast } from 'sonner'
 import {
   BookOpenIcon,
+  CheckIcon,
+  CircleDashedIcon,
+  ClockIcon,
   ListChecksIcon,
   MessageCircleIcon,
+  SparklesIcon,
+  SproutIcon,
   TargetIcon,
   TrophyIcon,
+  XIcon,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from 'cn'
@@ -153,14 +159,17 @@ export function DailyGoalRing({
   goal: number
   className?: string
 }) {
+  const { reduced } = useMotionPrefs()
   const size = 92
   const stroke = 8
   const radius = (size - stroke) / 2
   const circumference = 2 * Math.PI * radius
   const ratio = goal > 0 ? Math.min(1, Math.max(0, points / goal)) : 0
-  const percent = Math.round(ratio * 100)
   const met = goal > 0 && points >= goal
   const aria = copy.progress.dailyGoalAria
+    .replace('{points}', String(points))
+    .replace('{goal}', String(goal))
+  const valueLabel = copy.progress.dailyGoalRingValue
     .replace('{points}', String(points))
     .replace('{goal}', String(goal))
 
@@ -184,7 +193,8 @@ export function DailyGoalRing({
           strokeWidth={stroke}
           className="stroke-muted"
         />
-        {/* Fills from empty on mount and eases to new values; MotionConfig turns this off for reduced motion. */}
+        {/* Mounts at the current value (no historical fill animation); later
+            changes tween the stroke with ease.out, or snap under reduced motion. */}
         <motion.circle
           cx={size / 2}
           cy={size / 2}
@@ -193,17 +203,25 @@ export function DailyGoalRing({
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={circumference}
-          initial={{ strokeDashoffset: circumference }}
+          initial={false}
           animate={{ strokeDashoffset: circumference * (1 - ratio) }}
-          transition={{ duration: 0.7, ease: ease.out, delay: 0.1 }}
-          className={met ? 'stroke-success transition-[stroke] duration-300' : 'stroke-primary transition-[stroke] duration-300'}
+          transition={reduced ? { duration: 0 } : { duration: duration.slow, ease: ease.out }}
+          className={cn(
+            'transition-[stroke] duration-[360ms] ease-out',
+            reduced && 'transition-none',
+            met ? 'stroke-success' : 'stroke-primary',
+          )}
         />
       </svg>
       <span
         aria-hidden="true"
-        className="absolute inset-0 flex items-center justify-center font-display text-lg leading-none text-foreground tabular-nums"
+        className={cn(
+          'absolute inset-0 flex items-center justify-center px-2 text-center font-display leading-none tabular-nums',
+          valueLabel.length > 5 ? 'text-sm' : 'text-base',
+          met ? 'text-success' : 'text-foreground',
+        )}
       >
-        {percent}%
+        {valueLabel}
       </span>
     </div>
   )
@@ -220,6 +238,7 @@ export function DailyGoalCard({
 }) {
   const met = goal > 0 && points >= goal
   const remaining = Math.max(0, goal - points)
+  const hitLine = pickLine(copy.progress.dailyGoalHit, 'progress-goal-hit')
 
   return (
     <div
@@ -235,23 +254,68 @@ export function DailyGoalCard({
         <span className="font-hand text-xs font-bold text-muted-foreground">
           {copy.progress.dailyGoalTitle}
         </span>
-        <span className="font-display text-2xl leading-none tabular-nums">
-          {copy.progress.dailyGoalValue
-            .replace('{points}', String(points))
-            .replace('{goal}', String(goal))}
-        </span>
-        <span className="inline-flex items-center gap-1.5 font-hand text-xs font-bold text-muted-foreground">
+        <span className="inline-flex min-w-0 items-center gap-1.5 font-hand text-xs font-bold text-muted-foreground">
           <PixelGlyph glyph="brain" size={16} active={points > 0} />
           {copy.progress.dailyGoalUnit}
         </span>
-        <span className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
-          {met
-            ? copy.progress.dailyGoalMet
-            : copy.progress.dailyGoalPending.replace('{remaining}', String(remaining))}
-        </span>
+        {met ? (
+          <span className="inline-flex min-w-0 items-start gap-1 font-hand text-xs leading-snug font-bold text-success wrap-break-word">
+            <SparklesIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+            <span className="min-w-0 wrap-break-word">{hitLine}</span>
+          </span>
+        ) : (
+          <span className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+            {copy.progress.dailyGoalPending.replace('{remaining}', String(remaining))}
+          </span>
+        )}
       </div>
     </div>
   )
+}
+
+type StreakDayPillState = 'done' | 'today' | 'missed' | 'upcoming'
+
+const STREAK_DAY_PILL_CLASS: Record<StreakDayPillState, string> = {
+  done: 'border-success bg-success text-paper',
+  today: 'border-primary bg-paper text-primary',
+  missed: 'border-destructive/80 bg-paper text-destructive',
+  upcoming: 'border-dashed border-foreground/35 bg-paper text-muted-foreground',
+}
+
+function formatStreakDay(day: string): string {
+  const [year, month, date] = day.split('-').map(Number)
+  if (!year || !month || !date) return day
+  return new Date(year, month - 1, date).toLocaleDateString('en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  })
+}
+
+function streakDayPillState(day: DayStatus, todayKey: string | null): StreakDayPillState {
+  if (day.qualified) return 'done'
+  if (day.isToday) return 'today'
+  if (todayKey && day.day > todayKey) return 'upcoming'
+  return 'missed'
+}
+
+function streakDayStateLabel(day: DayStatus, state: StreakDayPillState): string {
+  const base =
+    state === 'done'
+      ? copy.progress.dayQualified
+      : state === 'today'
+        ? copy.progress.dayPending
+        : state === 'missed'
+          ? copy.progress.dayMissed
+          : copy.progress.dayUpcoming
+  return day.isToday ? `${base} (${copy.progress.todayLabel})` : base
+}
+
+function StreakDayIcon({ state }: { state: StreakDayPillState }) {
+  if (state === 'done') return <CheckIcon className="size-3.5" strokeWidth={3} />
+  if (state === 'today') return <ClockIcon className="size-3.5" strokeWidth={2.5} />
+  if (state === 'missed') return <XIcon className="size-3.5" strokeWidth={3} />
+  return <CircleDashedIcon className="size-3.5" strokeWidth={2.5} />
 }
 
 export function StreakCard({
@@ -263,6 +327,27 @@ export function StreakCard({
   days: readonly DayStatus[]
   className?: string
 }) {
+  const { reduced } = useMotionPrefs()
+  const flameControls = useAnimationControls()
+  const previousStreakRef = useRef(streak)
+
+  // Animate the flame only when the streak increments (same bump as
+  // PointsChip; reduced motion snaps and mount never animates).
+  useEffect(() => {
+    const previous = previousStreakRef.current
+    previousStreakRef.current = streak
+    if (reduced) return
+    if (streak > previous) {
+      void flameControls.start({
+        scale: [1, 1.35, 1],
+        rotate: [0, -8, 0],
+        transition: spring.bouncy,
+      })
+    }
+  }, [streak, reduced, flameControls])
+
+  const todayKey = days.find((day) => day.isToday)?.day ?? null
+
   return (
     <div
       data-slot="streak-card"
@@ -272,45 +357,60 @@ export function StreakCard({
         className,
       )}
     >
-      <div className="flex min-w-0 items-center gap-3">
-        <PixelGlyph glyph="flame" size={40} active={streak > 0} className="shrink-0" />
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="font-hand text-xs font-bold text-muted-foreground">
-            {copy.progress.streakTitle}
-          </span>
-          <span className="font-display text-2xl leading-none tabular-nums">
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.progress.streakTitle}
+        </span>
+        <div className="flex min-w-0 items-center gap-2">
+          <motion.span animate={flameControls} className="inline-flex shrink-0">
+            <PixelGlyph glyph="flame" size={32} active={streak > 0} />
+          </motion.span>
+          <span className="min-w-0 font-display text-2xl leading-none tabular-nums wrap-break-word">
             {copy.progress.streakValue.replace('{streak}', String(streak))}
           </span>
         </div>
       </div>
       <ol
+        data-slot="streak-days"
         aria-label={copy.progress.streakDaysAria}
-        className="flex min-w-0 items-center justify-between gap-1.5"
+        className="flex min-w-0 items-start justify-between gap-1"
       >
-        {days.map((day) => (
-          <li key={day.day} className="flex min-w-0 flex-1 flex-col items-center gap-1">
-            <span
-              aria-hidden="true"
-              className={cn(
-                'size-3.5 rounded-full border-2 border-foreground/70',
-                day.qualified ? 'bg-primary' : 'bg-background',
-                day.isToday && 'ring-2 ring-primary/40 ring-offset-1 ring-offset-paper',
-              )}
-            />
-            {day.isToday ? (
+        {days.map((day) => {
+          const pillState = streakDayPillState(day, todayKey)
+          const dayLabel = copy.progress.dayAria
+            .replace('{date}', formatStreakDay(day.day))
+            .replace('{state}', streakDayStateLabel(day, pillState))
+          return (
+            <li
+              key={day.day}
+              data-slot="streak-day"
+              data-state={pillState}
+              data-today={day.isToday ? 'true' : undefined}
+              title={dayLabel}
+              className="flex min-w-0 flex-1 flex-col items-center gap-1"
+            >
               <span
                 aria-hidden="true"
-                className="font-hand text-xs leading-none font-bold text-muted-foreground"
+                className={cn(
+                  'flex size-7 shrink-0 items-center justify-center rounded-full border-2 sm:size-8',
+                  STREAK_DAY_PILL_CLASS[pillState],
+                  day.isToday && 'ring-2 ring-primary/40 ring-offset-1 ring-offset-paper',
+                )}
               >
-                {copy.progress.todayLabel}
+                <StreakDayIcon state={pillState} />
               </span>
-            ) : null}
-            <span className="sr-only">
-              {day.day}, {day.qualified ? copy.progress.dayQualified : copy.progress.dayMissed}
-              {day.isToday ? ` (${copy.progress.todayLabel})` : ''}
-            </span>
-          </li>
-        ))}
+              {day.isToday ? (
+                <span
+                  aria-hidden="true"
+                  className="font-hand text-xs leading-none font-bold text-muted-foreground"
+                >
+                  {copy.progress.todayLabel}
+                </span>
+              ) : null}
+              <span className="sr-only">{dayLabel}</span>
+            </li>
+          )
+        })}
       </ol>
       <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
         {pickLine(copy.progress.streakHint, 'progress-streak-hint')}
@@ -545,9 +645,10 @@ export function StreakBrokenNotice({ className }: { className?: string }) {
   return (
     <div
       data-slot="streak-broken-notice"
+      data-kind="sticky-note"
       role="status"
       className={cn(
-        'relative flex min-w-0 max-w-md items-start gap-2 rounded-[6px] border-2 border-foreground/70 bg-sticky px-3.5 pt-3 pb-3 font-hand text-sm leading-snug font-bold text-foreground shadow-ink',
+        'relative flex min-w-0 max-w-md items-start gap-2.5 rounded-[6px] border-2 border-foreground/70 bg-sticky px-3.5 pt-3.5 pb-3 font-hand text-sm leading-snug font-bold text-foreground shadow-ink',
         className,
       )}
     >
@@ -555,8 +656,11 @@ export function StreakBrokenNotice({ className }: { className?: string }) {
         aria-hidden="true"
         className="absolute -top-1.5 right-4 h-3 w-8 -rotate-2 rounded-[2px] border border-foreground/20 bg-hl-1/70"
       />
-      <span aria-hidden="true" className="shrink-0 text-base leading-none">
-        🌱
+      <span
+        aria-hidden="true"
+        className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border border-foreground/40 bg-paper text-success"
+      >
+        <SproutIcon className="size-4" strokeWidth={2.5} />
       </span>
       <p className="min-w-0 wrap-break-word">{copy.progress.streakBroken}</p>
     </div>

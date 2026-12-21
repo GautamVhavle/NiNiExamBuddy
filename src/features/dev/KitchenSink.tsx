@@ -307,14 +307,17 @@ import { ThreadItem } from '@/features/shell/ThreadItem'
 import { ThreadRenameInput } from '@/features/shell/ThreadRenameInput'
 import { PointsChip } from '@/features/progress/PointsChip'
 import { RankBanner } from '@/features/progress/RankBanner'
+import { DailyMissionsCard } from '@/features/progress/DailyMissionsCard'
 import {
   ConceptPill,
+  DailyGoalCard,
   ProgressGamificationOff,
   ProgressHero,
   ProgressNewLearner,
   ProgressSkeleton,
   QuizHistoryItem,
   StreakBrokenNotice,
+  StreakCard,
   TodayCluster,
 } from '@/features/progress/ProgressRoute'
 import { previousDay } from '@/features/progress/record'
@@ -6019,7 +6022,8 @@ const KS_QUIZ_HISTORY_TIME = 1_765_000_000_000
 
 function ProgressSamples() {
   const [points, setPoints] = useState(320)
-  const streak = 5
+  const [streak, setStreak] = useState(5)
+  const [goalPoints, setGoalPoints] = useState(30)
   const [rankIndex, setRankIndex] = useState<number | null>(null)
   const [selectedConcept, setSelectedConcept] = useState<ConceptRecord | null>(null)
   const previewRank = rankIndex === null ? null : (RANKS[rankIndex] ?? null)
@@ -6084,10 +6088,89 @@ function ProgressSamples() {
     [today],
   )
 
+  const allDoneMissions = useMemo<DailyMissionState>(
+    () => ({
+      day: today,
+      missions: [
+        { id: 'ask', event: 'learn-turn', target: 1, count: 1, done: true },
+        { id: 'got-it', event: 'got-it', target: 1, count: 1, done: true },
+        { id: 'quiz', event: 'quiz-answer', target: 1, count: 1, done: true },
+      ],
+      completed: 3,
+      total: 3,
+      allDone: true,
+      bonusClaimed: true,
+    }),
+    [today],
+  )
+
+  const [liveMissions, setLiveMissions] = useState<DailyMissionState>(() => ({
+    day: today,
+    missions: [
+      { id: 'ask', event: 'learn-turn', target: 1, count: 1, done: true },
+      { id: 'got-it', event: 'got-it', target: 1, count: 0, done: false },
+      { id: 'quiz', event: 'quiz-answer', target: 1, count: 0, done: false },
+    ],
+    completed: 1,
+    total: 3,
+    allDone: false,
+    bonusClaimed: false,
+  }))
+
+  const streakStateDays = useMemo<DayStatus[]>(() => {
+    const past: string[] = []
+    let cursor = previousDay(today)
+    for (let index = 0; index < 5; index += 1) {
+      past.unshift(cursor)
+      cursor = previousDay(cursor)
+    }
+    return [
+      ...past.map((day, index) => ({ day, qualified: index !== 2, isToday: false })),
+      { day: today, qualified: false, isToday: true },
+      { day: localDay(Date.now() + 24 * 60 * 60 * 1000), qualified: false, isToday: false },
+    ]
+  }, [today])
+
+  const completeNextMission = () => {
+    setLiveMissions((current) => {
+      const firstPending = current.missions.findIndex((mission) => !mission.done)
+      if (firstPending === -1) return current
+      const nextMissions = current.missions.map((mission, index) =>
+        index === firstPending
+          ? { ...mission, count: mission.target, done: true }
+          : mission,
+      )
+      const completed = nextMissions.filter((mission) => mission.done).length
+      const allDone = completed === nextMissions.length
+      return {
+        ...current,
+        missions: nextMissions,
+        completed,
+        allDone,
+        bonusClaimed: allDone ? true : current.bonusClaimed,
+      }
+    })
+  }
+
+  const resetLiveMissions = () => {
+    setLiveMissions({
+      day: today,
+      missions: [
+        { id: 'ask', event: 'learn-turn', target: 1, count: 1, done: true },
+        { id: 'got-it', event: 'got-it', target: 1, count: 0, done: false },
+        { id: 'quiz', event: 'quiz-answer', target: 1, count: 0, done: false },
+      ],
+      completed: 1,
+      total: 3,
+      allDone: false,
+      bonusClaimed: false,
+    })
+  }
+
   const subLabelClass = 'min-w-0 font-hand text-xs font-bold text-muted-foreground'
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div data-slot="progress-samples" className="flex min-w-0 flex-col gap-6">
       <div className="flex min-w-0 flex-col gap-2">
         <h3 className="font-hand text-sm font-bold text-muted-foreground">
           {copy.kitchen.progressHeroLabel}
@@ -6172,10 +6255,84 @@ function ProgressSamples() {
           missions={sampleMissions}
           streak={streak}
           days={days}
-          todayPoints={30}
+          todayPoints={goalPoints}
           dailyGoal={50}
           totalPoints={points}
         />
+        <span className={subLabelClass}>{copy.kitchen.progressGoalLiveLabel}</span>
+        <div className="flex min-w-0 flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={() => setStreak((value) => value + 1)}
+          >
+            {copy.kitchen.progressStreakBump}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={() => setGoalPoints((value) => Math.min(100, value + 10))}
+          >
+            {copy.kitchen.progressGoalBump}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={() => setGoalPoints(30)}
+          >
+            {copy.kitchen.progressGoalReset}
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-3">
+        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+          {copy.kitchen.progressMissionLiveLabel}
+        </h3>
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-3">
+            <DailyMissionsCard state={liveMissions} />
+            <div className="flex min-w-0 flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                onClick={completeNextMission}
+                disabled={liveMissions.allDone}
+              >
+                {copy.kitchen.progressMissionNext}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                onClick={resetLiveMissions}
+              >
+                {copy.kitchen.progressMissionReset}
+              </Button>
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-col gap-2">
+            <span className={subLabelClass}>{copy.kitchen.progressMissionHistoricalLabel}</span>
+            <DailyMissionsCard state={allDoneMissions} />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-3">
+        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+          {copy.kitchen.progressStreakLiveLabel}
+        </h3>
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+          <StreakCard streak={2} days={streakStateDays} />
+          <div className="flex min-w-0 flex-col gap-2">
+            <span className={subLabelClass}>{copy.kitchen.progressGoalLongLabel}</span>
+            <DailyGoalCard points={100} goal={100} className="max-w-md" />
+          </div>
+        </div>
       </div>
 
       <div className="flex min-w-0 flex-col gap-3">

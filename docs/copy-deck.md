@@ -315,10 +315,13 @@ Pools are `readonly string[]` with the plain line first.
 - Gamification off: existing `Gamification abhi band hai` / off body / `Settings › Padhai goals` CTA, numeric progress hidden, hero desk note + countdown still shown.
 - Points chip tooltip: Streak aur Dimaag Points, tera padhai ka hisaab
 - Daily missions: Aaj ke 3 kaam · Ek doubt poochh · Samajh aa gaya stamp · Ek quiz sawaal sahi kar · Teeno done pe +15 bonus · Teeno done! +15 Dimaag Points bonus mil gaya.
+- Daily missions live feedback: a mission that flips to done while the page is mounted pops its green tick (`spring.snappy`) with a subtle ink ring; pending items stay quiet. When all three are done and the bonus is claimed live, the compact ribbon reads `Teeno done!` (`copy.progress.dailyMissionsRibbon`) with one `celebrate('win', { reduced })` burst and no extra haptic (`announceProgress` already sends `haptic('success')`). Historical loads stay static and silent.
 - Mission complete toast: Aaj ke teeno mission done! +{points} Dimaag Points bonus.
 - Streak +1: {streak} din ki streak! Chain mat todna.
-- Streak broken (once, kind sticky note): Streak toot gayi, koi na. Aaj se naya chapter.
+- Streak day states: `dayQualified` (`qualify hua`) · `dayMissed` (`miss hua`) · `dayPending` (`abhi baaki`) · `dayUpcoming` (`aana baaki`) · `dayAria` (`{date}: {state}`) for day tooltips and sr-only labels; `todayLabel` (`Aaj`) is appended for today. `streakDaysAria`: `Aakhri 7 din ka streak record`.
+- Streak broken (once, kind sticky note with sprout motif): Streak toot gayi, koi na. Aaj se naya chapter.
 - Daily goal met: Aaj ka target done. Ab Netflix guilt-free. 🍿
+- Daily goal ring: center label `{points}/{goal}` (`dailyGoalRingValue`); aria `Aaj ke Dimaag Points: {points} / {goal}` (`dailyGoalAria`); when hit, a plain-first line from `dailyGoalHit` (`Aaj ka target done.` · `Aaj ka target done. Ab Netflix guilt-free. 🍿` · `Target poora! Aaj ka hisaab set.`) shows in `text-success` with no flashing at 100% (Seedha holds the first line). Pending line: `Target ke liye {remaining} points baaki.` (`dailyGoalPending`).
 - Daily goal toast: Aaj ka target poora! {points}/{goal} Dimaag Points.
 - Rank up banner: Promotion! Ab tu {rank} hai.
 
