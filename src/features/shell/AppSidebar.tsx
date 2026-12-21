@@ -147,7 +147,7 @@ export function AppSidebar() {
   const paletteKey = copy.shortcuts.keys.palette[platform.apple ? 'mac' : 'other']
   const searchTooltip = (
     <span className="flex min-w-0 items-center gap-1.5">
-      <span className="min-w-0 truncate">{copy.sidebar.search}</span>
+      <span className="min-w-0 truncate">{copy.command.trigger}</span>
       <Kbd>{paletteKey}</Kbd>
     </span>
   )
@@ -282,7 +282,7 @@ export function AppSidebar() {
                 type="button"
                 size="default"
                 data-search-trigger="true"
-                aria-label={copy.sidebar.search}
+                aria-label={copy.command.trigger}
                 aria-keyshortcuts={
                   platform.desktop ? (platform.apple ? 'Meta+K' : 'Control+K') : undefined
                 }
@@ -295,7 +295,7 @@ export function AppSidebar() {
               >
                 <SearchIcon />
                 <span className="min-w-0 flex-1 truncate text-left group-data-[collapsible=icon]:hidden">
-                  {copy.sidebar.search}
+                  {copy.command.trigger}
                 </span>
                 {platform.desktop ? (
                   <Kbd className="ml-auto group-data-[collapsible=icon]:hidden">

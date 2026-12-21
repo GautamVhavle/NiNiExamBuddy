@@ -139,7 +139,7 @@ import { createOnboardingDraft } from '@/features/soul/onboarding-steps'
 import type { OnboardingDraft, OnboardingStepId } from '@/features/soul/onboarding-steps'
 import { DocCard, DocCardSkeleton } from '@/features/study/DocCard'
 import { StashPicker } from '@/features/study/StashPicker'
-import { CommandSearch } from '@/features/shell/CommandSearch'
+import { CommandSearch, CommandSearchPreview } from '@/features/shell/CommandSearch'
 import { NotebookDialog } from '@/features/shell/NotebookDialog'
 import { NotebookGroup } from '@/features/shell/NotebookGroup'
 import { SidebarAccountHeader } from '@/features/shell/SidebarAccountHeader'
@@ -292,6 +292,104 @@ const KS_LONG_THREAD: Thread = {
   createdAt: 1,
   updatedAt: 5,
 }
+
+const KS_PALETTE_TIME = Date.now()
+
+const KS_PALETTE_NOTEBOOKS: readonly Notebook[] = [
+  {
+    id: 'ks-palette-bio',
+    name: 'Biology ke rough notes',
+    emoji: '🧬',
+    icon: 'dna',
+    colorIndex: 2,
+    pinned: false,
+    createdAt: 1,
+    updatedAt: 1,
+  },
+  {
+    id: 'ks-palette-phys',
+    name: 'Physics ke dukh',
+    emoji: '🔭',
+    icon: 'atom',
+    colorIndex: 3,
+    pinned: false,
+    createdAt: 2,
+    updatedAt: 2,
+  },
+  {
+    id: 'ks-palette-long',
+    name: 'Organic Chemistry ke saare reaction mechanisms aur exceptions',
+    emoji: '🧪',
+    icon: 'flask',
+    colorIndex: 4,
+    pinned: false,
+    createdAt: 3,
+    updatedAt: 3,
+  },
+]
+
+const KS_PALETTE_THREADS: readonly Thread[] = [
+  {
+    id: 'ks-palette-thread-1',
+    notebookId: 'ks-palette-bio',
+    title: 'Mitosis vs meiosis ka confusion',
+    titleStatus: 'done',
+    personaId: 'nini',
+    tier: 'medium',
+    pinned: true,
+    userTurns: 4,
+    createdAt: KS_PALETTE_TIME - 3_600_000,
+    updatedAt: KS_PALETTE_TIME - 2 * 60_000,
+  },
+  {
+    id: 'ks-palette-thread-2',
+    notebookId: 'ks-palette-long',
+    title: 'Thermodynamics ka pehla law, entropy aur free expansion ka poora confusion',
+    titleStatus: 'done',
+    personaId: 'sharma-ji-ka-beta',
+    tier: 'medium',
+    pinned: false,
+    userTurns: 5,
+    createdAt: KS_PALETTE_TIME - 86_400_000,
+    updatedAt: KS_PALETTE_TIME - 3 * 3_600_000,
+  },
+  {
+    id: 'ks-palette-thread-3',
+    notebookId: null,
+    title: 'Naya chat',
+    titleStatus: 'pending',
+    personaId: 'nini',
+    tier: 'medium',
+    pinned: false,
+    userTurns: 0,
+    createdAt: KS_PALETTE_TIME - 2 * 86_400_000,
+    updatedAt: KS_PALETTE_TIME - 2 * 86_400_000,
+  },
+  {
+    id: 'ks-palette-thread-4',
+    notebookId: 'ks-palette-phys',
+    title: 'Electrostatics revision: Gauss law ke sawaal',
+    titleStatus: 'done',
+    personaId: 'kota-bhaiya',
+    tier: 'medium',
+    pinned: false,
+    userTurns: 3,
+    createdAt: KS_PALETTE_TIME - 8 * 86_400_000,
+    updatedAt: KS_PALETTE_TIME - 8 * 86_400_000,
+  },
+  {
+    id: 'ks-palette-thread-5',
+    notebookId: null,
+    title: 'Organic reaction mechanisms ka ek page',
+    titleStatus: 'done',
+    personaId: 'dadi',
+    tier: 'medium',
+    pinned: false,
+    userTurns: 2,
+    createdAt: KS_PALETTE_TIME - 20 * 86_400_000,
+    updatedAt: KS_PALETTE_TIME - 20 * 86_400_000,
+  },
+]
 
 const KS_SIDEBAR_SCROLL_THREADS: readonly Thread[] = [
   { ...DEMO_THREADS[1], id: 'ks-scroll-1', pinned: false },
@@ -2673,8 +2771,8 @@ function SidebarRailPreview() {
           <SidebarMenuItem>
             <SidebarMenuButton
               type="button"
-              aria-label={copy.sidebar.search}
-              tooltip={copy.sidebar.search}
+              aria-label={copy.command.trigger}
+              tooltip={copy.command.trigger}
               className="sidebar-nav-link sidebar-row size-11! justify-center rounded-xl"
             >
               <SearchIcon aria-hidden="true" />
@@ -3078,7 +3176,7 @@ export function KitchenSink() {
                   <Button
                     variant="outline"
                     size="icon-lg"
-                    aria-label={copy.sidebar.search}
+                    aria-label={copy.chats.searchLabel}
                     className="size-11"
                   >
                     <SearchIcon />
@@ -3632,7 +3730,7 @@ export function KitchenSink() {
                       className="min-h-11"
                       onClick={() => openCommandSearch()}
                     >
-                      {copy.sidebar.search}
+                      {copy.command.trigger}
                     </Button>
                   </div>
                 </div>
@@ -3670,6 +3768,45 @@ export function KitchenSink() {
                   }
                 />
                 <CommandSearch />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Shell"
+                title="Command palette (Doubt launcher)"
+                description="Static preview of the paper palette: header input, quick action tiles (two-column on desktop, list on phones), recent chats with character avatars, relative time and pin markers, folders with new-chat shortcuts, the desktop key legend and the NiNi empty state."
+              >
+                <div className="flex min-w-0 flex-col gap-4 xl:flex-row xl:items-start">
+                  <CommandSearchPreview
+                    threads={KS_PALETTE_THREADS}
+                    notebooks={KS_PALETTE_NOTEBOOKS}
+                    className="w-full max-w-xl"
+                  />
+                  <div className="flex min-w-0 flex-wrap gap-4">
+                    <div className="flex w-[340px] max-w-full min-w-0 flex-col gap-2">
+                      <CommandSearchPreview
+                        threads={KS_PALETTE_THREADS}
+                        notebooks={KS_PALETTE_NOTEBOOKS}
+                        touch
+                        className="h-[520px] w-full"
+                      />
+                      <p className="font-hand text-xs leading-relaxed text-muted-foreground">
+                        Phone layout: single-column list, full-height scroll, no keyboard hints.
+                      </p>
+                    </div>
+                    <div className="flex w-[340px] max-w-full min-w-0 flex-col gap-2">
+                      <CommandSearchPreview
+                        empty
+                        touch
+                        initialQuery="quantum thermodynamics"
+                        className="w-full"
+                      />
+                      <p className="font-hand text-xs leading-relaxed text-muted-foreground">
+                        Empty state: NiNi peeking, a plain-first line and the Naya chat shuru kar
+                        action tile.
+                      </p>
+                    </div>
+                  </div>
+                </div>
               </PageSection>
 
               <PageSection

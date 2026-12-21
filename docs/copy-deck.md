@@ -99,10 +99,21 @@ Pools are `readonly string[]` with the plain line first.
 - 17–22: Shaam ho gayi, syllabus abhi bhi wahi hai.
 - 22–02: Raat ka padhai mode. Ullu bhi impressed hai. 🦉
 - 02–05: Raat ke {time} baje? Ya toh topper ho ya kal exam hai.
-- Naya chat button: Naya chat (desktop tooltip adds `{keys} palette se bhi`, `copy.sidebar.newChatShortcut`; keys come from `copy.shortcuts.keys.palette`) · Search: Chats dhoondh… (tooltip adds the same `{keys}`) · Pinned header: Dil ke kareeb · Folders: Folders (button: Naya folder) · Chats: Chats (buckets: Aaj / Kal / Is hafte / Pehle)
+- Naya chat button: Naya chat (desktop tooltip adds `{keys} palette se bhi`, `copy.sidebar.newChatShortcut`; keys come from `copy.shortcuts.keys.palette`) · Search: Doubt ya chat dhoondh… (`copy.command.trigger`; tooltip adds the same `{keys}`) · Pinned header: Dil ke kareeb · Folders: Folders (button: Naya folder) · Chats: Chats (buckets: Aaj / Kal / Is hafte / Pehle)
 - Profile menu account header: existing `copy.auth.account.label` (`Account`), email or `copy.auth.account.fallbackEmail`, group label `copy.auth.account.signedIn` (`Is account se logged in`); **Log out** uses the destructive row styling, no copy change.
 - Folder dialog: Naya folder · Folder badal · Icon chun (Icons / Emoji tabs) · Mix kar de · Rang chun (Peela, Gulabi, Hara, Neela, Narangi, Firozi, Baingani) · Folder bana de
 - Corner labels: Dil ke kareeb · Folders · Chats · Aaj · Kal · Is hafte · Pehle
+
+### Command palette ("Doubt launcher")
+- Trigger: sidebar search row `Doubt ya chat dhoondh…` (`copy.command.trigger`; tooltip adds the palette shortcut) and `⌘K` / `Ctrl K`; the palette opens with the input focused.
+- Title and description (dialog accessible name and phone drawer header): `Doubt launcher` · `Chats, folders aur quick actions, sab ek jagah.`
+- Input placeholder `Doubt, chat ya folder dhoondh…` (aria `Chats, folders aur actions dhoondho`).
+- Group labels (Kalam): `Quick actions` · `Recent chats` · `Folders` · `Naya chat shuru kar` (folder new-chat group; items reuse `copy.folders.newChatIn` = `{name} mein naya chat`).
+- Quick action tiles reuse existing labels: Naya chat · Settings · Progress · Mera Stash · Flashcards · Characters · Mini games · Cheat sheets · Visualisations · Saari chats.
+- Recent chats: character avatar (fallback NiNi), title (pending shimmer on "Naya chat"), pin marker with sr-only `Pin kiya hua` (`copy.sidebar.thread.pinnedBadge`), and relative time from `copy.chats.ago` (`abhi`, `2 min pehle`, `3 ghante pehle`, …).
+- Empty state: NiNi peeking + `Kuch nahi mila. Shayad tune wo chat kabhi kiya hi nahi?` (`copy.empty.searchNoResults`) + action tile `Naya chat shuru kar` (`copy.command.emptyAction`).
+- Result count live region (`role="status"`, polite): `Koi result nahi mila` · `Ek result mila` · `{count} results mile`.
+- Footer key legend (desktop only, hidden on touch; `copy.command.legend`): `↑` `↓` Ghoom · `↵` Khol · `Esc` Band kar.
 
 ### Shortcuts sheet
 - Titles: Keyboard shortcuts (desktop) · Tap shortcuts (phone and tablet). Description: Tere device ke hisaab se sirf kaam ke shortcuts.
