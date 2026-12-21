@@ -11,7 +11,10 @@ import { duration, ease, spring, useMotionPrefs } from '@/lib/motion'
 import { toast } from 'sonner'
 import {
   BookOpenIcon,
+  CalendarDaysIcon,
   CheckIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
   CircleDashedIcon,
   ClockIcon,
   ListChecksIcon,
@@ -19,6 +22,7 @@ import {
   SparklesIcon,
   SproutIcon,
   TargetIcon,
+  TrendingUpIcon,
   TrophyIcon,
   XIcon,
 } from 'lucide-react'
@@ -84,6 +88,7 @@ import {
   consumeStreakBrokenNotice,
   dailyMissionStatus,
   nextRankFor,
+  previousDay,
   rankFor,
   recentDayStatuses,
   syncStreakSnapshot,
@@ -103,10 +108,10 @@ const STATUS_CLASS: Record<ConceptRecord['status'], string> = {
   learning: 'bg-hl-1 text-hl-ink',
   solid: 'bg-hl-3 text-hl-ink',
 }
-const STATUS_DOT_CLASS: Record<ConceptRecord['status'], string> = {
-  shaky: 'bg-hl-2',
-  learning: 'bg-hl-1',
-  solid: 'bg-hl-3',
+const STATUS_ICON: Record<ConceptRecord['status'], LucideIcon> = {
+  shaky: CircleAlertIcon,
+  learning: TrendingUpIcon,
+  solid: CircleCheckIcon,
 }
 
 // ---------------------------------------------------------------------------
@@ -602,9 +607,31 @@ export function ConceptPill({
   onSelect: (concept: ConceptRecord) => void
   className?: string
 }) {
+  const { reduced } = useMotionPrefs()
   const statusLabel = copy.progress.masteryStatus[concept.status]
+  const StatusIcon = STATUS_ICON[concept.status]
+  const controls = useAnimationControls()
+  const previousStatusRef = useRef(concept.status)
+
+  // Live status changes only: nudge the pill 0.98 -> 1 while the colour
+  // transitions. Historical mounts stay still and reduced motion is instant.
+  // Ordering stays unchanged, so there is no reorder animation either.
+  useEffect(() => {
+    const previous = previousStatusRef.current
+    previousStatusRef.current = concept.status
+    if (previous === concept.status) return
+    if (reduced) {
+      controls.set({ scale: 1 })
+      return
+    }
+    void controls.start({
+      scale: [0.98, 1],
+      transition: { duration: duration.fast, ease: ease.out },
+    })
+  }, [concept.status, reduced, controls])
+
   return (
-    <button
+    <motion.button
       type="button"
       data-slot="concept-pill"
       data-concept-status={concept.status}
@@ -612,17 +639,27 @@ export function ConceptPill({
         .replace('{concept}', concept.name)
         .replace('{status}', statusLabel)}
       onClick={() => onSelect(concept)}
+      animate={controls}
       className={cn(
-        'inline-flex min-h-11 max-w-full min-w-0 items-center gap-2 rounded-md border-2 border-foreground/70 px-3 py-2 font-hand text-sm font-bold shadow-ink transition-shadow outline-none hover:shadow-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring',
+        'inline-flex min-h-11 max-w-full min-w-0 items-center gap-2 rounded-lg border-2 border-foreground/70 px-3 py-2 text-left font-hand text-sm font-bold shadow-ink outline-none pointer-fine:hover:border-foreground active:shadow-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring',
+        reduced
+          ? 'transition-none'
+          : 'transition-[background-color,border-color,color,box-shadow,translate,scale] duration-150 ease-out pointer-fine:hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] motion-reduce:transform-none motion-reduce:transition-none',
         STATUS_CLASS[concept.status],
         className,
       )}
     >
-      <span className="min-w-0 truncate">{concept.name}</span>
-      <span className="shrink-0 rounded-full border border-foreground/40 bg-background/70 px-1.5 py-0.5 font-sans text-xs font-semibold text-foreground">
+      <span className="min-w-0 truncate" title={concept.name}>
+        {concept.name}
+      </span>
+      <span
+        data-slot="concept-pill-status"
+        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-foreground/40 bg-background/75 px-1.5 py-0.5 font-sans text-xs leading-none font-semibold text-foreground"
+      >
+        <StatusIcon aria-hidden="true" className="size-3 shrink-0" strokeWidth={2.75} />
         {statusLabel}
       </span>
-    </button>
+    </motion.button>
   )
 }
 
@@ -630,6 +667,7 @@ function historyDate(createdAt: number): string {
   const day = localDay(createdAt)
   const today = localDay()
   if (day === today) return copy.progress.quizHistoryToday
+  if (day === previousDay(today)) return copy.progress.quizHistoryYesterday
   const date = new Date(createdAt)
   const sameYear = date.getFullYear() === new Date().getFullYear()
   return date.toLocaleDateString('en-IN', {
@@ -639,24 +677,39 @@ function historyDate(createdAt: number): string {
   })
 }
 
+function historyFullDate(createdAt: number): string {
+  return new Date(createdAt).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
 export function QuizHistoryItem({ record }: { record: QuizRecord }) {
   const total = record.quiz.questions.length
   const percent = total > 0 ? Math.round((record.score / total) * 100) : 0
   const band = rankBandFor(percent)
   const info = QUIZ_RANK_BANDS[band]
-  const scoreLabel = copy.progress.quizHistoryScore
-    .replace('{score}', formatQuizScore(record.score))
+  const scoreText = formatQuizScore(record.score)
+  const scoreAria = copy.progress.quizHistoryScoreAria
+    .replace('{score}', scoreText)
     .replace('{total}', String(total))
+    .replace('{percent}', String(percent))
+  const dateLabel = historyDate(record.createdAt)
+  const fullDate = historyFullDate(record.createdAt)
+  const timestamp = new Date(record.createdAt).toISOString()
 
   return (
     <Item
       variant="outline"
+      role="listitem"
       data-slot="quiz-history-item"
-      className="min-w-0 border-rule/70 bg-paper"
+      data-rank-band={band}
+      className="min-w-0 flex-wrap items-start gap-3 rounded-xl border-2 border-foreground/25 bg-paper px-3 py-3 text-foreground shadow-soft sm:items-center sm:gap-4 sm:px-4"
     >
       <ItemMedia
         variant="image"
-        className="size-11 shrink-0 rounded-md border border-rule/60 bg-background/60"
+        className="size-14 shrink-0 rounded-lg border-2 border-foreground/25 bg-background/70 sm:size-16"
       >
         <PixelBuddy
           body={info.character}
@@ -664,56 +717,227 @@ export function QuizHistoryItem({ record }: { record: QuizRecord }) {
           fluid
           track={false}
           decorative
-          className="scale-125"
+          className="scale-110"
         />
       </ItemMedia>
-      <ItemContent className="min-w-0">
+      <ItemContent className="min-w-0 grow basis-44 gap-1.5">
         <ItemTitle
-          className="min-w-0 max-w-full truncate font-sans text-sm font-semibold"
+          className="w-full max-w-full min-w-0 truncate font-sans text-sm leading-snug font-semibold text-foreground"
           title={record.quiz.title}
         >
           {record.quiz.title}
         </ItemTitle>
-        <ItemDescription className="min-w-0 font-hand text-xs text-muted-foreground">
-          {copy.progress.quizHistoryMeta
-            .replace('{percent}', String(percent))
-            .replace('{date}', historyDate(record.createdAt))}
-          {' · '}
-          {info.label}
+        <ItemDescription className="line-clamp-none flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-hand text-xs leading-snug text-muted-foreground">
+          <span
+            data-slot="quiz-history-band"
+            title={info.label}
+            className="inline-flex min-h-6 max-w-full min-w-0 items-center rounded-md border border-foreground/30 bg-hl-1 px-2 py-0.5 font-hand text-xs leading-none font-bold text-hl-ink"
+          >
+            <span className="min-w-0 wrap-break-word">{info.label}</span>
+          </span>
+          <span className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap">
+            <CalendarDaysIcon aria-hidden="true" className="size-3.5 shrink-0" />
+            <time dateTime={timestamp} title={fullDate}>
+              {dateLabel}
+            </time>
+          </span>
         </ItemDescription>
       </ItemContent>
       <span
-        aria-label={scoreLabel}
-        className="shrink-0 rounded-full border border-foreground/70 bg-hl-3 px-2 py-0.5 font-display text-xs text-hl-ink tabular-nums"
+        data-slot="quiz-history-score"
+        title={scoreAria}
+        className="ml-auto inline-flex min-h-8 shrink-0 items-center gap-1.5 self-center rounded-full border-2 border-foreground/70 bg-hl-3 px-2.5 py-1 font-display text-xs leading-none text-hl-ink shadow-ink"
       >
-        {formatQuizScore(record.score)}/{total}
+        <span className="sr-only">{scoreAria}</span>
+        <span aria-hidden="true" className="tabular-nums">
+          {scoreText}/{total}
+        </span>
+        <span
+          aria-hidden="true"
+          className="rounded-full border border-foreground/25 bg-paper px-1.5 py-0.5 font-sans text-[0.65rem] leading-none font-bold text-foreground tabular-nums"
+        >
+          {percent}%
+        </span>
       </span>
     </Item>
   )
 }
 
-function MasteryLegend() {
+export function QuizHistoryEmpty({ className }: { className?: string }) {
+  return (
+    <div data-slot="quiz-history-empty" className={cn('min-w-0', className)}>
+      <EmptyState
+        className="border-foreground/25 bg-paper/60 py-5 sm:py-6"
+        title={copy.progress.quizHistoryEmptyTitle}
+        description={
+          <span className="flex min-w-0 flex-col items-center gap-1">
+            <span className="min-w-0 wrap-break-word">{copy.progress.quizHistoryEmpty}</span>
+            <span className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+              {copy.progress.quizHistoryEmptyHint}
+            </span>
+          </span>
+        }
+        actions={
+          <Link
+            to="/chat"
+            className={buttonVariants({
+              variant: 'outline',
+              className: 'min-h-11 border-2 border-foreground/70 px-4',
+            })}
+          >
+            {copy.progress.quizHistoryEmptyCta}
+          </Link>
+        }
+      />
+    </div>
+  )
+}
+
+export function QuizHistorySkeleton({
+  rows = 2,
+  className,
+}: {
+  rows?: number
+  className?: string
+}) {
+  const count = Math.max(1, Math.min(rows, 6))
+  return (
+    <div
+      data-slot="quiz-history-skeleton"
+      aria-hidden="true"
+      className={cn('flex min-w-0 flex-col gap-2.5', className)}
+    >
+      {Array.from({ length: count }).map((_, index) => (
+        <div
+          key={index}
+          className="flex min-w-0 flex-wrap items-start gap-3 rounded-xl border-2 border-border/50 bg-paper px-3 py-3 sm:items-center sm:gap-4 sm:px-4"
+        >
+          <Skeleton className="size-14 shrink-0 rounded-lg sm:size-16" />
+          <div className="flex min-w-0 grow basis-44 flex-col gap-1.5">
+            <Skeleton className="h-4 w-3/4 max-w-full rounded-md" />
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <Skeleton className="h-6 w-28 max-w-full rounded-md" />
+              <Skeleton className="h-4 w-14 rounded-md" />
+            </div>
+          </div>
+          <Skeleton className="ml-auto h-8 w-20 shrink-0 self-center rounded-full" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function MasteryLegend({ className }: { className?: string }) {
   return (
     <ul
+      data-slot="mastery-legend"
       aria-label={copy.progress.masteryLegendAria}
-      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5"
+      className={cn('flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2', className)}
     >
-      {(['shaky', 'learning', 'solid'] as const).map((status) => (
-        <li
-          key={status}
-          className="inline-flex items-center gap-1.5 font-hand text-xs font-bold text-muted-foreground"
-        >
-          <span
-            aria-hidden="true"
-            className={cn(
-              'size-3 rounded-sm border border-foreground/70',
-              STATUS_DOT_CLASS[status],
-            )}
-          />
-          {copy.progress.masteryStatus[status]}
-        </li>
-      ))}
+      {(['shaky', 'learning', 'solid'] as const).map((status) => {
+        const StatusIcon = STATUS_ICON[status]
+        return (
+          <li
+            key={status}
+            className="inline-flex min-w-0 items-center gap-1.5 font-hand text-xs font-bold text-muted-foreground"
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                'inline-flex size-5 shrink-0 items-center justify-center rounded-sm border border-foreground/70',
+                STATUS_CLASS[status],
+              )}
+            >
+              <StatusIcon className="size-3" strokeWidth={2.75} />
+            </span>
+            {copy.progress.masteryStatus[status]}
+          </li>
+        )
+      })}
     </ul>
+  )
+}
+
+export function MasteryEmpty({ className }: { className?: string }) {
+  return (
+    <div data-slot="mastery-empty" className={cn('min-w-0', className)}>
+      <EmptyState
+        className="border-foreground/25 bg-paper/60 py-5 sm:py-6"
+        title={copy.progress.masteryEmptyTitle}
+        description={
+          <span className="flex min-w-0 flex-col items-center gap-1">
+            <span className="min-w-0 wrap-break-word">{copy.progress.masteryEmpty}</span>
+            <span className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+              {copy.progress.masteryEmptyHint}
+            </span>
+          </span>
+        }
+        actions={
+          <Link
+            to="/chat"
+            className={buttonVariants({
+              variant: 'outline',
+              className: 'min-h-11 border-2 border-foreground/70 px-4',
+            })}
+          >
+            {copy.progress.masteryEmptyCta}
+          </Link>
+        }
+      />
+    </div>
+  )
+}
+
+export function MasteryMap({
+  concepts,
+  onSelect,
+  className,
+}: {
+  concepts: readonly ConceptRecord[]
+  onSelect: (concept: ConceptRecord) => void
+  className?: string
+}) {
+  const groups = useMemo(() => groupConceptsBySubject(concepts), [concepts])
+
+  return (
+    <div data-slot="mastery-map" className={cn('flex min-w-0 flex-col gap-4', className)}>
+      <MasteryLegend />
+      {concepts.length === 0 ? (
+        <MasteryEmpty />
+      ) : (
+        <div className="flex min-w-0 flex-col gap-4">
+          {groups.map((group) => (
+            <div
+              key={group.subject}
+              data-slot="mastery-subject-group"
+              className="flex min-w-0 flex-col gap-2"
+            >
+              <h3 className="flex min-w-0 items-baseline gap-1 font-hand text-sm font-bold text-muted-foreground">
+                <span className="min-w-0 truncate" title={group.subject}>
+                  {group.subject}
+                </span>{' '}
+                <span className="shrink-0 font-sans text-xs font-normal">
+                  ({group.concepts.length})
+                </span>
+              </h3>
+              <ul
+                aria-label={copy.progress.masterySubjectAria.replace(
+                  '{subject}',
+                  group.subject,
+                )}
+                className="flex min-w-0 flex-wrap gap-2"
+              >
+                {group.concepts.map((concept) => (
+                  <li key={concept.id} className="min-w-0 max-w-full">
+                    <ConceptPill concept={concept} onSelect={onSelect} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -916,19 +1140,27 @@ export function ProgressSkeleton() {
           <Skeleton className="h-5 w-36 max-w-full rounded-md" />
           <Skeleton className="h-4 w-full max-w-sm rounded-md" />
         </div>
-        <div className="flex min-w-0 flex-wrap gap-2">
-          <Skeleton className="h-11 w-28 rounded-md" />
-          <Skeleton className="h-11 w-32 rounded-md" />
-          <Skeleton className="h-11 w-24 rounded-md" />
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Skeleton className="h-5 w-20 rounded-sm" />
+          <Skeleton className="h-5 w-24 rounded-sm" />
+          <Skeleton className="h-5 w-16 rounded-sm" />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <Skeleton className="h-4 w-24 rounded-md" />
+          <div className="flex min-w-0 flex-wrap gap-2">
+            <Skeleton className="h-11 w-40 max-w-full rounded-lg" />
+            <Skeleton className="h-11 w-36 max-w-full rounded-lg" />
+            <Skeleton className="h-11 w-28 max-w-full rounded-lg" />
+          </div>
         </div>
       </div>
       <div aria-hidden="true" className="flex min-w-0 flex-col gap-4">
         <div className="flex min-w-0 flex-col gap-1.5">
           <Skeleton className="h-4 w-24 rounded-md" />
           <Skeleton className="h-5 w-40 max-w-full rounded-md" />
+          <Skeleton className="h-4 w-full max-w-md rounded-md" />
         </div>
-        <Skeleton className="h-16 w-full rounded-xl" />
-        <Skeleton className="h-16 w-full rounded-xl" />
+        <QuizHistorySkeleton rows={2} />
       </div>
       <div aria-hidden="true" className="flex min-w-0 flex-col gap-4">
         <Skeleton className="h-5 w-48 max-w-full rounded-md" />
@@ -1081,7 +1313,6 @@ export default function ProgressRoute() {
 
   const days = useMemo(() => recentDayStatuses(events, today, 7), [events, today])
   const missions = useMemo(() => dailyMissionStatus(events, today), [events, today])
-  const groups = useMemo(() => groupConceptsBySubject(concepts), [concepts])
   const [brokenNotice, setBrokenNotice] = useState(false)
   const [selectedConcept, setSelectedConcept] = useState<ConceptRecord | null>(null)
   const [quizConcept, setQuizConcept] = useState<ConceptRecord | null>(null)
@@ -1263,38 +1494,7 @@ export default function ProgressRoute() {
               title={copy.progress.masteryTitle}
               description={copy.progress.masteryDescription}
             >
-              <MasteryLegend />
-              {concepts.length === 0 ? (
-                <p className="min-w-0 rounded-lg border border-dashed border-border px-3 py-4 text-sm text-muted-foreground wrap-break-word">
-                  {copy.progress.masteryEmpty}
-                </p>
-              ) : (
-                <div className="flex min-w-0 flex-col gap-4">
-                  {groups.map((group) => (
-                    <div key={group.subject} className="flex min-w-0 flex-col gap-2">
-                      <h3 className="min-w-0 truncate font-hand text-sm font-bold text-muted-foreground">
-                        {group.subject}{' '}
-                        <span className="font-sans text-xs font-normal">
-                          ({group.concepts.length})
-                        </span>
-                      </h3>
-                      <ul
-                        aria-label={copy.progress.masterySubjectAria.replace(
-                          '{subject}',
-                          group.subject,
-                        )}
-                        className="flex min-w-0 flex-wrap gap-2"
-                      >
-                        {group.concepts.map((concept) => (
-                          <li key={concept.id} className="min-w-0 max-w-full">
-                            <ConceptPill concept={concept} onSelect={setSelectedConcept} />
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <MasteryMap concepts={concepts} onSelect={setSelectedConcept} />
             </PageSection>
 
             <PageSection
@@ -1303,11 +1503,9 @@ export default function ProgressRoute() {
               description={copy.progress.quizHistoryDescription}
             >
               {quizzes.length === 0 ? (
-                <p className="min-w-0 rounded-lg border border-dashed border-border px-3 py-4 text-sm text-muted-foreground wrap-break-word">
-                  {copy.progress.quizHistoryEmpty}
-                </p>
+                <QuizHistoryEmpty />
               ) : (
-                <ItemGroup className="gap-2">
+                <ItemGroup className="gap-2.5">
                   {quizzes.slice(0, 20).map((record) => (
                     <QuizHistoryItem key={record.id} record={record} />
                   ))}

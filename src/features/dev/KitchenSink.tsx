@@ -309,13 +309,15 @@ import { PointsChip } from '@/features/progress/PointsChip'
 import { RankBanner } from '@/features/progress/RankBanner'
 import { DailyMissionsCard } from '@/features/progress/DailyMissionsCard'
 import {
-  ConceptPill,
   DailyGoalCard,
+  MasteryMap,
   ProgressGamificationOff,
   ProgressHero,
   ProgressNewLearner,
   ProgressSkeleton,
+  QuizHistoryEmpty,
   QuizHistoryItem,
+  QuizHistorySkeleton,
   RankCard,
   RankLadder,
   StreakBrokenNotice,
@@ -6021,6 +6023,8 @@ const KS_PROGRESS_CONCEPTS: readonly ConceptRecord[] = [
 ]
 
 const KS_QUIZ_HISTORY_TIME = 1_765_000_000_000
+const KS_QUIZ_HISTORY_NOW = Date.now()
+const EMPTY_PROGRESS_CONCEPTS: readonly ConceptRecord[] = []
 
 function ProgressSamples() {
   const [points, setPoints] = useState(320)
@@ -6028,9 +6032,32 @@ function ProgressSamples() {
   const [goalPoints, setGoalPoints] = useState(30)
   const [rankIndex, setRankIndex] = useState<number | null>(null)
   const [selectedConcept, setSelectedConcept] = useState<ConceptRecord | null>(null)
+  const [masteryConcepts, setMasteryConcepts] = useState<ConceptRecord[]>(() =>
+    KS_PROGRESS_CONCEPTS.map((concept) => ({ ...concept })),
+  )
   const previewRank = rankIndex === null ? null : (RANKS[rankIndex] ?? null)
   const today = localDay()
   const heroExamDate = dateKeyFromNow(18)
+
+  const cycleMasteryStatus = () => {
+    setMasteryConcepts((current) =>
+      current.map((concept, index) => {
+        if (index !== 0) return concept
+        const status: ConceptRecord['status'] =
+          concept.status === 'shaky'
+            ? 'learning'
+            : concept.status === 'learning'
+              ? 'solid'
+              : 'shaky'
+        const score = status === 'shaky' ? 0 : status === 'learning' ? 1 : 4
+        return { ...concept, status, score, updatedAt: concept.updatedAt + 1 }
+      }),
+    )
+  }
+
+  const resetMasteryConcepts = () => {
+    setMasteryConcepts(KS_PROGRESS_CONCEPTS.map((concept) => ({ ...concept })))
+  }
 
   const days = useMemo<DayStatus[]>(() => {
     const keys: string[] = []
@@ -6046,17 +6073,56 @@ function ProgressSamples() {
     }))
   }, [today])
 
-  const sampleQuiz = useMemo<QuizRecord>(
-    () => ({
-      id: 'ks-history-quiz',
-      threadId: 'ks-thread',
-      quiz: KS_REPORT_QUIZ,
-      answers: {},
-      score: 4,
-      createdAt: KS_QUIZ_HISTORY_TIME,
-    }),
-    [],
-  )
+  const sampleQuizzes = useMemo<QuizRecord[]>(() => {
+    const now = KS_QUIZ_HISTORY_NOW
+    return [
+      {
+        id: 'ks-history-quiz-today',
+        threadId: 'ks-thread',
+        quiz: {
+          ...KS_REPORT_QUIZ,
+          id: 'ks-report-quiz-today',
+          title: 'Light reaction ka rapid fire',
+        },
+        answers: {},
+        score: 5,
+        createdAt: now - 60_000,
+      },
+      {
+        id: 'ks-history-quiz',
+        threadId: 'ks-thread',
+        quiz: KS_REPORT_QUIZ,
+        answers: {},
+        score: 4,
+        createdAt: KS_QUIZ_HISTORY_TIME,
+      },
+      {
+        id: 'ks-history-quiz-average',
+        threadId: 'ks-thread',
+        quiz: {
+          ...KS_REPORT_QUIZ,
+          id: 'ks-report-quiz-average',
+          title: 'Calvin cycle quick check',
+        },
+        answers: {},
+        score: 2.5,
+        createdAt: now - 2 * 24 * 60 * 60 * 1000,
+      },
+      {
+        id: 'ks-history-quiz-long',
+        threadId: 'ks-thread',
+        quiz: {
+          ...KS_REPORT_QUIZ,
+          id: 'ks-report-quiz-long',
+          title: 'Photosynthesis, Calvin cycle aur light reaction ka poora revision quiz',
+        },
+        answers: {},
+        score: 1,
+        createdAt: now - 24 * 60 * 60 * 1000,
+      },
+    ]
+  }, [])
+  const sampleLongQuiz = sampleQuizzes[3]
 
   const sampleMissions = useMemo<DailyMissionState>(
     () => ({
@@ -6391,25 +6457,67 @@ function ProgressSamples() {
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-3">
+      <div data-slot="mastery-preview" className="flex min-w-0 flex-col gap-3">
         <h3 className="font-hand text-sm font-bold text-muted-foreground">
           {copy.kitchen.progressMasteryLabel}
         </h3>
-        <ul className="flex min-w-0 flex-wrap gap-2">
-          {KS_PROGRESS_CONCEPTS.map((concept) => (
-            <li key={concept.id} className="min-w-0 max-w-full">
-              <ConceptPill concept={concept} onSelect={setSelectedConcept} />
-            </li>
-          ))}
-        </ul>
+        <div className="flex min-w-0 flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={cycleMasteryStatus}
+          >
+            {copy.kitchen.progressMasteryCycle}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={resetMasteryConcepts}
+          >
+            {copy.kitchen.progressMasteryReset}
+          </Button>
+        </div>
+        <MasteryMap concepts={masteryConcepts} onSelect={setSelectedConcept} />
         {selectedConcept ? (
           <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
             {selectedConcept.name}, {copy.progress.reviseAction} / {copy.progress.quizAction}
           </p>
         ) : null}
-        <ItemGroup className="gap-2">
-          <QuizHistoryItem record={sampleQuiz} />
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className={subLabelClass}>{copy.kitchen.progressMasteryEmptyLabel}</span>
+          <MasteryMap concepts={EMPTY_PROGRESS_CONCEPTS} onSelect={setSelectedConcept} />
+        </div>
+      </div>
+
+      <div data-slot="quiz-history-preview" className="flex min-w-0 flex-col gap-3">
+        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+          {copy.kitchen.progressHistoryLabel}
+        </h3>
+        <ItemGroup className="gap-2.5">
+          {sampleQuizzes.map((record) => (
+            <QuizHistoryItem key={record.id} record={record} />
+          ))}
         </ItemGroup>
+        {sampleLongQuiz ? (
+          <div className="flex min-w-0 flex-col gap-2">
+            <span className={subLabelClass}>{copy.kitchen.progressHistoryLongLabel}</span>
+            <div className="w-[320px] max-w-full min-w-0 rounded-xl border border-border bg-background p-1">
+              <ItemGroup className="gap-2.5">
+                <QuizHistoryItem record={sampleLongQuiz} />
+              </ItemGroup>
+            </div>
+          </div>
+        ) : null}
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className={subLabelClass}>{copy.kitchen.progressHistoryEmptyLabel}</span>
+          <QuizHistoryEmpty />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className={subLabelClass}>{copy.kitchen.progressHistorySkeletonLabel}</span>
+          <QuizHistorySkeleton rows={2} />
+        </div>
       </div>
     </div>
   )

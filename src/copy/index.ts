@@ -2049,9 +2049,9 @@ export const copy = {
     quizResultFailedLabel: 'Failed result, kind copy aur koi confetti nahi',
     quizResultLongLabel: 'Long result sheet, 320 px frame',
     quizSampleToast: 'Sample quiz action',
-    progressTitle: 'Progress, PointsChip, RankBanner & mastery map',
+    progressTitle: 'Progress, PointsChip, RankBanner, mastery map & quiz history',
     progressDescription:
-      'PointsChip expanded/collapsed/compact (count-up, tabular numbers, koi naya loop nahi), RankBanner for all 5 ranks with stamp art, unlock line, ek milestone confetti burst aur Band kar close, Progress hero (greeting, desk note aur exam countdown), Aaj ka hisaab cluster, live mission tick + Teeno done ribbon, streak week states, goal ring tween, broken streak sticky note, Momentum rank ladder (live points), skeleton, new learner state aur gamification off state, plus mastery map aur quiz history samples.',
+      'PointsChip expanded/collapsed/compact (count-up, tabular numbers, koi naya loop nahi), RankBanner for all 5 ranks with stamp art, unlock line, ek milestone confetti burst aur Band kar close, Progress hero (greeting, desk note aur exam countdown), Aaj ka hisaab cluster, live mission tick + Teeno done ribbon, streak week states, goal ring tween, broken streak sticky note, Momentum rank ladder (live points), skeleton, new learner state aur gamification off state, plus grouped mastery map (fixed legend, status icons, live status change aur empty state) aur quiz history rows (pixel thumbnails, long title, score/percent pill, empty note aur row skeleton).',
     progressChipLabel: 'PointsChip, sidebar header (points badha ke count-up dekh)',
     progressChipBump: 'Points badha',
     progressMissionLiveLabel:
@@ -2074,7 +2074,16 @@ export const copy = {
     progressHeroLabel: 'Progress hero: greeting, desk note aur exam countdown',
     progressOverviewLabel:
       'Aaj ka hisaab: daily missions, streak week, goal ring aur rank card cluster',
-    progressMasteryLabel: 'Mastery map pills aur quiz history rows',
+    progressMasteryLabel:
+      'Mastery map: subject groups, fixed legend aur status wale pills',
+    progressMasteryCycle: 'Pehle concept ka status badlo',
+    progressMasteryReset: 'Mastery reset kar',
+    progressMasteryEmptyLabel: 'Mastery empty: pehla stamp ya quiz invite',
+    progressHistoryLabel:
+      'Quiz history rows: pixel thumbnail, band, date aur score/percent pill',
+    progressHistoryLongLabel: '320 px frame: long quiz title truncate + title attr',
+    progressHistoryEmptyLabel: 'Quiz history empty: chat ya concept quiz ka rasta',
+    progressHistorySkeletonLabel: 'Quiz history loading skeleton, rows ke shape mein',
     progressBrokenStreakLabel: 'Broken streak notice, kind sticky note',
     progressStatesLabel:
       'Progress states: broken streak, gamification off, new learner aur loading skeleton',
@@ -3015,7 +3024,10 @@ export const copy = {
     masteryTitle: 'Mastery map',
     masteryDescription:
       'Shaky concepts pehle revise kar, phir quiz de. Solid hone tak.',
+    masteryEmptyTitle: 'Pehla mastery stamp baaki hai',
     masteryEmpty: 'Abhi koi concept track nahi hua. Ek chat karke concept samjho.',
+    masteryEmptyHint: 'Revise chat ya quiz se pehla mastery stamp yahan lagega.',
+    masteryEmptyCta: 'Chat se pehla concept samjho',
     masteryLegendAria: 'Mastery status legend',
     masteryStatus: {
       shaky: 'Shaky',
@@ -3035,8 +3047,13 @@ export const copy = {
     quizHistoryEyebrow: 'Report cards',
     quizHistoryTitle: 'Quiz history',
     quizHistoryDescription: 'Jo quizzes liye, sab yahan.',
+    quizHistoryEmptyTitle: 'Report card abhi khaali hai',
     quizHistoryEmpty: 'Abhi koi quiz nahi li. Ek quiz le, report card yahan aayega.',
+    quizHistoryEmptyHint:
+      'Chat ke upar Quiz button ya "Quiz le mera" chip se quiz le. Concept pill ka "Iska quiz" bhi hai.',
+    quizHistoryEmptyCta: 'Chat mein quiz le',
     quizHistoryScore: '{score} / {total}',
+    quizHistoryScoreAria: 'Score {score} / {total}, {percent}%',
     quizHistoryMeta: '{percent}% · {date}',
     quizHistoryToday: 'Aaj',
     quizHistoryYesterday: 'Kal',
