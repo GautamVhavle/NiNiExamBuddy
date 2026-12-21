@@ -1,10 +1,13 @@
 // src/lib/share-card.ts, 1080x1350 Rough Copy share-card PNGs drawn on a
 // canvas from existing app data. Lazy-loaded only by ShareCardDialog so the
 // rasterisers never ride in the entry or shell chunks. No network, ever.
+import { RANKS } from '@shared/progress'
 import { copy } from '@/copy'
 import { CAT_GRID, paintCatFace } from '@/lib/nini-cat/mask'
 import { CAT_PALETTES, isDarkDocument } from '@/lib/nini-cat/palette'
 import type { CatFace, CatPose } from '@/lib/nini-cat/types'
+import { GLYPHS, GLYPH_GRID } from '@/lib/pixel-glyphs/sprites'
+import type { PixelGlyphId } from '@/lib/pixel-glyphs/types'
 import { getPixelDef, isBuddyId, isPixelPersonaId } from '@/lib/pixel-buddies/buddies'
 import {
   ART_SIZE,
@@ -88,6 +91,7 @@ type ThemeTokens = {
 
 type AdmitPayload = Extract<ShareCardPayload, { kind: 'admit' }>
 type ReportPayload = Extract<ShareCardPayload, { kind: 'report' }>
+type ProgressPayload = Extract<ShareCardPayload, { kind: 'progress' }>
 
 type RowSpec = { label: string; value: string; highlight?: boolean }
 
@@ -961,6 +965,671 @@ function drawReportCard(
   ctx.stroke()
 }
 
+type RankId = (typeof RANKS)[number]['id']
+
+type RankArt = {
+  character: PixelCharacterId
+  eyes: BuddyEyes
+  mouth: BuddyMouth
+}
+
+// Built-in pixel characters for each rank id, painted with the shared buddy
+// rasteriser (same style as the report card band stamp).
+const RANK_ART: Record<RankId, RankArt> = {
+  backbencher: { character: 'cloud', eyes: 'sleep', mouth: 'flat' },
+  monitor: { character: 'pencil', eyes: 'open', mouth: 'smile' },
+  topper: { character: 'tara', eyes: 'happy', mouth: 'open' },
+  sharma: { character: 'sharma-ji-ka-beta', eyes: 'happy', mouth: 'open' },
+  aryabhatta: { character: 'rocket', eyes: 'happy', mouth: 'open' },
+}
+
+const PROGRESS_NAME_WIDTH = 590
+const PROGRESS_MASTERY_LIMIT = 6
+const PROGRESS_MASTERY_MAX_Y = 1160
+const PROGRESS_CHIP_HEIGHT = 54
+const PROGRESS_CHIP_GAP = 12
+
+type MasteryStatus = 'solid' | 'learning'
+
+type MasteryChip = { text: string; status: MasteryStatus }
+
+function normalizeText(value: string | undefined): string {
+  return (value ?? '').replace(/\s+/g, ' ').trim()
+}
+
+function safeCount(value: number): number {
+  if (!Number.isFinite(value)) return 0
+  return Math.max(0, Math.round(value))
+}
+
+function fallbackDateLabel(): string {
+  return new Date().toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
+function progressRankId(label: string): RankId {
+  const wanted = normalizeText(label).toLowerCase()
+  const match = RANKS.find((rank) => rank.label.toLowerCase() === wanted)
+  if (match) return match.id
+  return RANKS[0]?.id ?? 'backbencher'
+}
+
+function paintRankCharacter(rankId: RankId): Sprite {
+  const art = RANK_ART[rankId]
+  const def = getPixelDef(art.character)
+  const canvas = createPixelCanvas(GRID, (sink) => {
+    paintBuddy(sink, def, { eyes: art.eyes, mouth: art.mouth })
+  })
+  return { kind: 'buddy', canvas }
+}
+
+function paintGlyphCanvas(glyph: PixelGlyphId, active: boolean): HTMLCanvasElement {
+  const sprite = GLYPHS[glyph]
+  const palette = active ? sprite.active : sprite.idle
+  return createPixelCanvas(GLYPH_GRID, (sink) => {
+    for (let y = 0; y < GLYPH_GRID; y += 1) {
+      const row = sprite.mask[y] ?? ''
+      for (let x = 0; x < GLYPH_GRID; x += 1) {
+        const color = palette[row[x] ?? '.']
+        if (color) sink.set(x, y, color)
+      }
+    }
+  })
+}
+
+function drawPixelGlyph(
+  ctx: CanvasRenderingContext2D,
+  glyph: PixelGlyphId,
+  x: number,
+  y: number,
+  size: number,
+  active: boolean,
+): void {
+  const canvas = paintGlyphCanvas(glyph, active)
+  ctx.save()
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(canvas, 0, 0, GLYPH_GRID, GLYPH_GRID, x, y, size, size)
+  ctx.restore()
+}
+
+function drawGoalTargetIcon(
+  ctx: CanvasRenderingContext2D,
+  tokens: ThemeTokens,
+  x: number,
+  y: number,
+  size: number,
+): void {
+  const cx = x + size / 2
+  const cy = y + size / 2
+  ctx.save()
+  ctx.strokeStyle = tokens.foreground
+  ctx.lineWidth = 4
+  ctx.beginPath()
+  ctx.arc(cx, cy, size * 0.44, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.strokeStyle = tokens.margin
+  ctx.lineWidth = 3
+  ctx.beginPath()
+  ctx.arc(cx, cy, size * 0.23, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.fillStyle = tokens.margin
+  ctx.beginPath()
+  ctx.arc(cx, cy, 3.5, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+}
+
+function drawProgressStatTile(
+  ctx: CanvasRenderingContext2D,
+  tokens: ThemeTokens,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  drawIcon: (ctx: CanvasRenderingContext2D, x: number, y: number, size: number) => void,
+  value: string,
+  label: string,
+): void {
+  ctx.fillStyle = tokens.inkShadow
+  roundRectPath(ctx, x + 5, y + 5, width, height, 14)
+  ctx.fill()
+  ctx.fillStyle = tokens.background
+  roundRectPath(ctx, x, y, width, height, 14)
+  ctx.fill()
+  ctx.strokeStyle = tokens.foreground
+  ctx.lineWidth = 4
+  roundRectPath(ctx, x, y, width, height, 14)
+  ctx.stroke()
+
+  const iconSize = 44
+  drawIcon(ctx, x + 18, y + 18, iconSize)
+
+  const textLeft = x + 18 + iconSize + 12
+  const valueSize = fitFontSize(
+    ctx,
+    value,
+    tokens.fonts.display,
+    400,
+    38,
+    22,
+    width - (textLeft - x) - 14,
+  )
+  setFont(ctx, 400, valueSize, tokens.fonts.display)
+  ctx.fillStyle = tokens.foreground
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillText(value, textLeft, y + 60)
+
+  const upperLabel = label.toUpperCase()
+  const labelSize = fitFontSize(
+    ctx,
+    upperLabel,
+    tokens.fonts.mono,
+    600,
+    17,
+    12,
+    width - 36,
+  )
+  setFont(ctx, 600, labelSize, tokens.fonts.mono)
+  ctx.fillStyle = tokens.muted
+  ctx.fillText(upperLabel, x + 18, y + height - 24)
+}
+
+function drawProgressRankStamp(
+  ctx: CanvasRenderingContext2D,
+  payload: ProgressPayload,
+  tokens: ThemeTokens,
+): void {
+  const rankId = progressRankId(payload.rankLabel)
+  const fallbackLabel =
+    RANKS.find((rank) => rank.id === rankId)?.label ?? copy.progress.rankTitle
+  const rankLabel = normalizeText(payload.rankLabel) || fallbackLabel
+  const cx = 858
+  const cy = 198
+  const radius = 102
+
+  ctx.fillStyle = tokens.inkShadow
+  ctx.beginPath()
+  ctx.arc(cx + 6, cy + 6, radius, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = tokens.paper
+  ctx.beginPath()
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2)
+  ctx.fill()
+
+  const sprite = paintRankCharacter(rankId)
+  const artSize = 142
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(cx, cy, radius - 8, 0, Math.PI * 2)
+  ctx.clip()
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(
+    sprite.canvas,
+    ART_X - 1,
+    ART_Y - 1,
+    ART_SIZE + 2,
+    ART_SIZE + 2,
+    cx - artSize / 2,
+    cy - artSize / 2,
+    artSize,
+    artSize,
+  )
+  ctx.restore()
+
+  ctx.strokeStyle = tokens.foreground
+  ctx.lineWidth = 5
+  ctx.beginPath()
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.strokeStyle = tokens.margin
+  ctx.lineWidth = 3
+  ctx.beginPath()
+  ctx.arc(cx, cy, radius - 12, 0, Math.PI * 2)
+  ctx.stroke()
+
+  ctx.save()
+  ctx.translate(cx, cy + radius + 34)
+  ctx.rotate((-4 * Math.PI) / 180)
+  const pillMaxWidth = 310
+  const pillTextMax = pillMaxWidth - 44
+  const pillSize = fitFontSize(
+    ctx,
+    rankLabel,
+    tokens.fonts.hand,
+    700,
+    28,
+    18,
+    pillTextMax,
+  )
+  setFont(ctx, 700, pillSize, tokens.fonts.hand)
+  const pillText =
+    ctx.measureText(rankLabel).width <= pillTextMax
+      ? rankLabel
+      : (fitLines(ctx, rankLabel, pillTextMax, 1)[0] ?? rankLabel)
+  const pillWidth = Math.min(ctx.measureText(pillText).width + 44, pillMaxWidth)
+  const pillHeight = 54
+  ctx.fillStyle = tokens.inkShadow
+  roundRectPath(
+    ctx,
+    -pillWidth / 2 + 4,
+    -pillHeight / 2 + 4,
+    pillWidth,
+    pillHeight,
+    27,
+  )
+  ctx.fill()
+  ctx.fillStyle = tokens.hl1
+  roundRectPath(ctx, -pillWidth / 2, -pillHeight / 2, pillWidth, pillHeight, 27)
+  ctx.fill()
+  ctx.strokeStyle = tokens.foreground
+  ctx.lineWidth = 4
+  roundRectPath(ctx, -pillWidth / 2, -pillHeight / 2, pillWidth, pillHeight, 27)
+  ctx.stroke()
+  ctx.fillStyle = tokens.hlInk
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(pillText, 0, 2)
+  ctx.restore()
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+}
+
+function progressMasteryItems(payload: ProgressPayload): {
+  items: MasteryChip[]
+  overflow: number
+} {
+  const seen = new Set<string>()
+  const all: MasteryChip[] = []
+  const push = (raw: string, status: MasteryStatus): void => {
+    const text = normalizeText(raw)
+    if (text.length === 0) return
+    const key = text.toLowerCase()
+    if (seen.has(key)) return
+    seen.add(key)
+    all.push({ text, status })
+  }
+  for (const name of payload.solid) push(name, 'solid')
+  for (const name of payload.learning) push(name, 'learning')
+  if (all.length > PROGRESS_MASTERY_LIMIT) {
+    // Leave room in the six-chip flow for the honest overflow pill.
+    const items = all.slice(0, PROGRESS_MASTERY_LIMIT - 1)
+    return { items, overflow: all.length - items.length }
+  }
+  return { items: all, overflow: 0 }
+}
+
+function drawMasteryChip(
+  ctx: CanvasRenderingContext2D,
+  tokens: ThemeTokens,
+  chip: MasteryChip,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  fontSize: number,
+): void {
+  ctx.fillStyle = chip.status === 'solid' ? tokens.hl3 : tokens.hl1
+  roundRectPath(ctx, x, y, width, height, 12)
+  ctx.fill()
+  ctx.strokeStyle = tokens.foreground
+  ctx.lineWidth = 3
+  roundRectPath(ctx, x, y, width, height, 12)
+  ctx.stroke()
+
+  const iconX = x + 18
+  const iconY = y + height / 2
+  ctx.save()
+  ctx.strokeStyle = tokens.hlInk
+  ctx.lineWidth = 3.5
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  if (chip.status === 'solid') {
+    ctx.moveTo(iconX, iconY + 1)
+    ctx.lineTo(iconX + 6, iconY + 7)
+    ctx.lineTo(iconX + 15, iconY - 6)
+  } else {
+    ctx.moveTo(iconX, iconY + 2)
+    ctx.lineTo(iconX + 7.5, iconY - 5)
+    ctx.lineTo(iconX + 15, iconY + 2)
+    ctx.moveTo(iconX, iconY + 9)
+    ctx.lineTo(iconX + 7.5, iconY + 2)
+    ctx.lineTo(iconX + 15, iconY + 9)
+  }
+  ctx.stroke()
+  ctx.restore()
+
+  ctx.fillStyle = tokens.hlInk
+  setFont(ctx, 700, fontSize, tokens.fonts.hand)
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(chip.text, x + 42, y + height / 2 + 2)
+  ctx.textBaseline = 'alphabetic'
+}
+
+function drawProgressMastery(
+  ctx: CanvasRenderingContext2D,
+  payload: ProgressPayload,
+  tokens: ThemeTokens,
+  topY: number,
+): void {
+  const maxWidth = CONTENT_RIGHT - CONTENT_LEFT
+  const heading = copy.progress.masteryTitle
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+  setFont(ctx, 700, 36, tokens.fonts.hand)
+  const headingWidth = Math.min(ctx.measureText(heading).width + 18, 360)
+  ctx.fillStyle = tokens.hl1
+  roundRectPath(ctx, CONTENT_LEFT - 4, topY + 8, headingWidth, 10, 5)
+  ctx.fill()
+  ctx.fillStyle = tokens.foreground
+  ctx.fillText(heading, CONTENT_LEFT, topY)
+
+  const { items, overflow } = progressMasteryItems(payload)
+  if (items.length === 0 && overflow === 0) {
+    setFont(ctx, 600, 28, tokens.fonts.hand)
+    ctx.fillStyle = tokens.muted
+    const lines = fitLines(ctx, copy.shareCard.progress.masteryEmpty, maxWidth - 40, 2)
+    lines.forEach((line, index) => {
+      ctx.fillText(line, CONTENT_LEFT, topY + 62 + index * 38)
+    })
+    return
+  }
+
+  let cursorY = topY + 26
+  let remaining = overflow
+  const rowHeight = PROGRESS_CHIP_HEIGHT + PROGRESS_CHIP_GAP
+  const textMaxWidth = maxWidth - 60
+
+  const drawGroup = (status: MasteryStatus, groupItems: MasteryChip[]): void => {
+    if (groupItems.length === 0) return
+    if (cursorY + 40 + PROGRESS_CHIP_HEIGHT > PROGRESS_MASTERY_MAX_Y) {
+      remaining += groupItems.length
+      return
+    }
+    const label = copy.progress.masteryStatus[status]
+    ctx.fillStyle = status === 'solid' ? tokens.hl3 : tokens.hl1
+    roundRectPath(ctx, CONTENT_LEFT, cursorY + 6, 30, 18, 5)
+    ctx.fill()
+    ctx.strokeStyle = tokens.foreground
+    ctx.lineWidth = 2.5
+    ctx.stroke()
+    ctx.fillStyle = tokens.foreground
+    setFont(ctx, 700, 26, tokens.fonts.hand)
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'alphabetic'
+    ctx.fillText(label, CONTENT_LEFT + 42, cursorY + 24)
+
+    const rowStartY = cursorY + 40
+    let x = CONTENT_LEFT
+    let row = 0
+    let drawn = 0
+    for (const item of groupItems) {
+      const size = fitFontSize(
+        ctx,
+        item.text,
+        tokens.fonts.hand,
+        700,
+        26,
+        17,
+        textMaxWidth,
+      )
+      setFont(ctx, 700, size, tokens.fonts.hand)
+      const text =
+        ctx.measureText(item.text).width <= textMaxWidth
+          ? item.text
+          : (fitLines(ctx, item.text, textMaxWidth, 1)[0] ?? item.text)
+      const chipWidth = Math.min(ctx.measureText(text).width + 60, maxWidth)
+      if (x > CONTENT_LEFT && x + chipWidth > CONTENT_LEFT + maxWidth) {
+        row += 1
+        x = CONTENT_LEFT
+      }
+      const chipY = rowStartY + row * rowHeight
+      if (chipY + PROGRESS_CHIP_HEIGHT > PROGRESS_MASTERY_MAX_Y) {
+        remaining += 1
+        continue
+      }
+      drawMasteryChip(
+        ctx,
+        tokens,
+        { text, status },
+        x,
+        chipY,
+        chipWidth,
+        PROGRESS_CHIP_HEIGHT,
+        size,
+      )
+      x += chipWidth + PROGRESS_CHIP_GAP
+      drawn += 1
+    }
+    cursorY = rowStartY + (drawn > 0 ? row + 1 : 0) * rowHeight
+  }
+
+  drawGroup('solid', items.filter((item) => item.status === 'solid'))
+  drawGroup('learning', items.filter((item) => item.status === 'learning'))
+
+  if (remaining > 0 && cursorY + PROGRESS_CHIP_HEIGHT <= PROGRESS_MASTERY_MAX_Y) {
+    const text = copy.shareCard.progress.more.replace('{count}', String(remaining))
+    setFont(ctx, 700, 24, tokens.fonts.hand)
+    const width = Math.min(ctx.measureText(text).width + 40, maxWidth)
+    const y = cursorY
+    ctx.fillStyle = tokens.background
+    roundRectPath(ctx, CONTENT_LEFT, y, width, PROGRESS_CHIP_HEIGHT, 12)
+    ctx.fill()
+    ctx.save()
+    ctx.strokeStyle = tokens.foreground
+    ctx.lineWidth = 3
+    ctx.setLineDash([9, 7])
+    roundRectPath(ctx, CONTENT_LEFT, y, width, PROGRESS_CHIP_HEIGHT, 12)
+    ctx.stroke()
+    ctx.restore()
+    ctx.fillStyle = tokens.muted
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(text, CONTENT_LEFT + 20, y + PROGRESS_CHIP_HEIGHT / 2 + 2)
+    ctx.textBaseline = 'alphabetic'
+  }
+}
+
+function drawProgressCard(
+  ctx: CanvasRenderingContext2D,
+  payload: ProgressPayload,
+  tokens: ThemeTokens,
+): void {
+  const progressCopy = copy.shareCard.progress
+  const cardWidth = CARD_WIDTH - CARD_INSET * 2
+  const cardHeight = CARD_HEIGHT - CARD_INSET * 2
+
+  ctx.clearRect(0, 0, CARD_WIDTH, CARD_HEIGHT)
+  ctx.fillStyle = tokens.background
+  ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT)
+
+  ctx.fillStyle = tokens.inkShadow
+  roundRectPath(ctx, CARD_INSET + 12, CARD_INSET + 12, cardWidth, cardHeight, 18)
+  ctx.fill()
+
+  ctx.fillStyle = tokens.paper
+  roundRectPath(ctx, CARD_INSET, CARD_INSET, cardWidth, cardHeight, 18)
+  ctx.fill()
+
+  ctx.save()
+  roundRectPath(ctx, CARD_INSET, CARD_INSET, cardWidth, cardHeight, 18)
+  ctx.clip()
+
+  // Ruled paper lines.
+  ctx.strokeStyle = tokens.rule
+  ctx.lineWidth = 2.5
+  for (let y = 268; y < CARD_HEIGHT - CARD_INSET; y += 74) {
+    ctx.beginPath()
+    ctx.moveTo(CARD_INSET, y)
+    ctx.lineTo(CARD_WIDTH - CARD_INSET, y)
+    ctx.stroke()
+  }
+
+  // Red notebook margin.
+  ctx.strokeStyle = tokens.margin
+  ctx.lineWidth = 4
+  ctx.beginPath()
+  ctx.moveTo(104, CARD_INSET)
+  ctx.lineTo(104, CARD_HEIGHT - CARD_INSET)
+  ctx.stroke()
+
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+
+  ctx.fillStyle = tokens.muted
+  setFont(ctx, 600, 22, tokens.fonts.mono)
+  ctx.fillText(progressCopy.kicker.toUpperCase(), CONTENT_LEFT, 112)
+
+  const rawName = normalizeText(payload.name)
+  const nameText = rawName.length > 0 ? rawName : copy.rituals.greetingFallbackName
+  const nameBlock = fitBlock(
+    ctx,
+    nameText,
+    tokens.fonts.display,
+    400,
+    60,
+    36,
+    PROGRESS_NAME_WIDTH,
+    2,
+  )
+  setFont(ctx, 400, nameBlock.size, tokens.fonts.display)
+  const nameLineHeight = Math.round(nameBlock.size * 1.08)
+  const nameFirstBaseline = 204
+  nameBlock.lines.forEach((line, index) => {
+    const baseline = nameFirstBaseline + index * nameLineHeight
+    const width = Math.min(ctx.measureText(line).width, PROGRESS_NAME_WIDTH)
+    ctx.fillStyle = tokens.hl1
+    roundRectPath(
+      ctx,
+      CONTENT_LEFT - 6,
+      baseline - nameBlock.size * 0.82,
+      width + 14,
+      nameBlock.size * 1.04,
+      8,
+    )
+    ctx.fill()
+    ctx.fillStyle = tokens.hlInk
+    ctx.fillText(line, CONTENT_LEFT, baseline)
+  })
+  const nameLastBaseline =
+    nameFirstBaseline + (nameBlock.lines.length - 1) * nameLineHeight
+
+  const dateLabelY = nameLastBaseline + 56
+  ctx.fillStyle = tokens.muted
+  setFont(ctx, 600, 20, tokens.fonts.mono)
+  ctx.fillText(progressCopy.date.toUpperCase(), CONTENT_LEFT, dateLabelY)
+
+  const rawDate = normalizeText(payload.dateLabel)
+  const dateValue = rawDate.length > 0 ? rawDate : fallbackDateLabel()
+  const dateMaxWidth = 520
+  const dateSize = fitFontSize(
+    ctx,
+    dateValue,
+    tokens.fonts.sans,
+    600,
+    30,
+    20,
+    dateMaxWidth,
+  )
+  setFont(ctx, 600, dateSize, tokens.fonts.sans)
+  const dateText =
+    ctx.measureText(dateValue).width <= dateMaxWidth
+      ? dateValue
+      : (fitLines(ctx, dateValue, dateMaxWidth, 1)[0] ?? dateValue)
+  const dateValueY = dateLabelY + 42
+  ctx.fillStyle = tokens.foreground
+  ctx.fillText(dateText, CONTENT_LEFT, dateValueY)
+
+  const ruleY = Math.max(dateValueY + 30, 382)
+  ctx.save()
+  ctx.strokeStyle = tokens.foreground
+  ctx.globalAlpha = 0.35
+  ctx.lineWidth = 3
+  ctx.setLineDash([12, 10])
+  ctx.beginPath()
+  ctx.moveTo(CONTENT_LEFT, ruleY)
+  ctx.lineTo(CONTENT_RIGHT, ruleY)
+  ctx.stroke()
+  ctx.restore()
+
+  drawProgressRankStamp(ctx, payload, tokens)
+
+  const statsTop = ruleY + 32
+  const tileGap = 20
+  const tileHeight = 144
+  const tileWidth = Math.floor((CONTENT_RIGHT - CONTENT_LEFT - tileGap * 2) / 3)
+  const firstTileX = CONTENT_LEFT
+  const secondTileX = CONTENT_LEFT + tileWidth + tileGap
+  const thirdTileX = CONTENT_LEFT + (tileWidth + tileGap) * 2
+  const streak = safeCount(payload.streak)
+  const totalPoints = safeCount(payload.totalPoints)
+  const dailyGoal = safeCount(payload.dailyGoal)
+
+  drawProgressStatTile(
+    ctx,
+    tokens,
+    firstTileX,
+    statsTop,
+    tileWidth,
+    tileHeight,
+    (iconCtx, x, y, size) =>
+      drawPixelGlyph(iconCtx, 'flame', x, y, size, streak > 0),
+    copy.progress.streakValue.replace('{streak}', String(streak)),
+    copy.progress.streakTitle,
+  )
+  drawProgressStatTile(
+    ctx,
+    tokens,
+    secondTileX,
+    statsTop,
+    tileWidth,
+    tileHeight,
+    (iconCtx, x, y, size) =>
+      drawPixelGlyph(iconCtx, 'brain', x, y, size, totalPoints > 0),
+    String(totalPoints),
+    copy.progress.dailyGoalUnit,
+  )
+  drawProgressStatTile(
+    ctx,
+    tokens,
+    thirdTileX,
+    statsTop,
+    tileWidth,
+    tileHeight,
+    (iconCtx, x, y, size) => drawGoalTargetIcon(iconCtx, tokens, x, y, size),
+    String(dailyGoal),
+    copy.progress.dailyGoalTitle,
+  )
+
+  const masteryHeadingY = statsTop + tileHeight + 72
+  drawProgressMastery(ctx, payload, tokens, masteryHeadingY)
+
+  ctx.strokeStyle = tokens.rule
+  ctx.lineWidth = 3
+  ctx.beginPath()
+  ctx.moveTo(CONTENT_LEFT, 1238)
+  ctx.lineTo(CONTENT_RIGHT, 1238)
+  ctx.stroke()
+
+  ctx.fillStyle = tokens.muted
+  setFont(ctx, 600, 22, tokens.fonts.mono)
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillText(progressCopy.footer, CONTENT_LEFT, 1290)
+
+  ctx.restore()
+
+  ctx.strokeStyle = tokens.foreground
+  ctx.lineWidth = 6
+  roundRectPath(ctx, CARD_INSET, CARD_INSET, cardWidth, cardHeight, 18)
+  ctx.stroke()
+}
+
 function slugify(value: string): string {
   const slug = value
     .normalize('NFKD')
@@ -1019,7 +1688,7 @@ export async function renderShareCard(payload: ShareCardPayload): Promise<Render
   } else if (payload.kind === 'report') {
     drawReportCard(ctx, payload, tokens)
   } else {
-    throw new Error(`Share card kind "${payload.kind}" is not supported yet`)
+    drawProgressCard(ctx, payload, tokens)
   }
 
   const blob = await canvasToBlob(canvas)

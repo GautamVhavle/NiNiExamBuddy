@@ -315,6 +315,7 @@ import {
   ProgressGamificationOff,
   ProgressHero,
   ProgressNewLearner,
+  ProgressPosterButton,
   ProgressSkeleton,
   QuizHistoryEmpty,
   QuizHistoryItem,
@@ -324,6 +325,7 @@ import {
   StreakBrokenNotice,
   StreakCard,
   TodayCluster,
+  buildProgressShareText,
 } from '@/features/progress/ProgressRoute'
 import { previousDay } from '@/features/progress/record'
 import type { DailyMissionState, DayStatus } from '@/features/progress/record'
@@ -6407,6 +6409,28 @@ function ProgressSamples() {
         />
       </div>
 
+      <div data-slot="progress-poster-sample" className="flex min-w-0 flex-col gap-2">
+        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+          {copy.kitchen.progressPosterLabel}
+        </h3>
+        <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
+          {copy.kitchen.progressPosterHint}
+        </p>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <ProgressPosterButton payload={KS_PROGRESS_PAYLOAD} />
+          <ProgressPosterButton
+            payload={KS_PROGRESS_LONG_PAYLOAD}
+            label={copy.kitchen.progressPosterLong}
+            ariaLabel={`${copy.kitchen.progressPosterLong}, ${copy.progress.posterActionAria}`}
+          />
+          <ProgressPosterButton
+            payload={KS_PROGRESS_EMPTY_PAYLOAD}
+            label={copy.kitchen.progressPosterEmpty}
+            ariaLabel={`${copy.kitchen.progressPosterEmpty}, ${copy.progress.posterActionAria}`}
+          />
+        </div>
+      </div>
+
       <div className="flex min-w-0 flex-col gap-2">
         <h3 className="font-hand text-sm font-bold text-muted-foreground">
           {copy.kitchen.progressChipLabel}
@@ -7631,6 +7655,52 @@ const KS_REPORT_LONG_PAYLOAD: Extract<ShareCardPayload, { kind: 'report' }> = {
   dateLabel: '21 Dec 2026',
 }
 
+const KS_PROGRESS_PAYLOAD: Extract<ShareCardPayload, { kind: 'progress' }> = {
+  kind: 'progress',
+  name: SAMPLE_NAME,
+  rankLabel: 'Topper',
+  streak: 5,
+  totalPoints: 640,
+  dailyGoal: 50,
+  solid: ['Photosynthesis', 'Light reaction'],
+  learning: ['Calvin cycle', 'Stomata'],
+  dateLabel: '22 Dec 2026',
+}
+
+const KS_PROGRESS_LONG_PAYLOAD: Extract<ShareCardPayload, { kind: 'progress' }> = {
+  kind: 'progress',
+  name: 'Aarav Sharma Long Nickname Wala Bahut Lamba Naam Jo Poster Pe Fit Nahi Hoga',
+  rankLabel: 'Sharma Ji Ka Beta Level',
+  streak: 128,
+  totalPoints: 12480,
+  dailyGoal: 100,
+  solid: [
+    'Photosynthesis ka poora light reaction, electron transport chain, chemiosmosis aur ATP synthase ka full detailed breakdown',
+    'Calvin cycle ka dark reaction',
+    'Stomata aur gas exchange',
+    'Chlorophyll ka absorption spectrum',
+    'Limiting factors aur rate of photosynthesis',
+  ],
+  learning: [
+    'C4 pathway aur photorespiration',
+    'Chemiosmosis ka proton gradient',
+    'Photorespiration ka poora cycle aur uske effects',
+  ],
+  dateLabel: '22 Dec 2026',
+}
+
+const KS_PROGRESS_EMPTY_PAYLOAD: Extract<ShareCardPayload, { kind: 'progress' }> = {
+  kind: 'progress',
+  name: SAMPLE_NAME,
+  rankLabel: 'Backbencher',
+  streak: 0,
+  totalPoints: 0,
+  dailyGoal: 20,
+  solid: [],
+  learning: [],
+  dateLabel: '22 Dec 2026',
+}
+
 function ShareCardSinkSample() {
   const [open, setOpen] = useState(false)
   const [payload, setPayload] = useState<ShareCardPayload | null>(null)
@@ -7653,7 +7723,9 @@ function ShareCardSinkSample() {
               .replace('{percent}', String(payload.percent))
               .replace('{rank}', copy.quiz.reportRanks[payload.bandId]),
           ].join('\n')
-        : undefined
+        : payload && payload.kind === 'progress'
+          ? buildProgressShareText(payload)
+          : undefined
 
   return (
     <div data-slot="share-card-sample" className="flex min-w-0 flex-col gap-4">
@@ -7722,6 +7794,23 @@ function ShareCardSinkSample() {
           >
             <Share2Icon aria-hidden="true" />
             Report long copy
+          </Button>
+          <Button
+            type="button"
+            className="min-h-11 gap-1.5"
+            onClick={() => show(KS_PROGRESS_PAYLOAD)}
+          >
+            <Share2Icon aria-hidden="true" />
+            {copy.shareCard.titles.progress} khol
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 gap-1.5"
+            onClick={() => show(KS_PROGRESS_LONG_PAYLOAD)}
+          >
+            <Share2Icon aria-hidden="true" />
+            {copy.shareCard.titles.progress} long copy
           </Button>
         </div>
       </div>
@@ -8353,7 +8442,7 @@ export function KitchenSink() {
               <PageSection
                 eyebrow="Experience"
                 title="Share card dialog"
-                description="Admit and report card PNGs in a phone Drawer or desktop Dialog: loading state opens without a payload, ready state renders the real 1080x1350 card."
+                description="Admit, report and progress poster PNGs in a phone Drawer or desktop Dialog: loading state opens without a payload, ready state renders the real 1080x1350 card."
               >
                 <ShareCardSinkSample />
               </PageSection>

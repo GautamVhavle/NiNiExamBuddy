@@ -2073,7 +2073,7 @@ export const copy = {
     quizSampleToast: 'Sample quiz action',
     progressTitle: 'Progress, PointsChip, RankBanner, mastery map & quiz history',
     progressDescription:
-      'PointsChip expanded/collapsed/compact (count-up, tabular numbers, koi naya loop nahi), RankBanner for all 5 ranks with stamp art, unlock line, ek milestone confetti burst aur Band kar close, Progress hero (greeting, desk note aur exam countdown), Aaj ka hisaab cluster, live mission tick + Teeno done ribbon, streak week states, goal ring tween, broken streak sticky note, Momentum rank ladder (live points), skeleton, new learner state aur gamification off state, plus grouped mastery map (fixed legend, status icons, live status change aur empty state) aur quiz history rows (pixel thumbnails, long title, score/percent pill, empty note aur row skeleton).',
+      'PointsChip expanded/collapsed/compact (count-up, tabular numbers, koi naya loop nahi), RankBanner for all 5 ranks with stamp art, unlock line, ek milestone confetti burst aur Band kar close, Progress hero (greeting, desk note aur exam countdown), Aaj ka hisaab cluster, live mission tick + Teeno done ribbon, streak week states, goal ring tween, broken streak sticky note, Momentum rank ladder (live points), skeleton, new learner state aur gamification off state, plus grouped mastery map (fixed legend, status icons, live status change aur empty state), quiz history rows (pixel thumbnails, long title, score/percent pill, empty note aur row skeleton), aur progress poster trigger + ShareCardDialog previews (normal, long copy aur empty-mastery payloads).',
     progressChipLabel: 'PointsChip, sidebar header (points badha ke count-up dekh)',
     progressChipBump: 'Points badha',
     progressMissionLiveLabel:
@@ -2112,6 +2112,11 @@ export const copy = {
     progressNewLearnerLabel: 'New learner: Abhi toh paudha hai + CTA + missions visible',
     progressSkeletonLabel: 'Progress skeleton, chapters ke shape mein',
     progressOffLabel: 'Gamification off, ProgressRoute ka off-state',
+    progressPosterLabel: 'Progress poster: trigger + ShareCardDialog previews',
+    progressPosterHint:
+      'Poster banao dabao: 1080x1350 Rough Copy PNG, pixel rank stamp, stat tiles, solid/learning chips aur honest empty note. Long copy aur empty mastery payloads bhi preview hain.',
+    progressPosterLong: 'Long copy poster',
+    progressPosterEmpty: 'Empty mastery poster',
     pixelBuddiesTitle: 'Pixel buddies, interactive characters',
     pixelBuddiesDescription:
       'Aath original pixel study buddies (32×32 grid, crisp nearest-neighbour, 60 fps). Mood badlo, cursor pe nazar jamao, tap se poke karo ya reactions try karo.',
@@ -3119,6 +3124,8 @@ export const copy = {
     rankUpEyebrow: 'Rank up',
     rankUpDismissHint: 'Tap karke band kar',
     rankUpDismiss: 'Rank-up banner band kar',
+    posterAction: 'Poster banao',
+    posterActionAria: 'Progress poster banao',
     loadingAria: 'Progress load ho raha hai',
   },
   onboarding: {
@@ -3688,6 +3695,20 @@ export const copy = {
       date: 'Date',
       footer: 'NiNiExamBuddy',
       more: '+{count} aur',
+    },
+    progress: {
+      kicker: 'Progress poster',
+      date: 'Date',
+      masteryEmpty:
+        'Abhi kaam baaki: pehla solid concept quiz ya revise chat se yahan aayega.',
+      more: '+{count} aur',
+      footer: 'NiNiExamBuddy',
+      shareHeader: 'Progress poster: {name}',
+      shareRank: 'Rank: {rank}',
+      shareStreak: 'Streak: {streak} din',
+      sharePoints: 'Dimaag Points: {points}',
+      shareGoal: 'Aaj ka target: {goal} Dimaag Points',
+      shareSolid: 'Solid: {concepts}',
     },
   },
   settings: {

@@ -19,6 +19,7 @@ import {
   ClockIcon,
   ListChecksIcon,
   MessageCircleIcon,
+  Share2Icon,
   SparklesIcon,
   SproutIcon,
   TargetIcon,
@@ -35,6 +36,7 @@ import { PixelGlyph } from '@/components/brand/PixelGlyph'
 import type { PixelGlyphId } from '@/lib/pixel-glyphs/types'
 import { DeskNote } from '@/components/experience/DeskNote'
 import { ExamCountdown } from '@/components/experience/ExamCountdown'
+import { ShareCardDialog } from '@/components/experience/ShareCardDialog'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { PageSection } from '@/components/layout/PageSection'
 import { PageShell } from '@/components/layout/PageShell'
@@ -73,6 +75,7 @@ import { localDay } from '@/lib/repos/progress'
 import { useQuizRecords } from '@/lib/repos/quizzes'
 import { useSoul } from '@/lib/repos/soul'
 import { createThread, updateThread } from '@/lib/repos/threads'
+import type { ShareCardPayload } from '@/lib/share-card'
 import { useSettings } from '@/stores/settings'
 import { QuizLauncher } from '@/features/quiz/QuizLauncher'
 import type { QuizLauncherHandle } from '@/features/quiz/QuizLauncher'
@@ -967,6 +970,87 @@ export function StreakBrokenNotice({ className }: { className?: string }) {
   )
 }
 
+export type ProgressPosterPayload = Extract<ShareCardPayload, { kind: 'progress' }>
+
+function progressDateLabel(day: string = localDay()): string {
+  const [year, month, date] = day.split('-').map(Number)
+  const value = year && month && date ? new Date(year, month - 1, date) : new Date()
+  return value.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
+/** Clipboard/unsupported-share summary built from the same read-only page values. */
+export function buildProgressShareText(payload: ProgressPosterPayload): string {
+  const progressCopy = copy.shareCard.progress
+  const name = payload.name.trim() || copy.rituals.greetingFallbackName
+  const rank = payload.rankLabel.trim() || copy.progress.rankTitle
+  const lines = [
+    progressCopy.shareHeader.replace('{name}', name),
+    progressCopy.shareRank.replace('{rank}', rank),
+    progressCopy.shareStreak.replace('{streak}', String(payload.streak)),
+    progressCopy.sharePoints.replace('{points}', String(payload.totalPoints)),
+    progressCopy.shareGoal.replace('{goal}', String(payload.dailyGoal)),
+  ]
+  const solid = payload.solid
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0)
+    .slice(0, 4)
+  if (solid.length > 0) {
+    lines.push(progressCopy.shareSolid.replace('{concepts}', solid.join(', ')))
+  }
+  const date = payload.dateLabel.trim()
+  if (date.length > 0) lines.push(date)
+  return lines.join('\n')
+}
+
+export type ProgressPosterButtonProps = {
+  /** Built from read-only page values (soul name, rank, streak, points, concepts). */
+  payload: ProgressPosterPayload
+  /** KitchenSink overrides; the page default is `Poster banao`. */
+  label?: string
+  ariaLabel?: string
+  className?: string
+}
+
+/** 44 px header trigger + ShareCardDialog; the dialog returns focus on close. */
+export function ProgressPosterButton({
+  payload,
+  label,
+  ariaLabel,
+  className,
+}: ProgressPosterButtonProps) {
+  const [open, setOpen] = useState(false)
+  const shareText = useMemo(() => buildProgressShareText(payload), [payload])
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        data-slot="progress-poster-trigger"
+        className={cn(
+          'min-h-11 min-w-11 shrink-0 justify-center gap-1.5 border-2 border-foreground/70 px-2.5 sm:px-3',
+          className,
+        )}
+        aria-label={ariaLabel ?? copy.progress.posterActionAria}
+        onClick={() => setOpen(true)}
+      >
+        <Share2Icon data-icon="inline-start" aria-hidden="true" />
+        {label ?? copy.progress.posterAction}
+      </Button>
+      <ShareCardDialog
+        open={open}
+        onOpenChange={setOpen}
+        payload={payload}
+        shareText={shareText}
+      />
+    </>
+  )
+}
+
 /** Existing gamification-off scene, kept intact (hero desk props are not points). */
 export function ProgressGamificationOff({ className }: { className?: string }) {
   return (
@@ -1318,6 +1402,33 @@ export default function ProgressRoute() {
   const [quizConcept, setQuizConcept] = useState<ConceptRecord | null>(null)
   const quizLauncherRef = useRef<QuizLauncherHandle>(null)
   const quizThreadRef = useRef<{ conceptId: string; threadId: string } | null>(null)
+  const posterDateLabel = useMemo(() => progressDateLabel(today), [today])
+  const posterPayload = useMemo<ProgressPosterPayload>(
+    () => ({
+      kind: 'progress',
+      name: soul?.name?.trim() || copy.rituals.greetingFallbackName,
+      rankLabel: progress.rank.label,
+      streak: progress.streak,
+      totalPoints: progress.totalPoints,
+      dailyGoal,
+      solid: concepts
+        .filter((concept) => concept.status === 'solid')
+        .map((concept) => concept.name),
+      learning: concepts
+        .filter((concept) => concept.status === 'learning')
+        .map((concept) => concept.name),
+      dateLabel: posterDateLabel,
+    }),
+    [
+      soul?.name,
+      progress.rank.label,
+      progress.streak,
+      progress.totalPoints,
+      dailyGoal,
+      concepts,
+      posterDateLabel,
+    ],
+  )
 
   // Keep the day-dependent progress view correct across midnight and tab wake-up.
   useEffect(() => {
@@ -1441,6 +1552,9 @@ export default function ProgressRoute() {
     <PageShell
       title={copy.nav.progress}
       back={<SidebarTrigger aria-label={copy.sidebar.toggle} className="size-11 shrink-0" />}
+      actions={
+        gamification && loaded ? <ProgressPosterButton payload={posterPayload} /> : null
+      }
     >
       <div
         data-slot="progress-route"
