@@ -187,11 +187,18 @@ Pools are `readonly string[]` with the plain line first.
 - New chat welcome (personalised from the soul, never random): {name}, aaj kya clear karte hain? · {name}, {goal} ka scene kya hai? · {name}, aaj kya explore karein? · {name}, kaam ke beech 5 minute nikale?
 - Desk empty state: time-of-day greeting eyebrow (Kalam, above the welcome title), live NiNi on paper/sticky props, then the deterministic welcome headline/description and profile chips. A `DeskNote` daily sticky and a thin `ExamCountdown` pencil ribbon sit below the chips; the continue card and skipped-intro card stay as before.
 - Empty chat helper: Neeche apna doubt ya topic likh, ya Stash se file bhej. Profile chips show stage, focus, darr/boss and analogies. No starter suggestion cards in an empty chat.
-- Library: Stash khaali hai. PDF daal, main padh lunga — tu chill kar. 📄
+- Library: Stash khaali hai. PDF daal, main padh lunga, tu chill kar. (no raw emoji; NiNi desk scene with one upload CTA and the drag/chat hint from `copy.library.emptyHint`)
 - Characters (no customs): Apna khud ka teacher bana. Gussa kam, mazaa zyada.
 - Progress (new): Abhi toh paudha hai. Roz thoda paani (padhai) daal. 🌱
 - Search no results: Kuch nahi mila. Shayad tune wo chat kabhi kiya hi nahi?
 - 404 route: Ye page syllabus mein nahi hai. Ghar chal. · Buttons: Ghar chal (home) · Chat kholo (chat)
+
+### Mera Stash (`copy.library`, `/library`)
+- Hero: Kalam eyebrow `Mera Stash`, Figtree title `Teri files, ek jagah`, existing helper `Tere PDFs, DOCX aur text files ek jagah. Kisi bhi chat mein "Stash se" attach kar sakta hai.` and the private note `Sirf tere device pe, tere account mein.` (`copy.library.privateNote`). Page actions keep the upload button (`Document daal`, `copy.library.upload`) and the folder menu (`copy.library.folderMenuAria` = `Stash ke folder options`: Naya folder / Naya subfolder, plus Folder badal and Folder uda de inside a folder).
+- Paper inbox (`copy.library.inbox`): plain line `File yahan chhod de, main padh lungi.`, hint `PDF, DOCX, TXT ya MD. Ek se zyada files bhi chhod sakta hai.`, dragover hint `Bas chhod de, baaki main sambhal lungi.`, 44 px `Upload` button (`copy.library.inbox.upload`, aria `Upload: Stash mein document daal`). Clicking the tray or pressing the button opens the same file input; drag and drop use the same import path and limits.
+- Upload chits (`copy.library.uploadQueued`, `processing`, `processingPages`, `uploadSaving`, `saved`, `retry`, `removeUpload`, `uploadListAria`, `retryUploadAria`, `removeUploadAria`): queued `Line mein hai…` · extracting `Padh raha hoon…` / `Padh raha hoon… p.{n}/{total}` · saving `Stash mein rakh raha hoon…` · saved `File stash mein aa gayi` · failure keeps the existing error message inline with 44 px `Phir se try kar` and `Hata de`.
+- Empty state (`copy.empty.library`): `Stash khaali hai. PDF daal, main padh lunga, tu chill kar.` with `copy.library.emptyDescription` and the hint `File yahan chhod de, ya chat mein bhej: dono se file yahin save hoti hai.` (`copy.library.emptyHint`), one `Document daal` CTA, no raw emoji icons.
+- Doc group count (`copy.library.docCount`): `{n} file`; loose docs group uses `Bina folder` (`copy.library.looseGroup`).
 
 ### Desk rituals (`copy.rituals`)
 - Desk note (`copy.rituals.deskNoteLabel` + `deskNotes`, plain first, deterministic per local date via `localDateKey()`): label `Aaj ka desk note` · `Ek chhota doubt, ek badi clarity.` · `Aaj ek concept pakka karte hain.` · `Exam se pehle gyaan, exam ke baad bhi gyaan.` · `Chai, copy aur thoda dimaag.` No dismiss; Seedha holds the first line.

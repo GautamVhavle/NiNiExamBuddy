@@ -1,18 +1,20 @@
 // src/features/study/LibraryRoute.tsx, "Mera Stash" (`/library`,
-// docs/design-system.md §7): PageShell + drop zone / upload + docs grouped by
-// notebook as shadcn `Item` rows (DocCard). Tap a doc name for the preview
-// Sheet with *Is pe chat kar*, *Iska quiz bana* (Task 9.2 seam) and delete
-// (confirm, cascades chunks). Loading skeleton, empty and storage-error states.
+// docs/design-system.md §7): PageShell hero + paper inbox tray, upload chits,
+// docs grouped by notebook (StashDocGroup + DocCard) and the NiNi desk empty
+// state. Tap a doc name for the preview Sheet with *Is pe chat kar*, *Iska
+// quiz bana* (Task 9.2 seam) and delete (confirm, cascades chunks). Loading
+// skeleton, empty and storage-error states.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent, ReactNode } from 'react'
 import { useNavigate } from 'react-router'
-import { useIsMobile } from '@/hooks/use-mobile'
+import { motion } from 'motion/react'
 import {
   ArrowLeftIcon,
   ChevronRightIcon,
   FolderIcon,
   FolderOpenIcon,
   FolderPlusIcon,
+  LockKeyholeIcon,
   MoreHorizontalIcon,
   PencilIcon,
   Trash2Icon,
@@ -32,6 +34,7 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { ItemGroup } from '@/components/ui/item'
@@ -46,6 +49,7 @@ import {
   type StorageHealth,
 } from '@/lib/db'
 import type { Notebook, StudyDoc } from '@/lib/db'
+import { presets } from '@/lib/motion'
 import {
   deleteDoc,
   getDoc,
@@ -66,11 +70,9 @@ import { DeleteNotebookDialog, NotebookDialog } from '@/features/shell/NotebookD
 import { createThread, getThread, updateThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
 import { DocCard, DocCardSkeleton } from './DocCard'
-import {
-  DeleteDocConfirm,
-  DocPreviewSheet,
-  DocUploadStatus,
-} from './DocSheets'
+import { DeleteDocConfirm, DocPreviewSheet } from './DocSheets'
+import { StashDocGroup, StashDeskEmpty } from './StashDesk'
+import { StashPaperInbox, StashUploadList } from './StashInbox'
 import { useDocUpload } from './use-doc-upload'
 
 const DOC_ACCEPT =
@@ -157,6 +159,62 @@ function FolderMenu({ folder, onCreateChild, onEdit, onDelete }: FolderMenuProps
   )
 }
 
+type PageFolderMenuProps = {
+  currentFolder: Notebook | null
+  onCreate: () => void
+  onEdit: (folder: Notebook) => void
+  onDelete: (folder: Notebook) => void
+}
+
+/** Page-level folder menu: new folder/subfolder plus the current folder actions. */
+function PageFolderMenu({ currentFolder, onCreate, onEdit, onDelete }: PageFolderMenuProps) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-lg"
+            className="size-11 shrink-0"
+            aria-label={copy.library.folderMenuAria}
+          />
+        }
+      >
+        <FolderPlusIcon aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-52">
+        <DropdownMenuGroup>
+          <DropdownMenuItem className="min-h-11 gap-2" onClick={onCreate}>
+            <FolderPlusIcon aria-hidden="true" />
+            {currentFolder ? copy.library.newSubfolder : copy.library.newFolder}
+          </DropdownMenuItem>
+          {currentFolder ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="min-h-11 gap-2"
+                onClick={() => onEdit(currentFolder)}
+              >
+                <PencilIcon aria-hidden="true" />
+                {copy.library.renameFolder}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                variant="destructive"
+                className="min-h-11 gap-2"
+                onClick={() => onDelete(currentFolder)}
+              >
+                <Trash2Icon aria-hidden="true" />
+                {copy.library.deleteFolder}
+              </DropdownMenuItem>
+            </>
+          ) : null}
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 type FolderTreeProps = {
   nodes: readonly NotebookNode[]
   notebooks: readonly Notebook[]
@@ -232,7 +290,6 @@ function FolderTree({
 
 export default function LibraryRoute() {
   const navigate = useNavigate()
-  const isMobile = useIsMobile()
   const docs = useDocs()
   const notebooks = useNotebooks()
   const health = useStorageHealth()
@@ -275,7 +332,19 @@ export default function LibraryRoute() {
   const currentFolder = validFolderId
     ? (notebooks.find((notebook) => notebook.id === validFolderId) ?? null)
     : null
-  const { uploadProgress, uploadError, uploading, importDocs } = useDocUpload(validFolderId)
+  const { uploading, importDocs, uploads, retryUpload, dismissUpload } =
+    useDocUpload(validFolderId)
+  const recentDocIds = useMemo(
+    () =>
+      new Set(
+        uploads.flatMap((item) =>
+          item.docId && (item.status === 'saving' || item.status === 'saved')
+            ? [item.docId]
+            : [],
+        ),
+      ),
+    [uploads],
+  )
   const folderTree = useMemo(() => buildNotebookTree(notebooks), [notebooks])
 
   // A deleted current folder falls back to Stash root.
@@ -478,16 +547,24 @@ export default function LibraryRoute() {
         // Legacy scanned/empty docs saved before uploads rejected them stay
         // visible in Stash but cannot seed a chat or quiz.
         const unreadable = doc.needsOcr || doc.text.trim().length === 0
+        const fresh = recentDocIds.has(doc.id)
         return (
-          <DocCard
+          <motion.div
             key={doc.id}
-            doc={doc}
-            linkedToChat={doc.threadId !== null}
-            onOpen={(item) => setPreviewId(item.id)}
-            onChat={unreadable ? undefined : (item) => void handleChat(item)}
-            onStartQuiz={unreadable ? undefined : handleQuiz}
-            onDelete={requestDelete}
-          />
+            variants={presets.listItem}
+            initial={fresh ? 'hidden' : false}
+            animate="visible"
+            className="min-w-0"
+          >
+            <DocCard
+              doc={doc}
+              linkedToChat={doc.threadId !== null}
+              onOpen={(item) => setPreviewId(item.id)}
+              onChat={unreadable ? undefined : (item) => void handleChat(item)}
+              onStartQuiz={unreadable ? undefined : handleQuiz}
+              onDelete={requestDelete}
+            />
+          </motion.div>
         )
       })}
     </ItemGroup>
@@ -497,7 +574,7 @@ export default function LibraryRoute() {
   const showEmpty =
     loaded && !storageBlocked && docs.length === 0 && notebooks.length === 0
 
-  const uploadButton = (
+  const uploadAction = (
     <Button
       type="button"
       size="sm"
@@ -506,48 +583,9 @@ export default function LibraryRoute() {
       disabled={uploading}
       onClick={openPicker}
     >
-      <UploadIcon data-icon="inline-start" />
+      <UploadIcon data-icon="inline-start" aria-hidden="true" />
       {copy.library.upload}
     </Button>
-  )
-
-  const uploadNotes = uploadProgress !== null ? (
-    <DocUploadStatus progress={uploadProgress} />
-  ) : uploadError ? (
-    <p
-      role="alert"
-      className="min-w-0 text-sm font-medium text-destructive wrap-break-word [overflow-wrap:anywhere]"
-    >
-      {uploadError}
-    </p>
-  ) : null
-
-  const dropZone = (
-    <div
-      data-slot="library-dropzone"
-      data-active={dragActive ? 'true' : undefined}
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
-      className={cn(
-        'hidden min-w-0 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card/40 px-4 py-6 text-center transition-colors sm:flex',
-        dragActive && 'border-primary bg-accent/50',
-      )}
-    >
-      <p className="min-w-0 font-hand text-base text-muted-foreground wrap-break-word">
-        {dragActive ? copy.library.dropActive : copy.library.dropHint}
-      </p>
-      <Button
-        type="button"
-        variant="outline"
-        className="min-h-11 px-4"
-        disabled={uploading}
-        onClick={openPicker}
-      >
-        <UploadIcon data-icon="inline-start" />
-        {copy.library.upload}
-      </Button>
-    </div>
   )
 
   const breadcrumb = (
@@ -618,6 +656,17 @@ export default function LibraryRoute() {
     <PageShell
       title={copy.nav.library}
       back={<SidebarTrigger aria-label={copy.sidebar.toggle} className="size-11 shrink-0" />}
+      actions={
+        <>
+          {uploadAction}
+          <PageFolderMenu
+            currentFolder={currentFolder}
+            onCreate={() => openCreateFolder(validFolderId)}
+            onEdit={openEditFolder}
+            onDelete={setFolderToDelete}
+          />
+        </>
+      }
       contentClassName="max-w-5xl"
     >
       <input
@@ -635,16 +684,38 @@ export default function LibraryRoute() {
       <PageSection
         eyebrow={copy.library.eyebrow}
         title={copy.library.sectionTitle}
-        description={copy.library.description}
+        description={
+          <span className="flex min-w-0 flex-col gap-1.5">
+            <span className="min-w-0">{copy.library.description}</span>
+            <span
+              data-slot="stash-private-note"
+              className="flex min-w-0 items-center gap-1.5 font-hand text-xs leading-snug font-bold text-muted-foreground"
+            >
+              <LockKeyholeIcon aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="min-w-0 wrap-break-word">{copy.library.privateNote}</span>
+            </span>
+          </span>
+        }
       >
-        {!isMobile ? dropZone : null}
-        {isMobile ? uploadButton : null}
+        <StashPaperInbox
+          dragging={dragActive}
+          uploading={uploading}
+          onPick={openPicker}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+        />
         {currentFolder ? (
           <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
             {copy.library.uploadInto.replace('{name}', currentFolder.name)}
           </p>
         ) : null}
-        {uploadNotes}
+        <StashUploadList
+          items={uploads}
+          uploading={uploading}
+          onRetry={retryUpload}
+          onRemove={dismissUpload}
+        />
       </PageSection>
 
       {!loaded ? (
@@ -677,21 +748,13 @@ export default function LibraryRoute() {
           }
         />
       ) : showEmpty ? (
-        <EmptyState
-          mood="curious"
-          doodles
+        <StashDeskEmpty
           title={copy.empty.library}
           description={copy.library.emptyDescription}
-          actions={
-            <Button
-              type="button"
-              className="min-h-11 px-4"
-              disabled={uploading}
-              onClick={openPicker}
-            >
-              {copy.library.upload}
-            </Button>
-          }
+          hint={copy.library.emptyHint}
+          cta={copy.library.upload}
+          uploading={uploading}
+          onUpload={openPicker}
         />
       ) : (
         <div
@@ -825,12 +888,13 @@ export default function LibraryRoute() {
 
             {currentDocs.length > 0 ? (
               <section className="flex min-w-0 flex-col gap-2">
-                {validFolderId === null && childFolders.length > 0 ? (
-                  <h3 className="min-w-0 font-hand text-sm font-bold text-muted-foreground">
-                    {copy.library.looseInRoot}
-                  </h3>
-                ) : null}
-                {renderDocGroup(currentDocs)}
+                <StashDocGroup
+                  title={currentFolder ? currentFolder.name : copy.library.looseGroup}
+                  count={currentDocs.length}
+                  folder={currentFolder}
+                >
+                  {renderDocGroup(currentDocs)}
+                </StashDocGroup>
               </section>
             ) : null}
 

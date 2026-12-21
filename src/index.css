@@ -215,6 +215,39 @@
   }
 }
 
+/* Mera Stash paper inbox (docs/design-system.md §7 Library): dragging files
+   over the tray compresses it by a hair and highlights the border, surface
+   and opacity overlay. No layout shift; reduced motion keeps the colour and
+   opacity highlight only. */
+.stash-inbox {
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stash-inbox[data-dragover='true'] {
+  transform: scale(0.99);
+  border-color: var(--primary);
+  background-color: color-mix(in oklch, var(--accent) 55%, transparent);
+  opacity: 0.96;
+}
+
+:root[data-motion='reduced'] .stash-inbox,
+:root[data-motion='reduced'] .stash-inbox[data-dragover='true'] {
+  transition: none;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stash-inbox,
+  .stash-inbox[data-dragover='true'] {
+    transition: none;
+    transform: none;
+  }
+}
+
 .sidebar-folder-row {
   border: 1px solid transparent;
   transition:

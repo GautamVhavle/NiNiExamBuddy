@@ -234,6 +234,9 @@ import { createOnboardingDraft } from '@/features/soul/onboarding-steps'
 import type { OnboardingDraft, OnboardingStepId } from '@/features/soul/onboarding-steps'
 import { DocCard, DocCardSkeleton } from '@/features/study/DocCard'
 import { StashPicker } from '@/features/study/StashPicker'
+import { StashPaperInbox, StashUploadList } from '@/features/study/StashInbox'
+import { StashDeskEmpty, StashDocGroup } from '@/features/study/StashDesk'
+import type { UploadItem } from '@/features/study/use-doc-upload'
 import { CommandSearch, CommandSearchPreview } from '@/features/shell/CommandSearch'
 import { NotebookDialog } from '@/features/shell/NotebookDialog'
 import { NotebookGroup } from '@/features/shell/NotebookGroup'
@@ -535,6 +538,51 @@ const SAMPLE_STUDY_DOCS: readonly StudyDoc[] = [
     text: 'Mole concept: 1 mole = 6.022 × 10^23 particles. Molarity = moles / litre.',
     needsOcr: false,
     createdAt: KS_DOC_TIME - 172_800_000,
+  },
+]
+
+const KS_STASH_UPLOADS: readonly UploadItem[] = [
+  { id: 'ks-upload-queued', name: 'chemistry-notes.pdf', size: 1_482_112, status: 'queued' },
+  {
+    id: 'ks-upload-pages',
+    name: 'physics-ke-numericals-chapter-4-work-energy-power.pdf',
+    size: 3_240_000,
+    status: 'extracting',
+    page: 3,
+    total: 12,
+  },
+  {
+    id: 'ks-upload-text',
+    name: 'bio-formulas.txt',
+    size: 4_120,
+    status: 'extracting',
+  },
+  {
+    id: 'ks-upload-saving',
+    name: 'thermodynamics-cheatsheet.docx',
+    size: 92_000,
+    status: 'saving',
+  },
+  {
+    id: 'ks-upload-saved',
+    name: 'newton-notes.pdf',
+    size: 842_000,
+    status: 'saved',
+    docId: 'ks-doc-saved',
+  },
+  {
+    id: 'ks-upload-failed',
+    name: 'scanned-class-notes.pdf',
+    size: 2_140_000,
+    status: 'failed',
+    error: copy.library.scanned,
+  },
+  {
+    id: 'ks-upload-unsupported',
+    name: 'presentation.pptx',
+    size: 512_000,
+    status: 'failed',
+    error: copy.library.unsupported,
   },
 ]
 
@@ -1452,6 +1500,143 @@ function SourcesAndStashSamples() {
         StashPicker: phone pe bottom Drawer, desktop pe Dialog; Stash ab Composer ke "+ → Stash se"
         se bhi khulta hai.
       </p>
+    </div>
+  )
+}
+
+function StashInboxSamples() {
+  const [dragging, setDragging] = useState(false)
+  const [uploads, setUploads] = useState<UploadItem[]>(() => [...KS_STASH_UPLOADS])
+
+  const handleRetry = (id: string) => {
+    setUploads((current) =>
+      current.map((item) =>
+        item.id === id
+          ? { ...item, status: 'extracting', page: 1, total: 12, error: undefined }
+          : item,
+      ),
+    )
+    toast(`KS retry: ${id}`)
+  }
+  const handleRemove = (id: string) => {
+    setUploads((current) => current.filter((item) => item.id !== id))
+  }
+
+  return (
+    <div data-slot="stash-inbox-samples" className="flex min-w-0 flex-col gap-5">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            Paper inbox: live drag highlight + Upload button
+          </span>
+          <StashPaperInbox
+            dragging={dragging}
+            uploading={false}
+            onPick={() => toast('KS upload picker')}
+            onDragOver={(event) => {
+              event.preventDefault()
+              setDragging(true)
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault()
+              setDragging(false)
+              toast('KS drop')
+            }}
+          />
+        </div>
+        <div className="flex w-full max-w-[320px] min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            Dragging state, 320 px (data-dragover, no layout shift)
+          </span>
+          <StashPaperInbox
+            dragging
+            uploading={false}
+            onPick={() => toast('KS upload picker')}
+            onDragOver={(event) => event.preventDefault()}
+            onDragLeave={() => undefined}
+            onDrop={(event) => event.preventDefault()}
+          />
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            Upload chits: queued, extracting (pages + unknown), saving, saved, failed
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-11"
+            onClick={() => setUploads([...KS_STASH_UPLOADS])}
+          >
+            Upload chits reset kar
+          </Button>
+        </div>
+        <StashUploadList
+          items={uploads}
+          uploading={false}
+          onRetry={handleRetry}
+          onRemove={handleRemove}
+        />
+        <div className="flex w-full max-w-[320px] min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            320 px long name, failed chit with Retry / Hata de
+          </span>
+          <StashUploadList
+            items={[KS_STASH_UPLOADS[5] as UploadItem]}
+            uploading={false}
+            onRetry={handleRetry}
+            onRemove={() => undefined}
+          />
+        </div>
+      </div>
+
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            Collapsible doc groups: folder icon/tint + count, loose group
+          </span>
+          <StashDocGroup
+            title={DEMO_NOTEBOOKS[0]?.name ?? copy.library.foldersTitle}
+            count={2}
+            folder={DEMO_NOTEBOOKS[0] ?? null}
+          >
+            <ItemGroup className="min-w-0 gap-2.5">
+              <DocCard
+                doc={SAMPLE_STUDY_DOCS[0] as StudyDoc}
+                onOpen={() => toast('KS preview')}
+              />
+              <DocCard
+                doc={SAMPLE_STUDY_DOCS[2] as StudyDoc}
+                onOpen={() => toast('KS preview')}
+              />
+            </ItemGroup>
+          </StashDocGroup>
+          <StashDocGroup title={copy.library.looseGroup} count={1}>
+            <ItemGroup className="min-w-0 gap-2.5">
+              <DocCard
+                doc={SAMPLE_STUDY_DOCS[1] as StudyDoc}
+                onOpen={() => toast('KS preview')}
+              />
+            </ItemGroup>
+          </StashDocGroup>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            Empty state: NiNi desk scene, existing copy, drag/chat hint, one CTA
+          </span>
+          <StashDeskEmpty
+            title={copy.empty.library}
+            description={copy.library.emptyDescription}
+            hint={copy.library.emptyHint}
+            cta={copy.library.upload}
+            onUpload={() => toast('KS upload picker')}
+          />
+        </div>
+      </div>
     </div>
   )
 }
@@ -7031,6 +7216,14 @@ export function KitchenSink() {
                 description="Kitab ke page tray over source-document parts (desktop open, phone compact, long 320 px), [S1] highlighter Inline Citation chips with scannable hover cards (title, page, snippet; tap on phones), DocCard states and the StashPicker preview."
               >
                 <SourcesAndStashSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Study"
+                title="Mera Stash: paper inbox, upload chits & doc groups"
+                description="Paper inbox tray (live drag highlight and a 320 px dragging state with data-dragover, no layout shift), upload chits for queued, extracting pages, extracting text, saving, saved and failed states with inline errors plus Retry / Hata de, collapsible doc groups with folder icon, tint and count, and the NiNi desk empty state with the existing copy, drag/chat hint and one upload CTA. Reduced motion: no bounce or movement, drag highlight colour-only."
+              >
+                <StashInboxSamples />
               </PageSection>
 
               <PageSection
