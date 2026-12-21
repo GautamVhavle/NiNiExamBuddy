@@ -145,6 +145,18 @@ import { CharacterPreview } from '@/features/personas/CharacterPreview'
 import { personaToDraft } from '@/features/personas/character-card'
 import { ChitSlip, ChitsDialog } from '@/features/quiz/ChitsDialog'
 import type { ChitKind, ChitUsage } from '@/features/quiz/ChitsDialog'
+import {
+  BuddyConfiscatedSlip,
+  BuddyLauncherPill,
+  BuddyWarningCard,
+  CheaterBuddy,
+} from '@/features/quiz/CheaterBuddy'
+import {
+  PatrolRibbon,
+  PatrolStamp,
+  PatrolTeacherPeek,
+  PatrolWarningNote,
+} from '@/features/quiz/InvigilatorOverlay'
 import { QuizErrorNote } from '@/features/quiz/QuizErrorNote'
 import { QuizLauncher } from '@/features/quiz/QuizLauncher'
 import { QuizConfigForm } from '@/features/quiz/QuizLauncherImpl'
@@ -3909,6 +3921,99 @@ function QuizReportSamples() {
   )
 }
 
+function QuizBuddyPatrolSamples() {
+  const { reduced } = useMotionPrefs()
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.quizBuddyLauncherLabel}
+          </span>
+          <div className="exam-hall-bg flex min-h-[180px] w-full min-w-0 flex-col justify-end rounded-xl border border-border p-3">
+            <div className="flex justify-end">
+              <BuddyLauncherPill
+                safeCount={3}
+                onClick={() => toast(copy.kitchen.quizSampleToast)}
+              />
+            </div>
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.quizBuddyLiveLabel}
+          </span>
+          <div className="exam-hall-bg relative h-[420px] w-full min-w-0 overflow-hidden rounded-xl border border-border">
+            <CheaterBuddy question={KS_QUIZ_QUESTION} paused />
+          </div>
+          <p className="font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+            {copy.kitchen.quizBuddyLiveHint}
+          </p>
+        </div>
+      </div>
+
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.quizBuddyWarningLabel}
+          </span>
+          <div className="flex w-[320px] max-w-full min-w-0 flex-col gap-3 rounded-xl border border-border bg-popover p-3">
+            <PatrolWarningNote warningMs={4000} />
+            <BuddyWarningCard
+              warningMs={4000}
+              onHide={() => toast(copy.kitchen.quizSampleToast)}
+              className="sm:w-full"
+            />
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.quizBuddyWatchingLabel}
+          </span>
+          <div className="exam-hall-bg relative h-[280px] w-full min-w-0 overflow-hidden rounded-xl border border-border">
+            <div
+              aria-hidden="true"
+              className="invigilator-vignette invigilator-vignette-strong absolute inset-0"
+            />
+            <div aria-hidden="true" className="invigilator-scan" />
+            <div className="absolute inset-x-0 top-0 flex flex-col items-center">
+              <div className="invigilator-peek">
+                <PatrolTeacherPeek caught={false} />
+              </div>
+              <PatrolRibbon caught={false} />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.quizBuddyCaughtLabel}
+          </span>
+          <div className="exam-hall-bg relative flex h-[220px] w-full min-w-0 items-center justify-center overflow-hidden rounded-xl border border-border">
+            <div
+              aria-hidden="true"
+              className="invigilator-vignette invigilator-vignette-strong invigilator-vignette-caught absolute inset-0"
+            />
+            <div className="relative">
+              <PatrolStamp reduced={reduced} />
+            </div>
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.quizBuddyConfiscatedLabel}
+          </span>
+          <div className="exam-hall-bg flex min-h-[200px] w-full min-w-0 flex-col justify-end rounded-xl border border-border p-3">
+            <BuddyConfiscatedSlip secondsLeft={8} totalSeconds={10} />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 const KS_PROGRESS_CONCEPTS: readonly ConceptRecord[] = [
   {
     id: 'ks-photosynthesis',
@@ -5088,6 +5193,7 @@ export function KitchenSink() {
                     </span>
                     <QuizReportSamples />
                   </div>
+                  <QuizBuddyPatrolSamples />
                 </div>
               </PageSection>
 

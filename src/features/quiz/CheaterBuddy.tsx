@@ -4,13 +4,15 @@
 // launcher pill so the exam paper never shrinks; opening the panel starts the
 // teacher patrol, a loud warning gives a few seconds to hide, and only a
 // learner who is actually using the buddy can get caught.
+// Restyle (Task 5.5): pixel ghost avatar tile, Bach gaya ribbon, paper chat
+// panel with avatar bubbles, chit-zabt confiscation slip. Patrol timings and
+// reveal logic are unchanged.
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, Ref } from 'react'
 import { motion } from 'motion/react'
 import {
   ChevronUpIcon,
   EyeOffIcon,
-  GhostIcon,
   LockIcon,
   SendIcon,
   XIcon,
@@ -20,7 +22,7 @@ import type { QuizQuestion } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { copy } from '@/copy'
-import { haptic, spring, useMotionPrefs } from '@/lib/motion'
+import { duration, ease, haptic, spring, useMotionPrefs } from '@/lib/motion'
 import { optionLetter } from './ChitsDialog'
 import { InvigilatorOverlay } from './InvigilatorOverlay'
 import type { InvigilatorMode } from './InvigilatorOverlay'
@@ -53,6 +55,234 @@ let messageCounter = 0
 function nextMessageId(): string {
   messageCounter += 1
   return `buddy-msg-${Date.now()}-${messageCounter}`
+}
+
+/** Small pixel ghost avatar (original 14x14 grid, crisp edges). Decorative. */
+export function BuddyAvatar({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 14 14"
+      aria-hidden="true"
+      focusable="false"
+      shapeRendering="crispEdges"
+      data-slot="cheater-buddy-avatar"
+      className={cn('block size-4 shrink-0', className)}
+    >
+      <path
+        fill="currentColor"
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M5 0H9V1H11V2H12V3H13V10H10V9H9V10H5V9H4V10H1V3H2V2H3V1H5ZM4 4H6V6H4ZM8 4H10V6H8Z"
+      />
+    </svg>
+  )
+}
+
+export type BuddyLauncherPillProps = {
+  safeCount?: number
+  onClick?: () => void
+  buttonRef?: Ref<HTMLButtonElement>
+  ariaControls?: string
+  ariaExpanded?: boolean
+  className?: string
+}
+
+/**
+ * Exam-hall buddy dock launcher: pixel ghost tile, title and tagline, and a
+ * `Bach gaya ×N` ribbon when the learner has hidden safely. 44 px tall.
+ */
+export function BuddyLauncherPill({
+  safeCount = 0,
+  onClick,
+  buttonRef,
+  ariaControls,
+  ariaExpanded = false,
+  className,
+}: BuddyLauncherPillProps) {
+  const savesLabel =
+    safeCount > 0 ? copy.quiz.buddySaves.replace('{count}', String(safeCount)) : null
+  return (
+    <Button
+      ref={buttonRef}
+      type="button"
+      variant="outline"
+      aria-label={copy.quiz.buddyOpen}
+      aria-controls={ariaControls}
+      aria-expanded={ariaExpanded}
+      data-slot="cheater-buddy-launcher"
+      onClick={onClick}
+      className={cn(
+        'pointer-events-auto min-h-11 max-w-full gap-2.5 rounded-full border-2 border-foreground/80 bg-paper py-1.5 pr-3 pl-2 text-left text-foreground shadow-ink hover:bg-paper',
+        className,
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className="flex size-8 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 bg-hl-3 text-hl-ink shadow-ink"
+      >
+        <BuddyAvatar className="size-5" />
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+          <span className="font-display text-sm leading-tight">{copy.quiz.buddyTitle}</span>
+          {savesLabel ? (
+            <span
+              data-slot="cheater-buddy-saves-ribbon"
+              className="inline-flex shrink-0 items-center rounded-sm border border-foreground/70 bg-hl-3 px-1.5 py-px font-hand text-[0.62rem] leading-tight font-bold text-hl-ink"
+            >
+              {savesLabel}
+            </span>
+          ) : null}
+        </span>
+        <span className="min-w-0 font-hand text-[0.68rem] leading-tight text-muted-foreground">
+          {copy.quiz.buddyTagline}
+        </span>
+      </span>
+      <ChevronUpIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+    </Button>
+  )
+}
+
+export type BuddyWarningCardProps = {
+  warningMs: number
+  onHide?: () => void
+  hideButtonRef?: Ref<HTMLButtonElement>
+  className?: string
+}
+
+/**
+ * Warning paper note: danger stripe and tile on paper, draining bar, focused
+ * `Chhupa le` button plus the Esc hint. Same strings, timing and callbacks.
+ */
+export function BuddyWarningCard({
+  warningMs,
+  onHide,
+  hideButtonRef,
+  className,
+}: BuddyWarningCardProps) {
+  return (
+    <div
+      data-slot="cheater-buddy-panel"
+      data-phase="warning"
+      className={cn(
+        'pointer-events-auto flex w-full min-w-0 flex-col overflow-hidden rounded-xl border-2 border-foreground/80 bg-paper text-foreground shadow-ink sm:w-[22rem]',
+        className,
+      )}
+    >
+      <span aria-hidden="true" className="block h-1.5 w-full shrink-0 bg-destructive" />
+      <div className="flex min-w-0 items-start gap-2.5 px-3 py-2.5">
+        <span
+          aria-hidden="true"
+          className="flex size-9 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 bg-destructive text-destructive-foreground shadow-ink"
+        >
+          <EyeOffIcon className="size-4" />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <p className="min-w-0 font-display text-sm leading-tight wrap-break-word">
+            {copy.quiz.buddyWarningTitle}
+          </p>
+          <p className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+            {copy.quiz.buddyWarningBody}
+          </p>
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2 border-t-2 border-dashed border-rule/80 px-3 pt-2.5 pb-3">
+        <Button
+          ref={hideButtonRef}
+          type="button"
+          onClick={onHide}
+          className="buddy-hide-button min-h-11 w-full px-3"
+        >
+          <EyeOffIcon data-icon="inline-start" aria-hidden="true" />
+          {copy.quiz.buddyHideButton}
+          <span className="ml-auto font-hand text-[0.68rem] font-normal">
+            {copy.quiz.buddyHideHint}
+          </span>
+        </Button>
+        <div
+          aria-hidden="true"
+          className="buddy-warning-drain h-1.5 overflow-hidden rounded-full border border-foreground/30 bg-muted"
+        >
+          <span
+            className="block h-full bg-destructive"
+            style={{ animationDuration: `${warningMs}ms` }}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export type BuddyConfiscatedSlipProps = {
+  secondsLeft: number
+  totalSeconds: number
+  className?: string
+}
+
+/**
+ * "Buddy zabt" paper slip shown while the teacher holds the buddy. The single
+ * sr-only live region announces the change once; this visible slip is a status
+ * note with live updates off so the countdown ticks stay quiet. Non-blocking.
+ */
+export function BuddyConfiscatedSlip({
+  secondsLeft,
+  totalSeconds,
+  className,
+}: BuddyConfiscatedSlipProps) {
+  const ratio =
+    totalSeconds > 0 ? Math.max(0, Math.min(1, secondsLeft / totalSeconds)) : 0
+  return (
+    <div
+      data-slot="cheater-buddy-confiscated"
+      data-state="confiscated"
+      role="status"
+      aria-live="off"
+      className={cn(
+        'pointer-events-none flex w-full min-w-0 items-start gap-2.5 rounded-lg border-2 border-foreground/80 bg-paper px-3 py-2.5 text-foreground shadow-ink sm:w-[22rem]',
+        className,
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className="flex size-9 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 bg-hl-2 text-hl-ink shadow-ink"
+      >
+        <LockIcon className="size-4" />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <p className="font-display text-sm leading-tight text-foreground">
+            {copy.quiz.buddyCaughtTitle}
+          </p>
+          <span
+            data-slot="cheater-buddy-confiscated-stamp"
+            className="inline-flex shrink-0 -rotate-3 items-center rounded-sm border-2 border-destructive bg-paper px-1.5 py-px font-hand text-[0.65rem] leading-tight font-bold tracking-wide text-destructive uppercase"
+          >
+            {copy.quiz.buddyConfiscatedTitle}
+          </span>
+        </div>
+        <p className="font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+          {copy.quiz.buddyConfiscatedBody.replace('{seconds}', String(secondsLeft))}
+        </p>
+        <div className="flex min-w-0 items-center gap-2">
+          <div
+            aria-hidden="true"
+            className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full border border-foreground/30 bg-muted"
+          >
+            <span
+              className="block h-full w-full origin-left rounded-full bg-destructive transition-transform duration-300 ease-out motion-reduce:transition-none"
+              style={{ transform: `scaleX(${ratio})` }}
+            />
+          </div>
+          <span
+            aria-hidden="true"
+            className="shrink-0 font-mono text-[0.68rem] font-bold text-destructive tabular-nums"
+          >
+            {secondsLeft}s
+          </span>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export type CheaterBuddyProps = {
@@ -246,8 +476,8 @@ export function CheaterBuddy({
       finish()
       return
     }
-    const duration = Math.min(STREAM_MAX_MS, Math.max(STREAM_MIN_MS, total * 13))
-    const ticks = Math.max(1, Math.round(duration / STREAM_TICK_MS))
+    const streamDuration = Math.min(STREAM_MAX_MS, Math.max(STREAM_MIN_MS, total * 13))
+    const ticks = Math.max(1, Math.round(streamDuration / STREAM_TICK_MS))
     const step = Math.max(1, Math.ceil(total / ticks))
     let shown = 0
     let cancelled = false
@@ -434,121 +664,63 @@ export function CheaterBuddy({
             className,
           )}
         >
-          <div className="flex w-full min-w-0 justify-end sm:w-auto">
+          <div className="relative flex w-full min-w-0 justify-end sm:w-auto">
             {phase === 'confiscated' ? (
-              <div
-                data-slot="cheater-buddy-confiscated"
-                data-state="confiscated"
-                className="pointer-events-auto flex w-full min-w-0 items-start gap-2.5 rounded-xl border-2 border-margin bg-hl-2 px-3 py-2.5 text-hl-ink shadow-ink sm:w-[22rem]"
+              <motion.div
+                key="confiscated"
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={
+                  reduced ? { duration: duration.fast, ease: ease.out } : spring.gentle
+                }
+                className="flex w-full min-w-0 origin-bottom-right justify-end sm:w-auto"
               >
-                <span
-                  aria-hidden="true"
-                  className="flex size-9 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 bg-paper text-margin"
-                >
-                  <LockIcon className="size-4" />
-                </span>
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <div className="flex min-w-0 items-baseline gap-2">
-                    <p className="font-display text-sm leading-tight text-foreground">
-                      {copy.quiz.buddyCaughtTitle}
-                    </p>
-                    <span className="font-hand text-xs font-bold text-margin">
-                      {copy.quiz.buddyConfiscatedTitle}
-                    </span>
-                  </div>
-                  <p className="font-hand text-xs leading-snug text-foreground/80">
-                    {copy.quiz.buddyConfiscatedBody.replace(
-                      '{seconds}',
-                      String(cooldownLeft),
-                    )}
-                  </p>
-                  <div
-                    aria-hidden="true"
-                    className="h-1.5 overflow-hidden rounded-full border border-foreground/30 bg-paper/70"
-                  >
-                    <span
-                      className="block h-full rounded-full bg-margin transition-[width] duration-300 ease-out"
-                      style={{
-                        width: `${Math.max(
-                          0,
-                          Math.min(
-                            100,
-                            (cooldownLeft / Math.ceil(COOLDOWN_MS / 1000)) * 100,
-                          ),
-                        )}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
+                <BuddyConfiscatedSlip
+                  secondsLeft={cooldownLeft}
+                  totalSeconds={Math.ceil(COOLDOWN_MS / 1000)}
+                />
+              </motion.div>
             ) : phase === 'warning' ? (
-              <div
-                data-slot="cheater-buddy-panel"
-                data-phase="warning"
-                className="pointer-events-auto flex w-full min-w-0 flex-col gap-2.5 rounded-xl border-2 border-margin bg-paper px-3 py-3 text-foreground shadow-ink sm:w-[22rem]"
+              <motion.div
+                key="warning"
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={
+                  reduced ? { duration: duration.fast, ease: ease.out } : spring.snappy
+                }
+                className="flex w-full min-w-0 origin-bottom-right justify-end sm:w-auto"
               >
-                <div className="flex min-w-0 items-start gap-2.5">
-                  <span
-                    aria-hidden="true"
-                    className="flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-foreground/80 bg-margin text-destructive-foreground"
-                  >
-                    <EyeOffIcon className="size-4" />
-                  </span>
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <p className="font-display text-sm leading-tight">
-                      {copy.quiz.buddyWarningTitle}
-                    </p>
-                    <p className="font-hand text-xs leading-snug text-muted-foreground">
-                      {copy.quiz.buddyWarningBody}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <Button
-                    ref={hideButtonRef}
-                    type="button"
-                    onClick={hideBuddy}
-                    className="buddy-hide-button min-h-11 w-full px-3"
-                  >
-                    <EyeOffIcon data-icon="inline-start" aria-hidden="true" />
-                    {copy.quiz.buddyHideButton}
-                    <span className="ml-auto font-hand text-[0.68rem] font-normal opacity-85">
-                      {copy.quiz.buddyHideHint}
-                    </span>
-                  </Button>
-                  <div
-                    aria-hidden="true"
-                    className="buddy-warning-drain h-1.5 overflow-hidden rounded-full border border-foreground/30 bg-muted"
-                  >
-                    <span
-                      className="block h-full bg-margin"
-                      style={{ animationDuration: `${WARNING_MS}ms` }}
-                    />
-                  </div>
-                </div>
-              </div>
+                <BuddyWarningCard
+                  warningMs={WARNING_MS}
+                  onHide={hideBuddy}
+                  hideButtonRef={hideButtonRef}
+                />
+              </motion.div>
             ) : open ? (
               <motion.aside
                 ref={panelRef}
+                key="panel"
                 tabIndex={-1}
                 id={panelId}
                 aria-label={copy.quiz.buddyAria}
                 data-slot="cheater-buddy"
                 data-state={phase}
-                initial={reduced ? false : { opacity: 0, y: 10, scale: 0.98 }}
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={spring.snappy}
-                className="pointer-events-auto flex w-full min-w-0 flex-col overflow-hidden rounded-xl border-2 border-foreground/80 bg-paper text-foreground shadow-ink outline-none sm:w-[22rem]"
+                transition={
+                  reduced ? { duration: duration.fast, ease: ease.out } : spring.gentle
+                }
+                className="pointer-events-auto flex w-full min-w-0 origin-bottom-right flex-col overflow-hidden rounded-xl border-2 border-foreground/80 bg-paper text-foreground shadow-ink outline-none sm:w-[22rem]"
               >
-                <div className="flex min-w-0 items-center gap-2 px-2.5 pt-2 pb-1.5">
+                <div className="flex min-w-0 items-center gap-2 border-b-2 border-dashed border-rule/80 px-2.5 py-2">
                   <span
                     aria-hidden="true"
-                    className="flex size-8 shrink-0 items-center justify-center rounded-full border-2 border-foreground/80 bg-hl-3 text-hl-ink"
+                    className="flex size-9 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 bg-hl-3 text-hl-ink shadow-ink"
                   >
-                    <GhostIcon className="size-4" />
+                    <BuddyAvatar className="size-5" />
                   </span>
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="font-display text-sm leading-tight">
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="min-w-0 truncate font-display text-sm leading-tight">
                       {copy.quiz.buddyTitle}
                     </span>
                     <span
@@ -567,7 +739,7 @@ export function CheaterBuddy({
                     size="sm"
                     onClick={closePanel}
                     aria-label={copy.quiz.buddyClose}
-                    className="min-h-11 shrink-0 gap-1.5 rounded-lg px-2.5 text-xs"
+                    className="min-h-11 min-w-11 shrink-0 gap-1.5 rounded-lg border-foreground/70 bg-paper px-2.5 text-xs"
                   >
                     <XIcon aria-hidden="true" />
                     <span>{copy.common.close}</span>
@@ -581,40 +753,63 @@ export function CheaterBuddy({
                   aria-live="polite"
                   aria-label={copy.quiz.buddyMessagesAria}
                   aria-busy={busy}
-                  className="flex max-h-[min(11rem,28dvh)] min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain border-t border-dashed border-rule/70 px-2.5 py-2"
+                  className="flex max-h-[min(11rem,28dvh)] min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain px-2.5 py-2"
                 >
                   {messages.length === 0 ? (
-                    <p className="font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
-                      {copy.quiz.buddyIdle}
-                    </p>
-                  ) : (
-                    messages.map((message) => (
-                      <p
-                        key={message.id}
-                        data-role={message.role}
-                        data-streaming={message.streaming ? 'true' : undefined}
-                        className={cn(
-                          'max-w-[92%] min-w-0 rounded-lg border-2 px-2.5 py-1.5 text-sm leading-snug wrap-break-word',
-                          message.role === 'user'
-                            ? 'self-end border-foreground/70 bg-sticky font-sans text-foreground'
-                            : 'self-start border-rule/70 bg-hl-3/70 font-hand text-foreground',
-                        )}
+                    <div className="flex min-w-0 items-start gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border border-foreground/70 bg-hl-3 text-hl-ink"
                       >
-                        {message.text}
-                        {message.streaming ? (
+                        <BuddyAvatar className="size-3.5" />
+                      </span>
+                      <p className="min-w-0 flex-1 rounded-lg rounded-tl-sm border-2 border-rule/70 bg-hl-3/70 px-2.5 py-1.5 font-hand text-xs leading-snug text-foreground wrap-break-word">
+                        {copy.quiz.buddyIdle}
+                      </p>
+                    </div>
+                  ) : (
+                    messages.map((message) =>
+                      message.role === 'user' ? (
+                        <p
+                          key={message.id}
+                          data-role="user"
+                          className="max-w-[92%] min-w-0 self-end rounded-lg rounded-br-sm border-2 border-foreground/70 bg-sticky px-2.5 py-1.5 font-sans text-sm leading-snug text-foreground wrap-break-word"
+                        >
+                          {message.text}
+                        </p>
+                      ) : (
+                        <div
+                          key={message.id}
+                          className="flex max-w-[96%] min-w-0 items-start gap-1.5 self-start"
+                        >
                           <span
                             aria-hidden="true"
-                            className="buddy-caret ml-0.5 inline-block h-[1em] w-[0.45ch] translate-y-[0.15em] bg-foreground"
-                          />
-                        ) : null}
-                      </p>
-                    ))
+                            className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border border-foreground/70 bg-hl-3 text-hl-ink"
+                          >
+                            <BuddyAvatar className="size-3.5" />
+                          </span>
+                          <p
+                            data-role="buddy"
+                            data-streaming={message.streaming ? 'true' : undefined}
+                            className="min-w-0 rounded-lg rounded-tl-sm border-2 border-rule/70 bg-hl-3/70 px-2.5 py-1.5 font-hand text-sm leading-snug text-foreground wrap-break-word"
+                          >
+                            {message.text}
+                            {message.streaming ? (
+                              <span
+                                aria-hidden="true"
+                                className="buddy-caret ml-0.5 inline-block h-[1em] w-[0.45ch] translate-y-[0.15em] bg-foreground"
+                              />
+                            ) : null}
+                          </p>
+                        </div>
+                      ),
+                    )
                   )}
                 </div>
 
                 <form
                   onSubmit={handleSubmit}
-                  className="flex min-w-0 items-center gap-1.5 px-2.5 pt-1.5 pb-2.5"
+                  className="flex min-w-0 items-center gap-1.5 border-t border-dashed border-rule/80 px-2.5 pt-2 pb-2.5"
                 >
                   <label htmlFor={inputId} className="sr-only">
                     {copy.quiz.buddyInputAria}
@@ -629,12 +824,12 @@ export function CheaterBuddy({
                     maxLength={BUDDY_INPUT_MAX}
                     placeholder={copy.quiz.buddyPlaceholder}
                     autoComplete="off"
-                    className="h-10 min-h-10 min-w-0 flex-1 text-base sm:text-sm"
+                    className="h-11 min-h-11 min-w-0 flex-1 text-base sm:text-sm"
                   />
                   <Button
                     type="submit"
                     size="icon-lg"
-                    className="size-10 shrink-0 rounded-full"
+                    className="size-11 shrink-0 rounded-full"
                     aria-label={copy.quiz.buddySend}
                     disabled={busy || input.trim().length === 0}
                   >
@@ -643,41 +838,26 @@ export function CheaterBuddy({
                 </form>
               </motion.aside>
             ) : (
-              <Button
-                ref={launcherRef}
-                type="button"
-                variant="outline"
-                aria-label={copy.quiz.buddyOpen}
-                aria-controls={panelId}
-                aria-expanded="false"
-                data-slot="cheater-buddy-launcher"
-                onClick={() => {
-                  haptic('tap')
-                  openPanel()
-                }}
-                className="pointer-events-auto min-h-11 max-w-full gap-2 rounded-full border-2 border-foreground/80 bg-paper py-1.5 pr-3 pl-2.5 text-left text-foreground shadow-ink hover:bg-paper"
+              <motion.div
+                key="launcher"
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={
+                  reduced ? { duration: duration.fast, ease: ease.out } : spring.gentle
+                }
+                className="flex min-w-0 max-w-full origin-bottom-right justify-end"
               >
-                <span
-                  aria-hidden="true"
-                  className="flex size-8 shrink-0 items-center justify-center rounded-full border-2 border-foreground/80 bg-hl-3 text-hl-ink"
-                >
-                  <GhostIcon className="size-4" />
-                </span>
-                <span className="flex min-w-0 flex-col">
-                  <span className="font-display text-sm leading-tight">
-                    {copy.quiz.buddyTitle}
-                  </span>
-                  <span className="hidden font-hand text-[0.68rem] leading-tight text-muted-foreground sm:block">
-                    {safeCount > 0
-                      ? copy.quiz.buddySaves.replace('{count}', String(safeCount))
-                      : copy.quiz.buddyTagline}
-                  </span>
-                </span>
-                <ChevronUpIcon
-                  aria-hidden="true"
-                  className="size-4 shrink-0 text-muted-foreground"
+                <BuddyLauncherPill
+                  safeCount={safeCount}
+                  ariaControls={panelId}
+                  ariaExpanded={false}
+                  buttonRef={launcherRef}
+                  onClick={() => {
+                    haptic('tap')
+                    openPanel()
+                  }}
                 />
-              </Button>
+              </motion.div>
             )}
           </div>
         </div>

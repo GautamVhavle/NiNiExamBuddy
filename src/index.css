@@ -593,8 +593,8 @@
 }
 .invigilator-nerves {
   box-shadow:
-    inset 0 0 0 2px color-mix(in oklab, var(--margin) 42%, transparent),
-    inset 0 0 90px color-mix(in oklab, var(--margin) 26%, transparent);
+    inset 0 0 0 2px color-mix(in oklab, var(--destructive) 32%, transparent),
+    inset 0 0 96px color-mix(in oklab, var(--destructive) 13%, transparent);
   animation: invigilator-nerves 0.62s ease-in-out infinite alternate;
 }
 @keyframes invigilator-nerves {
@@ -613,9 +613,9 @@
   min-width: 9rem;
   background: linear-gradient(
     90deg,
-    transparent,
-    color-mix(in oklab, var(--hl-1) 18%, transparent),
-    transparent
+    transparent 0%,
+    color-mix(in oklab, var(--hl-1) 16%, transparent) 86%,
+    color-mix(in oklab, var(--hl-1) 58%, transparent) 100%
   );
   animation: invigilator-scan 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
@@ -686,7 +686,10 @@
   transform: none !important;
 }
 :root[data-motion='reduced'] .invigilator-scan {
-  display: none;
+  left: 50%;
+  width: 2px;
+  min-width: 0;
+  background: color-mix(in oklab, var(--hl-1) 55%, transparent);
 }
 :root[data-motion='reduced'] .buddy-hide-button:active {
   transform: none;
@@ -703,7 +706,10 @@
     transform: none !important;
   }
   .invigilator-scan {
-    display: none;
+    left: 50%;
+    width: 2px;
+    min-width: 0;
+    background: color-mix(in oklab, var(--hl-1) 55%, transparent);
   }
   .buddy-hide-button:active {
     transform: none;
