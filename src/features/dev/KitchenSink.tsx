@@ -233,6 +233,7 @@ import { ResumeHint } from '@/features/soul/onboarding/ResumeHint'
 import { createOnboardingDraft } from '@/features/soul/onboarding-steps'
 import type { OnboardingDraft, OnboardingStepId } from '@/features/soul/onboarding-steps'
 import { DocCard, DocCardSkeleton } from '@/features/study/DocCard'
+import { DeleteDocConfirm, DocPreviewSheet, DocUploadStatus } from '@/features/study/DocSheets'
 import { StashPicker } from '@/features/study/StashPicker'
 import { StashPaperInbox, StashUploadList } from '@/features/study/StashInbox'
 import { StashDeskEmpty, StashDocGroup } from '@/features/study/StashDesk'
@@ -540,6 +541,44 @@ const SAMPLE_STUDY_DOCS: readonly StudyDoc[] = [
     createdAt: KS_DOC_TIME - 172_800_000,
   },
 ]
+
+const KS_DOC_DOCX: StudyDoc = {
+  id: 'ks-doc-docx',
+  notebookId: 'ks-notebook-phys',
+  threadId: null,
+  name: 'thermodynamics-cheatsheet.docx',
+  kind: 'docx',
+  bytes: 92_000,
+  text: 'Zeroth law: thermal equilibrium transitive hota hai. First law: energy conserve hoti hai.',
+  needsOcr: false,
+  createdAt: KS_DOC_TIME - 3_600_000,
+}
+
+const KS_DOC_LONG: StudyDoc = {
+  id: 'ks-doc-long',
+  notebookId: 'ks-notebook-bio',
+  threadId: null,
+  name: 'physics-ke-numericals-chapter-4-work-energy-power-board-special-2026.pdf',
+  kind: 'pdf',
+  bytes: 8_412_000,
+  pages: 248,
+  text: 'Work = force × displacement. Kinetic energy = ½mv².',
+  needsOcr: false,
+  createdAt: KS_DOC_TIME - 2_592_000_000,
+}
+
+const KS_DOC_PREVIEW_LONG: StudyDoc = {
+  ...(SAMPLE_STUDY_DOCS[0] as StudyDoc),
+  id: 'ks-doc-preview-long',
+  threadId: null,
+  name: 'biology-full-syllabus-notes-2026.pdf',
+  pages: 96,
+  text: Array.from(
+    { length: 70 },
+    (_, index) =>
+      `Line ${index + 1}: Photosynthesis mein light reaction thylakoid membrane mein hota hai aur Calvin cycle stroma mein chalta hai.`,
+  ).join('\n'),
+}
 
 const KS_STASH_UPLOADS: readonly UploadItem[] = [
   { id: 'ks-upload-queued', name: 'chemistry-notes.pdf', size: 1_482_112, status: 'queued' },
@@ -1637,6 +1676,154 @@ function StashInboxSamples() {
           />
         </div>
       </div>
+    </div>
+  )
+}
+
+function StashDocsSamples() {
+  const [previewDoc, setPreviewDoc] = useState<StudyDoc | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<StudyDoc | null>(null)
+  const notebookBio = DEMO_NOTEBOOKS[0] ?? null
+  const notebookPhys = DEMO_NOTEBOOKS[1] ?? null
+  const bioDoc = SAMPLE_STUDY_DOCS[0] as StudyDoc
+  const scanDoc = SAMPLE_STUDY_DOCS[1] as StudyDoc
+  const sampleAction = (action: string, doc: StudyDoc) =>
+    toast(copy.kitchen.docSampleToast.replace('{action}', action).replace('{name}', doc.name))
+
+  return (
+    <div data-slot="stash-docs-samples" className="flex min-w-0 flex-col gap-5">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2.5">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.docCardsLabel}
+          </span>
+          <DocCard
+            doc={bioDoc}
+            notebook={notebookBio}
+            linkedToChat
+            onOpen={setPreviewDoc}
+            onChat={(doc) => sampleAction(copy.library.chatWithDoc, doc)}
+            onStartQuiz={(doc) => sampleAction(copy.library.quizDoc, doc)}
+            onDelete={setDeleteTarget}
+          />
+          <DocCard
+            doc={KS_DOC_DOCX}
+            notebook={notebookPhys}
+            onOpen={setPreviewDoc}
+            onChat={(doc) => sampleAction(copy.library.chatWithDoc, doc)}
+            onStartQuiz={(doc) => sampleAction(copy.library.quizDoc, doc)}
+            onDelete={setDeleteTarget}
+          />
+          <DocCard doc={scanDoc} onOpen={setPreviewDoc} onDelete={setDeleteTarget} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-3">
+          <div className="flex w-full max-w-[320px] min-w-0 flex-col gap-2">
+            <span className="font-hand text-xs font-bold text-muted-foreground">
+              {copy.kitchen.docCardsLongLabel}
+            </span>
+            <DocCard
+              doc={KS_DOC_LONG}
+              notebook={notebookBio}
+              onOpen={setPreviewDoc}
+              onChat={(doc) => sampleAction(copy.library.chatWithDoc, doc)}
+              onStartQuiz={(doc) => sampleAction(copy.library.quizDoc, doc)}
+              onDelete={setDeleteTarget}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-2">
+            <span className="font-hand text-xs font-bold text-muted-foreground">
+              {copy.kitchen.docCardsSkeletonLabel}
+            </span>
+            <DocCardSkeleton />
+          </div>
+          <div className="flex w-full max-w-[320px] min-w-0 flex-col gap-2">
+            <span className="font-hand text-xs font-bold text-muted-foreground">
+              {copy.kitchen.docUploadStatusLabel}
+            </span>
+            <DocUploadStatus progress={{ name: KS_DOC_LONG.name, page: 3, total: 12 }} />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-paper px-4 py-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.docPreviewLabel}
+          </span>
+          <p className="min-w-0 text-xs leading-relaxed text-muted-foreground wrap-break-word">
+            {copy.kitchen.docPreviewHint}
+          </p>
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 px-3"
+            onClick={() => setPreviewDoc(KS_DOC_PREVIEW_LONG)}
+          >
+            {copy.kitchen.docPreviewLongOpen}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 px-3"
+            onClick={() => setPreviewDoc(bioDoc)}
+          >
+            {copy.kitchen.docPreviewOpen}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 px-3"
+            onClick={() => setPreviewDoc(scanDoc)}
+          >
+            {copy.kitchen.docPreviewScannedOpen}
+          </Button>
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground wrap-break-word">
+            {copy.kitchen.docDeleteLabel}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 px-3"
+            onClick={() => setDeleteTarget(bioDoc)}
+          >
+            {copy.kitchen.docDeleteOpen}
+          </Button>
+        </div>
+      </div>
+
+      <DocPreviewSheet
+        doc={previewDoc}
+        onOpenChange={(open) => {
+          if (!open) setPreviewDoc(null)
+        }}
+        onChat={(doc) => {
+          setPreviewDoc(null)
+          sampleAction(copy.library.chatWithDoc, doc)
+        }}
+        onQuiz={(doc) => {
+          setPreviewDoc(null)
+          sampleAction(copy.library.quizDoc, doc)
+        }}
+        onDelete={(doc) => {
+          setPreviewDoc(null)
+          setDeleteTarget(doc)
+        }}
+      />
+      <DeleteDocConfirm
+        doc={deleteTarget}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+        onConfirm={() => {
+          if (deleteTarget) sampleAction(copy.library.delete, deleteTarget)
+          setDeleteTarget(null)
+        }}
+        deleting={false}
+      />
     </div>
   )
 }
@@ -7224,6 +7411,14 @@ export function KitchenSink() {
                 description="Paper inbox tray (live drag highlight and a 320 px dragging state with data-dragover, no layout shift), upload chits for queued, extracting pages, extracting text, saving, saved and failed states with inline errors plus Retry / Hata de, collapsible doc groups with folder icon, tint and count, and the NiNi desk empty state with the existing copy, drag/chat hint and one upload CTA. Reduced motion: no bounce or movement, drag highlight colour-only."
               >
                 <StashInboxSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Study"
+                title={copy.kitchen.stashDocsTitle}
+                description={copy.kitchen.stashDocsDescription}
+              >
+                <StashDocsSamples />
               </PageSection>
 
               <PageSection

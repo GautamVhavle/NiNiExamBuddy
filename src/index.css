@@ -248,6 +248,44 @@
   }
 }
 
+/* Mera Stash doc cards (docs/design-system.md §7 Library): fine-pointer hover
+   lift and a 0.99 press compress. Reduced motion removes both movements while
+   colour and structure stay. */
+.doc-card {
+  transition:
+    translate 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    scale 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .doc-card:hover {
+    translate: 0 -2px;
+  }
+}
+
+.doc-card:active {
+  scale: 0.99;
+}
+
+:root[data-motion='reduced'] .doc-card,
+:root[data-motion='reduced'] .doc-card:hover,
+:root[data-motion='reduced'] .doc-card:active {
+  transition: none;
+  translate: none;
+  scale: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doc-card,
+  .doc-card:hover,
+  .doc-card:active {
+    transition: none;
+    translate: none;
+    scale: none;
+  }
+}
+
 .sidebar-folder-row {
   border: 1px solid transparent;
   transition:

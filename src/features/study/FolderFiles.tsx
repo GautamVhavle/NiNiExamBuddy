@@ -4,12 +4,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { nanoid } from 'nanoid'
-import { UploadIcon } from 'lucide-react'
+import { FolderOpenIcon, TriangleAlertIcon, UploadIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import type { AttachmentRef, NiniUIMessage } from '@shared/types'
 import { Button } from '@/components/ui/button'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+} from '@/components/ui/empty'
 import { ItemGroup } from '@/components/ui/item'
-import { Skeleton } from '@/components/ui/skeleton'
 import { copy } from '@/copy'
 import { db, useLive } from '@/lib/db'
 import type { StudyDoc } from '@/lib/db'
@@ -20,7 +25,7 @@ import { useNavigate } from 'react-router'
 import { QuizLauncher } from '@/features/quiz/QuizLauncher'
 import type { QuizLauncherHandle } from '@/features/quiz/QuizLauncher'
 import { useSettings } from '@/stores/settings'
-import { DocCard } from './DocCard'
+import { DocCard, DocCardSkeleton } from './DocCard'
 import { DeleteDocConfirm, DocPreviewSheet, DocUploadStatus } from './DocSheets'
 import { useDocUpload } from './use-doc-upload'
 
@@ -207,22 +212,39 @@ export function FolderFiles({ notebookId }: FolderFilesProps) {
       {uploadError ? (
         <p
           role="alert"
-          className="min-w-0 text-sm font-medium text-destructive wrap-break-word [overflow-wrap:anywhere]"
+          className="flex min-w-0 items-start gap-2 rounded-lg border-2 border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive wrap-break-word [overflow-wrap:anywhere]"
         >
-          {uploadError}
+          <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span className="min-w-0">{uploadError}</span>
         </p>
       ) : null}
 
       {loading ? (
-        <div className="flex min-w-0 flex-col gap-2.5" aria-busy="true">
-          {[0, 1, 2].map((row) => (
-            <Skeleton key={row} className="h-16 w-full rounded-xl" />
-          ))}
+        <div role="status" aria-busy="true" className="flex min-w-0 flex-col gap-2.5">
+          <p className="min-w-0 font-hand text-xs leading-snug font-bold text-muted-foreground wrap-break-word">
+            {copy.library.folderFilesLoading}
+          </p>
+          <DocCardSkeleton />
+          <DocCardSkeleton />
+          <DocCardSkeleton />
         </div>
       ) : currentDocs.length === 0 ? (
-        <p className="min-w-0 rounded-xl border border-dashed border-border bg-card/40 px-4 py-6 text-center font-hand text-sm text-muted-foreground wrap-break-word">
-          {copy.folders.noFiles}
-        </p>
+        <Empty
+          data-slot="folder-files-empty"
+          className="border border-dashed border-border/70 bg-card/40 px-4 py-8"
+        >
+          <EmptyHeader className="max-w-sm min-w-0 gap-2">
+            <EmptyMedia
+              variant="icon"
+              className="size-11 rounded-xl border border-border bg-muted text-muted-foreground [&_svg:not([class*='size-'])]:size-5"
+            >
+              <FolderOpenIcon aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyDescription className="min-w-0 font-hand text-sm leading-relaxed font-bold text-muted-foreground wrap-break-word">
+              {copy.folders.noFiles}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <ItemGroup className="min-w-0 gap-2.5">
           {currentDocs.map((doc) => {

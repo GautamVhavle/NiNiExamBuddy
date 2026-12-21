@@ -1161,6 +1161,7 @@ export const copy = {
     emptyDescription:
       'PDF, DOCX ya TXT daal de, phir kisi bhi chat mein "Stash se" attach kar lena.',
     loading: 'Stash load ho raha hai…',
+    folderFilesLoading: 'Folder ki files load ho rahi hain…',
     storageErrorTitle: 'Stash load nahi ho paya',
     storageErrorDescription:
       'Browser storage blocked hai. Normal window mein khol kar phir try kar.',
@@ -1201,8 +1202,10 @@ export const copy = {
     quizDoc: 'Iska quiz bana',
     quizSoon: 'Quiz wala part jald aa raha hai. Tab tak is file pe chat kar le.',
     sheetDescription: 'Stash mein rakhi file, preview, chat ya quiz.',
+    sheetActionsAria: 'File ke actions',
     previewEmpty: 'Is file mein koi text nahi mila.',
     previewTruncated: 'Poora text bahut lamba hai, pehla hissa dikha rahe hain.',
+    previewDisabledHint: 'Chat aur quiz tabhi chalenge jab is file mein text hoga.',
     startChatFailed: 'Chat shuru nahi ho payi. Phir se try kar.',
     delete: 'Doc uda de',
     deleteAria: 'Doc uda de: {name}',
@@ -1210,6 +1213,7 @@ export const copy = {
     deleteDescription: "'{name}' aur uske saare chunks hat jayenge. Wapas nahi aayega.",
     deleteConfirm: 'Haan, uda de',
     deleteCancel: 'Rehne de',
+    deleteBusy: 'Uda raha hoon…',
     deleted: 'Doc uda diya',
     deleteFailed: 'Doc delete nahi hua. Phir se try kar.',
   },
@@ -1660,6 +1664,23 @@ export const copy = {
     sourcesCompactLabel: 'Kitab ke page tray: compact (tap se khule)',
     sourcesLongLabel: 'Long doc name, section aur snippet, 320 px frame',
     sourcesCitationLabel: 'Inline citations: highlighter chips, [S9] aur code literal',
+    stashDocsTitle: 'Mera Stash: doc cards, preview & delete',
+    stashDocsDescription:
+      'Paper doc cards (kind tile, meta, notebook tint, status badges, 44 px actions, long 320 px title), live preview Drawer/Dialog with ruled readable text, scanned callout and sticky 44 px footer, plus the paper delete confirm with cancel as the safe default. Reduced motion keeps cards still.',
+    docCardsLabel:
+      'Paper doc cards: PDF notebook tint, DOCX, scanned (needsOcr), linked badge, 44 px actions',
+    docCardsLongLabel: 'Paper doc card, long title + many pages, 320 px frame',
+    docCardsSkeletonLabel: 'Doc card skeleton, same paper shape',
+    docUploadStatusLabel: 'Folder Files upload status chit, extraction line + Progress strip',
+    docPreviewLabel: 'Doc preview: phone bottom Drawer, desktop Dialog',
+    docPreviewHint:
+      'Preview kholo: meta row, ruled text preview, needsOcr callout aur sticky 44 px chat / quiz / delete footer. Focus trap aur Esc; band hone pe focus wapas.',
+    docPreviewOpen: 'Preview kholo',
+    docPreviewScannedOpen: 'Scanned preview kholo',
+    docPreviewLongOpen: 'Lamba preview kholo',
+    docDeleteLabel: 'Delete confirm: paper note, destructive label, cancel safe default',
+    docDeleteOpen: 'Delete confirm kholo',
+    docSampleToast: 'KS doc: {action} ({name})',
     markerDemoLabel: 'Thread markers, compaction, rewind, character, level, quiz',
     turnChromeTitle: 'Turn chrome, actions & margin markers',
     turnChromeDescription:
