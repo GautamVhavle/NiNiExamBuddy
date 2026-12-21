@@ -5,6 +5,7 @@
 import { Suspense, lazy, memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
+import { ArrowDownIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { Feedback, NiniDataParts, NiniUIMessage, PersonaConfig } from '@shared/types'
@@ -391,6 +392,9 @@ type AssistantGroupRowProps = {
   personaFor: (id: string) => PersonaConfig
   streaming: boolean
   isLastMessage: boolean
+  /** True only for turns created after this thread mounted (never history). */
+  animate: boolean
+  reduced: boolean
   feedbackDisabled: boolean
   error: unknown
   onRegenerate?: (messageId: string) => void
@@ -405,6 +409,8 @@ const AssistantGroupRow = memo(
     personaFor,
     streaming,
     isLastMessage,
+    animate,
+    reduced,
     feedbackDisabled,
     error,
     onRegenerate,
@@ -414,11 +420,17 @@ const AssistantGroupRow = memo(
   }: AssistantGroupRowProps) {
     const latest = messages[messages.length - 1]
     const latestInterrupted = latest?.metadata?.interrupted === true
+    // The sheet settles once on mount (opacity + 6px rise, reduced: instant).
+    // `initial` only applies when the row mounts, so streamed tokens never
+    // replay it and historical rows (initialIds) stay still on load/scroll.
     return (
-      <MessageScrollerItem
+      <MotionMessageScrollerItem
         messageId={latest?.id ?? messages[0]?.id}
         data-interrupted={latestInterrupted ? 'true' : undefined}
         className="[content-visibility:visible]!"
+        variants={presets.listItem}
+        initial={animate && !reduced ? 'hidden' : false}
+        animate="visible"
       >
         <Suspense fallback={<AssistantTurnFallback />}>
           <MessageGroup>
@@ -449,13 +461,15 @@ const AssistantGroupRow = memo(
             })}
           </MessageGroup>
         </Suspense>
-      </MessageScrollerItem>
+      </MotionMessageScrollerItem>
     )
   },
   (previous, next) =>
     previous.personaFor === next.personaFor &&
     previous.streaming === next.streaming &&
     previous.isLastMessage === next.isLastMessage &&
+    previous.animate === next.animate &&
+    previous.reduced === next.reduced &&
     previous.feedbackDisabled === next.feedbackDisabled &&
     previous.error === next.error &&
     previous.onRegenerate === next.onRegenerate &&
@@ -521,7 +535,10 @@ export function MessageList({
       <MessageScroller
         className={cn('min-h-0 min-w-0 data-pending-scroll:opacity-0', className)}
       >
-        <MessageScrollerViewport aria-label={copy.chat.transcriptLabel}>
+        <MessageScrollerViewport
+          aria-label={copy.chat.transcriptLabel}
+          className="scroll-fade-none"
+        >
           <MessageScrollerContent
             aria-busy={busy}
             data-transcript-busy={busy ? 'true' : undefined}
@@ -567,6 +584,8 @@ export function MessageList({
                   personaFor={getPersona}
                   streaming={busy && isLastMessage}
                   isLastMessage={isLastMessage}
+                  animate={row.messages.some((message) => !initialIds.has(message.id))}
+                  reduced={reduced}
                   feedbackDisabled={busy && isLastMessage}
                   error={isLastMessage ? error : undefined}
                   onRegenerate={onRegenerate}
@@ -609,12 +628,34 @@ export function MessageList({
             ) : null}
           </MessageScrollerContent>
         </MessageScrollerViewport>
+        {/* Edge fades sit above the viewport and below the jump tab. Their
+            opacity follows the frame's mirrored `data-scrollable` attribute
+            (CSS only, no listeners or layout reads), so each fade shows only
+            when the transcript can scroll in that direction. */}
+        <div
+          aria-hidden="true"
+          data-slot="chat-scroll-fade"
+          data-edge="top"
+          className="pointer-events-none absolute inset-x-0 top-0 h-6 bg-linear-to-b from-background to-background/0"
+        />
+        <div
+          aria-hidden="true"
+          data-slot="chat-scroll-fade"
+          data-edge="bottom"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-background to-background/0"
+        />
         <MessageScrollerButton
           size="sm"
-          variant="secondary"
-          className="h-auto min-h-11 px-3 font-hand text-sm shadow-soft"
+          variant="tab"
+          behavior={reduced ? 'auto' : 'smooth'}
+          aria-label={copy.chat.jumpToLatestAria}
+          data-jump-to-latest="true"
+          className="h-auto min-h-11 max-w-[calc(100%-2rem)] gap-1.5 rounded-md border-2 border-foreground/80 bg-sticky px-3 font-hand text-sm font-bold text-foreground shadow-ink hover:bg-sticky hover:text-foreground"
         >
-          {copy.chat.jumpToLatest}
+          <ArrowDownIcon aria-hidden="true" className="size-4 shrink-0" />
+          <span data-slot="jump-to-latest-label" className="min-w-0 truncate">
+            {copy.chat.jumpToLatest}
+          </span>
         </MessageScrollerButton>
       </MessageScroller>
     </MessageScrollerProvider>

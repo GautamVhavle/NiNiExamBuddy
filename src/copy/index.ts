@@ -853,7 +853,10 @@ export const copy = {
     interruptedHint: 'Jitna jawab aaya hai woh upar dikh raha hai.',
     retry: 'Phir se try kar',
     transcriptLabel: 'Chat ki baatein',
-    jumpToLatest: 'Naye message pe jao',
+    /** Visible paper-tab label for the jump-to-latest control. */
+    jumpToLatest: 'Naya jawab',
+    /** Accessible name: keeps the visible label first (label in name). */
+    jumpToLatestAria: 'Naya jawab, naye message pe jao',
     copyReply: 'Reply copy kar',
     copyMessage: 'Message copy kar',
     copied: 'Copy ho gaya',
@@ -1497,6 +1500,17 @@ export const copy = {
     waitingReasoningDoneLabel: 'Reasoning line, done with timing',
     waitingChecklistRunningLabel: 'WorkTrace checklist, running and open',
     waitingChecklistDoneLabel: 'WorkTrace checklist, done with count',
+    scrollTitle: 'Chat scroll, edge fades & turn entrance',
+    scrollDescription:
+      '60-message thread in a short frame: top and bottom fades show only in the scrollable direction, the jump-to-latest paper tab appears when scrolled up, and a new turn gets the sticky-note slap + sheet settle once while history stays still.',
+    scrollThreadLabel: '60-message thread, scroll fades + paper jump tab (scroll up)',
+    scrollNewTurn: 'Naya turn bhejo',
+    scrollReset: 'Thread reset kar',
+    scrollNewUser: 'Entropy aur free expansion mein exact farq kya hai?',
+    scrollNewAnswer:
+      'Free expansion mein gas khud phailti hai, koi kaam nahi hota aur temperature wahi rehta hai. Entropy badhti hai, bas.',
+    scrollFadeNote:
+      'Upar scroll karo: top fade + "Naya jawab" tab dikhega. "Naya turn bhejo" dabao: note slap + sheet settle sirf naye turn pe.',
     onboardingTitle: 'Pehle intro, onboarding & intro card',
     onboardingDescription:
       '9-step Questionnaire flow with animated items, card composition and Baad mein skip, the Seedha toggle chip (live copyTone switch with toast), both-tone asides and reactions, the dismissible "Intro de de" empty-chat card, the Admit card ink fill (swipe + tick) and the draft-resume hint.',

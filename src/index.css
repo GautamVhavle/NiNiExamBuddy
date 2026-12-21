@@ -433,6 +433,22 @@
   opacity: 1;
 }
 
+/* Chat scroll fades (MessageList): token gradient overlays on the Message
+   Scroller frame. The primitive mirrors `data-scrollable` on that frame from
+   its own rAF state commit, so the fades appear only when the transcript can
+   scroll in that direction and never read layout here. */
+[data-slot='chat-scroll-fade'] {
+  opacity: 0;
+  transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-slot='message-scroller'][data-scrollable~='start']
+  > [data-slot='chat-scroll-fade'][data-edge='top'],
+[data-slot='message-scroller'][data-scrollable~='end']
+  > [data-slot='chat-scroll-fade'][data-edge='bottom'] {
+  opacity: 1;
+}
+
 /* Phone sheet: the sticky footer owns the bottom edge, so its top carries the
    "more below" shadow instead of the hidden bottom gradient. */
 [data-slot='sidebar-mobile-scroll'][data-scrolled-bottom] > [data-slot='sidebar-footer'] {

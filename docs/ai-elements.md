@@ -56,20 +56,26 @@ CSS (`src/index.css`, in this order): `@import "tailwindcss";` → `@import "sha
 ```tsx
 <MessageScrollerProvider autoScroll defaultScrollPosition="last-anchor" scrollMargin={headerHeight}>
   <MessageScroller className="data-pending-scroll:opacity-0">
-    <MessageScrollerViewport aria-label={copy.chat.transcriptLabel}>
+    <MessageScrollerViewport aria-label={copy.chat.transcriptLabel} className="scroll-fade-none">
       <MessageScrollerContent aria-busy={busy} className="mx-auto w-full max-w-(--chat-width) gap-6 px-4 sm:px-6">
         {messages.map((m) => m.role === 'user'
           ? <MotionMessageScrollerItem key={m.id} messageId={m.id} scrollAnchor variants={presets.slap} …><UserTurn message={m} /></MotionMessageScrollerItem>
-          : <MessageScrollerItem key={m.id} messageId={m.id}><AssistantTurn message={m} streaming={busy && m === messages.at(-1)} /></MessageScrollerItem>)}
+          : <MotionMessageScrollerItem key={m.id} messageId={m.id} variants={presets.listItem} initial={isNewTurn ? 'hidden' : false} animate="visible"><AssistantTurn message={m} streaming={busy && m === messages.at(-1)} /></MotionMessageScrollerItem>)}
       </MessageScrollerContent>
     </MessageScrollerViewport>
-    <MessageScrollerButton>{copy.chat.jumpToLatest}</MessageScrollerButton>
+    <div aria-hidden="true" data-slot="chat-scroll-fade" data-edge="top" className="pointer-events-none absolute inset-x-0 top-0 h-6 bg-linear-to-b from-background to-background/0" />
+    <div aria-hidden="true" data-slot="chat-scroll-fade" data-edge="bottom" className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-background to-background/0" />
+    <MessageScrollerButton variant="tab" size="sm" behavior={reduced ? 'auto' : 'smooth'} aria-label={copy.chat.jumpToLatestAria}>
+      <ArrowDownIcon aria-hidden="true" /> {copy.chat.jumpToLatest}
+    </MessageScrollerButton>
   </MessageScroller>
 </MessageScrollerProvider>
 ```
 - Rows whose only part is `data-marker` render `<ThreadMarker>` (§4.9) inside a plain `MessageScrollerItem` instead of `AssistantTurn`; markers are inserted with `setMessages` so `useChat` and Dexie stay the single source of truth.
-- `MotionMessageScrollerItem = motion.create(MessageScrollerItem)`; `initial={reduced ? false : 'initial'}`; animate only newly sent turns (not history on load).
+- `MotionMessageScrollerItem = motion.create(MessageScrollerItem)`; user notes keep `presets.slap`; assistant rows use `presets.listItem` (opacity + 6px rise) with `initial={isNewTurn && !reduced ? 'hidden' : false}` where `isNewTurn` means the row's message ids were not present at mount (`initialIds`). History on thread load uses `initial={false}`, streaming updates never re-mount the row (key = first message id) and scrolling never replays it.
+- Edge fades: the primitives mirror `data-scrollable` (`start` / `end`) on the frame; the two overlay gradients toggle opacity through CSS only (`src/index.css`), so each fade shows only when the transcript can scroll in that direction, with no extra scroll listeners or layout reads. The viewport passes `scroll-fade-none` to opt out of the stock bottom mask.
 - Hide the viewport while `data-pending-scroll` is present (no jump on reload). `useMessageScroller().scrollToMessage` powers "jump to sources" and search hits.
+- Jump-to-latest keeps the primitive's `data-slot="message-scroller-button"` and `data-active`; it is skinned with the paper `tab` variant (44 px, `ArrowDownIcon` + `copy.chat.jumpToLatest`, `aria-label` `copy.chat.jumpToLatestAria`) and becomes inert out of the tab order while at the live edge. `useMessageScrollerScrollable` returns only `{ start, end }`, so there is no unread count to display and no counter or dot is invented.
 
 ### 4.2 UserTurn
 `Message align="end"` → `MessageContent` → optional `Attachment orientation="vertical"` (image, `AttachmentMedia variant="image"`, tap opens full-screen `Dialog`) and doc `Attachment size="sm"` chips → `StickyNote` (`Bubble align="end" variant="sticky"` + `BubbleContent`) → `MessageFooter` with Edit (ghost `icon-sm` + Tooltip, visible on touch).

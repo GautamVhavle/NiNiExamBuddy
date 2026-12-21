@@ -2308,6 +2308,122 @@ function WaitingTheatreSamples() {
   )
 }
 
+const KS_SCROLL_PROMPTS = [
+  'Newton ka third law ek line mein?',
+  'Photosynthesis ke do phases kaun se hain?',
+  'Quadratic ka discriminant kya batata hai?',
+  'Mitosis aur meiosis mein main farq?',
+  'Mole concept ka ek simple formula?',
+  'Integration by parts kab use karte hain?',
+] as const
+
+const KS_SCROLL_ANSWERS = [
+  'Har action ka barabar aur ulta reaction hota hai, alag objects pe. Bas itna yaad rakh.',
+  'Light reaction thylakoid mein, Calvin cycle stroma mein. Pehle floodlight, phir kitchen.',
+  'D = b² - 4ac. Positive pe do real roots, zero pe ek, negative pe complex.',
+  'Mitosis body cells ke liye, meiosis gametes ke liye. Meiosis mein do divisions hote hain.',
+  'Moles = mass / molar mass. Aur ek mole mein 6.022 × 10²³ particles.',
+  'Jab do functions ka product ho aur ek ka derivative aasan ho, tab ILATE rule lagao.',
+] as const
+
+const KS_SCROLL_LONG_ANSWER = [
+  'Entropy aur free expansion ko ek chhoti kahani se samajh:',
+  '',
+  '1. **Free expansion**: insulated container mein gas ek chamber se doosre khaali chamber mein khud phailti hai. Koi piston nahi, koi kaam nahi (W = 0).',
+  '2. Container insulated hai, isliye heat bhi nahi jaati (Q = 0), aur internal energy + temperature wahi rehte hain.',
+  '3. **Entropy** badhti hai kyunki gas ke paas ab zyada microstates hain: wahi molecules poore container mein ghoom sakte hain.',
+  '',
+  'Formula side: reversible process mein ΔS = q/T, par free expansion irreversible hai, isliye direct q/T mat lagao. Ideal gas ke liye ΔS = nR ln(V₂/V₁).',
+  '',
+  'Trap: log sochte hain gas thandi ho jaayegi, par insulated free expansion mein T constant rehta hai. Exam mein work done aur heat exchange dono zero likhna.',
+  '',
+  'Yaad rakhne ka tareeka: gas khud phaili = koi mehnat nahi = temperature same, par chaos zyada. Bas yahi entropy hai.',
+].join('\n')
+
+/** 60 messages (30 turns): long enough to scroll both ways and test fades. */
+function buildScrollThread(): NiniUIMessage[] {
+  const messages: NiniUIMessage[] = []
+  for (let index = 0; index < 30; index += 1) {
+    const isLast = index === 29
+    const prompt = KS_SCROLL_PROMPTS[index % KS_SCROLL_PROMPTS.length]
+    const answer = isLast
+      ? KS_SCROLL_LONG_ANSWER
+      : KS_SCROLL_ANSWERS[index % KS_SCROLL_ANSWERS.length]
+    const createdAt = KS_TIME + index * 60_000
+    messages.push(
+      {
+        id: `ks-scroll-user-${index}`,
+        role: 'user',
+        parts: [{ type: 'text', text: isLast ? 'Entropy aur free expansion ka full scene samjha de.' : prompt }],
+        metadata: { createdAt },
+      },
+      {
+        id: `ks-scroll-assistant-${index}`,
+        role: 'assistant',
+        parts: [{ type: 'text', text: answer, state: 'done' }],
+        metadata: { createdAt: createdAt + 2400, personaId: 'nini' },
+      },
+    )
+  }
+  return messages
+}
+
+function ChatScrollSamples() {
+  const [initial] = useState(buildScrollThread)
+  const [messages, setMessages] = useState<NiniUIMessage[]>(initial)
+  const [runKey, setRunKey] = useState(0)
+  const turnRef = useRef(0)
+
+  const addTurn = () => {
+    turnRef.current += 1
+    const turn = turnRef.current
+    const createdAt = KS_TIME + 3_600_000 + turn * 10_000
+    setMessages((current) => [
+      ...current,
+      {
+        id: `ks-scroll-new-user-${turn}`,
+        role: 'user',
+        parts: [{ type: 'text', text: copy.kitchen.scrollNewUser }],
+        metadata: { createdAt },
+      },
+      {
+        id: `ks-scroll-new-assistant-${turn}`,
+        role: 'assistant',
+        parts: [{ type: 'text', text: copy.kitchen.scrollNewAnswer, state: 'done' }],
+        metadata: { createdAt: createdAt + 1200, personaId: 'nini' },
+      },
+    ])
+  }
+
+  const reset = () => {
+    turnRef.current = 0
+    setMessages(initial)
+    setRunKey((key) => key + 1)
+  }
+
+  return (
+    <div data-slot="chat-scroll-samples" className="flex min-w-0 flex-col gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" className="min-h-11" onClick={addTurn}>
+          {copy.kitchen.scrollNewTurn}
+        </Button>
+        <Button type="button" variant="ghost" className="min-h-11" onClick={reset}>
+          {copy.kitchen.scrollReset}
+        </Button>
+      </div>
+      <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
+        {copy.kitchen.scrollThreadLabel}
+      </span>
+      <div className="h-[420px] min-w-0 overflow-hidden rounded-xl border border-border bg-background">
+        <MessageList key={runKey} messages={messages} className="h-full" />
+      </div>
+      <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
+        {copy.kitchen.scrollFadeNote}
+      </p>
+    </div>
+  )
+}
+
 function MemorySamples() {
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -3845,6 +3961,14 @@ export function KitchenSink() {
                 description={copy.kitchen.waitingDescription}
               >
                 <WaitingTheatreSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Chat"
+                title={copy.kitchen.scrollTitle}
+                description={copy.kitchen.scrollDescription}
+              >
+                <ChatScrollSamples />
               </PageSection>
 
               <PageSection
