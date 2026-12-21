@@ -3908,6 +3908,8 @@ export const copy = {
       folderDeleteCancel: 'Rehne de',
       folderDeleted: 'Folder uda diya',
       folderDeleteFailed: 'Folder delete nahi hua. Phir try kar.',
+      actionGroupAria: 'Viewer ke actions',
+      kindActionsAria: '{kind} ke actions',
       deleteTitle: 'Uda de?',
       deleteDescription: "'{name}' hamesha ke liye uda jayega. Wapas nahi aayega.",
       deleteConfirm: 'Haan, uda de',
@@ -3916,6 +3918,19 @@ export const copy = {
       updatedOn: '{date} ko update',
       folderBadge: 'Folder: {name}',
       createSubLabel: 'Is folder ke andar naya folder',
+    },
+    viewer: {
+      kickers: {
+        game: 'Mini game',
+        cheatsheet: 'Cheat sheet',
+        visual: '1-page visual',
+        flashcard: 'Flashcards',
+      },
+      frameLoading: 'Frame khul raha hai…',
+      frameLoadingHint: 'Paper set ho raha hai, ek second.',
+      noteLabel: 'Workshop note',
+      repairProgressAria: 'Repair ka progress',
+      errorsHint: 'Technical details hain, sirf zaroorat pe khol.',
     },
     artifactFrame: {
       iframeTitle: '{name} · NiNi Studio',

@@ -1,9 +1,9 @@
 // Global host that renders the active full-screen viewer (game, cheat sheet,
 // visualisation or flashcard deck) above the app shell. Loaded lazily by AppProviders.
 import { Suspense, lazy } from 'react'
-import { Spinner } from '@/components/ui/spinner'
-import { copy } from '@/copy'
+import type { StudioKind } from '@/lib/db'
 import { useStudioViewer } from '@/stores/studio-viewer'
+import { ArtifactFrameSkeleton } from './ArtifactFrame'
 
 const GamePlayer = lazy(() =>
   import('./GamePlayer').then((module) => ({ default: module.GamePlayer })),
@@ -18,14 +18,14 @@ const FlashcardViewer = lazy(() =>
   import('./FlashcardViewer').then((module) => ({ default: module.FlashcardViewer })),
 )
 
-function ViewerFallback() {
+function ViewerFallback({ kind }: { kind: StudioKind }) {
   return (
     <div
-      role="status"
-      aria-label={copy.empty.loading.skeletonAria}
-      className="fixed inset-0 z-dialog flex items-center justify-center bg-background/80"
+      data-slot="studio-viewer-boot"
+      aria-busy="true"
+      className="fixed inset-0 z-dialog flex min-h-0 flex-col bg-paper px-3 pt-[max(env(safe-area-inset-top),0.75rem)] pb-[max(env(safe-area-inset-bottom),0.75rem)]"
     >
-      <Spinner className="size-6 text-muted-foreground" />
+      <ArtifactFrameSkeleton kind={kind} announce className="min-h-0 flex-1" />
     </div>
   )
 }
@@ -41,7 +41,7 @@ export function StudioViewerHost() {
   if (!active) return null
 
   return (
-    <Suspense fallback={<ViewerFallback />}>
+    <Suspense fallback={<ViewerFallback kind={active.kind} />}>
       {active.kind === 'game' ? (
         <GamePlayer
           game={active.record}

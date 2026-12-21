@@ -519,7 +519,7 @@ export function FlashcardViewer({ deck, onOpenChange }: FlashcardViewerProps) {
         <p className="sr-only" role="status" aria-live="polite">
           {liveText}
         </p>
-        <header className="flex shrink-0 items-center gap-2 border-b-2 border-foreground/80 bg-paper px-2 pt-[max(env(safe-area-inset-top),0.5rem)] pb-2 sm:px-4">
+        <header className="@container flex shrink-0 items-center gap-2 border-b-2 border-foreground/80 bg-paper px-2 pt-[max(env(safe-area-inset-top),0.5rem)] pb-2 sm:px-4">
           <Button
             type="button"
             variant="ghost"

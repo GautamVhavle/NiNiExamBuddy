@@ -4,13 +4,7 @@
 // generated code never runs on the app origin.
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import {
-  ArrowLeftIcon,
-  Gamepad2Icon,
-  NotebookPenIcon,
-  PresentationIcon,
-  SquareStackIcon,
-} from 'lucide-react'
+import { ArrowLeftIcon, PresentationIcon } from 'lucide-react'
 import { cn } from 'cn'
 import type { StudioArtifactMeta } from '@shared/types'
 import { buttonVariants } from '@/components/ui/button'
@@ -24,8 +18,9 @@ import {
   getGame,
   getVisual,
 } from '@/lib/repos/studio'
-import { ArtifactFrame } from './ArtifactFrame'
+import { ArtifactFrame, ArtifactFrameSkeleton } from './ArtifactFrame'
 import { FlashcardViewer } from './FlashcardViewer'
+import { StudioKindTile, StudioViewerHeader } from './StudioViewerActions'
 
 type OpenState =
   | { status: 'loading' }
@@ -45,20 +40,6 @@ function isStudioKind(value: string | undefined): value is StudioKind {
   return (
     value === 'game' || value === 'cheatsheet' || value === 'visual' || value === 'flashcard'
   )
-}
-
-function KindIcon({ kind }: { kind: StudioKind }) {
-  if (kind === 'game') return <Gamepad2Icon className="size-5" aria-hidden="true" />
-  if (kind === 'cheatsheet') return <NotebookPenIcon className="size-5" aria-hidden="true" />
-  if (kind === 'flashcard') return <SquareStackIcon className="size-5" aria-hidden="true" />
-  return <PresentationIcon className="size-5" aria-hidden="true" />
-}
-
-function kindTile(kind: StudioKind): string {
-  if (kind === 'game') return 'bg-hl-1 text-hl-ink'
-  if (kind === 'cheatsheet') return 'bg-sticky text-foreground'
-  if (kind === 'flashcard') return 'bg-hl-3 text-hl-ink'
-  return 'bg-hl-2 text-hl-ink'
 }
 
 export function StudioOpenRoute() {
@@ -115,6 +96,59 @@ export function StudioOpenRoute() {
   }, [kind, id])
 
   const libraryPath = LIBRARY_PATH[kind ?? 'game']
+  const backLink = (
+    <Link
+      to={libraryPath}
+      aria-label={t.back}
+      title={t.back}
+      className={cn(
+        buttonVariants({ variant: 'outline', size: 'sm' }),
+        'min-h-11 min-w-11 shrink-0 gap-1.5 px-2.5 text-xs sm:text-sm',
+      )}
+    >
+      <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
+      <span className="hidden @2xl:inline">{t.back}</span>
+    </Link>
+  )
+
+  if (state.status === 'loading') {
+    return (
+      <div
+        data-slot="studio-open-route"
+        data-state="loading"
+        className="flex h-dvh min-h-0 flex-col bg-background"
+      >
+        {kind ? (
+          <StudioViewerHeader
+            kind={kind}
+            kicker={copy.studio.viewer.kickers[kind]}
+            title={t.loading}
+            leading={backLink}
+          />
+        ) : null}
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
+          {kind ? (
+            <ArtifactFrameSkeleton
+              kind={kind}
+              label={t.loading}
+              announce
+              className="min-h-0 flex-1"
+            />
+          ) : (
+            <div className="flex min-h-0 flex-1 items-center justify-center p-4">
+              <p
+                role="status"
+                className="flex items-center gap-2 font-hand text-sm text-muted-foreground"
+              >
+                <Spinner className="size-5" />
+                {t.loading}
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   if (state.status === 'deck') {
     return (
@@ -134,35 +168,17 @@ export function StudioOpenRoute() {
         data-slot="studio-open-route"
         className="flex h-dvh min-h-0 flex-col bg-background"
       >
-        <header className="flex shrink-0 items-center gap-2 border-b-2 border-foreground/80 bg-paper px-2 py-2 pt-[max(env(safe-area-inset-top),0.5rem)] sm:px-4">
-          <Link
-            to={libraryPath}
-            className={cn(
-              buttonVariants({ variant: 'outline', size: 'sm' }),
-              'min-h-11 shrink-0 gap-1.5 px-2.5 text-xs sm:text-sm',
-            )}
-          >
-            <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
-            {t.back}
-          </Link>
-          <span
-            aria-hidden="true"
-            className={cn(
-              'flex size-10 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 shadow-ink',
-              kindTile(kind),
-            )}
-          >
-            <KindIcon kind={kind} />
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <h1 className="min-w-0 truncate font-display text-base leading-tight text-foreground sm:text-lg">
-              {state.title}
-            </h1>
-            <p className="min-w-0 truncate font-hand text-[0.68rem] leading-tight text-muted-foreground sm:text-xs">
-              {state.topic && state.topic !== state.title ? state.topic : (state.meta?.artStyle ?? '')}
-            </p>
-          </div>
-        </header>
+        <StudioViewerHeader
+          kind={kind}
+          kicker={copy.studio.viewer.kickers[kind]}
+          title={state.title}
+          topic={
+            state.topic && state.topic !== state.title
+              ? state.topic
+              : (state.meta?.artStyle ?? '')
+          }
+          leading={backLink}
+        />
         <ArtifactFrame
           html={state.html}
           title={state.title}
@@ -175,39 +191,28 @@ export function StudioOpenRoute() {
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background px-5 py-10 text-center">
-      {state.status === 'loading' ? (
-        <p
-          role="status"
-          className="flex items-center gap-2 font-hand text-sm text-muted-foreground"
-        >
-          <Spinner className="size-5" />
-          {t.loading}
-        </p>
+      {kind ? (
+        <StudioKindTile kind={kind} className="size-14 rounded-2xl" />
       ) : (
-        <>
-          <span
-            aria-hidden="true"
-            className={cn(
-              'flex size-14 items-center justify-center rounded-2xl border-2 border-foreground/80 shadow-ink',
-              kind ? kindTile(kind) : 'bg-hl-1 text-hl-ink',
-            )}
-          >
-            {kind ? <KindIcon kind={kind} /> : <PresentationIcon className="size-5" />}
-          </span>
-          <h1 className="min-w-0 max-w-md font-display text-xl leading-tight text-foreground wrap-break-word">
-            {state.status === 'legacy' ? t.legacyTitle : t.missingTitle}
-          </h1>
-          <p className="min-w-0 max-w-sm font-hand text-sm leading-relaxed text-muted-foreground wrap-break-word">
-            {state.status === 'legacy' ? t.legacyBody : t.missingBody}
-          </p>
-          <Link
-            to={libraryPath}
-            className={cn(buttonVariants({ variant: 'default' }), 'min-h-11 px-4')}
-          >
-            {t.openLibrary}
-          </Link>
-        </>
+        <span
+          aria-hidden="true"
+          className="flex size-14 items-center justify-center rounded-2xl border-2 border-foreground/80 bg-hl-1 text-hl-ink shadow-ink"
+        >
+          <PresentationIcon className="size-5" />
+        </span>
       )}
+      <h1 className="min-w-0 max-w-md font-display text-xl leading-tight text-foreground wrap-break-word">
+        {state.status === 'legacy' ? t.legacyTitle : t.missingTitle}
+      </h1>
+      <p className="min-w-0 max-w-sm font-hand text-sm leading-relaxed text-muted-foreground wrap-break-word">
+        {state.status === 'legacy' ? t.legacyBody : t.missingBody}
+      </p>
+      <Link
+        to={libraryPath}
+        className={cn(buttonVariants({ variant: 'default' }), 'min-h-11 px-4')}
+      >
+        {t.openLibrary}
+      </Link>
     </main>
   )
 }

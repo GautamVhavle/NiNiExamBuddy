@@ -3,7 +3,13 @@
 // frame reports runtime errors, shows the repairing / failed states and hands
 // the verified html back to the viewer (which persists it).
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { LoaderCircleIcon, RotateCcwIcon, TriangleAlertIcon } from 'lucide-react'
+import { motion } from 'motion/react'
+import {
+  ChevronDownIcon,
+  RotateCcwIcon,
+  TriangleAlertIcon,
+  WrenchIcon,
+} from 'lucide-react'
 import type {
   StudioArtifactKind,
   StudioArtifactMeta,
@@ -11,10 +17,12 @@ import type {
   StudioFormFactor,
   VisualMode,
 } from '@shared/types'
+import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { copy } from '@/copy'
 import { usePersonas } from '@/features/personas/usePersonas'
 import { errorMessage, isAborted, streamStudio } from '@/lib/api'
+import { duration, ease, useMotionPrefs } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
 import { ArtifactFrame } from './ArtifactFrame'
 import { metaFromArtifact } from './artifact-meta'
@@ -65,6 +73,169 @@ function cleanErrors(errors: readonly string[]): string[] {
     if (out.length >= MAX_ERRORS) break
   }
   return out
+}
+
+export type ArtifactRepairProgressNoteProps = {
+  /** Repair stream progress, 0 to 100. */
+  progress: number
+  className?: string
+}
+
+/** Workshop note shown over the frame while the single automatic repair streams. */
+export function ArtifactRepairProgressNote({
+  progress,
+  className,
+}: ArtifactRepairProgressNoteProps) {
+  const { reduced } = useMotionPrefs()
+  const repairCopy = copy.studio.repair
+  const viewerCopy = copy.studio.viewer
+  const clamped = Math.max(0, Math.min(100, progress))
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-slot="artifact-repairing"
+      className={cn(
+        'relative w-full max-w-xs min-w-0 overflow-hidden rounded-xl border-2 border-foreground/80 bg-paper px-3 py-3 pl-6 text-left text-foreground shadow-ink sm:max-w-sm',
+        className,
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 left-3 w-0.5 bg-margin"
+      />
+      <div className="flex min-w-0 flex-col gap-2.5">
+        <div className="flex min-w-0 items-start gap-2.5">
+          <span
+            aria-hidden="true"
+            className="flex size-9 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 bg-hl-1 text-hl-ink shadow-ink"
+          >
+            <WrenchIcon className="size-4" />
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <p className="font-hand text-[0.68rem] leading-none font-bold tracking-wide text-margin uppercase">
+              {viewerCopy.noteLabel}
+            </p>
+            <p className="min-w-0 font-hand text-sm leading-snug font-bold text-foreground wrap-break-word">
+              {repairCopy.working}
+            </p>
+          </div>
+        </div>
+        <div
+          role="progressbar"
+          aria-label={viewerCopy.repairProgressAria}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={clamped}
+          className="h-2 w-full overflow-hidden rounded-full border border-foreground/60 bg-background"
+        >
+          <motion.div
+            aria-hidden="true"
+            className="h-full w-full origin-left rounded-full bg-hl-1"
+            initial={false}
+            animate={{ scaleX: Math.max(0.06, clamped / 100) }}
+            transition={
+              reduced ? { duration: 0 } : { duration: duration.base, ease: ease.out }
+            }
+          />
+        </div>
+        <p className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+          {repairCopy.workingHint}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+export type ArtifactRepairFailedNoteProps = {
+  /** Mapped failure message; falls back to the calm existing body. */
+  message?: string | null
+  errors: readonly string[]
+  onRetry: () => void
+  className?: string
+}
+
+/** Workshop note shown when the single automatic repair could not fix the artifact. */
+export function ArtifactRepairFailedNote({
+  message,
+  errors,
+  onRetry,
+  className,
+}: ArtifactRepairFailedNoteProps) {
+  const repairCopy = copy.studio.repair
+  const viewerCopy = copy.studio.viewer
+
+  return (
+    <div
+      role="alert"
+      data-slot="artifact-repair-failed"
+      className={cn(
+        'relative w-full max-w-sm min-w-0 overflow-hidden rounded-xl border-2 border-foreground/80 bg-paper px-3 py-3 pl-6 text-left text-foreground shadow-ink',
+        className,
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 left-3 w-0.5 bg-margin"
+      />
+      <div className="flex min-w-0 flex-col gap-2.5">
+        <div className="flex min-w-0 items-start gap-2.5">
+          <span
+            aria-hidden="true"
+            className="flex size-9 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 bg-destructive/15 text-destructive shadow-ink"
+          >
+            <TriangleAlertIcon className="size-4" />
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <p className="font-hand text-[0.68rem] leading-none font-bold tracking-wide text-margin uppercase">
+              {viewerCopy.noteLabel}
+            </p>
+            <p className="min-w-0 font-hand text-sm leading-snug font-bold text-foreground wrap-break-word">
+              {repairCopy.failedTitle}
+            </p>
+          </div>
+        </div>
+        <p className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+          {message ?? repairCopy.failedBody}
+        </p>
+        {errors.length > 0 ? (
+          <details className="group min-w-0 rounded-lg border border-border bg-muted/50">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-2.5 font-hand text-xs font-bold text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+              <span className="min-w-0 wrap-break-word">
+                {repairCopy.errorsLabel} ({errors.length})
+              </span>
+              <ChevronDownIcon
+                aria-hidden="true"
+                className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none"
+              />
+            </summary>
+            <div className="min-w-0 border-t border-border px-2.5 py-2">
+              <p className="min-w-0 font-hand text-[0.68rem] leading-snug text-muted-foreground wrap-break-word">
+                {viewerCopy.errorsHint}
+              </p>
+              <ul className="mt-1.5 flex max-h-36 min-w-0 flex-col gap-1 overflow-y-auto overscroll-contain pr-1">
+                {errors.map((item, index) => (
+                  <li
+                    key={`${index}-${item.slice(0, 20)}`}
+                    className="min-w-0 font-mono text-[0.68rem] leading-snug text-muted-foreground wrap-break-word [overflow-wrap:anywhere]"
+                  >
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </details>
+        ) : null}
+        <div className="flex justify-end">
+          <Button type="button" className="min-h-11 gap-1.5 px-3" onClick={onRetry}>
+            <RotateCcwIcon data-icon="inline-start" aria-hidden="true" />
+            {repairCopy.regenerate}
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export function ArtifactSurface({
@@ -221,7 +392,6 @@ export function ArtifactSurface({
 
   const repairing = phase === 'repairing'
   const failed = phase === 'failed'
-  const repairCopy = copy.studio.repair
 
   return (
     <div
@@ -240,88 +410,20 @@ export function ArtifactSurface({
       />
 
       {repairing ? (
-        <div className="pointer-events-none absolute inset-0 z-overlay flex items-center justify-center p-4">
-          <div
-            role="status"
-            aria-live="polite"
-            data-slot="artifact-repairing"
-            className="flex w-full max-w-xs min-w-0 flex-col items-center gap-3 rounded-xl border-2 border-foreground/80 bg-paper px-4 py-4 text-center shadow-ink"
-          >
-            <LoaderCircleIcon
-              aria-hidden="true"
-              className="size-6 animate-spin text-foreground motion-reduce:animate-none"
-            />
-            <p className="min-w-0 font-display text-base leading-tight text-foreground wrap-break-word">
-              {repairCopy.working}
-            </p>
-            <div
-              role="progressbar"
-              aria-label={repairCopy.working}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={progress}
-              className="h-2 w-full overflow-hidden rounded-full border border-foreground/60 bg-background"
-            >
-              <div
-                className="h-full rounded-full bg-hl-1 transition-[width] duration-300 ease-out motion-reduce:transition-none"
-                style={{ width: `${Math.max(6, progress)}%` }}
-              />
-            </div>
-            <p className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
-              {repairCopy.workingHint}
-            </p>
-          </div>
+        <div className="pointer-events-none absolute inset-0 z-overlay flex items-end justify-center p-3 sm:items-center sm:p-4">
+          <ArtifactRepairProgressNote progress={progress} />
         </div>
       ) : null}
 
       {failed ? (
-        <div className="pointer-events-none absolute inset-0 z-overlay flex items-end justify-center p-3 sm:items-center sm:p-4">
-          <div
-            role="alert"
-            data-slot="artifact-repair-failed"
-            className="pointer-events-auto flex w-full max-w-sm min-w-0 flex-col gap-2.5 rounded-xl border-2 border-foreground/80 bg-paper px-4 py-4 text-left shadow-ink"
-          >
-            <div className="flex min-w-0 items-center gap-2">
-              <span
-                aria-hidden="true"
-                className="flex size-9 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 bg-destructive/15 text-destructive"
-              >
-                <TriangleAlertIcon className="size-4" />
-              </span>
-              <p className="min-w-0 flex-1 font-display text-base leading-tight text-foreground wrap-break-word">
-                {repairCopy.failedTitle}
-              </p>
-            </div>
-            <p className="min-w-0 text-sm leading-snug text-muted-foreground wrap-break-word">
-              {failureNote ?? repairCopy.failedBody}
-            </p>
-            {lastErrors.length > 0 ? (
-              <details className="min-w-0 rounded-lg border border-border bg-card px-2.5 py-2">
-                <summary className="cursor-pointer font-hand text-xs font-bold text-foreground">
-                  {repairCopy.errorsLabel} ({lastErrors.length})
-                </summary>
-                <ul className="mt-1.5 flex min-w-0 flex-col gap-1">
-                  {lastErrors.map((item, index) => (
-                    <li
-                      key={`${index}-${item.slice(0, 20)}`}
-                      className="min-w-0 font-mono text-[0.68rem] leading-snug text-muted-foreground wrap-break-word"
-                    >
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            ) : null}
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                className="min-h-11 gap-1.5 px-3"
-                onClick={retryRepair}
-              >
-                <RotateCcwIcon data-icon="inline-start" aria-hidden="true" />
-                {repairCopy.regenerate}
-              </Button>
-            </div>
+        <div className="pointer-events-none absolute inset-0 z-overlay flex items-end justify-center overflow-y-auto overscroll-contain p-3 sm:items-center sm:p-4">
+          <div className="pointer-events-auto flex w-full max-w-sm min-w-0 justify-center">
+            <ArtifactRepairFailedNote
+              message={failureNote}
+              errors={lastErrors}
+              onRetry={retryRepair}
+              className="max-h-full overflow-y-auto overscroll-contain"
+            />
           </div>
         </div>
       ) : null}

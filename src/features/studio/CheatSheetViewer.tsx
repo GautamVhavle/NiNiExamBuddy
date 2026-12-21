@@ -2,7 +2,7 @@
 // formulas, mnemonics, examples, traps and quick recall responsively.
 import { useCallback, useState } from 'react'
 import { toast } from 'sonner'
-import { CopyIcon, NotebookPenIcon, XIcon } from 'lucide-react'
+import { CopyIcon, XIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -17,7 +17,12 @@ import type { CheatSheetRecord } from '@/lib/db'
 import { getCheatSheet, saveCheatSheet, updateCheatSheet } from '@/lib/repos/studio'
 import { ArtifactSurface } from './ArtifactSurface'
 import type { ArtifactHealthyState } from './ArtifactSurface'
-import { StudioViewerActions } from './StudioViewerActions'
+import {
+  StudioViewerActionButton,
+  StudioViewerActions,
+  StudioViewerHeader,
+  studioViewerTitleClass,
+} from './StudioViewerActions'
 import { useFullscreen } from './use-fullscreen'
 
 const SECTION_ACCENTS = ['bg-hl-1', 'bg-hl-2', 'bg-hl-3', 'bg-sticky', 'bg-hl-2', 'bg-hl-1']
@@ -378,54 +383,55 @@ export function CheatSheetViewer({ sheet, onOpenChange, onUpdated }: CheatSheetV
         <DialogDescription className="sr-only">
           {sheet.data?.hook ?? sheet.meta?.description ?? sheet.title}
         </DialogDescription>
-        <header className="flex shrink-0 items-center gap-2 border-b-2 border-foreground/80 bg-paper px-2 pt-[max(env(safe-area-inset-top),0.5rem)] pb-2 sm:px-4">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-lg"
-            className="size-11 shrink-0"
-            aria-label={t.closeAria}
-            onClick={() => onOpenChange(false)}
-          >
-            <XIcon aria-hidden="true" />
-          </Button>
-          <span
-            aria-hidden="true"
-            className="flex size-10 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 bg-sticky text-foreground shadow-ink"
-          >
-            <NotebookPenIcon className="size-5" />
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <DialogTitle className="min-w-0 truncate font-display text-base leading-tight text-foreground sm:text-lg">
+        <StudioViewerHeader
+          kind="cheatsheet"
+          kicker={copy.studio.viewer.kickers.cheatsheet}
+          title={sheet.title}
+          topic={
+            sheet.topic && sheet.topic !== sheet.title
+              ? sheet.topic
+              : (sheet.meta?.artStyle ?? sheet.topic)
+          }
+          titleNode={
+            <DialogTitle title={sheet.title} className={studioViewerTitleClass}>
               {sheet.title}
             </DialogTitle>
-            <p className="min-w-0 truncate font-hand text-[0.68rem] leading-tight text-muted-foreground sm:text-xs">
-              {sheet.topic && sheet.topic !== sheet.title
-                ? sheet.topic
-                : (sheet.meta?.artStyle ?? sheet.topic)}
-            </p>
-          </div>
-          {legacy ? (
+          }
+          leading={
             <Button
               type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-11 shrink-0 gap-1.5 px-2.5 text-xs sm:text-sm"
-              aria-label={t.copy}
-              onClick={handleCopy}
+              variant="ghost"
+              size="icon-lg"
+              className="size-11 shrink-0"
+              aria-label={t.closeAria}
+              onClick={() => onOpenChange(false)}
             >
-              <CopyIcon data-icon="inline-start" aria-hidden="true" />
-              <span className="hidden sm:inline">{copied ? copy.common.saved : t.copy}</span>
+              <XIcon aria-hidden="true" />
             </Button>
-          ) : null}
-          <StudioViewerActions
-            kind="cheatsheet"
-            recordId={sheet.id}
-            recordTitle={sheet.title}
-            fullscreen={fullscreen}
-            canOpenInNewTab={Boolean(sheet.html)}
-          />
-        </header>
+          }
+          actions={
+            <>
+              {legacy ? (
+                <StudioViewerActionButton
+                  label={copied ? copy.common.saved : t.copy}
+                  ariaLabel={t.copy}
+                  tooltip={t.copy}
+                  labelClassName="hidden sm:inline"
+                  onClick={handleCopy}
+                >
+                  <CopyIcon data-icon="inline-start" aria-hidden="true" />
+                </StudioViewerActionButton>
+              ) : null}
+              <StudioViewerActions
+                kind="cheatsheet"
+                recordId={sheet.id}
+                recordTitle={sheet.title}
+                fullscreen={fullscreen}
+                canOpenInNewTab={Boolean(sheet.html)}
+              />
+            </>
+          }
+        />
         {sheet.html ? (
           <ArtifactSurface
             key={sheet.id}

@@ -6,7 +6,9 @@ import { createChat } from '@shadcn/helpers/ai-sdk'
 import {
   ArrowLeftIcon,
   BellIcon,
+  CircleHelpIcon,
   ClipboardPenLineIcon,
+  DownloadIcon,
   IdCardIcon,
   KeyRoundIcon,
   LibraryIcon,
@@ -25,6 +27,8 @@ import {
   TypeIcon,
   UploadIcon,
   UsersIcon,
+  WandSparklesIcon,
+  XIcon,
 } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { toast } from 'sonner'
@@ -127,9 +131,23 @@ import { ReasoningLine } from '@/features/chat/ReasoningLine'
 import { WorkTrace } from '@/features/chat/WorkTrace'
 import { SourcesLine } from '@/features/chat/SourcesLine'
 import { CheatSheetSheet } from '@/features/studio/CheatSheetViewer'
-import { ArtifactFrame } from '@/features/studio/ArtifactFrame'
+import {
+  ArtifactFrame,
+  ArtifactFrameErrorNote,
+  ArtifactFrameSkeleton,
+} from '@/features/studio/ArtifactFrame'
+import {
+  ArtifactRepairFailedNote,
+  ArtifactRepairProgressNote,
+} from '@/features/studio/ArtifactSurface'
 import { FlashcardPreview } from '@/features/studio/FlashcardPreview'
 import { FlashcardViewer } from '@/features/studio/FlashcardViewer'
+import {
+  StudioViewerActionButton,
+  StudioViewerActions,
+  StudioViewerHeader,
+  studioViewerTitleClass,
+} from '@/features/studio/StudioViewerActions'
 import { VisualSheet } from '@/features/studio/VisualSheet'
 import {
   StudioCreateDialog,
@@ -4427,6 +4445,167 @@ const STUDIO_WORKSHOP_KINDS: readonly StudioKind[] = [
   'flashcard',
 ]
 
+const STUDIO_VIEWER_PREVIEW_TITLE =
+  'Newton ke teen laws pe cricket wala mini game, poora concept ek hi page pe'
+const STUDIO_VIEWER_PREVIEW_TOPIC =
+  'Class 10 Physics · Mechanics · Force aur motion ka full revision'
+const STUDIO_VIEWER_PREVIEW_ERRORS = [
+  "TypeError: Cannot read properties of undefined (reading 'start') (line 42)",
+  'ReferenceError: scoreBoard is not defined (line 88)',
+  'Layout audit: option card clipped by an overflow hidden ancestor',
+  'Layout audit: fixed 16:9 artboard wider than the phone viewport, content clipped at 390 px',
+]
+
+function StudioViewerHeaderPreview() {
+  const viewer = copy.studio.viewer
+  const game = copy.studio.gamePlayer
+  const common = copy.studio.common
+  return (
+    <StudioViewerHeader
+      kind="game"
+      kicker={viewer.kickers.game}
+      title={STUDIO_VIEWER_PREVIEW_TITLE}
+      topic={STUDIO_VIEWER_PREVIEW_TOPIC}
+      titleNode={
+        <p title={STUDIO_VIEWER_PREVIEW_TITLE} className={studioViewerTitleClass}>
+          {STUDIO_VIEWER_PREVIEW_TITLE}
+        </p>
+      }
+      leading={
+        <span
+          aria-hidden="true"
+          className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground"
+        >
+          <XIcon className="size-4" />
+        </span>
+      }
+      actions={
+        <>
+          <div
+            role="group"
+            aria-label={common.kindActionsAria.replace('{kind}', viewer.kickers.game)}
+            className="flex min-w-0 flex-wrap items-center gap-1"
+          >
+            <StudioViewerActionButton
+              label={game.howToPlay}
+              tooltip={game.howToPlay}
+            >
+              <CircleHelpIcon data-icon="inline-start" aria-hidden="true" />
+            </StudioViewerActionButton>
+            <StudioViewerActionButton
+              label={game.export}
+              ariaLabel={game.exportAria}
+              tooltip={game.exportAria}
+            >
+              <DownloadIcon data-icon="inline-start" aria-hidden="true" />
+            </StudioViewerActionButton>
+            <StudioViewerActionButton
+              label={game.requestChanges}
+              tooltip={copy.studio.games.requestChanges}
+            >
+              <WandSparklesIcon data-icon="inline-start" aria-hidden="true" />
+            </StudioViewerActionButton>
+          </div>
+          <StudioViewerActions
+            kind="game"
+            recordId="kitchen-sink-game"
+            recordTitle={STUDIO_VIEWER_PREVIEW_TITLE}
+            fullscreen={{ active: false, pseudo: false, toggle: () => undefined }}
+          />
+        </>
+      }
+    />
+  )
+}
+
+function StudioViewerSamples() {
+  const viewer = copy.studio.viewer
+  const repair = copy.studio.repair
+  const loadingKinds: readonly StudioKind[] = STUDIO_WORKSHOP_KINDS
+  return (
+    <div data-slot="studio-viewer-samples" className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          Viewer header preview: kind tile, kicker, title + topic, grouped 44 px actions
+          with tooltips (long Hinglish title, full width and 320 px)
+        </span>
+        <div className="overflow-hidden rounded-xl border border-border bg-background">
+          <StudioViewerHeaderPreview />
+        </div>
+        <div className="w-full max-w-[320px] overflow-hidden rounded-xl border border-border bg-background">
+          <StudioViewerHeaderPreview />
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          Frame loading skeletons: paper sheet shaped like {viewer.kickers.game},{' '}
+          {viewer.kickers.cheatsheet}, {viewer.kickers.visual} and{' '}
+          {viewer.kickers.flashcard}, static under reduced motion
+        </span>
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {loadingKinds.map((kind) => (
+            <div key={kind} className="flex min-w-0 flex-col gap-1.5">
+              <span className="font-hand text-[0.68rem] text-muted-foreground">
+                {viewer.kickers[kind]}
+              </span>
+              <div className="h-96 min-w-0 overflow-hidden rounded-xl border border-border bg-paper">
+                <ArtifactFrameSkeleton kind={kind} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          Repair workshop notes and frame load error: repairing progress, failed card with
+          Browser errors collapsible, 320 px long error
+        </span>
+        <div className="grid min-w-0 gap-4 lg:grid-cols-3">
+          <div className="flex min-w-0 flex-col items-center justify-center gap-2 rounded-xl border border-border bg-muted/30 p-4">
+            <span className="font-hand text-[0.68rem] text-muted-foreground">
+              Repairing · progress 46%
+            </span>
+            <ArtifactRepairProgressNote progress={46} />
+          </div>
+          <div className="flex min-w-0 flex-col items-center justify-center gap-2 rounded-xl border border-border bg-muted/30 p-4">
+            <span className="font-hand text-[0.68rem] text-muted-foreground">
+              Repair failed · Browser errors collapsible
+            </span>
+            <ArtifactRepairFailedNote
+              message={repair.failedBody}
+              errors={STUDIO_VIEWER_PREVIEW_ERRORS}
+              onRetry={() => undefined}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col items-center justify-center gap-2 rounded-xl border border-border bg-muted/30 p-4">
+            <span className="font-hand text-[0.68rem] text-muted-foreground">
+              Frame load error · 320 px long timeout
+            </span>
+            <ArtifactFrameErrorNote
+              message={copy.studio.artifactFrame.frameTimeout}
+              onRetry={() => undefined}
+            />
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-[0.68rem] text-muted-foreground">
+            Repair failed · 320 px frame with long Hinglish error
+          </span>
+          <div className="w-full max-w-[320px] rounded-xl border border-border bg-muted/30 p-3">
+            <ArtifactRepairFailedNote
+              message={copy.errors.timeout}
+              errors={STUDIO_VIEWER_PREVIEW_ERRORS}
+              onRetry={() => undefined}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function StudioWorkshopSamples() {
   const [kind, setKind] = useState<StudioKind>('game')
   const [open, setOpen] = useState(false)
@@ -6191,6 +6370,14 @@ export function KitchenSink() {
                   </div>
                   <FlashcardsSinkSample />
                 </div>
+              </PageSection>
+
+              <PageSection
+                eyebrow="Studio"
+                title="Viewer chrome, frame loading & repair notes"
+                description="Shared viewer header (kind tile, kicker, title + topic, grouped 44 px actions with tooltips) at full width and 320 px, paper sheet loading skeletons shaped like each artifact kind, calm frame load error note and repair workshop notes with Browser errors collapsible. The ready frame is above in Studio tools; reduced motion holds shimmer, spin and pulse still."
+              >
+                <StudioViewerSamples />
               </PageSection>
 
               <PageSection

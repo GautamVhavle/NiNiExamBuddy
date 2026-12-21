@@ -4,7 +4,7 @@
 // a 16:9 frame and show a rotate-your-screen gate on portrait phones.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { CopyIcon, PresentationIcon, SmartphoneIcon, XIcon } from 'lucide-react'
+import { CopyIcon, SmartphoneIcon, XIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -18,7 +18,12 @@ import type { VisualRecord } from '@/lib/db'
 import { getVisual, saveVisual, updateVisual } from '@/lib/repos/studio'
 import { ArtifactSurface } from './ArtifactSurface'
 import type { ArtifactHealthyState } from './ArtifactSurface'
-import { StudioViewerActions } from './StudioViewerActions'
+import {
+  StudioViewerActionButton,
+  StudioViewerActions,
+  StudioViewerHeader,
+  studioViewerTitleClass,
+} from './StudioViewerActions'
 import { useFullscreen } from './use-fullscreen'
 import { VisualSheet, visualToText } from './VisualSheet'
 
@@ -182,60 +187,61 @@ export function VisualViewer({ visual, onOpenChange, onUpdated }: VisualViewerPr
         <DialogDescription className="sr-only">
           {visual.data?.subtitle ?? visual.meta?.description ?? visual.title}
         </DialogDescription>
-        <header className="flex shrink-0 items-center gap-2 border-b-2 border-foreground/80 bg-paper px-2 pt-[max(env(safe-area-inset-top),0.5rem)] pb-2 sm:px-4">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-lg"
-            className="size-11 shrink-0"
-            aria-label={t.closeAria}
-            onClick={() => onOpenChange(false)}
-          >
-            <XIcon aria-hidden="true" />
-          </Button>
-          <span
-            aria-hidden="true"
-            className="flex size-10 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 bg-hl-2 text-hl-ink shadow-ink"
-          >
-            <PresentationIcon className="size-5" />
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <DialogTitle className="min-w-0 truncate font-display text-base leading-tight text-foreground sm:text-lg">
+        <StudioViewerHeader
+          kind="visual"
+          kicker={copy.studio.viewer.kickers.visual}
+          title={visual.title}
+          topic={
+            visual.topic && visual.topic !== visual.title
+              ? visual.topic
+              : (visual.meta?.artStyle ?? visual.topic)
+          }
+          titleNode={
+            <DialogTitle title={visual.title} className={studioViewerTitleClass}>
               {visual.title}
             </DialogTitle>
-            <p className="min-w-0 truncate font-hand text-[0.68rem] leading-tight text-muted-foreground sm:text-xs">
-              {visual.topic && visual.topic !== visual.title
-                ? visual.topic
-                : (visual.meta?.artStyle ?? visual.topic)}
-            </p>
-          </div>
-          <Badge
-            variant={visual.mode === 'professional' ? 'secondary' : 'hand'}
-            className="hidden shrink-0 font-hand sm:inline-flex"
-          >
-            {visual.mode === 'professional' ? t.professionalBadge : t.niniBadge}
-          </Badge>
-          {legacy ? (
+          }
+          leading={
             <Button
               type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-11 shrink-0 gap-1.5 px-2.5 text-xs sm:text-sm"
-              aria-label={t.copyText}
-              onClick={handleCopy}
+              variant="ghost"
+              size="icon-lg"
+              className="size-11 shrink-0"
+              aria-label={t.closeAria}
+              onClick={() => onOpenChange(false)}
             >
-              <CopyIcon data-icon="inline-start" aria-hidden="true" />
-              <span className="hidden sm:inline">{copied ? copy.common.saved : t.copyText}</span>
+              <XIcon aria-hidden="true" />
             </Button>
-          ) : null}
-          <StudioViewerActions
-            kind="visual"
-            recordId={visual.id}
-            recordTitle={visual.title}
-            fullscreen={fullscreen}
-            canOpenInNewTab={Boolean(visual.html)}
-          />
-        </header>
+          }
+          actions={
+            <>
+              <Badge
+                variant={visual.mode === 'professional' ? 'secondary' : 'hand'}
+                className="hidden shrink-0 font-hand sm:inline-flex"
+              >
+                {visual.mode === 'professional' ? t.professionalBadge : t.niniBadge}
+              </Badge>
+              {legacy ? (
+                <StudioViewerActionButton
+                  label={copied ? copy.common.saved : t.copyText}
+                  ariaLabel={t.copyText}
+                  tooltip={t.copyText}
+                  labelClassName="hidden sm:inline"
+                  onClick={handleCopy}
+                >
+                  <CopyIcon data-icon="inline-start" aria-hidden="true" />
+                </StudioViewerActionButton>
+              ) : null}
+              <StudioViewerActions
+                kind="visual"
+                recordId={visual.id}
+                recordTitle={visual.title}
+                fullscreen={fullscreen}
+                canOpenInNewTab={Boolean(visual.html)}
+              />
+            </>
+          }
+        />
 
         {visual.html ? (
           <ArtifactSurface

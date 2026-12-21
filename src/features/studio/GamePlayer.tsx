@@ -6,7 +6,6 @@ import { toast } from 'sonner'
 import {
   CircleHelpIcon,
   DownloadIcon,
-  Gamepad2Icon,
   LoaderCircleIcon,
   WandSparklesIcon,
   XIcon,
@@ -34,7 +33,12 @@ import { metaFromArtifact } from './artifact-meta'
 import type { ArtifactHealthyState } from './ArtifactSurface'
 import { buildStudioBaseRequest, detectStudioDevice } from './context'
 import { downloadArtifactHtml } from './game-export'
-import { StudioViewerActions } from './StudioViewerActions'
+import {
+  StudioViewerActionButton,
+  StudioViewerActions,
+  StudioViewerHeader,
+  studioViewerTitleClass,
+} from './StudioViewerActions'
 import { useFullscreen } from './use-fullscreen'
 
 const MODEL_ORDER: readonly StudioModelChoice[] = ['auto', 'fast', 'pro']
@@ -232,6 +236,16 @@ export function GamePlayer({ game, onOpenChange, onUpdated }: GamePlayerProps) {
     label: copy.studio.models.options[value].label,
   }))
 
+  const metaLine = [
+    game.topic && game.topic !== game.title ? game.topic : '',
+    game.meta?.artStyle ?? '',
+    game.revisions > 0
+      ? playerCopy.revisionsBadge.replace('{version}', String(game.revisions + 1))
+      : '',
+  ]
+    .filter((part) => part.length > 0)
+    .join(' · ')
+
   return (
     <Dialog open onOpenChange={handleDialogChange}>
       <DialogContent
@@ -247,8 +261,17 @@ export function GamePlayer({ game, onOpenChange, onUpdated }: GamePlayerProps) {
         className="fixed top-0 left-0 flex h-dvh max-h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-background p-0 data-[pseudo-fullscreen]:z-[999] sm:max-w-none"
       >
         <DialogDescription className="sr-only">{game.description}</DialogDescription>
-        <header className="flex shrink-0 flex-col gap-2 border-b-2 border-foreground/80 bg-paper px-2 pt-[max(env(safe-area-inset-top),0.5rem)] pb-2 sm:flex-row sm:items-center sm:gap-3 sm:px-4">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
+        <StudioViewerHeader
+          kind="game"
+          kicker={copy.studio.viewer.kickers.game}
+          title={game.title}
+          topic={metaLine}
+          titleNode={
+            <DialogTitle title={game.title} className={studioViewerTitleClass}>
+              {game.title}
+            </DialogTitle>
+          }
+          leading={
             <Button
               type="button"
               variant="ghost"
@@ -259,70 +282,52 @@ export function GamePlayer({ game, onOpenChange, onUpdated }: GamePlayerProps) {
             >
               <XIcon aria-hidden="true" />
             </Button>
-            <span
-              aria-hidden="true"
-              className="flex size-10 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 bg-hl-1 text-hl-ink shadow-ink"
-            >
-              <Gamepad2Icon className="size-5" />
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col">
-              <DialogTitle className="min-w-0 truncate font-display text-base leading-tight text-foreground sm:text-lg">
-                {game.title}
-              </DialogTitle>
-              <p className="min-w-0 truncate font-hand text-[0.68rem] leading-tight text-muted-foreground sm:text-xs">
-                {game.topic && game.topic !== game.title ? `${game.topic} · ` : ''}
-                {game.meta?.artStyle ?? ''}
-                {game.revisions > 0
-                  ? `${game.topic || game.meta?.artStyle ? ' · ' : ''}${playerCopy.revisionsBadge.replace('{version}', String(game.revisions + 1))}`
-                  : ''}
-              </p>
-            </div>
-          </div>
-          <div className="flex min-w-0 flex-wrap items-center gap-0.5 sm:shrink-0 sm:flex-nowrap sm:justify-end sm:gap-1">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-11 shrink-0 gap-1 px-2 text-xs sm:gap-1.5 sm:px-2.5 sm:text-sm"
-              aria-label={playerCopy.howToPlay}
-              onClick={() => {
-                setChangesOpen(false)
-                setHelpOpen(true)
-              }}
-            >
-              <CircleHelpIcon data-icon="inline-start" aria-hidden="true" />
-              {playerCopy.howToPlay}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-11 shrink-0 gap-1 px-2 text-xs sm:gap-1.5 sm:px-2.5 sm:text-sm"
-              aria-label={playerCopy.exportAria}
-              onClick={handleExport}
-            >
-              <DownloadIcon data-icon="inline-start" aria-hidden="true" />
-              {playerCopy.export}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-11 shrink-0 gap-1 px-2 text-xs sm:gap-1.5 sm:px-2.5 sm:text-sm"
-              aria-label={copy.studio.games.requestChanges}
-              onClick={openChanges}
-            >
-              <WandSparklesIcon data-icon="inline-start" aria-hidden="true" />
-              {playerCopy.requestChanges}
-            </Button>
-            <StudioViewerActions
-              kind="game"
-              recordId={game.id}
-              recordTitle={game.title}
-              fullscreen={fullscreen}
-            />
-          </div>
-        </header>
+          }
+          actions={
+            <>
+              <div
+                role="group"
+                aria-label={commonCopy.kindActionsAria.replace(
+                  '{kind}',
+                  copy.studio.viewer.kickers.game,
+                )}
+                className="flex min-w-0 flex-wrap items-center gap-1"
+              >
+                <StudioViewerActionButton
+                  label={playerCopy.howToPlay}
+                  tooltip={playerCopy.howToPlay}
+                  onClick={() => {
+                    setChangesOpen(false)
+                    setHelpOpen(true)
+                  }}
+                >
+                  <CircleHelpIcon data-icon="inline-start" aria-hidden="true" />
+                </StudioViewerActionButton>
+                <StudioViewerActionButton
+                  label={playerCopy.export}
+                  ariaLabel={playerCopy.exportAria}
+                  tooltip={playerCopy.exportAria}
+                  onClick={handleExport}
+                >
+                  <DownloadIcon data-icon="inline-start" aria-hidden="true" />
+                </StudioViewerActionButton>
+                <StudioViewerActionButton
+                  label={playerCopy.requestChanges}
+                  tooltip={copy.studio.games.requestChanges}
+                  onClick={openChanges}
+                >
+                  <WandSparklesIcon data-icon="inline-start" aria-hidden="true" />
+                </StudioViewerActionButton>
+              </div>
+              <StudioViewerActions
+                kind="game"
+                recordId={game.id}
+                recordTitle={game.title}
+                fullscreen={fullscreen}
+              />
+            </>
+          }
+        />
 
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
           <ArtifactSurface
