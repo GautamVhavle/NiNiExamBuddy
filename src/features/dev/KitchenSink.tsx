@@ -8,15 +8,19 @@ import {
   BellIcon,
   ClipboardPenLineIcon,
   IdCardIcon,
+  KeyRoundIcon,
   LibraryIcon,
+  LightbulbIcon,
   LogOutIcon,
   MoreHorizontalIcon,
   MoonIcon,
   PlusIcon,
   RefreshCwIcon,
+  ScissorsIcon,
   SearchIcon,
   Share2Icon,
   SparklesIcon,
+  TicketIcon,
   TrendingUpIcon,
   TypeIcon,
   UploadIcon,
@@ -139,6 +143,8 @@ import {
 import { CharacterCard } from '@/features/personas/CharactersRoute'
 import { CharacterPreview } from '@/features/personas/CharacterPreview'
 import { personaToDraft } from '@/features/personas/character-card'
+import { ChitSlip, ChitsDialog } from '@/features/quiz/ChitsDialog'
+import type { ChitKind, ChitUsage } from '@/features/quiz/ChitsDialog'
 import { QuizErrorNote } from '@/features/quiz/QuizErrorNote'
 import { QuizLauncher } from '@/features/quiz/QuizLauncher'
 import { QuizConfigForm } from '@/features/quiz/QuizLauncherImpl'
@@ -150,7 +156,8 @@ import {
 } from '@/features/quiz/QuizPlayRoute'
 import { QuizLoadingView } from '@/features/quiz/QuizSheet'
 import { QuizQuestionCard } from '@/features/quiz/QuizQuestionCard'
-import { QuizReportCard } from '@/features/quiz/QuizReportCard'
+import { QuizReportCard, formatQuizScore } from '@/features/quiz/QuizReportCard'
+import { QuizScoreChip } from '@/features/quiz/QuizScoreChip'
 import { emptyQuestionRun } from '@/features/quiz/useQuizRun'
 import type { QuizQuestionResult, QuizQuestionRun } from '@/features/quiz/useQuizRun'
 import { TierPicker } from '@/features/tiers/TierPicker'
@@ -3584,7 +3591,12 @@ function QuizLauncherSample() {
 
 function QuizQuestionSamples() {
   const question = KS_QUIZ_QUESTION
-  const states: readonly { key: string; label: string; run: QuizQuestionRun }[] = [
+  const states: readonly {
+    key: string
+    label: string
+    run: QuizQuestionRun
+    chitsEnabled?: boolean
+  }[] = [
     { key: 'default', label: copy.kitchen.quizCardDefaultLabel, run: emptyQuestionRun() },
     { key: 'hint', label: copy.kitchen.quizCardHintLabel, run: ksRun({ hinted: true }) },
     {
@@ -3607,6 +3619,12 @@ function QuizQuestionSamples() {
         wrongPicks: ['b', 'c'],
       }),
     },
+    {
+      key: 'chits',
+      label: copy.kitchen.quizCardChitsLabel,
+      run: emptyQuestionRun(),
+      chitsEnabled: true,
+    },
   ]
 
   return (
@@ -3622,6 +3640,7 @@ function QuizQuestionSamples() {
               index={1}
               total={5}
               run={state.run}
+              chitsEnabled={state.chitsEnabled ?? false}
               onPick={() => undefined}
               onHint={() => undefined}
               onNext={() => toast(copy.kitchen.quizSampleToast)}
@@ -3687,6 +3706,134 @@ function QuizQuestionLongSample() {
   )
 }
 
+function QuizChitSamples() {
+  const question = KS_QUIZ_QUESTION
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [used, setUsed] = useState<ChitUsage>({ idea: false, fifty: false, answer: false })
+  const [eliminated, setEliminated] = useState<QuizOption['id'][]>([])
+  const correctOption = question.options.find((option) => option.id === question.correctId)
+
+  const handleUse = (kind: ChitKind) => {
+    if (kind === 'fifty') {
+      const wrongIds = question.options
+        .filter((option) => option.id !== question.correctId)
+        .map((option) => option.id)
+        .filter((id) => !eliminated.includes(id))
+        .slice(0, 2)
+      setEliminated((current) => [...new Set([...current, ...wrongIds])])
+    }
+    setUsed((current) => ({ ...current, [kind]: true }))
+    toast(copy.kitchen.quizSampleToast)
+  }
+
+  return (
+    <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.quizChitLabel}
+        </span>
+        <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-background p-3">
+          <ChitSlip
+            index={1}
+            title={copy.quiz.chitsIdeaTitle}
+            hint={copy.quiz.chitsIdeaHint}
+            used={false}
+            tone="sticky"
+            icon={<LightbulbIcon aria-hidden="true" />}
+            rotate="-rotate-[0.6deg]"
+            onUse={() => toast(copy.kitchen.quizSampleToast)}
+          />
+          <ChitSlip
+            index={2}
+            title={copy.quiz.chitsFiftyTitle}
+            hint={copy.quiz.chitsFiftyHint}
+            used
+            tone="hl1"
+            icon={<ScissorsIcon aria-hidden="true" />}
+            rotate="rotate-[0.4deg]"
+          >
+            {copy.quiz.chitsFiftyRevealed.replace('{letters}', 'C, D')}
+          </ChitSlip>
+          <ChitSlip
+            index={3}
+            title={copy.quiz.chitsAnswerTitle}
+            hint={copy.quiz.chitsAnswerHint}
+            used
+            tone="hl2"
+            icon={<KeyRoundIcon aria-hidden="true" />}
+            rotate="-rotate-[0.5deg]"
+          >
+            {copy.quiz.chitsAnswerRevealed
+              .replace('{letter}', 'A')
+              .replace('{answer}', correctOption?.text ?? '')}
+          </ChitSlip>
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.quizChitDialogLabel}
+        </span>
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+          <p className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+            {copy.kitchen.quizChitDialogHint}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 self-start"
+            onClick={() => setDialogOpen(true)}
+          >
+            <TicketIcon aria-hidden="true" />
+            {copy.kitchen.quizChitDialogOpen}
+          </Button>
+        </div>
+        <ChitsDialog
+          open={dialogOpen}
+          onOpenChange={setDialogOpen}
+          question={question}
+          used={used}
+          eliminated={eliminated}
+          onUse={handleUse}
+        />
+      </div>
+    </div>
+  )
+}
+
+function QuizScoreChipSample() {
+  const [score, setScore] = useState(0)
+  const total = 5
+  const aria = copy.quiz.scoreChipAria
+    .replace('{score}', formatQuizScore(score))
+    .replace('{total}', String(total))
+
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <span className="font-hand text-xs font-bold text-muted-foreground">
+        {copy.kitchen.quizScoreChipLabel}
+      </span>
+      <div className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-background p-3">
+        <QuizScoreChip
+          score={score}
+          total={total}
+          ariaLabel={aria}
+          className="border-foreground/50 px-2 py-1 text-foreground"
+        />
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          onClick={() =>
+            setScore((current) => Math.min(total, Math.round((current + 0.5) * 2) / 2))
+          }
+        >
+          {copy.kitchen.quizScoreChipBump}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 function QuizExamChromeSamples() {
   const omrQuestions = ['ks-omr-1', 'ks-omr-2', 'ks-omr-3', 'ks-omr-4', 'ks-omr-5'].map(
     (id) => ({ id }),
@@ -3724,6 +3871,7 @@ function QuizExamChromeSamples() {
           />
         </div>
       </div>
+      <QuizScoreChipSample />
     </div>
   )
 }
@@ -4929,6 +5077,7 @@ export function KitchenSink() {
                   </div>
                   <QuizExamChromeSamples />
                   <QuizQuestionSamples />
+                  <QuizChitSamples />
                   <div className="grid min-w-0 gap-4 lg:grid-cols-2">
                     <QuizQuestionMotionSample />
                     <QuizQuestionLongSample />

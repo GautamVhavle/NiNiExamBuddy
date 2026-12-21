@@ -1756,7 +1756,7 @@ export const copy = {
     settingsConfirmToast: 'Sample confirm ho gaya',
     quizTitle: 'Quiz, launcher, question card, loading & report card',
     quizDescription:
-      'Exam form launcher (subject, difficulty cards, count, prompt, files), question card states (default, hint, wrong + retry, correct, wrong twice), loading state aur report card ke saare rank bands.',
+      'Exam form launcher (subject, difficulty cards, count, prompt, files), question card states (default, hint, wrong + retry, correct, wrong twice, chits), chit slips, score count-up, loading state aur report card ke saare rank bands.',
     quizLauncherLabel: 'Exam form preview, paper header + difficulty cards',
     quizLauncherLiveHint:
       'Live launcher: trigger tap karke asli exam form kholo. Focus subject field pe jaata hai aur band pe trigger pe wapas aata hai.',
@@ -1765,10 +1765,18 @@ export const copy = {
       'Photosynthesis: light reaction, Calvin cycle aur electron transport chain ka poora farak',
     quizCardDefaultLabel: 'Question card, default',
     quizCardHintLabel: 'Question card, hint liya (half points cap)',
-    quizCardWrongLabel: 'Question card, wrong first try + whyWrong + nudge',
-    quizCardCorrectLabel: 'Question card, sahi + explanation',
-    quizCardWrongTwiceLabel: 'Question card, wrong twice + explanation',
+    quizCardWrongLabel: 'Question card, wrong first try + teacher remark + naya try',
+    quizCardCorrectLabel: 'Question card, sahi + praise + explanation',
+    quizCardWrongTwiceLabel: 'Question card, wrong twice + teacher remark + explanation',
+    quizCardChitsLabel: 'Question card, chits enabled (Chit kholo button)',
     quizCardLongLabel: 'Question card, long options in a 320 px frame',
+    quizChitLabel: 'Chit slips, torn paper + Use ho gaya stamp',
+    quizChitDialogLabel: 'Chit dialog, phone pe drawer, desktop pe dialog',
+    quizChitDialogHint:
+      'Live dialog kholo: ek chit pick karo, Use ho gaya stamp aur reveal dono dekho.',
+    quizChitDialogOpen: 'Chit dialog kholo',
+    quizScoreChipLabel: 'Score chip, count-up (score badha ke dekh)',
+    quizScoreChipBump: 'Score badha',
     quizMotionLabel:
       'Question transition, agla sawaal dabao (slide/fade, reduced mein fade only)',
     quizMotionNext: 'Agla sawaal (motion demo)',
@@ -2543,6 +2551,8 @@ export const copy = {
     nudgeLabel: 'Hint',
     whyWrongFallback: 'Ye ek common trap hai. Soch ke dekho.',
     explanationLabel: 'Asli baat',
+    remarkLabel: 'Teacher remark',
+    tryAgainLabel: 'Ek aur try',
     optionCorrect: 'Sahi jawab',
     optionWrong: 'Galat jawab',
     correct: [
@@ -2559,6 +2569,8 @@ export const copy = {
     ],
     wrongTwice: 'Koi na. Explanation padh, agli baar pakka.',
     hintButton: 'Hint de do',
+    hintUsedLabel: 'Hint liya',
+    hintAutoLabel: 'Hint mil gaya',
     hintTaken: 'Hint liya, half points. Imaandari ka zamana hai.',
     nextButton: 'Aage badh',
     nextLastButton: 'Report card dekh',

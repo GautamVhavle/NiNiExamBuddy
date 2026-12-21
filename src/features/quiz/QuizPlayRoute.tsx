@@ -39,6 +39,7 @@ import { PaperPrintScene } from './PaperPrintScene'
 import { QuizErrorNote } from './QuizErrorNote'
 import { QuizQuestionCard } from './QuizQuestionCard'
 import { QuizReportCard, formatQuizScore } from './QuizReportCard'
+import { QuizScoreChip } from './QuizScoreChip'
 import { broadcastQuizStatus } from './quiz-status'
 import { QuizResultScreen } from './QuizResultScreen'
 import { useQuizRun } from './useQuizRun'
@@ -376,7 +377,8 @@ type ExamHeaderProps = {
   subtitle: string
   elapsedLabel: string
   timeAria: string
-  scoreLabel?: string
+  score?: number
+  total?: number
   scoreAria?: string
   onClose: () => void
 }
@@ -386,20 +388,21 @@ function ExamHeader({
   subtitle,
   elapsedLabel,
   timeAria,
-  scoreLabel,
+  score,
+  total,
   scoreAria,
   onClose,
 }: ExamHeaderProps) {
   return (
     <ExamCentreBar title={title} subtitle={subtitle}>
       <div className="flex shrink-0 items-center gap-1.5">
-        {scoreLabel ? (
-          <span
-            aria-label={scoreAria}
-            className="rounded-full border border-foreground/50 bg-background px-2 py-1 font-mono text-xs text-foreground tabular-nums"
-          >
-            {scoreLabel}
-          </span>
+        {score !== undefined && total !== undefined && scoreAria ? (
+          <QuizScoreChip
+            score={score}
+            total={total}
+            ariaLabel={scoreAria}
+            className="border-foreground/50 px-2 py-1 text-foreground"
+          />
         ) : null}
         <ExamTimerChip elapsedLabel={elapsedLabel} timeAria={timeAria} />
         <Button
@@ -618,7 +621,7 @@ function ExamSession({ draft, quiz, onAnotherRound }: ExamSessionProps) {
         subtitle={subtitle}
         elapsedLabel={formatElapsed(elapsed)}
         timeAria={timeAria}
-        {...(run.done ? {} : { scoreLabel, scoreAria })}
+        {...(run.done ? {} : { score: run.score, total: run.total, scoreAria })}
         onClose={handleClose}
       />
 

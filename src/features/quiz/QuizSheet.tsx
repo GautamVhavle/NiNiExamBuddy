@@ -4,7 +4,6 @@
 // mid-quiz (X, Esc, overlay, swipe) asks to confirm via ConfirmDialog.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { motion } from 'motion/react'
 import { RefreshCwIcon, XIcon } from 'lucide-react'
 import { cn } from 'cn'
 import type { Quiz } from '@shared/types'
@@ -28,11 +27,11 @@ import {
 import { copy } from '@/copy'
 import { ConfirmDialog } from '@/features/settings/ConfirmDialog'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { spring, useMotionPrefs } from '@/lib/motion'
 import { PaperPrintScene } from './PaperPrintScene'
 import { QuizErrorNote } from './QuizErrorNote'
 import { QuizQuestionCard } from './QuizQuestionCard'
 import { QuizReportCard, formatQuizScore } from './QuizReportCard'
+import { QuizScoreChip } from './QuizScoreChip'
 import { useQuizRun } from './useQuizRun'
 import type { QuizRunSummary } from './useQuizRun'
 
@@ -78,7 +77,8 @@ export function QuizLoadingView({
 type QuizPanelHeaderProps = {
   title: string
   subtitle?: string
-  scoreLabel?: string
+  score?: number
+  total?: number
   scoreAria?: string
   mascotMood: MascotMood
   onClose: () => void
@@ -87,13 +87,12 @@ type QuizPanelHeaderProps = {
 function QuizPanelHeader({
   title,
   subtitle,
-  scoreLabel,
+  score,
+  total,
   scoreAria,
   mascotMood,
   onClose,
 }: QuizPanelHeaderProps) {
-  const { reduced } = useMotionPrefs()
-
   return (
     <div
       data-slot="quiz-sheet-header"
@@ -108,17 +107,8 @@ function QuizPanelHeader({
           >
             {title}
           </h2>
-          {scoreLabel ? (
-            <motion.span
-              key={scoreLabel}
-              aria-label={scoreAria}
-              initial={reduced ? false : { scale: 1.15 }}
-              animate={{ scale: 1 }}
-              transition={spring.bouncy}
-              className="shrink-0 rounded-full border border-border bg-background px-2 py-0.5 font-mono text-xs text-muted-foreground tabular-nums"
-            >
-              {scoreLabel}
-            </motion.span>
+          {score !== undefined && total !== undefined && scoreAria ? (
+            <QuizScoreChip score={score} total={total} ariaLabel={scoreAria} />
           ) : null}
         </div>
         {subtitle ? (
@@ -190,7 +180,6 @@ function QuizRunner({
       : currentRun && currentRun.attempts > 0
         ? 'shocked'
         : 'thinking'
-  const scoreLabel = `${formatQuizScore(run.score)} / ${run.total}`
   const scoreAria = copy.quiz.scoreChipAria
     .replace('{score}', formatQuizScore(run.score))
     .replace('{total}', String(run.total))
@@ -207,7 +196,8 @@ function QuizRunner({
       <QuizPanelHeader
         title={quiz.title}
         subtitle={subtitle}
-        scoreLabel={scoreLabel}
+        score={run.score}
+        total={run.total}
         scoreAria={scoreAria}
         mascotMood={mood}
         onClose={onClose}

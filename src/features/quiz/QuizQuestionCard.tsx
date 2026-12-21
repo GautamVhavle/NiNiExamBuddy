@@ -2,13 +2,23 @@
 // built on the controlled Questionnaire (docs/ai-elements.md §4.10):
 // Shortcuts 1-4, custom validation for retry (invalid + QuestionnaireError),
 // Custom Progress via QuestionnaireProgress render. A-D paper options, prompt
-// Markdown, hint, sticky Hint/Next action bar, shake on wrong and a confetti
-// burst from the correct option (design-system §3; reduced motion respected).
+// Markdown, hint, sticky Hint/Next action bar, shake on wrong, a teacher
+// remark note for whyWrong, one celebrate('win') burst from the correct option
+// and the rotating praise line in the explanation area (design-system §3;
+// reduced motion respected, never confetti on wrong).
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { Variants } from 'motion/react'
-import { CheckIcon, LightbulbIcon, TicketIcon, XIcon } from 'lucide-react'
+import {
+  CheckIcon,
+  LightbulbIcon,
+  LightbulbOffIcon,
+  PenLineIcon,
+  RotateCcwIcon,
+  TicketIcon,
+  XIcon,
+} from 'lucide-react'
 import { cn } from 'cn'
 import type { QuizOption, QuizQuestion } from '@shared/types'
 import { Mascot } from '@/components/brand/Mascot'
@@ -31,44 +41,54 @@ import {
 } from '@/components/ui/questionnaire'
 import { copy, pickLine } from '@/copy'
 import { Markdown } from '@/features/chat/Markdown'
-import { fireConfetti, themeConfettiColors } from '@/lib/confetti'
+import { celebrate } from '@/lib/celebrate'
 import { duration, ease, haptic, presets, spring, useMotionPrefs } from '@/lib/motion'
 import { ChitsDialog, optionLetter } from './ChitsDialog'
 import type { ChitKind, ChitUsage } from './ChitsDialog'
 import type { QuizQuestionRun } from './useQuizRun'
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const
-const CONFETTI_Z = 80 // mirrors the z-confetti token (design-system §2)
 /** Question transitions: short slide along the answer direction (Task 5.3). */
 const QUESTION_ENTER_PX = 24
 const QUESTION_EXIT_PX = 16
+const DEFAULT_BURST_ORIGIN = { x: 0.5, y: 0.55 }
 
-function fireOptionConfetti(element: HTMLElement | null, reduced: boolean): void {
-  if (reduced) return
-  try {
-    const colors = themeConfettiColors()
-    const rect = element?.getBoundingClientRect()
-    const origin =
-      rect && window.innerWidth > 0 && window.innerHeight > 0
-        ? {
-            x: Math.min(0.95, Math.max(0.05, (rect.left + rect.width / 2) / window.innerWidth)),
-            y: Math.min(0.95, Math.max(0.05, (rect.top + rect.height / 2) / window.innerHeight)),
-          }
-        : { x: 0.5, y: 0.55 }
-    void fireConfetti({
-      particleCount: 28,
-      spread: 58,
-      startVelocity: 22,
-      ticks: 100,
-      scalar: 0.62,
-      gravity: 0.9,
-      origin,
-      colors: colors.length > 0 ? colors : undefined,
-      zIndex: CONFETTI_Z,
-    })
-  } catch {
-    // Confetti is a nicety; it must never block answering.
+/** Viewport-fraction origin for the single win burst, centred on the option. */
+function optionBurstOrigin(element: HTMLElement | null): { x: number; y: number } {
+  const rect = element?.getBoundingClientRect()
+  if (
+    !rect ||
+    typeof window === 'undefined' ||
+    window.innerWidth <= 0 ||
+    window.innerHeight <= 0
+  ) {
+    return DEFAULT_BURST_ORIGIN
   }
+  return {
+    x: Math.min(0.95, Math.max(0.05, (rect.left + rect.width / 2) / window.innerWidth)),
+    y: Math.min(0.95, Math.max(0.05, (rect.top + rect.height / 2) / window.innerHeight)),
+  }
+}
+
+/** whyWrong explanation card as a paper teacher remark note (red margin rule). */
+function TeacherRemark({ text }: { text: string }) {
+  return (
+    <div
+      data-slot="quiz-why-wrong"
+      data-kind="teacher-remark"
+      className="min-w-0 rounded-sm border-2 border-margin/50 border-l-4 border-l-margin bg-paper px-3 py-2 shadow-soft"
+    >
+      <p className="mb-1 flex min-w-0 items-center gap-1.5 font-hand text-[0.68rem] leading-none font-bold tracking-wide text-margin">
+        <PenLineIcon aria-hidden="true" className="size-3.5 shrink-0" />
+        {copy.quiz.remarkLabel}
+      </p>
+      <Markdown
+        text={text}
+        accent={0}
+        className="text-sm [&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
+      />
+    </div>
+  )
 }
 
 type OptionChoiceProps = {
@@ -243,6 +263,10 @@ function QuizQuestionCardBody({
   const headingRef = useRef<HTMLDivElement>(null)
   const nextButtonRef = useRef<HTMLButtonElement>(null)
   const optionRefs = useRef<Partial<Record<QuizOption['id'], HTMLDivElement | null>>>({})
+  /** One win burst + success haptic per question, even on a double tap. */
+  const burstQuestionRef = useRef<string | null>(null)
+  const hintFiredRef = useRef(false)
+  const pickedChitsRef = useRef<Set<ChitKind>>(new Set())
   const [chitsOpen, setChitsOpen] = useState(false)
   const [usedChits, setUsedChits] = useState<ChitUsage>({ idea: false, fifty: false, answer: false })
   const [eliminated, setEliminated] = useState<QuizOption['id'][]>([])
@@ -291,24 +315,32 @@ function QuizQuestionCardBody({
       if (run.revealed || eliminated.includes(optionId)) return
       const isCorrect = optionId === question.correctId
       if (isCorrect) {
-        haptic('success')
-        fireOptionConfetti(optionRefs.current[optionId] ?? null, reduced)
+        if (burstQuestionRef.current !== question.id) {
+          burstQuestionRef.current = question.id
+          haptic('success')
+          celebrate('win', {
+            reduced,
+            origin: optionBurstOrigin(optionRefs.current[optionId] ?? null),
+          })
+        }
       } else {
         haptic('error')
       }
       onPick(optionId)
     },
-    [onPick, question.correctId, reduced, run.revealed, eliminated],
+    [onPick, question.id, question.correctId, reduced, run.revealed, eliminated],
   )
 
   const handleHint = useCallback(() => {
-    if (run.revealed || run.attempts > 0 || run.hinted) return
+    if (run.revealed || run.attempts > 0 || run.hinted || hintFiredRef.current) return
+    hintFiredRef.current = true
     haptic('tap')
     onHint()
   }, [onHint, run.attempts, run.hinted, run.revealed])
   const handleUseChit = useCallback(
     (kind: ChitKind) => {
-      if (run.revealed || usedChits[kind]) return
+      if (run.revealed || usedChits[kind] || pickedChitsRef.current.has(kind)) return
+      pickedChitsRef.current.add(kind)
       haptic('tap')
       if (kind === 'fifty') {
         const wrongIds = question.options
@@ -375,31 +407,47 @@ function QuizQuestionCardBody({
     .replace('{current}', String(index + 1))
     .replace('{total}', String(total))
 
+  const hintState = run.hinted ? 'used' : run.attempts > 0 ? 'auto' : 'available'
   const leadAction =
     !run.revealed && chitsEnabled ? (
       <Button
         type="button"
         variant="outline"
         className="min-h-11 flex-1 gap-1.5 sm:flex-none"
+        data-slot="quiz-chits-button"
         onClick={handleOpenChits}
       >
         <TicketIcon aria-hidden="true" />
         {copy.quiz.chitsButton}
       </Button>
-    ) : !run.revealed && run.attempts === 0 && !run.hinted ? (
+    ) : !run.revealed && hintState === 'available' ? (
       <Button
         type="button"
         variant="outline"
         className="min-h-11 flex-1 gap-1.5 sm:flex-none"
+        data-slot="quiz-hint-button"
+        data-hint-state="available"
         onClick={handleHint}
       >
         <LightbulbIcon aria-hidden="true" />
         {copy.quiz.hintButton}
       </Button>
-    ) : !run.revealed && run.hinted && !chitsEnabled ? (
-      <span className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
-        {copy.quiz.hintTaken}
-      </span>
+    ) : !run.revealed ? (
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11 flex-1 gap-1.5 border-dashed text-muted-foreground sm:flex-none"
+        data-slot="quiz-hint-button"
+        data-hint-state={hintState}
+        disabled
+      >
+        {hintState === 'used' ? (
+          <CheckIcon aria-hidden="true" />
+        ) : (
+          <LightbulbOffIcon aria-hidden="true" />
+        )}
+        {hintState === 'used' ? copy.quiz.hintUsedLabel : copy.quiz.hintAutoLabel}
+      </Button>
     ) : null
 
   return (
@@ -510,69 +558,46 @@ function QuizQuestionCardBody({
 
               <div aria-live="polite" aria-atomic="true" className="flex min-w-0 flex-col gap-2">
                 {wrongRetry ? (
-                  <div className="flex min-w-0 items-start gap-2">
+                  <div
+                    data-slot="quiz-wrong-first-try"
+                    className="flex min-w-0 items-start gap-2"
+                  >
                     <Mascot mood="shocked" size="sm" decorative />
                     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                      <QuestionnaireError className="mt-0 font-hand text-sm font-bold text-foreground">
-                        {pickLine(copy.quiz.wrongFirstTry, `${question.id}:wrong:${run.attempts}`)}
-                      </QuestionnaireError>
-                      {whyWrong ? (
-                        <div
-                          data-slot="quiz-why-wrong"
-                          className="min-w-0 rounded-md border border-margin/60 bg-hl-2/40 px-3 py-2"
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                        <span
+                          data-slot="quiz-try-again"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full border-2 border-foreground/80 bg-hl-1 px-2 py-0.5 font-hand text-xs leading-none font-bold text-hl-ink"
                         >
-                          <Markdown
-                            text={whyWrong}
-                            accent={0}
-                            className="text-sm [&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
-                          />
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-                ) : null}
-
-                {isRight ? (
-                  <div className="flex min-w-0 items-start gap-2">
-                    <Mascot mood="smug" size="sm" decorative />
-                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <p className="font-hand text-sm font-bold text-foreground">
-                        {pickLine(copy.quiz.correct, `${question.id}:correct`)}
-                      </p>
-                      {run.hinted ? (
-                        <p className="font-hand text-xs text-muted-foreground">
-                          {chitsEnabled ? copy.quiz.chitTaken : copy.quiz.hintTaken}
-                        </p>
-                      ) : null}
+                          <RotateCcwIcon aria-hidden="true" className="size-3.5" />
+                          {copy.quiz.tryAgainLabel}
+                        </span>
+                        <QuestionnaireError className="mt-0 min-w-0 flex-1 font-hand text-sm font-bold text-foreground wrap-break-word">
+                          {pickLine(copy.quiz.wrongFirstTry, `${question.id}:wrong:${run.attempts}`)}
+                        </QuestionnaireError>
+                      </div>
+                      {whyWrong ? <TeacherRemark text={whyWrong} /> : null}
                     </div>
                   </div>
                 ) : null}
 
                 {wrongTwice ? (
-                  <div className="flex min-w-0 items-start gap-2">
+                  <div
+                    data-slot="quiz-wrong-twice"
+                    className="flex min-w-0 items-start gap-2"
+                  >
                     <Mascot mood="shocked" size="sm" decorative />
                     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                      <p className="font-hand text-sm font-bold text-foreground">
+                      <p className="font-hand text-sm font-bold text-foreground wrap-break-word">
                         {copy.quiz.wrongTwice}
                       </p>
-                      {whyWrong ? (
-                        <div
-                          data-slot="quiz-why-wrong"
-                          className="min-w-0 rounded-md border border-margin/60 bg-hl-2/40 px-3 py-2"
-                        >
-                          <Markdown
-                            text={whyWrong}
-                            accent={0}
-                            className="text-sm [&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
-                          />
-                        </div>
-                      ) : null}
+                      {whyWrong ? <TeacherRemark text={whyWrong} /> : null}
                     </div>
                   </div>
                 ) : null}
 
                 {run.hinted && !isRight && !wrongTwice ? (
-                  <p className="font-hand text-xs text-muted-foreground">
+                  <p className="font-hand text-xs text-muted-foreground wrap-break-word">
                     {chitsEnabled ? copy.quiz.chitTaken : copy.quiz.hintTaken}
                   </p>
                 ) : null}
@@ -596,11 +621,35 @@ function QuizQuestionCardBody({
                 ) : null}
 
                 {run.revealed ? (
-                  <div className="min-w-0 rounded-md border border-rule/70 bg-background/60 px-3 py-2">
-                    <p className="mb-1 font-hand text-xs font-bold text-muted-foreground">
-                      {copy.quiz.explanationLabel}
-                    </p>
-                    <Markdown text={question.explanation} accent={0} className="text-sm" />
+                  <div
+                    data-slot="quiz-explanation"
+                    data-answer={isRight ? 'correct' : 'wrong'}
+                    className="min-w-0 rounded-md border border-rule/80 bg-background/60 px-3 py-2"
+                  >
+                    <div className="mb-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                      {isRight ? <Mascot mood="smug" size="sm" decorative /> : null}
+                      <p className="font-hand text-xs font-bold text-muted-foreground">
+                        {copy.quiz.explanationLabel}
+                      </p>
+                      {isRight ? (
+                        <p
+                          data-slot="quiz-praise"
+                          className="min-w-0 flex-1 font-hand text-sm leading-snug font-bold text-foreground wrap-break-word"
+                        >
+                          {pickLine(copy.quiz.correct, `${question.id}:correct`)}
+                        </p>
+                      ) : null}
+                    </div>
+                    <Markdown
+                      text={question.explanation}
+                      accent={0}
+                      className="text-sm [&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
+                    />
+                    {isRight && run.hinted ? (
+                      <p className="mt-1 font-hand text-xs text-muted-foreground wrap-break-word">
+                        {chitsEnabled ? copy.quiz.chitTaken : copy.quiz.hintTaken}
+                      </p>
+                    ) : null}
                   </div>
                 ) : null}
               </div>
