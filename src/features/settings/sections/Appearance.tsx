@@ -18,10 +18,15 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui
 import { ItemGroup } from '@/components/ui/item'
 import { Switch } from '@/components/ui/switch'
 import { copy, pickLine } from '@/copy'
+import { haptic } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
 import { ChoiceGroup } from '../ChoiceGroup'
 import { useSavedFlash } from '../SavedNotice'
-import { ThemeCardGrid, type ThemeChoice } from '../ThemePreviewCard'
+import {
+  AppearanceLivePreview,
+  ThemeCardGrid,
+  type ThemeChoice,
+} from '../ThemePreviewCard'
 
 const FONT_SCALES: readonly FontScale[] = ['sm', 'md', 'lg']
 const DENSITIES: readonly Density[] = ['cozy', 'compact']
@@ -75,6 +80,16 @@ export default function AppearanceSection() {
       description={section.description}
       className="gap-5"
     >
+      <AppearanceLivePreview
+        theme={theme}
+        fontScale={fontScale}
+        density={density}
+        chatWidth={chatWidth}
+        paperStyle={paperStyle}
+        highlighter={highlighter}
+        motion={motion}
+      />
+
       <FieldGroup className="gap-6">
         <Field>
           <FieldLabel className="gap-2">
@@ -246,7 +261,11 @@ export default function AppearanceSection() {
               id="settings-haptics"
               aria-label={section.hapticsTitle}
               checked={haptics}
-              onCheckedChange={(checked) => update({ haptics: checked })}
+              onCheckedChange={(checked) => {
+                update({ haptics: checked })
+                // Turning haptics on earns one sample tap; turning it off stays silent.
+                if (checked) haptic('tap')
+              }}
             />
           }
         />

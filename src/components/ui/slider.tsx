@@ -9,11 +9,14 @@ function Slider({
   min = 0,
   max = 100,
   "aria-label": ariaLabel,
+  getAriaValueText,
   thumbLabel,
   ...props
 }: SliderPrimitive.Root.Props & {
   /** Optional decorative node rendered above each thumb (e.g. a level emoji). */
   thumbLabel?: (index: number) => React.ReactNode
+  /** Optional spoken value text for the nested range input (e.g. "50 Dimaag Points"). */
+  getAriaValueText?: (formattedValue: string, value: number, index: number) => string
 }) {
   const _values = Array.isArray(value)
     ? value
@@ -50,6 +53,7 @@ function Slider({
             data-slot="slider-thumb"
             key={index}
             getAriaLabel={ariaLabel ? () => String(ariaLabel) : undefined}
+            getAriaValueText={getAriaValueText}
             className="relative block size-3 shrink-0 touch-none rounded-full border border-ring bg-background ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-4 hover:ring-3 focus-visible:ring-3 focus-visible:outline-hidden active:ring-3 disabled:pointer-events-none disabled:opacity-50"
           >
             {thumbLabel ? (

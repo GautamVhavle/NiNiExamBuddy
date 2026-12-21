@@ -272,13 +272,28 @@ import { emptyQuestionRun } from '@/features/quiz/useQuizRun'
 import type { QuizQuestionResult, QuizQuestionRun } from '@/features/quiz/useQuizRun'
 import { TierPicker } from '@/features/tiers/TierPicker'
 import { ConfirmDialog } from '@/features/settings/ConfirmDialog'
+import { ChoiceGroup } from '@/features/settings/ChoiceGroup'
 import { SavedIndicator, SavedNoticeProvider, useSavedNotice } from '@/features/settings/SavedNotice'
 import {
   SettingsHubIndex,
   SettingsHubList,
   useSettingsHub,
 } from '@/features/settings/SettingsHub'
-import { ThemeCardGrid, type ThemeChoice } from '@/features/settings/ThemePreviewCard'
+import {
+  AppearanceLivePreview,
+  ThemeCardGrid,
+  type ThemeChoice,
+} from '@/features/settings/ThemePreviewCard'
+import {
+  BrowserNotificationsNote,
+  ToneSamplePair,
+} from '@/features/settings/sections/ChatBehaviour'
+import {
+  DailyGoalControl,
+  ExamDatePreview,
+  GoalsSummary,
+} from '@/features/settings/sections/Goals'
+import { TierShopCards } from '@/features/settings/sections/Levels'
 import { ProfileForm } from '@/features/settings/profile-form'
 import { OnboardingFlow } from '@/features/soul/OnboardingFlow'
 import { AdmitCard } from '@/features/soul/onboarding/AdmitCard'
@@ -351,7 +366,16 @@ import { useScrollChildFlag } from '@/hooks/use-scrolled-flag'
 import { presets, useMotionPrefs } from '@/lib/motion'
 import { usePlatform } from '@/lib/platform'
 import { openCommandSearch } from '@/stores/command-search'
-import { useSettings, type SettingsData } from '@/stores/settings'
+import {
+  useSettings,
+  type ChatWidth,
+  type CopyTone,
+  type DailyGoal,
+  type Density,
+  type FontScale,
+  type PaperStyle,
+  type SettingsData,
+} from '@/stores/settings'
 
 const THEME_LIST = Object.values(THEMES)
 const WIDTHS = [360, 390, 768, 1440] as const
@@ -5529,9 +5553,212 @@ function SavedIndicatorSample() {
   )
 }
 
+function SettingsTask104Samples() {
+  const sectionAppearance = copy.settings.appearance
+  const sectionChat = copy.settings.chat
+  const kitchen = copy.kitchen
+  const highlighter = useSettings((state) => state.highlighter)
+  const motion = useSettings((state) => state.motion)
+  const [themeChoice, setThemeChoice] = useState<ThemeChoice>('rough-copy')
+  const [fontScale, setFontScale] = useState<FontScale>('md')
+  const [density, setDensity] = useState<Density>('cozy')
+  const [chatWidth, setChatWidth] = useState<ChatWidth>('wide')
+  const [paperStyle, setPaperStyle] = useState<PaperStyle>('ruled')
+  const [tone, setTone] = useState<CopyTone>('masti')
+  const [tier, setTier] = useState<TierId>('medium')
+  const [goal, setGoal] = useState<DailyGoal>(50)
+  const [noteChecked, setNoteChecked] = useState(true)
+  const labelClass = 'min-w-0 font-hand text-xs font-bold text-muted-foreground wrap-break-word'
+  const hintClass = 'min-w-0 text-xs leading-relaxed text-muted-foreground wrap-break-word'
+
+  return (
+    <div
+      data-slot="settings-live-preview-samples"
+      className="flex min-w-0 flex-col gap-6"
+    >
+      <div className="flex min-w-0 flex-col gap-2" data-slot="appearance-preview-sample">
+        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+          {kitchen.appearancePreviewTitle}
+        </h3>
+        <p className={hintClass}>{kitchen.appearancePreviewDescription}</p>
+        <span className={labelClass}>{kitchen.appearancePreviewLabel}</span>
+        <div className="w-full max-w-[760px] min-w-0">
+          <AppearanceLivePreview
+            theme={themeChoice}
+            fontScale={fontScale}
+            density={density}
+            chatWidth={chatWidth}
+            paperStyle={paperStyle}
+            highlighter={highlighter}
+            motion={motion}
+          />
+        </div>
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className={labelClass}>{sectionAppearance.fontSizeLabel}</span>
+            <ChoiceGroup
+              value={fontScale}
+              onChange={setFontScale}
+              options={[
+                { value: 'sm', label: sectionAppearance.fontSizes.sm },
+                { value: 'md', label: sectionAppearance.fontSizes.md },
+                { value: 'lg', label: sectionAppearance.fontSizes.lg },
+              ]}
+              ariaLabel={sectionAppearance.fontSizeAria}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className={labelClass}>{sectionAppearance.densityLabel}</span>
+            <ChoiceGroup
+              value={density}
+              onChange={setDensity}
+              options={[
+                { value: 'cozy', label: sectionAppearance.densities.cozy },
+                { value: 'compact', label: sectionAppearance.densities.compact },
+              ]}
+              ariaLabel={sectionAppearance.densityAria}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className={labelClass}>{sectionAppearance.chatWidthLabel}</span>
+            <ChoiceGroup
+              value={chatWidth}
+              onChange={setChatWidth}
+              options={[
+                { value: 'focused', label: sectionAppearance.chatWidths.focused },
+                { value: 'wide', label: sectionAppearance.chatWidths.wide },
+              ]}
+              ariaLabel={sectionAppearance.chatWidthAria}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className={labelClass}>{sectionAppearance.paperStyleLabel}</span>
+            <ChoiceGroup
+              value={paperStyle}
+              onChange={setPaperStyle}
+              options={[
+                { value: 'ruled', label: sectionAppearance.paperStyles.ruled },
+                { value: 'plain', label: sectionAppearance.paperStyles.plain },
+              ]}
+              ariaLabel={sectionAppearance.paperStyleAria}
+            />
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <h4 className="font-hand text-sm font-bold text-muted-foreground">
+            {kitchen.settingsThemeLabel}
+          </h4>
+          <ThemeCardGrid value={themeChoice} onChange={setThemeChoice} />
+        </div>
+        <div className="flex w-[320px] max-w-full min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+          <span className={labelClass}>{kitchen.appearancePreviewNarrowLabel}</span>
+          <AppearanceLivePreview
+            theme={themeChoice}
+            fontScale="lg"
+            density="compact"
+            chatWidth="focused"
+            paperStyle="plain"
+            highlighter={highlighter}
+            motion={motion}
+          />
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2" data-slot="chat-tone-sample-block">
+        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+          {kitchen.appearanceToneTitle}
+        </h3>
+        <p className={hintClass}>{kitchen.appearanceToneDescription}</p>
+        <ChoiceGroup
+          value={tone}
+          onChange={setTone}
+          options={[
+            { value: 'masti', label: sectionChat.tones.masti.label },
+            { value: 'seedha', label: sectionChat.tones.seedha.label },
+          ]}
+          ariaLabel={sectionChat.copyToneAria}
+          className="w-fit"
+        />
+        <div className="w-full max-w-[760px] min-w-0">
+          <ToneSamplePair value={tone} />
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2" data-slot="tier-shop-sample">
+        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+          {kitchen.tiersPreviewTitle}
+        </h3>
+        <p className={hintClass}>{kitchen.tiersPreviewDescription}</p>
+        <TierShopCards value={tier} onChange={setTier} className="max-w-[760px]" />
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2" data-slot="goals-preview-sample">
+        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+          {kitchen.goalsPreviewTitle}
+        </h3>
+        <p className={hintClass}>{kitchen.goalsPreviewDescription}</p>
+        <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-2">
+            <DailyGoalControl value={goal} onChange={setGoal} />
+            <GoalsSummary dailyGoal={goal} gamification totalPoints={180} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-3">
+            <ExamDatePreview
+              examDate={dateKeyFromNow(40).slice(0, 7)}
+              examGoal={copy.kitchen.profileLongGoal}
+            />
+            <ExamDatePreview examDate={localDateKey()} examGoal="NEET" />
+            <ExamDatePreview examDate={dateKeyFromNow(-3)} />
+          </div>
+        </div>
+        <div className="flex w-[320px] max-w-full min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+          <span className={labelClass}>{kitchen.goalsLongLabel}</span>
+          <DailyGoalControl value={goal} onChange={setGoal} />
+          <ExamDatePreview
+            examDate={dateKeyFromNow(40).slice(0, 7)}
+            examGoal={copy.kitchen.profileLongGoal}
+          />
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2" data-slot="browser-note-sample">
+        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+          {kitchen.browserNoteTitle}
+        </h3>
+        <p className={hintClass}>{kitchen.browserNoteDescription}</p>
+        <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+          <BrowserNotificationsNote
+            permission="default"
+            checked={false}
+            onEnable={() => toast(kitchen.browserNoteSampleToast)}
+            onToggle={setNoteChecked}
+          />
+          <BrowserNotificationsNote
+            permission="granted"
+            checked={noteChecked}
+            onEnable={() => undefined}
+            onToggle={setNoteChecked}
+          />
+          <BrowserNotificationsNote
+            permission="denied"
+            checked={false}
+            onEnable={() => undefined}
+            onToggle={() => undefined}
+          />
+          <BrowserNotificationsNote
+            permission="unsupported"
+            checked={false}
+            onEnable={() => undefined}
+            onToggle={() => undefined}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function SettingsSamples() {
   const hub = useSettingsHub()
-  const [themeChoice, setThemeChoice] = useState<ThemeChoice>('rough-copy')
   const [confirmOpen, setConfirmOpen] = useState(false)
   const longGroups = hub.groups.map((group) => ({
     ...group,
@@ -5586,12 +5813,7 @@ function SettingsSamples() {
           </div>
         </div>
         <ProfileSamples />
-        <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="font-hand text-sm font-bold text-muted-foreground">
-            {copy.kitchen.settingsThemeLabel}
-          </h3>
-          <ThemeCardGrid value={themeChoice} onChange={setThemeChoice} />
-        </div>
+        <SettingsTask104Samples />
         <div className="flex min-w-0 flex-col gap-2">
           <h3 className="font-hand text-sm font-bold text-muted-foreground">
             {copy.kitchen.settingsSavedLabel}

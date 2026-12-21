@@ -3,12 +3,16 @@
 // swipe and a sticky note, all drawn with the theme's own tokens by putting
 // `data-theme` on the nested preview wrapper. Reused by Settings › Look & feel
 // and the kitchen sink.
+import { useId, useSyncExternalStore } from 'react'
 import type { KeyboardEvent } from 'react'
 import { cn } from 'cn'
-import type { ThemeId } from '@shared/types'
-import { THEMES } from '@/app/theme'
 import { CheckIcon } from 'lucide-react'
+import type { ThemeId } from '@shared/types'
+import { resolveTheme, THEMES } from '@/app/theme'
+import { Highlight } from '@/components/brand/Highlight'
 import { copy } from '@/copy'
+import { useMotionPrefs } from '@/lib/motion'
+import type { ChatWidth, Density, FontScale, MotionPref, PaperStyle } from '@/stores/settings'
 
 export type ThemeChoice = ThemeId | 'system'
 
@@ -25,6 +29,35 @@ export const THEME_CHOICES: readonly ThemeChoice[] = ['system', ...THEME_IDS]
 
 const RULED_BG =
   '[background-image:repeating-linear-gradient(to_bottom,transparent_0,transparent_calc(0.95rem_-_1px),var(--rule)_calc(0.95rem_-_1px),var(--rule)_0.95rem)]'
+
+const PREVIEW_RULED_BG =
+  'group-data-[paper-style=ruled]/preview:[background-image:repeating-linear-gradient(to_bottom,transparent_0,transparent_calc(0.95rem_-_1px),var(--rule)_calc(0.95rem_-_1px),var(--rule)_0.95rem)]'
+
+const DARK_QUERY = '(prefers-color-scheme: dark)'
+
+const subscribeColorScheme = (onChange: () => void): (() => void) => {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return () => {}
+  }
+  const media = window.matchMedia(DARK_QUERY)
+  media.addEventListener('change', onChange)
+  return () => media.removeEventListener('change', onChange)
+}
+
+const getColorSchemeSnapshot = (): boolean => {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false
+  }
+  return window.matchMedia(DARK_QUERY).matches
+}
+
+const getColorSchemeServerSnapshot = (): boolean => false
+
+/** Resolved theme for previews; follows the OS scheme live while `theme` is System. */
+function useResolvedThemeChoice(theme: ThemeChoice): ThemeId {
+  useSyncExternalStore(subscribeColorScheme, getColorSchemeSnapshot, getColorSchemeServerSnapshot)
+  return resolveTheme(theme)
+}
 
 export type MiniRoughCopyPageProps = {
   theme: ThemeId
@@ -82,6 +115,136 @@ export function ThemePreview({ theme, className }: ThemePreviewProps) {
     <div role="img" aria-label={meta.label} className={cn('min-w-0', className)}>
       <MiniRoughCopyPage theme={theme} className="h-full min-h-20" />
     </div>
+  )
+}
+
+export type AppearanceLivePreviewProps = {
+  theme: ThemeChoice
+  fontScale: FontScale
+  density: Density
+  chatWidth: ChatWidth
+  paperStyle: PaperStyle
+  highlighter: boolean
+  motion: MotionPref
+  className?: string
+}
+
+/**
+ * Mini Rough Copy page rendered with the learner's actual appearance
+ * attributes. Theme tokens resolve on the nested `data-theme`, while the
+ * font/density/width/paper attributes drive pure CSS so changing any option
+ * updates this sample instantly. No timers, no network, no new settings.
+ */
+export function AppearanceLivePreview({
+  theme,
+  fontScale,
+  density,
+  chatWidth,
+  paperStyle,
+  highlighter,
+  motion,
+  className,
+}: AppearanceLivePreviewProps) {
+  const headingId = useId()
+  const resolvedTheme = useResolvedThemeChoice(theme)
+  const { reduced } = useMotionPrefs()
+  const section = copy.settings.appearance.preview
+  const highlightKey = [motion, reduced ? 'reduced' : 'full'].join('|')
+
+  return (
+    <aside
+      data-slot="appearance-live-preview"
+      aria-labelledby={headingId}
+      data-theme={resolvedTheme}
+      data-font-scale={fontScale}
+      data-density={density}
+      data-chat-width={chatWidth}
+      data-paper-style={paperStyle}
+      data-motion={motion}
+      data-reduced={reduced ? 'true' : 'false'}
+      className={cn(
+        'group/preview relative flex min-w-0 flex-col gap-3 rounded-xl border-2 border-foreground/80 bg-paper p-3 text-foreground shadow-ink',
+        className,
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-1.5 left-6 h-3 w-9 -rotate-2 rounded-[2px] border border-foreground/20 bg-hl-1/70"
+      />
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <p className="min-w-0 font-hand text-xs leading-snug font-bold tracking-wide text-muted-foreground wrap-break-word">
+          {section.eyebrow}
+        </p>
+        <h3
+          id={headingId}
+          className="min-w-0 text-sm leading-snug font-semibold text-foreground wrap-break-word"
+        >
+          {section.title}
+        </h3>
+      </div>
+      <div className="flex min-w-0 flex-col overflow-x-auto rounded-lg border border-rule/70 bg-background/60 p-2">
+        <div className="mx-auto flex w-full max-w-full min-w-0 flex-col group-data-[chat-width=focused]/preview:max-w-[78%]">
+          <div
+            className={cn(
+              'relative flex min-w-0 gap-2 overflow-hidden rounded-md border border-rule/70 bg-paper p-[var(--density-row-padding)]',
+              PREVIEW_RULED_BG,
+              'group-data-[paper-style=plain]/preview:[background-image:none]',
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-3 w-0.5 bg-margin group-data-[paper-style=plain]/preview:hidden"
+            />
+            <div className="flex min-w-0 flex-1 flex-col gap-[var(--density-gap)] pl-4 group-data-[paper-style=plain]/preview:pl-0">
+              <span className="min-w-0 font-hand text-xs leading-none font-bold text-muted-foreground wrap-break-word">
+                {section.replyLabel}
+              </span>
+              <p className="min-w-0 text-[length:var(--message-size)] leading-[1.65] text-foreground wrap-break-word">
+                {section.replyLead}{' '}
+                {highlighter ? (
+                  <Highlight key={highlightKey} className="px-0.5">
+                    {section.replyHighlight}
+                  </Highlight>
+                ) : (
+                  <strong
+                    data-slot="highlight"
+                    data-color={0}
+                    className="font-semibold text-foreground"
+                  >
+                    {section.replyHighlight}
+                  </strong>
+                )}{' '}
+                {section.replyTail}
+              </p>
+              <p className="min-w-0 text-[length:var(--message-size)] leading-[1.65] text-foreground wrap-break-word">
+                {section.replyLine2}
+              </p>
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <span className="inline-flex min-w-0 max-w-full items-baseline gap-1.5 rounded-md border border-border bg-background/70 px-2 py-1 text-xs text-foreground">
+                  <span className="shrink-0 font-hand text-[0.68rem] leading-none font-bold text-muted-foreground">
+                    {section.mathLabel}
+                  </span>
+                  <code className="block min-w-0 max-w-full overflow-x-auto font-mono whitespace-nowrap">
+                    {section.math}
+                  </code>
+                </span>
+                <span className="inline-flex min-w-0 max-w-full items-baseline gap-1.5 rounded-md border border-border bg-background/70 px-2 py-1 text-xs text-foreground">
+                  <span className="shrink-0 font-hand text-[0.68rem] leading-none font-bold text-muted-foreground">
+                    {section.codeLabel}
+                  </span>
+                  <code className="block min-w-0 max-w-full overflow-x-auto font-mono whitespace-nowrap">
+                    {section.code}
+                  </code>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p className="min-w-0 text-xs leading-snug text-muted-foreground wrap-break-word">
+        {section.hint}
+      </p>
+    </aside>
   )
 }
 
