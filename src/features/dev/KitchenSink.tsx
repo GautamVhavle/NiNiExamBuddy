@@ -43,6 +43,7 @@ import type {
   Feedback,
   MemoryItem,
   NiniUIMessage,
+  PersonaConfig,
   Quiz,
   QuizDifficulty,
   QuizOption,
@@ -198,7 +199,13 @@ import {
   MobileCharacterTierPicker,
   PersonaPicker,
 } from '@/features/personas/PersonaPicker'
-import { CharacterCard } from '@/features/personas/CharactersRoute'
+import {
+  CharacterCard,
+  CharacterCreateCard,
+  CharacterCustomEmptyHint,
+  CharacterCustomLoadingHint,
+  CharacterImportDialog,
+} from '@/features/personas/CharactersRoute'
 import { CharacterPreview } from '@/features/personas/CharacterPreview'
 import { personaToDraft } from '@/features/personas/character-card'
 import { ChitSlip, ChitsDialog } from '@/features/quiz/ChitsDialog'
@@ -4589,23 +4596,173 @@ function CharacterStudioSamples() {
     BUILT_IN_PERSONAS.find((persona) => persona.id === 'jugaadu-senior') ??
     BUILT_IN_PERSONAS[0]
   const [draft, setDraft] = useState(() => personaToDraft(builtIn))
-  const customSample = {
+  const [importOpen, setImportOpen] = useState(false)
+  const [importText, setImportText] = useState('')
+  const [importError, setImportError] = useState<string | null>(null)
+  const [importFileName, setImportFileName] = useState<string | null>(null)
+  const customSample: PersonaConfig = {
     ...builtIn,
     id: 'ks-custom-character',
     name: 'Mess Menu Senior',
     emoji: '🍛',
     builtIn: false,
-    accent: 1 as const,
+    accent: 1,
     tagline: 'Har formula ko mess ke menu se samjhata hai.',
   }
+  const secondCustom: PersonaConfig = {
+    ...customSample,
+    id: 'ks-custom-character-second',
+    name: 'Physics Wali Didi',
+    emoji: '🧲',
+    accent: 0,
+    style: 'step-by-step',
+    tagline: '',
+  }
+  const longSample: PersonaConfig = {
+    ...customSample,
+    id: 'ks-custom-character-long',
+    name: 'Raat Ke Do Baje Wala Organic Chemistry Senior',
+    accent: 2,
+    style: 'story',
+    sarcasm: 5,
+    tagline:
+      'Har reaction mechanism ko hostel ki late-night maggi story se samjhata hai, aur exam se pehle ek chhota mnemonic bhi deta hai.',
+  }
+  const noop = () => undefined
+  const labelClass = 'min-w-0 font-hand text-xs font-bold text-muted-foreground'
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-        <CharacterCard
-          persona={BUILT_IN_PERSONAS[0]}
-          isDefault
+    <div data-slot="character-studio-samples" className="flex min-w-0 flex-col gap-5">
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className={labelClass}>{copy.characters.kitchenCastLabel}</span>
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <CharacterCreateCard />
+          <CharacterCard
+            persona={BUILT_IN_PERSONAS[0]}
+            isDefault
+            onSetDefault={noop}
+            onDuplicate={noop}
+            onDelete={noop}
+          />
+          <CharacterCard
+            persona={builtIn}
+            onSetDefault={noop}
+            onDuplicate={noop}
+            onDelete={noop}
+          />
+          <CharacterCard
+            persona={customSample}
+            isDefault
+            onSetDefault={noop}
+            onDuplicate={noop}
+            onDelete={noop}
+          />
+          <CharacterCard
+            persona={secondCustom}
+            onSetDefault={noop}
+            onDuplicate={noop}
+            onDelete={noop}
+          />
+        </div>
+        <p className="min-w-0 font-hand text-xs leading-relaxed text-muted-foreground wrap-break-word">
+          {copy.characters.kitchenCreateLabel}
+        </p>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className={labelClass}>{copy.characters.kitchenLongLabel}</span>
+        <div className="w-full max-w-[320px] min-w-0">
+          <CharacterCard
+            persona={longSample}
+            onSetDefault={noop}
+            onDuplicate={noop}
+            onDelete={noop}
+          />
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className={labelClass}>{copy.characters.kitchenEmptyLabel}</span>
+        <CharacterCustomEmptyHint
+          onImport={() => {
+            setImportError(null)
+            setImportOpen(true)
+          }}
         />
-        <CharacterCard persona={customSample} />
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className={labelClass}>{copy.characters.kitchenLoadingLabel}</span>
+        <CharacterCustomLoadingHint />
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className={labelClass}>{copy.characters.kitchenImportLabel}</span>
+        <p className="min-w-0 font-hand text-xs leading-relaxed text-muted-foreground wrap-break-word">
+          {copy.characters.kitchenImportHint}
+        </p>
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 px-3"
+            onClick={() => {
+              setImportError(null)
+              setImportOpen(true)
+            }}
+          >
+            {copy.characters.kitchenImportOpen}
+          </Button>
+        </div>
+        <CharacterImportDialog
+          open={importOpen}
+          onOpenChange={(open) => {
+            setImportOpen(open)
+            if (!open) {
+              setImportText('')
+              setImportError(null)
+              setImportFileName(null)
+            }
+          }}
+          importText={importText}
+          onImportTextChange={(value) => {
+            setImportText(value)
+            if (importError) setImportError(null)
+          }}
+          importError={importError}
+          onDismissError={() => setImportError(null)}
+          importFileName={importFileName}
+          onFileChange={(event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (!file) return
+            void file
+              .text()
+              .then((text) => {
+                setImportText(text)
+                setImportFileName(file.name)
+                setImportError(null)
+              })
+              .catch(() => setImportError(copy.characters.importFileReadFailed))
+          }}
+          importing={false}
+          onSubmit={() => {
+            if (importText.trim().length === 0) {
+              setImportError(copy.characters.importEmpty)
+              return
+            }
+            toast.success(
+              copy.characters.kitchenImportToast.replace(
+                '{name}',
+                copy.characters.preview.fallbackName,
+              ),
+            )
+            setImportOpen(false)
+            setImportText('')
+            setImportFileName(null)
+          }}
+          onCancel={() => {
+            setImportOpen(false)
+            setImportText('')
+            setImportError(null)
+            setImportFileName(null)
+          }}
+        />
       </div>
       <textarea
         aria-label="Kitchen sink preview draft soul"

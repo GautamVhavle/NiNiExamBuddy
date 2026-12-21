@@ -1249,18 +1249,27 @@ export const copy = {
     sectionTitle: 'Characters studio',
     description:
       'Built-in teachers ko remix kar, ya zero se apna character bana, naam, soul, teaching style sab tera.',
+    castSummary: 'Cast sheet: {builtIn} built-in, {custom} custom',
+    castSummaryBuiltIns: 'Cast sheet: {builtIn} built-in',
+    castSummaryHint: 'Default wala character chat mein pehle aata hai.',
     cta: 'Apna character bana',
+    ctaTitle: 'Naya character, tera style',
     ctaAria: 'Apna character bana, naya character editor khol',
     ctaHelper: 'Naam, soul, style, sab tere control mein.',
     builtInTag: 'Built-in',
     customTag: 'Custom',
     defaultTag: 'Default ✓',
+    defaultStampHint: 'Chat mein pehle yahi character aata hai.',
+    roastLabel: 'Roast level',
+    roastValue: '{level}/5',
+    noTagline: 'Abhi koi tagline nahi likhi.',
     remix: 'Remix',
     remixAria: '{name} ko remix kar',
     edit: 'Edit',
     editAria: '{name} ko edit kar',
     duplicate: 'Duplicate',
     duplicateAria: '{name} ki copy bana',
+    duplicateHint: 'Same settings wali ek aur copy.',
     delete: 'Delete',
     deleteAria: '{name} ko delete kar',
     setDefault: 'Set as default',
@@ -1268,7 +1277,9 @@ export const copy = {
     export: 'Export',
     exportAria: '{name} ko export kar',
     exportCopy: 'JSON copy kar',
+    exportCopyHint: 'Card ka JSON clipboard mein copy ho jayega.',
     exportDownload: 'File download kar',
+    exportDownloadHint: 'Character card .json file mein save hogi.',
     exportCopied: 'Character card copy ho gaya',
     exportDownloaded: 'Character card download ho gaya',
     exportFailed: 'Copy nahi hua. Phir se try kar.',
@@ -1277,7 +1288,9 @@ export const copy = {
     importAria: 'Character card import kar',
     importTitle: 'Character import kar',
     importDescription: 'Character card ka JSON paste kar, ya .json file chun le.',
+    importEyebrow: 'Card import',
     importPasteLabel: 'Character card JSON',
+    importPasteHint: 'Card ka JSON paste kar, ya neeche se .json file chun le.',
     importPlaceholder: '{"kind":"nini-character","v":1,"persona":{...}}',
     importFile: 'File chuno',
     importFileHint: 'Ya .json file seedha chun le (paste ki zaroorat nahi).',
@@ -1291,6 +1304,10 @@ export const copy = {
     importFailed: 'Import nahi hua. Card check karke phir try kar.',
     emptyDescription:
       'Abhi koi custom character nahi. Built-ins ko remix kar, ya blank se shuru kar.',
+    emptyHintEyebrow: 'Cast mein teri seat khaali hai',
+    emptyHintTitle: 'Apna pehla character bana le',
+    emptyHintBody:
+      'Built-ins ko remix kar, ya zero se apna teacher bana. Jo bhi banaoge, yahan cast mein dikhega.',
     deleteTitle: 'Character uda de?',
     deleteDescription:
       "'{name}' hat jayega. Jo chats ise use kar rahi hain wo NiNi pe chali jayengi. Wapas nahi aayega.",
@@ -1308,9 +1325,22 @@ export const copy = {
     unknownDescription:
       'Shayad delete ho gaya. Wapas characters list pe ja aur koi aur chun le.',
     loading: 'Characters load ho rahe hain…',
-    kitchenTitle: 'Characters studio, card & preview',
+    kitchenTitle: 'Characters studio, cast sheet & preview',
     kitchenDescription:
-      'Character card (avatar, tagline, roast meter, accent band) aur Test kar preview panel; asli studio /characters pe hai.',
+      'Cast-sheet profile cards (accent band, live pixel avatar, role, built-in/custom tag, default stamp, roast meter, tagline, 44 px actions), dashed Apna character bana invitation, inline empty/loading hint cards, import paper form, 320 px long copy aur Test kar preview panel.',
+    kitchenCastLabel:
+      'Cast sheet cards: built-in, custom, default stamp, role line and 44 px actions',
+    kitchenCreateLabel:
+      'Apna character bana invitation: dashed paper, live NiNi + pixel plus, one CTA',
+    kitchenEmptyLabel: 'No custom characters: inline hint card below built-ins',
+    kitchenLoadingLabel: 'Custom characters loading: skeleton hint with role=status',
+    kitchenLongLabel:
+      '320 px long-copy stress: long name, role, tagline and actions wrap without overflow',
+    kitchenImportLabel: 'Import dialog: paper form, paste and file hints, inline error',
+    kitchenImportHint:
+      'Paste ya .json file, inline error aur success toast; phone pe Drawer, desktop pe Dialog. Kuch save nahi hota.',
+    kitchenImportOpen: 'Import dialog kholo',
+    kitchenImportToast: 'Preview import: {name} (kuch save nahi hua).',
     card: {
       empty: 'Card khaali hai. Character card ka JSON paste kar.',
       tooBig: 'Ye character card bahut bada hai. Chhoti card file bhej.',

@@ -21,6 +21,32 @@ import { BUDDY_IDS } from '@/lib/pixel-buddies/types'
 export const CHARACTER_CARD_KIND = 'nini-character'
 export const CHARACTER_CARD_VERSION = 1
 
+const CAST_ROLES = copy.landing.teachers.roles as Record<string, string>
+
+const ACCENT_BANDS: Record<PersonaConfig['accent'], string> = {
+  0: 'bg-hl-1',
+  1: 'bg-hl-2',
+  2: 'bg-hl-3',
+}
+
+/** Highlighter accent band class for a cast card; unknown accents fall back to hl-1. */
+export function personaAccentBand(accent: PersonaConfig['accent']): string {
+  return ACCENT_BANDS[accent] ?? ACCENT_BANDS[0]
+}
+
+/**
+ * Cast-sheet role/vibe line: built-in cast roles from the landing copy, then
+ * the teaching-style label for custom characters, then the tagline fallback.
+ * Presentation only; chat turn headers keep their own `personaRoleLine`.
+ */
+export function personaCastRole(persona: PersonaConfig): string {
+  const builtInRole = CAST_ROLES[persona.id]
+  if (builtInRole && builtInRole.trim().length > 0) return builtInRole.trim()
+  const styleLabel = copy.onboarding.styleOptions[persona.style]?.label
+  if (styleLabel && styleLabel.trim().length > 0) return styleLabel.trim()
+  return persona.tagline.trim()
+}
+
 export type CharacterCard = {
   kind: typeof CHARACTER_CARD_KIND
   v: typeof CHARACTER_CARD_VERSION
