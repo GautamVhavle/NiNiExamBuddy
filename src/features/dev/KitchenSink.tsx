@@ -17,6 +17,7 @@ import {
   LogOutIcon,
   MoreHorizontalIcon,
   MoonIcon,
+  PencilIcon,
   PlusIcon,
   RefreshCwIcon,
   ScissorsIcon,
@@ -272,6 +273,7 @@ import { SidebarAccountHeader } from '@/features/shell/SidebarAccountHeader'
 import { SidebarSection } from '@/features/shell/SidebarSection'
 import { StorageBanner } from '@/features/shell/StorageBanner'
 import { ThreadItem } from '@/features/shell/ThreadItem'
+import { ThreadRenameInput } from '@/features/shell/ThreadRenameInput'
 import { PointsChip } from '@/features/progress/PointsChip'
 import { RankBanner } from '@/features/progress/RankBanner'
 import { DailyMissionsCard } from '@/features/progress/DailyMissionsCard'
@@ -368,6 +370,8 @@ const DEMO_NOTEBOOKS: readonly Notebook[] = [
   },
 ]
 
+const KS_THREAD_TIME = Date.now()
+
 const DEMO_THREADS: readonly Thread[] = [
   {
     id: 'ks-thread-1',
@@ -379,7 +383,7 @@ const DEMO_THREADS: readonly Thread[] = [
     pinned: true,
     userTurns: 4,
     createdAt: 1,
-    updatedAt: 3,
+    updatedAt: KS_THREAD_TIME - 22 * 60_000,
   },
   {
     id: 'ks-thread-2',
@@ -391,7 +395,7 @@ const DEMO_THREADS: readonly Thread[] = [
     pinned: false,
     userTurns: 2,
     createdAt: 1,
-    updatedAt: 2,
+    updatedAt: KS_THREAD_TIME - 3 * 3_600_000,
   },
   {
     id: 'ks-thread-3',
@@ -402,8 +406,8 @@ const DEMO_THREADS: readonly Thread[] = [
     tier: 'medium',
     pinned: false,
     userTurns: 0,
-    createdAt: 1,
-    updatedAt: 1,
+    createdAt: KS_THREAD_TIME,
+    updatedAt: KS_THREAD_TIME,
   },
 ]
 
@@ -417,7 +421,7 @@ const KS_LONG_THREAD: Thread = {
   pinned: false,
   userTurns: 5,
   createdAt: 1,
-  updatedAt: 5,
+  updatedAt: KS_THREAD_TIME - 2 * 86_400_000,
 }
 
 const KS_PALETTE_TIME = Date.now()
@@ -2310,6 +2314,7 @@ function NotebookDialogSamples() {
                   onNavigate={() => undefined}
                   onEdit={(notebook) => setDialog({ open: true, notebook })}
                   onDelete={(notebook) => setDeleteTarget(notebook)}
+                  now={KS_THREAD_TIME}
                 />
               </SidebarMenu>
             </SidebarProvider>
@@ -6830,6 +6835,7 @@ function SidebarScrollPreview() {
               notebooks={DEMO_NOTEBOOKS}
               active={index === 1}
               onNavigate={() => {}}
+              now={KS_THREAD_TIME}
             />
           ))}
         </SidebarMenu>
@@ -6848,6 +6854,166 @@ function SidebarProfilePreview() {
       <div className="flex min-h-11 items-center gap-1.5 rounded-md px-1.5 text-sm font-medium text-destructive sm:min-h-9">
         <LogOutIcon aria-hidden="true" className="size-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate">{copy.auth.account.logout}</span>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Sidebar thread row states: pinned, pending, active highlighter, long-title
+ * truncation with relative time, the Yahan chhodo drop cue on the Recent
+ * header and a folder row, and the inline rename frame with an empty-title
+ * error.
+ */
+function ThreadRowSamples() {
+  const [showRename, setShowRename] = useState(false)
+  const [renameKey, setRenameKey] = useState(0)
+
+  const openRename = () => {
+    setRenameKey((key) => key + 1)
+    setShowRename(true)
+  }
+
+  return (
+    <div data-slot="thread-row-samples" className="flex min-w-0 flex-col gap-5">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.threadRowsLabel}
+          </span>
+          <div className="w-[17rem] max-w-full min-w-0 overflow-hidden rounded-xl border border-border bg-sidebar p-1 text-sidebar-foreground">
+            <SidebarProvider className="min-h-0 w-full">
+              <div className="flex w-full min-w-0 flex-col">
+                <SidebarSection id="pinned" label={copy.sidebar.pinnedHeader}>
+                  <SidebarMenu className="px-2">
+                    <ThreadItem
+                      thread={DEMO_THREADS[0]}
+                      notebooks={DEMO_NOTEBOOKS}
+                      active={false}
+                      onNavigate={() => undefined}
+                      now={KS_THREAD_TIME}
+                    />
+                  </SidebarMenu>
+                </SidebarSection>
+                <SidebarSection id="recent" label={copy.sidebar.recent}>
+                  <SidebarMenu className="px-2">
+                    <ThreadItem
+                      thread={DEMO_THREADS[2]}
+                      notebooks={DEMO_NOTEBOOKS}
+                      active={false}
+                      onNavigate={() => undefined}
+                      now={KS_THREAD_TIME}
+                    />
+                    <ThreadItem
+                      thread={KS_LONG_THREAD}
+                      notebooks={DEMO_NOTEBOOKS}
+                      active
+                      onNavigate={() => undefined}
+                      now={KS_THREAD_TIME}
+                    />
+                    <ThreadItem
+                      thread={DEMO_THREADS[1]}
+                      notebooks={DEMO_NOTEBOOKS}
+                      active={false}
+                      onNavigate={() => undefined}
+                      now={KS_THREAD_TIME}
+                    />
+                  </SidebarMenu>
+                </SidebarSection>
+              </div>
+            </SidebarProvider>
+          </div>
+          <p className="w-[17rem] max-w-full min-w-0 font-hand text-xs leading-relaxed text-muted-foreground wrap-break-word">
+            {copy.kitchen.threadRowsHint}
+          </p>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.threadDropLabel}
+          </span>
+          <div className="w-[17rem] max-w-full min-w-0 overflow-hidden rounded-xl border border-border bg-sidebar p-1 text-sidebar-foreground">
+            <SidebarProvider className="min-h-0 w-full">
+              <div className="flex w-full min-w-0 flex-col">
+                <SidebarSection id="recent" label={copy.sidebar.recent} dropActive>
+                  <SidebarMenu className="px-2">
+                    <ThreadItem
+                      thread={DEMO_THREADS[1]}
+                      notebooks={DEMO_NOTEBOOKS}
+                      active={false}
+                      onNavigate={() => undefined}
+                      now={KS_THREAD_TIME}
+                    />
+                  </SidebarMenu>
+                </SidebarSection>
+                <SidebarMenu className="px-2">
+                  <NotebookGroup
+                    notebook={DEMO_NOTEBOOKS[0]}
+                    threads={[DEMO_THREADS[0], DEMO_THREADS[1]]}
+                    notebooks={DEMO_NOTEBOOKS}
+                    activeThreadId={null}
+                    onNavigate={() => undefined}
+                    onEdit={() => undefined}
+                    onDelete={() => undefined}
+                    now={KS_THREAD_TIME}
+                    dropPreview
+                  />
+                </SidebarMenu>
+              </div>
+            </SidebarProvider>
+          </div>
+          <p className="w-[17rem] max-w-full min-w-0 font-hand text-xs leading-relaxed text-muted-foreground wrap-break-word">
+            {copy.kitchen.threadDropHint}
+          </p>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.threadRenameLabel}
+          </span>
+          <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-sidebar p-2 text-sidebar-foreground">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 gap-1.5 px-3"
+                onClick={openRename}
+              >
+                <PencilIcon aria-hidden="true" />
+                {copy.kitchen.threadRenameOpen}
+              </Button>
+              {showRename ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="min-h-11 px-3"
+                  onClick={() => setShowRename(false)}
+                >
+                  {copy.kitchen.threadRenameClose}
+                </Button>
+              ) : null}
+            </div>
+            {showRename ? (
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <ThreadRenameInput
+                  key={renameKey}
+                  threadId={DEMO_THREADS[1].id}
+                  initialTitle={DEMO_THREADS[1].title}
+                  onDone={(outcome) => {
+                    setShowRename(false)
+                    toast(copy.kitchen.threadRenameToast.replace('{outcome}', outcome))
+                  }}
+                />
+                <p className="min-w-0 font-hand text-xs leading-relaxed text-muted-foreground wrap-break-word">
+                  {copy.kitchen.threadRenameHint}
+                </p>
+              </div>
+            ) : null}
+          </div>
+          <p className="min-w-0 text-xs leading-relaxed text-muted-foreground wrap-break-word">
+            {copy.kitchen.threadMenuHint}
+          </p>
+        </div>
       </div>
     </div>
   )
@@ -7844,12 +8010,14 @@ export function KitchenSink() {
                                 notebooks={DEMO_NOTEBOOKS}
                                 active={false}
                                 onNavigate={() => {}}
+                                now={KS_THREAD_TIME}
                               />
                               <ThreadItem
                                 thread={DEMO_THREADS[2]}
                                 notebooks={DEMO_NOTEBOOKS}
                                 active={false}
                                 onNavigate={() => {}}
+                                now={KS_THREAD_TIME}
                               />
                             </SidebarMenu>
                           </SidebarGroupContent>
@@ -7861,12 +8029,14 @@ export function KitchenSink() {
                               notebooks={DEMO_NOTEBOOKS}
                               active
                               onNavigate={() => {}}
+                              now={KS_THREAD_TIME}
                             />
                             <ThreadItem
                               thread={DEMO_THREADS[1]}
                               notebooks={DEMO_NOTEBOOKS}
                               active={false}
                               onNavigate={() => {}}
+                              now={KS_THREAD_TIME}
                             />
                           </SidebarMenu>
                         </SidebarSection>
@@ -7881,6 +8051,7 @@ export function KitchenSink() {
                               onNavigate={() => {}}
                               onEdit={(notebook) => setNotebookDialog({ open: true, notebook })}
                               onDelete={() => {}}
+                              now={KS_THREAD_TIME}
                             />
                           </SidebarGroupContent>
                         </SidebarGroup>
@@ -7940,6 +8111,14 @@ export function KitchenSink() {
                   }
                 />
                 <CommandSearch />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Shell"
+                title={copy.kitchen.threadRowsTitle}
+                description={copy.kitchen.threadRowsDescription}
+              >
+                <ThreadRowSamples />
               </PageSection>
 
               <PageSection

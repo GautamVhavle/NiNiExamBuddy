@@ -1701,6 +1701,23 @@ export const copy = {
     folderRowMenuHint:
       'Desktop mouse pe + aur ⋯ row ke aakhir mein overlay hote hain, touch pe dono visible rehte hain. Menu rows 44 px, delete alag separator ke saath destructive.',
     notebookSampleToast: 'KS folder: {action}',
+    threadRowsTitle: 'Thread rows, action menu & drop cues',
+    threadRowsDescription:
+      'Unified sidebar chat rows (fine-pointer hover, pressed tint, active highlighter stripe, pinned marker, pending shimmer, relative time, long-title truncation), the inline rename frame with an empty-title error, the shared 44 px action menu with a bordered move-to-folder submenu, and the Yahan chhodo drop cue on folder rows and the Recent header. Reduced motion keeps colour and opacity states with no scale.',
+    threadRowsLabel: 'Sidebar rows: pinned, pending, active, long title & relative time',
+    threadRowsHint:
+      'Fine pointer pe hover surface aur grab cursor; press pe 0.99; active row pe highlighter stripe; pinned row pe pin marker. Desktop mouse pe title ke saath relative time.',
+    threadDropLabel: 'Drop targets: Recent header + folder row with Yahan chhodo cue',
+    threadDropHint:
+      'Chat row ko Recent header ya folder row pe drag karke lao: tint, ring aur Yahan chhodo cue. Reduced motion mein scale nahi, sirf colour aur ring.',
+    threadRenameLabel: 'Inline rename: clear edit frame, auto-select, empty error',
+    threadRenameOpen: 'Rename input kholo',
+    threadRenameClose: 'Rename input band kar',
+    threadRenameHint:
+      'Khaali karke Enter dabao: inline error + wapas focus. Esc cancel karke row ke ⋯ trigger pe focus wapas laata hai.',
+    threadRenameToast: 'KS rename: {outcome}',
+    threadMenuHint:
+      'Har row ka ⋯ menu: Naam badal, Pin, Folder mein bhej submenu (border + slide, reduced pe snap) aur alag destructive Chat uda de. Rows 44 px touch pe, 36 px desktop mouse pe.',
     chatsTitle: 'Saari chats: paper toolbar, chips, rows, bulk bar & empties',
     chatsDescription:
       'Sticky paper toolbar (clear search, sort menu, select toggle), highlighter filter chips with exact counts and phone horizontal scroll with edge fade, 72 px paper rows (pin marker, folder tint chip, character, relative time, 44 px ⋯ menu), select-mode checkbox rows with a sticky bulk bar above the bottom safe area, and the doodle-backed no-chats / no-results empty states. Reduced motion snaps the list fade and bulk-bar rise while every colour state stays.',
@@ -2099,11 +2116,13 @@ export const copy = {
       actionsLabel: 'Chat ke options',
       rename: 'Naam badal',
       renameInputLabel: 'Chat ka naam',
+      renameError: 'Naam khaali nahi ho sakta. Kuch likh de.',
       pin: 'Pin kar de',
       unpin: 'Pin hata de',
       pinnedBadge: 'Pin kiya hua',
       moveToNotebook: 'Folder mein bhej',
       noNotebook: 'Koi folder nahi',
+      dropHere: 'Yahan chhodo',
       delete: 'Chat uda de',
     },
   },

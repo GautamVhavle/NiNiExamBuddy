@@ -187,17 +187,28 @@
 }
 
 /* Drag-and-drop target for a dragged chat row (folders, and the Recent
-   header to unfile). Tint uses the folder accent; only fine pointers scale. */
+   header to unfile). The accent tint, inset ring and outer halo make the
+   target obvious; only fine pointers scale. Reduced motion keeps the colour
+   and ring states and removes the scale. */
+.sidebar-drop-target {
+  transition:
+    background-color 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .sidebar-drop-target[data-drop-active='true'] {
-  background-color: color-mix(in oklch, var(--folder-accent, var(--sidebar-primary)) 18%, var(--sidebar));
-  box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--folder-accent, var(--sidebar-primary)) 55%, transparent);
+  background-color: color-mix(in oklch, var(--folder-accent, var(--sidebar-primary)) 22%, var(--sidebar));
+  box-shadow:
+    inset 0 0 0 2px color-mix(in oklch, var(--folder-accent, var(--sidebar-primary)) 72%, transparent),
+    0 0 0 3px color-mix(in oklch, var(--folder-accent, var(--sidebar-primary)) 16%, transparent);
 }
 
 @media (min-width: 768px) and (pointer: fine) {
   .sidebar-drop-target.sidebar-drop-scale {
     transition:
       transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
-      background-color 120ms cubic-bezier(0.22, 1, 0.36, 1);
+      background-color 120ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 120ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .sidebar-drop-target.sidebar-drop-scale[data-drop-active='true'] {
@@ -295,8 +306,10 @@
     box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.sidebar-folder-row:hover {
-  background-color: color-mix(in oklch, var(--folder-accent, var(--hl-1)) 11%, var(--sidebar));
+@media (hover: hover) and (pointer: fine) {
+  .sidebar-folder-row:hover {
+    background-color: color-mix(in oklch, var(--folder-accent, var(--hl-1)) 11%, var(--sidebar));
+  }
 }
 
 .sidebar-folder-row[data-active='true'] {
@@ -350,6 +363,30 @@
   [data-slot='thread-item'][data-active='true']:focus-within .thread-menu {
     background-color: color-mix(in oklch, var(--row-accent, var(--sidebar-primary)) 20%, var(--sidebar));
   }
+
+  /* The trailing relative time yields to the hover/focus menu trigger. */
+  [data-slot='thread-time'] {
+    transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  [data-slot='thread-item']:hover [data-slot='thread-time'],
+  [data-slot='thread-item']:focus-within [data-slot='thread-time'] {
+    opacity: 0;
+  }
+}
+
+/* While a chat hovers a folder row, the Yahan chhodo cue takes over the
+   trailing edge and the count / row actions step aside. */
+.sidebar-folder-row[data-drop-active='true'] .folder-count {
+  display: none;
+}
+
+.sidebar-folder-row[data-drop-active='true'] .folder-actions {
+  display: none;
+}
+
+.sidebar-folder-row[data-drop-active='true'] > a {
+  padding-right: 6.75rem;
 }
 
 .sidebar-thread-row {
@@ -358,20 +395,38 @@
     transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
     color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.sidebar-thread-row:hover {
-  background-color: color-mix(in oklch, var(--row-accent, var(--sidebar-primary)) 12%, var(--sidebar));
+/* Hover surface only on real hover pointers; touch gets the pressed state. */
+@media (hover: hover) and (pointer: fine) {
+  .sidebar-thread-row:hover {
+    background-color: color-mix(in oklch, var(--row-accent, var(--sidebar-primary)) 12%, var(--sidebar));
+    color: var(--sidebar-foreground);
+  }
+}
+
+/* Pressed state: a slightly deeper wash on every pointer. */
+.sidebar-thread-row:active {
+  background-color: color-mix(in oklch, var(--row-accent, var(--sidebar-primary)) 16%, var(--sidebar));
   color: var(--sidebar-foreground);
 }
 
 /* Base UI marks the active row with `data-active=""`, so match presence. */
-.sidebar-thread-row[data-active],
-.sidebar-thread-row[data-active]:hover {
+.sidebar-thread-row[data-active] {
   background-color: color-mix(in oklch, var(--row-accent, var(--sidebar-primary)) 22%, var(--sidebar));
   color: var(--sidebar-foreground);
   font-weight: 700;
+}
+
+.sidebar-thread-row[data-active]:active {
+  background-color: color-mix(in oklch, var(--row-accent, var(--sidebar-primary)) 26%, var(--sidebar));
+}
+
+/* Dragged chat rows dim in place while native drag shows the ghost. */
+[data-slot='thread-item'][data-dragging='true'] .sidebar-thread-row {
+  opacity: 0.5;
 }
 
 /* Rough Copy highlighter stripe at the left edge, slightly tilted like a marker. */

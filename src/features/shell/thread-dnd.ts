@@ -6,6 +6,9 @@ import type { DragEvent as ReactDragEvent } from 'react'
 /** Custom MIME so only our chat rows can be dropped on folders. */
 export const THREAD_DRAG_MIME = 'application/x-nini-thread'
 
+/** Cursor cue for fine-pointer chat rows that can be dragged onto a folder. */
+export const THREAD_DRAG_CURSOR_CLASS = 'cursor-grab active:cursor-grabbing'
+
 const FINE_POINTER_QUERY = '(pointer: fine)'
 
 const finePointerSnapshot = (): boolean => {

@@ -1,6 +1,7 @@
 // src/features/shell/ThreadActionsMenu.tsx, the ⋯ menu for one chat: rename,
 // pin/unpin, move to folder (with create-new), delete with undo. Shared by the
 // sidebar rows and the /chats page.
+import type { Ref } from 'react'
 import { useNavigate } from 'react-router'
 import {
   FolderInputIcon,
@@ -10,6 +11,7 @@ import {
   PinOffIcon,
   Trash2Icon,
 } from 'lucide-react'
+import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -28,6 +30,14 @@ import { MoveToFolderMenu } from './MoveToFolderMenu'
 import { useMoveToFolder } from './use-move-to-folder'
 import { deleteThreadWithUndo } from './thread-delete'
 
+/** Shared row grammar: 44 px on touch, compact 36 px on desktop fine pointers. */
+const MENU_ROW =
+  'min-h-11 min-w-0 gap-2 rounded-lg px-2 py-1.5 sm:min-h-11 md:pointer-fine:min-h-9'
+const MENU_ICON = 'size-4 shrink-0'
+const MENU_LABEL = 'min-w-0 flex-1 truncate text-sm'
+const MENU_PANEL =
+  'min-w-56 max-w-[calc(100vw-1rem)] motion-reduce:animate-none motion-reduce:transition-none'
+
 export type ThreadActionsMenuProps = {
   thread: Thread
   notebooks: readonly Notebook[]
@@ -37,6 +47,8 @@ export type ThreadActionsMenuProps = {
   onRename?: () => void
   /** Extra classes for the icon trigger (positioning, hover reveal, density). */
   triggerClassName?: string
+  /** Focus target for keyboard users after inline rename ends. */
+  triggerRef?: Ref<HTMLButtonElement>
   align?: 'start' | 'end'
   /** Called after the chat was soft-deleted (e.g. to clear selection). */
   onDeleted?: () => void
@@ -49,6 +61,7 @@ export function ThreadActionsMenu({
   displayTitle,
   onRename,
   triggerClassName,
+  triggerRef,
   align = 'end',
   onDeleted,
 }: ThreadActionsMenuProps) {
@@ -70,6 +83,7 @@ export function ThreadActionsMenu({
         <DropdownMenuTrigger
           render={
             <Button
+              ref={triggerRef}
               type="button"
               variant="ghost"
               size="icon-lg"
@@ -80,15 +94,15 @@ export function ThreadActionsMenu({
         >
           <MoreHorizontalIcon aria-hidden="true" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align={align} className="min-w-52">
+        <DropdownMenuContent align={align} className={MENU_PANEL}>
           {onRename ? (
-            <DropdownMenuItem className="min-h-11 sm:min-h-9" onClick={onRename}>
-              <PencilIcon aria-hidden="true" />
-              {copy.sidebar.thread.rename}
+            <DropdownMenuItem className={MENU_ROW} onClick={onRename}>
+              <PencilIcon aria-hidden="true" className={MENU_ICON} />
+              <span className={MENU_LABEL}>{copy.sidebar.thread.rename}</span>
             </DropdownMenuItem>
           ) : null}
           <DropdownMenuItem
-            className="min-h-11 sm:min-h-9"
+            className={MENU_ROW}
             onClick={() =>
               void updateThread(thread.id, {
                 pinned: !thread.pinned,
@@ -96,15 +110,24 @@ export function ThreadActionsMenu({
               })
             }
           >
-            {thread.pinned ? <PinOffIcon aria-hidden="true" /> : <PinIcon aria-hidden="true" />}
-            {thread.pinned ? copy.sidebar.thread.unpin : copy.sidebar.thread.pin}
+            {thread.pinned ? (
+              <PinOffIcon aria-hidden="true" className={MENU_ICON} />
+            ) : (
+              <PinIcon aria-hidden="true" className={MENU_ICON} />
+            )}
+            <span className={MENU_LABEL}>
+              {thread.pinned ? copy.sidebar.thread.unpin : copy.sidebar.thread.pin}
+            </span>
           </DropdownMenuItem>
           <DropdownMenuSub>
-            <DropdownMenuSubTrigger className="min-h-11 sm:min-h-9">
-              <FolderInputIcon aria-hidden="true" />
-              {copy.sidebar.thread.moveToNotebook}
+            <DropdownMenuSubTrigger className={MENU_ROW}>
+              <FolderInputIcon aria-hidden="true" className={MENU_ICON} />
+              <span className={MENU_LABEL}>{copy.sidebar.thread.moveToNotebook}</span>
             </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="min-w-52">
+            <DropdownMenuSubContent
+              sideOffset={4}
+              className={cn(MENU_PANEL, 'border border-border')}
+            >
               <MoveToFolderMenu
                 threads={[thread]}
                 notebooks={notebooks}
@@ -113,14 +136,14 @@ export function ThreadActionsMenu({
               />
             </DropdownMenuSubContent>
           </DropdownMenuSub>
-          <DropdownMenuSeparator />
+          <DropdownMenuSeparator className="-mx-1 my-1" />
           <DropdownMenuItem
             variant="destructive"
-            className="min-h-11 sm:min-h-9"
+            className={MENU_ROW}
             onClick={handleDelete}
           >
-            <Trash2Icon aria-hidden="true" />
-            {copy.sidebar.thread.delete}
+            <Trash2Icon aria-hidden="true" className={MENU_ICON} />
+            <span className={MENU_LABEL}>{copy.sidebar.thread.delete}</span>
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

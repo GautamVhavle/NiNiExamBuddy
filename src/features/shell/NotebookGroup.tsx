@@ -32,6 +32,7 @@ import { notebookAccent, notebookTint } from '@/lib/notebook-style'
 import { notebookPath } from '@/lib/notebook-tree'
 import { useSidebarPrefs } from '@/stores/sidebar-prefs'
 import { moveThreadIdToFolder } from './move-threads'
+import { SidebarDropCue } from './SidebarDropCue'
 import { isThreadDrag, THREAD_DRAG_MIME, useFinePointer } from './thread-dnd'
 import { ThreadItem } from './ThreadItem'
 
@@ -44,6 +45,10 @@ export type NotebookGroupProps = {
   onNavigate: () => void
   onEdit: (notebook: Notebook) => void
   onDelete: (notebook: Notebook) => void
+  /** Shared clock for inline row relative times. */
+  now: number
+  /** Static drop-active preview for the kitchen sink; real drag state stays local. */
+  dropPreview?: boolean
   /** Nested subfolder branches rendered inside this folder's collapsible body. */
   children?: ReactNode
 }
@@ -61,6 +66,8 @@ export const NotebookGroup = memo(function NotebookGroup({
   onNavigate,
   onEdit,
   onDelete,
+  now,
+  dropPreview = false,
   children,
 }: NotebookGroupProps) {
   const { reduced } = useMotionPrefs()
@@ -89,6 +96,7 @@ export const NotebookGroup = memo(function NotebookGroup({
   const inlineThreads = useMemo(() => threads.filter((thread) => !thread.pinned), [threads])
   const finePointer = useFinePointer()
   const [dropActive, setDropActive] = useState(false)
+  const dropVisible = dropActive || dropPreview
 
   const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
     if (!finePointer || !isThreadDrag(event)) return
@@ -119,7 +127,7 @@ export const NotebookGroup = memo(function NotebookGroup({
       <div
         data-slot="folder-row"
         data-active={containsActive || onFolderPage ? 'true' : undefined}
-        data-drop-active={dropActive ? 'true' : undefined}
+        data-drop-active={dropVisible ? 'true' : undefined}
         style={style}
         className="sidebar-folder-row sidebar-row sidebar-drop-target sidebar-drop-scale group/folder-row relative flex min-w-0 items-center gap-0 rounded-xl"
         onDragOver={handleDragOver}
@@ -218,6 +226,8 @@ export const NotebookGroup = memo(function NotebookGroup({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+
+        {dropVisible ? <SidebarDropCue /> : null}
       </div>
 
       <CollapsibleContent className="sidebar-collapsible-panel">
@@ -239,6 +249,7 @@ export const NotebookGroup = memo(function NotebookGroup({
                     notebooks={notebooks}
                     active={activeThreadId === thread.id}
                     onNavigate={onNavigate}
+                    now={now}
                   />
                 ))}
               </AnimatePresence>

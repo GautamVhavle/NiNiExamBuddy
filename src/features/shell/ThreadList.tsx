@@ -52,6 +52,18 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
   const setFolderExpanded = useSidebarPrefs((state) => state.setFolderExpanded)
   const finePointer = useFinePointer()
   const [recentDropActive, setRecentDropActive] = useState(false)
+  const [now, setNow] = useState(() => Date.now())
+
+  // Relative times in sidebar rows stay fresh while the sidebar is mounted.
+  useEffect(() => {
+    const refresh = () => setNow(Date.now())
+    const timer = window.setInterval(refresh, 60_000)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [])
 
   const handleRecentDragOver = (event: DragEvent<HTMLDivElement>) => {
     if (!finePointer || !isThreadDrag(event)) return
@@ -159,6 +171,7 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
         onNavigate={onNavigate}
         onEdit={openEdit}
         onDelete={openDelete}
+        now={now}
       >
         {node.children.length > 0 ? node.children.map(renderNotebookBranch) : null}
       </NotebookGroup>
@@ -211,6 +224,7 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
                         notebooks={notebooks}
                         active={activeThreadId === thread.id}
                         onNavigate={onNavigate}
+                        now={now}
                       />
                     ))}
                   </AnimatePresence>
@@ -290,6 +304,7 @@ export function ThreadList({ onNavigate }: ThreadListProps) {
                         notebooks={notebooks}
                         active={activeThreadId === thread.id}
                         onNavigate={onNavigate}
+                        now={now}
                       />
                     ))}
                   </AnimatePresence>

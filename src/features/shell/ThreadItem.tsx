@@ -1,4 +1,4 @@
-import { memo, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent } from 'react'
 import { cn } from 'cn'
 import { motion } from 'motion/react'
@@ -10,9 +10,15 @@ import { copy } from '@/copy'
 import { presets, spring, useMotionPrefs } from '@/lib/motion'
 import type { Notebook, Thread } from '@/lib/db'
 import { notebookAccent } from '@/lib/notebook-style'
-import { THREAD_DRAG_MIME, useFinePointer } from './thread-dnd'
+import { formatAgo } from '@/lib/time-ago'
+import {
+  THREAD_DRAG_CURSOR_CLASS,
+  THREAD_DRAG_MIME,
+  useFinePointer,
+} from './thread-dnd'
 import { ThreadActionsMenu } from './ThreadActionsMenu'
 import { ThreadRenameInput } from './ThreadRenameInput'
+import type { ThreadRenameOutcome } from './ThreadRenameInput'
 
 /** `⋯` reveal classes: always visible on touch, hover/focus-revealed on desktop mouse. */
 const MENU_TRIGGER =
@@ -23,23 +29,31 @@ export type ThreadItemProps = {
   notebooks: readonly Notebook[]
   active: boolean
   onNavigate: () => void
+  /** Shared clock for the relative time; ThreadList refreshes it every minute. */
+  now: number
 }
 
 /**
- * One chat row: folder-colour dot (or pin), active highlighter tint,
- * pending-title shimmer, inline rename and the `⋯` actions menu (rename,
- * pin/unpin, move to folder, delete with 5 s undo). Desktop mouse users can
- * drag the row onto a folder row to file it.
+ * One chat row: folder-colour dot (or pin) in a consistent marker slot, active
+ * highlighter tint, pending-title shimmer, relative time on fine pointers,
+ * inline rename (clear edit frame, empty error, focus returns to the menu
+ * trigger on save or cancel) and the `⋯` actions menu (rename, pin/unpin, move
+ * to folder, delete with 5 s undo). Desktop mouse users can drag the row onto
+ * a folder row or the Recent header to file or unfile it.
  */
 export const ThreadItem = memo(function ThreadItem({
   thread,
   notebooks,
   active,
   onNavigate,
+  now,
 }: ThreadItemProps) {
   const { reduced } = useMotionPrefs()
   const finePointer = useFinePointer()
   const [editing, setEditing] = useState(false)
+  const [dragging, setDragging] = useState(false)
+  const menuTriggerRef = useRef<HTMLButtonElement>(null)
+  const restoreFocusRef = useRef(false)
 
   const pending = thread.titleStatus === 'pending'
   const rawTitle = thread.title.trim()
@@ -52,16 +66,32 @@ export const ThreadItem = memo(function ThreadItem({
 
   const startRename = () => setEditing(true)
 
+  useEffect(() => {
+    if (editing || !restoreFocusRef.current) return
+    restoreFocusRef.current = false
+    menuTriggerRef.current?.focus()
+  }, [editing])
+
+  const handleRenameDone = (outcome: ThreadRenameOutcome) => {
+    // A blur means the learner clicked elsewhere; only save/cancel return focus.
+    restoreFocusRef.current = outcome !== 'blurred'
+    setEditing(false)
+  }
+
   const handleDragStart = (event: DragEvent<HTMLElement>) => {
     if (!finePointer) return
     event.dataTransfer.setData(THREAD_DRAG_MIME, thread.id)
     event.dataTransfer.effectAllowed = 'move'
+    setDragging(true)
   }
+
+  const handleDragEnd = () => setDragging(false)
 
   return (
     <motion.li
       data-slot="thread-item"
       data-active={active ? 'true' : undefined}
+      data-dragging={dragging ? 'true' : undefined}
       data-folder-color={notebook?.colorIndex}
       layout={reduced ? false : 'position'}
       layoutId={reduced ? undefined : `thread-row-${thread.id}`}
@@ -74,12 +104,11 @@ export const ThreadItem = memo(function ThreadItem({
       className="group/thread-item relative min-w-0"
     >
       {editing ? (
-        <div className="flex min-h-11 min-w-0 items-center px-2">
+        <div className="flex min-h-11 min-w-0 items-center px-2" data-slot="thread-rename-row">
           <ThreadRenameInput
             threadId={thread.id}
             initialTitle={thread.title}
-            onDone={() => setEditing(false)}
-            className="h-11"
+            onDone={handleRenameDone}
           />
         </div>
       ) : (
@@ -97,25 +126,31 @@ export const ThreadItem = memo(function ThreadItem({
             size="default"
             draggable={finePointer || undefined}
             onDragStart={handleDragStart}
-            className="sidebar-thread-row sidebar-row min-w-0 rounded-xl pr-12 pl-2.5 md:pointer-fine:pr-2.5"
-          >
-            {thread.pinned ? (
-              <PinIcon
-                aria-hidden="true"
-                className="size-3.5 shrink-0 text-margin"
-              />
-            ) : (
-              <span
-                aria-hidden="true"
-                className="size-2 shrink-0 rounded-full"
-                style={{ backgroundColor: accent }}
-              />
+            onDragEnd={handleDragEnd}
+            className={cn(
+              'sidebar-thread-row sidebar-row min-w-0 rounded-xl pr-12 pl-2.5 md:pointer-fine:pr-2.5',
+              finePointer && THREAD_DRAG_CURSOR_CLASS,
             )}
-            <span className="min-w-0 flex-1 text-left">
+          >
+            <span
+              aria-hidden="true"
+              data-slot="thread-marker"
+              className="flex size-4 shrink-0 items-center justify-center"
+            >
+              {thread.pinned ? (
+                <PinIcon className="size-3.5 shrink-0 text-margin" />
+              ) : (
+                <span
+                  className="size-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: accent }}
+                />
+              )}
+            </span>
+            <span className="flex min-w-0 flex-1 items-center gap-2 text-left">
               <span
                 data-slot="thread-title"
                 className={cn(
-                  'inline-block max-w-full truncate align-bottom',
+                  'inline-block min-w-0 max-w-full truncate align-bottom',
                   pending
                     ? reduced
                       ? 'shimmer-none'
@@ -125,6 +160,14 @@ export const ThreadItem = memo(function ThreadItem({
               >
                 {displayTitle}
               </span>
+              {!pending ? (
+                <span
+                  data-slot="thread-time"
+                  className="ml-auto hidden shrink-0 font-hand text-[0.7rem] leading-none font-bold whitespace-nowrap text-sidebar-foreground/75 tabular-nums md:pointer-fine:inline"
+                >
+                  {formatAgo(thread.updatedAt, now)}
+                </span>
+              ) : null}
             </span>
             {thread.pinned ? (
               <span className="sr-only">{copy.sidebar.thread.pinnedBadge}</span>
@@ -136,7 +179,8 @@ export const ThreadItem = memo(function ThreadItem({
             notebooks={notebooks}
             displayTitle={displayTitle}
             onRename={startRename}
-            triggerClassName={cn(MENU_TRIGGER)}
+            triggerRef={menuTriggerRef}
+            triggerClassName={MENU_TRIGGER}
           />
         </>
       )}

@@ -7,6 +7,7 @@ import { copy } from '@/copy'
 import { duration, ease, spring, useMotionPrefs } from '@/lib/motion'
 import { isSectionCollapsed, useSidebarPrefs } from '@/stores/sidebar-prefs'
 import type { SidebarSectionId } from '@/stores/sidebar-prefs'
+import { SidebarDropCue } from './SidebarDropCue'
 
 export type SidebarSectionProps = {
   id: SidebarSectionId
@@ -51,7 +52,7 @@ export function SidebarSection({
         {...headerProps}
         data-drop-active={dropActive ? 'true' : undefined}
         className={cn(
-          'flex min-w-0 items-center gap-1 px-2 pt-0.5 md:pointer-fine:pt-0',
+          'relative flex min-w-0 items-center gap-1 px-2 pt-0.5 md:pointer-fine:pt-0',
           dropActive && 'sidebar-drop-target rounded-lg',
         )}
       >
@@ -77,6 +78,7 @@ export function SidebarSection({
           </motion.span>
         </button>
         {action ? <div className="flex shrink-0 items-center">{action}</div> : null}
+        {dropActive ? <SidebarDropCue /> : null}
       </div>
       <AnimatePresence initial={false}>
         {collapsed ? null : (

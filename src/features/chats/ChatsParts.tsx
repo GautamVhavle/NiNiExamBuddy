@@ -3,6 +3,7 @@
 // highlighter filter chips with counts, paper rows (normal, select mode and
 // inline rename), the sticky paper bulk bar and the two doodle-backed empty
 // states. Filtering, sorting, bulk handlers and undo stay in AllChatsRoute.
+import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'motion/react'
 import {
@@ -37,6 +38,7 @@ import { formatAgo } from '@/lib/time-ago'
 import { MoveToFolderMenu } from '@/features/shell/MoveToFolderMenu'
 import { ThreadActionsMenu } from '@/features/shell/ThreadActionsMenu'
 import { ThreadRenameInput } from '@/features/shell/ThreadRenameInput'
+import type { ThreadRenameOutcome } from '@/features/shell/ThreadRenameInput'
 
 export type ChatsSortKey = 'newest' | 'oldest' | 'name'
 export type ChatsFolderFilter = 'all' | 'none' | (string & {})
@@ -319,6 +321,20 @@ export function ChatRow({
   onRenameDone,
   className,
 }: ChatRowProps) {
+  const menuTriggerRef = useRef<HTMLButtonElement>(null)
+  const restoreFocusRef = useRef(false)
+
+  useEffect(() => {
+    if (renaming || !restoreFocusRef.current) return
+    restoreFocusRef.current = false
+    menuTriggerRef.current?.focus()
+  }, [renaming])
+
+  const handleRenameDone = (outcome: ThreadRenameOutcome) => {
+    restoreFocusRef.current = outcome !== 'blurred'
+    onRenameDone()
+  }
+
   const accent = notebook ? notebookAccent(notebook.colorIndex) : 'var(--sidebar-primary)'
   const marker = thread.pinned ? (
     <span
@@ -395,7 +411,7 @@ export function ChatRow({
         size="sm"
         className={cn(
           'min-h-18 min-w-0 gap-0 rounded-xl p-0 transition-[background-color,border-color] duration-150 ease-out motion-reduce:transition-none',
-          !selecting && 'hover:bg-sidebar-accent/45',
+          !selecting && 'pointer-fine:hover:bg-sidebar-accent/45',
           checked && 'border-primary/60 bg-accent/60',
         )}
       >
@@ -405,7 +421,7 @@ export function ChatRow({
             <ThreadRenameInput
               threadId={thread.id}
               initialTitle={thread.title}
-              onDone={onRenameDone}
+              onDone={handleRenameDone}
             />
           </div>
         ) : selecting ? (
@@ -444,6 +460,7 @@ export function ChatRow({
                 notebooks={notebooks}
                 displayTitle={title}
                 onRename={onRename}
+                triggerRef={menuTriggerRef}
                 triggerClassName="size-11 shrink-0 rounded-xl text-muted-foreground hover:text-foreground"
               />
             </ItemActions>
