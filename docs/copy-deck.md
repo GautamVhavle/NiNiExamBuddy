@@ -131,6 +131,7 @@ Pools are `readonly string[]` with the plain line first.
 - Route names (`copy.a11y.routeNames`): `Naya chat` (draft `/chat`), `Chat` (`/c/:id` threads), `Saari chats`, `Mera Stash`, `Characters`, `Character`, `Folders`, `Progress`, `Mini games`, `Cheat sheets`, `Visualisations`, `Flashcards`, `Settings`, `Exam centre`, `Pehle intro`, `Studio`, `Login`, `Page mila nahi`.
 - Tab title format: `{screen} · NiNiExamBuddy`; pending chat titles use `Naya chat`; landing keeps its `index.html` title unchanged. 404 header and title: `Page mila nahi`. Shell route changes announce the page name once in a polite `role="status"` region; chat replies keep their own live region.
 - Skip link: `Seedha content pe jao` (first Tab in the shell, targets `#main-content`, clear focus ring).
+- Header chrome reuses existing labels, no new strings: sidebar trigger `copy.sidebar.toggle`, sidebar open/collapse tips `copy.sidebar.expand` / `copy.sidebar.collapse`, Shortcuts `copy.shortcuts.triggerAria`, Quiz `copy.quiz.launcherTitle`, chat `⋯` `copy.sidebar.thread.actionsLabel`, Dimaag meter `copy.chat.context.aria`, back `copy.common.back`. Long page and chat titles keep the visible title as the tooltip text.
 
 ### Quiz
 - Launcher title: Quiz le mera · Difficulty: Aasan · Theek-thaak · Dimaag hila de

@@ -1,5 +1,5 @@
 import type * as React from 'react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChatStatus, FileUIPart } from 'ai'
 import { useChat } from '@ai-sdk/react'
 import { createChat } from '@shadcn/helpers/ai-sdk'
@@ -9,6 +9,7 @@ import {
   IdCardIcon,
   LibraryIcon,
   LogOutIcon,
+  MoreHorizontalIcon,
   MoonIcon,
   PlusIcon,
   SearchIcon,
@@ -16,6 +17,7 @@ import {
   SparklesIcon,
   TrendingUpIcon,
   TypeIcon,
+  UploadIcon,
   UsersIcon,
 } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
@@ -84,7 +86,6 @@ import { NiniCatShowcase } from '@/features/dev/NiniCatShowcase'
 import { PersonaPixelShowcase } from '@/features/dev/PersonaPixelShowcase'
 import { PixelBuddyShowcase } from '@/features/dev/PixelBuddyShowcase'
 import { AppHeader } from '@/features/shell/AppHeader'
-import { ShortcutsButton } from '@/features/shell/ShortcutsButton'
 import { ShortcutsDialog } from '@/features/shell/ShortcutsDialog'
 import { openShortcuts } from '@/stores/shortcuts'
 import { AssistantTurn } from '@/features/chat/AssistantTurn'
@@ -161,6 +162,7 @@ import { localDay } from '@/lib/repos/progress'
 import type { ConceptRecord, Notebook, QuizRecord, StudyDoc, Thread } from '@/lib/db'
 import type { ShareCardPayload } from '@/lib/share-card'
 import { useScrollShadows } from '@/hooks/use-scroll-shadows'
+import { useScrollChildFlag } from '@/hooks/use-scrolled-flag'
 import { presets, useMotionPrefs } from '@/lib/motion'
 import { usePlatform } from '@/lib/platform'
 import { openCommandSearch } from '@/stores/command-search'
@@ -2788,6 +2790,60 @@ function SidebarProfilePreview() {
   )
 }
 
+/**
+ * Real chat header + AI Elements message viewport in a short frame: scroll the
+ * thread to see the `data-scrolled` hairline/shadow toggle, and check the long
+ * title truncation (full text in the `title` attr) with 44 px icon buttons.
+ */
+function ChatHeaderScrollPreview() {
+  const messages = useMemo(() => ksChat.get(4), [])
+  const chatViewRef = useRef<HTMLDivElement>(null)
+  useScrollChildFlag(chatViewRef, '[data-slot="message-scroller-viewport"]')
+
+  return (
+    <div className="flex h-[420px] min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-background">
+      <SidebarProvider defaultOpen={false} className="h-full min-h-0 min-w-0 flex-col">
+        <div
+          ref={chatViewRef}
+          data-slot="chat-view"
+          className="flex min-h-0 min-w-0 flex-1 flex-col"
+        >
+          <AppHeader
+            title="Electrostatics revision: Gauss law ke sawaal, flux ke traps aur ek lamba title jo truncate hota hai"
+            quiz={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11 min-w-11 shrink-0 gap-1.5 px-2.5 pointer-fine:min-h-8"
+                aria-label={copy.quiz.launcherTitle}
+              >
+                <span className="hidden sm:inline">{copy.quiz.launcherTitle}</span>
+                <span className="sm:hidden">{copy.quiz.headerCta}</span>
+              </Button>
+            }
+            actions={
+              <>
+                <ContextMeter tier="medium" usedTokens={24_000} />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-lg"
+                  className="size-11 shrink-0"
+                  aria-label={copy.sidebar.thread.actionsLabel}
+                >
+                  <MoreHorizontalIcon aria-hidden="true" />
+                </Button>
+              </>
+            }
+          />
+          <MessageList messages={messages} className="min-h-0 flex-1" />
+        </div>
+      </SidebarProvider>
+    </div>
+  )
+}
+
 export function KitchenSink() {
   const theme = useSettings((state) => state.theme)
   const motionPref = useSettings((state) => state.motion)
@@ -3289,7 +3345,7 @@ export function KitchenSink() {
               <PageSection
                 eyebrow="Layout"
                 title="AppFrame, PageShell, PageSection & SettingRow"
-                description="Every non-chat route uses PageShell; its string title also drives the tab title via usePageTitle, the shell announces each pathname change once via RouteAnnouncer, and settings rows use Item and stack on phones."
+                description="Every non-chat route uses PageShell; its string title drives the tab title via usePageTitle, labels the region via aria-labelledby, and triggers the data-scrolled hairline shadow when the body scrolls. Scroll the 620 px frame to see it, and check the 320 px preview for wrapping actions."
               >
                 <div className="h-[620px] min-w-0 overflow-hidden rounded-xl border border-border bg-background">
                   <AppFrame className="h-full">
@@ -3380,32 +3436,114 @@ export function KitchenSink() {
                           />
                         </ItemGroup>
                       </PageSection>
+                      <PageSection
+                        eyebrow="Rhythm"
+                        title="Lamba section title jo mobile aur desktop dono pe aaram se wrap ho jaye"
+                        description="Kalam eyebrow aur Figtree title ka rhythm: heading leading-snug, description max-w-prose aur text-pretty. Neeche ki dummy rows PageShell ko scroll karati hain taaki header ka data-scrolled hairline shadow dikhe."
+                      >
+                        <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                          {Array.from({ length: 6 }, (_, index) => (
+                            <div
+                              key={index}
+                              className="flex min-h-16 min-w-0 items-center rounded-lg border border-border bg-muted/30 px-3 text-sm text-muted-foreground"
+                            >
+                              Scroll row {index + 1} · data-scrolled shadow check
+                            </div>
+                          ))}
+                        </div>
+                      </PageSection>
                     </PageShell>
                   </AppFrame>
+                </div>
+
+                <div className="flex min-w-0 flex-col gap-2">
+                  <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
+                    320 px PageShell · header action cluster wraps, title truncates
+                  </span>
+                  <div className="h-[340px] w-[320px] max-w-full min-w-0 overflow-hidden rounded-xl border border-border bg-background">
+                    <AppFrame className="h-full">
+                      <PageShell
+                        title="Characters aur templates ka lamba naam"
+                        back={
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-lg"
+                            className="size-11 shrink-0"
+                            aria-label={copy.common.back}
+                          >
+                            <ArrowLeftIcon aria-hidden="true" />
+                          </Button>
+                        }
+                        actions={
+                          <>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="min-h-11 shrink-0 px-3"
+                            >
+                              <UploadIcon data-icon="inline-start" aria-hidden="true" />
+                              {copy.characters.import}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="min-h-11 shrink-0 px-3"
+                            >
+                              <PlusIcon data-icon="inline-start" aria-hidden="true" />
+                              {copy.sidebar.newFolderAction}
+                            </Button>
+                          </>
+                        }
+                      >
+                        <PageSection
+                          eyebrow="Compact actions"
+                          title="Actions 320 px pe wrap hote hain"
+                          description="Header ki height min-h-14 rehti hai; buttons agli line mein wrap ho jaate hain, kuch hide nahi hota."
+                        >
+                          <div className="min-h-28 rounded-lg border border-dashed border-border bg-muted/30" />
+                        </PageSection>
+                      </PageShell>
+                    </AppFrame>
+                  </div>
+                </div>
+
+                <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+                  <div className="min-w-0 rounded-xl border border-border bg-background p-4">
+                    <PageSection
+                      eyebrow="hideEyebrowOnMobile"
+                      title="Kalam eyebrow phone pe chhupta hai"
+                      description="1024 px se neeche eyebrow hidden, lg se upar visible. Heading ka rhythm wahi rehta hai."
+                      hideEyebrowOnMobile
+                    >
+                      <p className="min-w-0 text-sm text-muted-foreground">
+                        Section body yahan hai. Chhote screen pe heading clean rehta hai.
+                      </p>
+                    </PageSection>
+                  </div>
+                  <div className="min-w-0 rounded-xl border border-border bg-background p-4">
+                    <PageSection
+                      eyebrow="hideTitleOnMobile"
+                      title="Figtree title phone pe chhupta hai"
+                      description="Jab section ka title page header mein already ho, tab lg se neeche title hide kar sakte hain."
+                      hideTitleOnMobile
+                    >
+                      <p className="min-w-0 text-sm text-muted-foreground">
+                        Mobile pe sirf eyebrow aur description, lg se title bhi.
+                      </p>
+                    </PageSection>
+                  </div>
                 </div>
               </PageSection>
 
               <PageSection
                 eyebrow="Shell"
                 title="AppHeader"
-                description="Chat header with sidebar trigger, title and actions slot; the full shell lives on the app routes."
+                description="Chat header with 44 px sidebar trigger, truncating title (full text in title attr), desktop Shortcuts, Quiz, Dimaag meter and ⋯ slot. Scroll the preview: the header reveals the same data-scrolled hairline shadow as PageShell."
               >
-                <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-background">
-                  <SidebarProvider className="min-h-0">
-                    <AppHeader
-                      className="w-full"
-                      title={copy.sidebar.newChat}
-                      actions={
-                        <>
-                          <ShortcutsButton />
-                          <Button variant="tab" size="sm" className="min-h-11">
-                            {copy.quiz.launcherTitle}
-                          </Button>
-                        </>
-                      }
-                    />
-                  </SidebarProvider>
-                </div>
+                <ChatHeaderScrollPreview />
                 <Button
                   type="button"
                   variant="outline"

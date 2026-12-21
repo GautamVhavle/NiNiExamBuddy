@@ -176,7 +176,7 @@ function SidebarTrigger({
           aria-hidden="true"
           data-slot="sidebar-tip"
           className={cn(
-            "pointer-events-none absolute top-full z-toast mt-2 hidden whitespace-nowrap rounded-md bg-foreground px-2.5 py-1.5 text-xs font-medium text-background opacity-0 shadow-soft transition-opacity duration-100 group-hover/sidebar-tip:opacity-100 group-focus-visible/sidebar-tip:opacity-100 motion-reduce:transition-none md:block",
+            "pointer-events-none absolute top-full z-toast mt-2 hidden whitespace-nowrap rounded-md bg-foreground px-2.5 py-1.5 text-xs font-medium text-background opacity-0 shadow-soft transition-opacity duration-100 pointer-fine:group-hover/sidebar-tip:opacity-100 group-focus-visible/sidebar-tip:opacity-100 motion-reduce:transition-none md:block",
             placement === "sidebar" ? "right-0" : "left-0",
           )}
         >

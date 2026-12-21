@@ -377,6 +377,23 @@
   isolation: isolate;
 }
 
+/* Sticky page and chat headers (design-system §4/§7): a stronger hairline and
+   soft shadow fade in once content scrolls under. `data-scrolled` lives on the
+   scroll container: PageShell toggles it from an IntersectionObserver sentinel,
+   the chat message viewport from a passive rAF scroll flag. */
+[data-slot='page-shell-header'],
+[data-slot='app-header'] {
+  transition:
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-slot='page-shell']:has(> [data-slot='page-shell-body'][data-scrolled]) > [data-slot='page-shell-header'],
+[data-slot='chat-view']:has([data-slot='message-scroller-viewport'][data-scrolled]) > [data-slot='app-header'] {
+  border-color: color-mix(in oklab, var(--foreground) 18%, var(--border));
+  box-shadow: var(--shadow-soft);
+}
+
 .sidebar-scroll-area::before,
 .sidebar-scroll-area::after {
   content: '';

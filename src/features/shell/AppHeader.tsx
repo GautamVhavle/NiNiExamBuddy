@@ -30,23 +30,26 @@ export function AppHeader({
   className,
 }: AppHeaderProps) {
   const { reduced } = useMotionPrefs()
+  const titleText = typeof title === 'string' && title.trim().length > 0 ? title : undefined
 
   return (
     <header
       data-slot="app-header"
       className={cn(
-        'sticky top-0 z-header flex min-h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-2 sm:px-4',
+        'sticky top-0 z-header flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-background px-2 py-1 sm:px-4',
         className,
       )}
     >
       <SidebarTrigger
         aria-label={copy.sidebar.toggle}
-        className="size-11 shrink-0 rounded-lg"
+        className="size-11 min-h-11 min-w-11 shrink-0 rounded-lg"
       />
-      <div className="flex min-w-0 flex-1 items-center gap-2">
+      <div className="flex min-w-20 flex-1 items-center gap-2">
         <h1
+          data-slot="app-header-title"
           data-pending={titlePending ? 'true' : undefined}
           aria-busy={titlePending ? 'true' : undefined}
+          title={titleText}
           className={cn(
             'min-w-0 truncate font-sans text-base font-semibold tracking-tight text-foreground sm:text-lg',
             titlePending
@@ -59,10 +62,21 @@ export function AppHeader({
           {title}
         </h1>
       </div>
-      <div className="flex shrink-0 items-center gap-1.5">
-        <ShortcutsButton />
-        {quiz ? <div className="flex shrink-0 items-center">{quiz}</div> : null}
-        {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+      <div
+        data-slot="app-header-actions"
+        className="ms-auto flex min-w-0 max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5"
+      >
+        <ShortcutsButton className="min-w-11" />
+        {quiz ? (
+          <div data-slot="app-header-quiz" className="flex shrink-0 items-center">
+            {quiz}
+          </div>
+        ) : null}
+        {actions ? (
+          <div data-slot="app-header-slot" className="flex shrink-0 items-center gap-2">
+            {actions}
+          </div>
+        ) : null}
       </div>
     </header>
   )

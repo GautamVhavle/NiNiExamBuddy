@@ -29,6 +29,7 @@ import type {
 import { TIERS } from '@shared/tiers'
 import { copy, pickLine } from '@/copy'
 import { useAfterPaint } from '@/hooks/use-after-paint'
+import { useScrollChildFlag } from '@/hooks/use-scrolled-flag'
 import { showToast } from '@/lib/toast'
 import { applyMemoryOps, hasMemoryChanges } from '@/features/memory/apply-ops'
 import { usePersonas } from '@/features/personas/usePersonas'
@@ -535,6 +536,10 @@ export function ChatView({
   const composerRef = useRef<ComposerHandle>(null)
   const [studioKind, setStudioKind] = useState<StudioKind | null>(null)
   const composerBarRef = useRef<HTMLDivElement>(null)
+  const chatViewRef = useRef<HTMLDivElement>(null)
+  // The chat header mirrors PageShell's scroll-aware hairline: the AI Elements
+  // viewport is owned by MessageList, so a passive rAF flag marks it scrolled.
+  useScrollChildFlag(chatViewRef, '[data-slot="message-scroller-viewport"]')
   const dragDepthRef = useRef(0)
   const messagesRef = useRef<NiniUIMessage[]>(initialMessages)
   const persistQueueRef = useRef<Promise<void>>(Promise.resolve())
@@ -1412,14 +1417,19 @@ export function ChatView({
       <Link
         to={`/f/${encodeURIComponent(liveFolder.id)}`}
         title={liveFolder.name}
-        className="inline-flex min-h-11 shrink-0 items-center rounded-md font-hand text-sm font-bold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex min-h-11 shrink-0 items-center rounded-md font-hand text-sm font-bold text-muted-foreground outline-none pointer-fine:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="max-w-[18ch] truncate sm:max-w-[28ch]">{liveFolder.name}</span>
       </Link>
       <span aria-hidden="true" className="shrink-0 text-muted-foreground/70">
         /
       </span>
-      <span className="min-w-0 truncate">{title}</span>
+      <span
+        className="min-w-0 truncate"
+        title={typeof title === 'string' ? title : undefined}
+      >
+        {title}
+      </span>
     </span>
   ) : (
     title
@@ -1427,6 +1437,7 @@ export function ChatView({
 
   return (
     <div
+      ref={chatViewRef}
       data-slot="chat-view"
       className="relative flex min-h-0 min-w-0 flex-1 flex-col"
       onDragEnter={handleDragEnter}

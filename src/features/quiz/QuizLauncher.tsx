@@ -76,7 +76,7 @@ export function QuizLauncher(props: QuizLauncherProps) {
         type="button"
         variant="outline"
         size="sm"
-        className="min-h-11 shrink-0 gap-1.5 px-2.5 sm:min-h-8"
+        className="min-h-11 min-w-11 shrink-0 gap-1.5 px-2.5 pointer-fine:min-h-8"
         aria-label={copy.quiz.launcherTitle}
         onClick={openConfig}
       >
