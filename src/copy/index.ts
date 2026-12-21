@@ -1327,7 +1327,7 @@ export const copy = {
     loading: 'Characters load ho rahe hain…',
     kitchenTitle: 'Characters studio, cast sheet & preview',
     kitchenDescription:
-      'Cast-sheet profile cards (accent band, live pixel avatar, role, built-in/custom tag, default stamp, roast meter, tagline, 44 px actions), dashed Apna character bana invitation, inline empty/loading hint cards, import paper form, 320 px long copy aur Test kar preview panel.',
+      'Cast-sheet profile cards (accent band, live pixel avatar, role, built-in/custom tag, default stamp, roast meter, tagline, 44 px actions), dashed Apna character bana invitation, inline empty/loading hint cards, import paper form, 320 px long copy aur Test kar chat preview (character header, sample chips, typing row, clear aur phone back button).',
     kitchenCastLabel:
       'Cast sheet cards: built-in, custom, default stamp, role line and 44 px actions',
     kitchenCreateLabel:
@@ -1341,6 +1341,12 @@ export const copy = {
       'Paste ya .json file, inline error aur success toast; phone pe Drawer, desktop pe Dialog. Kuch save nahi hota.',
     kitchenImportOpen: 'Import dialog kholo',
     kitchenImportToast: 'Preview import: {name} (kuch save nahi hua).',
+    kitchenPreviewLabel:
+      'Test mode chat: paper frame, character header, sample chips, typing row, clear aur 320 px back button',
+    kitchenPreviewHint:
+      'Sample chip ya sawaal bhejo: reply isi frame mein stream hota hai, long reply andar scroll hota hai, Saaf kar se reset. Kuch save nahi hota.',
+    kitchenPreviewPhoneLabel:
+      '320 px frame: long-copy character aur Banao pe wapas',
     kitchenEditorLabel:
       'Editor build room: section ticks, live avatar presets, intro card aur sticky action bar',
     kitchenEditorHint:
@@ -1529,14 +1535,24 @@ export const copy = {
       liveTitle: 'Card preview',
       liveHelper: 'Jaise Characters studio mein dikhega.',
       title: 'Test kar',
+      chatTitle: 'Test chat',
       description: 'Draft character se ek sawaal pooch. Ye kahin save nahi hota, bas test.',
+      transcriptAria: 'Preview ki baat-cheet',
       questionLabel: 'Sawaal',
       defaultQuestion: 'Gravity kya hai?',
       questionPlaceholder: 'Koi bhi sawaal likh…',
       questionRequired: 'Pehle sawaal toh likh.',
+      samplesLabel: 'Ya in sawaalon se try kar',
+      samplePrompts: [
+        'Trigonometry simple karo',
+        'Newton ka third law samjha de',
+        'Photosynthesis yaad kara de',
+      ],
       send: 'Test kar',
       sending: 'Test chal raha hai…',
       stop: 'Bas kar',
+      clear: 'Saaf kar',
+      backToBuild: 'Banao pe wapas',
       stopped: 'Preview beech mein ruk gaya.',
       doneAria: 'Jawab aa gaya',
       empty: 'Draft ka jawab yahan stream hoga. Kahin save nahi hoga.',

@@ -4647,6 +4647,15 @@ function CharacterStudioSamples() {
   }
   const noop = () => undefined
   const labelClass = 'min-w-0 font-hand text-xs font-bold text-muted-foreground'
+  const longPreviewDraft: PersonaDraft = {
+    ...draft,
+    name: 'Raat Ke Do Baje Wala Organic Chemistry Senior',
+    tagline:
+      'Har reaction mechanism ko hostel ki late-night maggi story se samjhata hai, aur exam se pehle ek chhota mnemonic bhi deta hai.',
+    style: 'story',
+    sarcasm: 5,
+    accent: 2,
+  }
   return (
     <div data-slot="character-studio-samples" className="flex min-w-0 flex-col gap-5">
       <div className="flex min-w-0 flex-col gap-2">
@@ -4789,7 +4798,37 @@ function CharacterStudioSamples() {
         }
         className="min-h-20 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-2 text-base"
       />
-      <CharacterPreview draft={draft} />
+      <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className={labelClass}>{copy.characters.kitchenPreviewLabel}</span>
+          <p className="min-w-0 font-hand text-xs leading-relaxed text-muted-foreground wrap-break-word">
+            {copy.characters.kitchenPreviewHint}
+          </p>
+        </div>
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+          <div className="w-full max-w-[26rem] min-w-0">
+            <CharacterPreview draft={draft} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-2">
+            <span className={labelClass}>
+              {copy.characters.kitchenPreviewPhoneLabel}
+            </span>
+            <div className="w-full max-w-[320px] min-w-0">
+              <CharacterPreview
+                draft={longPreviewDraft}
+                onBackToBuild={() =>
+                  toast(
+                    copy.characters.kitchenEditorToast.replace(
+                      '{action}',
+                      copy.characters.preview.backToBuild,
+                    ),
+                  )
+                }
+              />
+            </div>
+          </div>
+        </div>
+      </div>
       <CharacterEditorSamples />
     </div>
   )

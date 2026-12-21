@@ -1378,11 +1378,14 @@ function CharacterEditorInner({
                   {copy.characters.editor.viewTest}
                 </TabsTrigger>
               </TabsList>
-              <TabsContent value="build" className="min-w-0">
+              <TabsContent value="build" className="min-w-0" keepMounted>
                 {formContent}
               </TabsContent>
-              <TabsContent value="test" className="min-w-0">
-                <CharacterPreview draft={draft} />
+              <TabsContent value="test" className="min-w-0" keepMounted>
+                <CharacterPreview
+                  draft={draft}
+                  onBackToBuild={() => setView('build')}
+                />
               </TabsContent>
             </Tabs>
           )}
