@@ -4,11 +4,7 @@
 // `metadata.memoryIds` (Task 7.4) whenever the message carries them.
 import { useState } from 'react'
 import { Link } from 'react-router'
-import {
-  BrainIcon,
-  CircleCheckIcon,
-  LoaderCircleIcon,
-} from 'lucide-react'
+import { BrainIcon } from 'lucide-react'
 import { DEFAULT_PERSONA_ID } from '@shared/personas'
 import { stripEmDashes } from '@shared/text'
 import type { MemoryItem, NiniUIMessage } from '@shared/types'
@@ -17,6 +13,7 @@ import {
   TraceCollapsible,
   TraceCollapsibleContent,
   TraceCollapsibleTrigger,
+  TraceDescription,
   TraceIcon,
   TraceLine,
   TraceTitle,
@@ -24,6 +21,7 @@ import {
 import { copy, pickLine } from '@/copy'
 import { useMemories } from '@/lib/repos/memories'
 import { useSettings } from '@/stores/settings'
+import { ChecklistMark } from './ChecklistMark'
 import { ReasoningLine } from './ReasoningLine'
 import { collectSources, SourcesLine } from './SourcesLine'
 import type { SourceDocumentPart } from './SourcesLine'
@@ -69,19 +67,17 @@ function MemoryLine({
     .map((id) => ({ id, text: byId.get(id)?.text }))
     .filter((item): item is { id: string; text: string } => typeof item.text === 'string')
 
+  const memoryTitle = pickLine(copy.trace.memory, `${messageId}:memory`, {
+    n: String(memoryIds.length),
+  })
+
   return (
     <Trace>
       <TraceCollapsible>
         <TraceCollapsibleTrigger>
-          <TraceLine>
-            <TraceIcon>
-              <BrainIcon />
-            </TraceIcon>
-            <TraceTitle>
-              {pickLine(copy.trace.memory, `${messageId}:memory`, {
-                n: String(memoryIds.length),
-              })}
-            </TraceTitle>
+          <TraceLine data-work-trace-memory="true">
+            <ChecklistMark />
+            <TraceTitle title={memoryTitle}>{memoryTitle}</TraceTitle>
           </TraceLine>
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent>
@@ -158,10 +154,16 @@ export function WorkTrace({
     (hasSources ? 1 : 0) +
     (hasMemory ? 1 : 0)
 
+  const checklistProps = {
+    role: 'group' as const,
+    'aria-label': copy.chat.workTrace.ariaLabel,
+    'data-work-trace': 'checklist',
+  }
+
   if (lineCount === 0) {
     if (!showReasoning || !streaming || hasText) return null
     return (
-      <Trace className={className}>
+      <Trace className={className} {...checklistProps}>
         <ReasoningLine
           text=""
           running
@@ -204,7 +206,7 @@ export function WorkTrace({
 
   if (lineCount === 1) {
     return (
-      <Trace className={className}>
+      <Trace className={className} {...checklistProps}>
         {reasoningLines ?? sourceLine ?? memoryLine}
       </Trace>
     )
@@ -213,21 +215,22 @@ export function WorkTrace({
   const running = streaming && !hasText
   const summaryLabel = running
     ? pickLine(labels, `${message.id}:trace`)
-    : pickLine(copy.trace.summary, message.id, { count: String(lineCount) })
+    : pickLine(copy.chat.workTrace.summary, message.id)
+  const stepCount = copy.chat.workTrace.stepCount.replace('{n}', String(lineCount))
 
   return (
-    <Trace className={className}>
+    <Trace className={className} {...checklistProps}>
       <TraceCollapsible open={open ?? running} onOpenChange={setOpen}>
         <TraceCollapsibleTrigger>
-          <TraceLine status={running ? 'running' : undefined}>
-            <TraceIcon>
-              {running ? (
-                <LoaderCircleIcon className="animate-spin motion-reduce:animate-none" />
-              ) : (
-                <CircleCheckIcon />
-              )}
-            </TraceIcon>
-            <TraceTitle>{summaryLabel}</TraceTitle>
+          <TraceLine
+            status={running ? 'running' : undefined}
+            data-work-trace-summary="true"
+          >
+            <ChecklistMark running={running} />
+            <TraceTitle className="min-w-0 font-hand text-base" title={summaryLabel}>
+              {summaryLabel}
+            </TraceTitle>
+            {!running ? <TraceDescription>{stepCount}</TraceDescription> : null}
           </TraceLine>
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent keepMounted>

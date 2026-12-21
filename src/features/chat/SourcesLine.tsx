@@ -33,6 +33,7 @@ import {
 } from '@/components/ui/trace'
 import { copy, pickLine } from '@/copy'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { ChecklistMark } from './ChecklistMark'
 
 export type SourceDocumentPart = Extract<
   NiniUIMessage['parts'][number],
@@ -171,10 +172,8 @@ export function SourcesLine({ sources, messageId, onOpenSource, className }: Sou
       <Trace className={className}>
         <TraceCollapsible>
           <TraceCollapsibleTrigger>
-            <TraceLine>
-              <TraceIcon>
-                <FileTextIcon />
-              </TraceIcon>
+            <TraceLine data-work-trace-sources="true">
+              <ChecklistMark />
               <TraceTitle>
                 {pickLine(copy.trace.sources, `${messageId}:sources`, {
                   n: String(sources.length),

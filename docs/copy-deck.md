@@ -79,6 +79,10 @@ Pools are `readonly string[]` with the plain line first.
 - Filmy Director 🎬: Scene set ho raha hai… · Lights… camera…
 - Done: Soch liya ({s}s) · {s} second ka gyaan
 - Every pool keeps its plain, joke-free line at index 0 (`Soch rahi hoon…`, `Soch raha hoon…`); Seedha holds pool[0] in the thinking row. The welcome/first-reply wait rotates this pool with a fade swap and needs no welcome-specific detection.
+- Thinking row (`PendingTurn`): rotates the character pool with `presets.fadeSwap`; Seedha holds `pool[0]`; the visible label truncates with the full line in `title`. After 4 s a quiet elapsed indicator (`copy.chat.thinkingElapsed`, `{s}s`) fades in, and after 12 s a calm plain-first reassurance line appears (`copy.chat.thinkingReassurance`): `Ek second, dhyaan se soch rahi hoon…` · `Thoda intezaar, jawab ban raha hai…` (Seedha holds the first line). One sr-only `role="status"` announces `copy.chat.thinking` once per turn, never per second; no fake percentage.
+- Reasoning line (`copy.chat.reasoning`): label `Dimaag ka raasta` in Kalam; done timing `{s}s` (`copy.chat.reasoning.seconds`). The done pool above stays in the deck for pools that read it.
+- WorkTrace checklist (`copy.chat.workTrace`): aria label `Kaam ki checklist`; summary pool plain first `Kaam ki list` · `Kaam ki list, dimaag ghis ke`; subtle step count `{n} step`. Existing sources and memory copy keep their counts: `Tere notes se {n} jagah padha` (`copy.trace.sources`) · `Teri {n} yaadein yaad ki` (`copy.trace.memory`).
+- Waiting theatre kitchen labels (`copy.kitchen`): `waitingTitle` `Waiting theatre, thinking row, reasoning & work checklist` · `waitingDescription` as above · `waitingRowLabel` `Thinking row, ruled sheet + pencil scribble (4s elapsed, 12s reassurance)` · `waitingReasoningRunningLabel` `Reasoning line, running with text` · `waitingReasoningDoneLabel` `Reasoning line, done with timing` · `waitingChecklistRunningLabel` `WorkTrace checklist, running and open` · `waitingChecklistDoneLabel` `WorkTrace checklist, done with count`.
 
 ### Feedback stamps
 - Labels (plain, fixed): Samajh aa gaya 😎 · Thoda simple karo 🥲 · Bouncer gaya 💀

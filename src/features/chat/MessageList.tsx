@@ -18,7 +18,7 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from '@/components/ui/message-scroller'
-import { copy } from '@/copy'
+import { copy, pickLine } from '@/copy'
 import { usePersonas } from '@/features/personas/usePersonas'
 import { haptic, presets, useMotionPrefs } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
@@ -71,10 +71,34 @@ function hasVisibleAssistantContent(message: NiniUIMessage): boolean {
   })
 }
 
+function ThinkingScribble() {
+  return (
+    <svg
+      viewBox="0 0 32 16"
+      fill="none"
+      aria-hidden="true"
+      className="h-4 w-8"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M2 11.5c2.3-5.4 4.6-5.4 6.4 0s4.1 4.4 5.9 0 3.9-4.8 6.2-1" />
+      <path
+        d="M23.3 11.8 28.3 3.4l1.5.9-5 8.4-1.9.7.4-1.6Z"
+        fill="currentColor"
+        stroke="none"
+      />
+    </svg>
+  )
+}
+
 function PendingTurn({ persona }: { persona: PersonaConfig }) {
   const labels = thinkingLabelsFor(persona.id)
   const copyTone = useSettings((state) => state.copyTone)
+  const { reduced } = useMotionPrefs()
   const [index, setIndex] = useState(0)
+  const [elapsed, setElapsed] = useState(0)
 
   useEffect(() => {
     if (copyTone === 'seedha' || labels.length < 2) return
@@ -84,10 +108,41 @@ function PendingTurn({ persona }: { persona: PersonaConfig }) {
     return () => window.clearInterval(timer)
   }, [copyTone, labels])
 
+  // Quiet elapsed timer (1s while mounted and visible). It updates the visible
+  // indicator only; the live region below is announced once per turn. Cleared
+  // on unmount/thread switch and paused while the tab is hidden.
+  useEffect(() => {
+    let timer: number | null = null
+    const start = () => {
+      if (timer !== null || document.visibilityState === 'hidden') return
+      timer = window.setInterval(() => {
+        setElapsed((current) => current + 1)
+      }, 1000)
+    }
+    const stop = () => {
+      if (timer === null) return
+      window.clearInterval(timer)
+      timer = null
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') stop()
+      else start()
+    }
+    start()
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      stop()
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [])
+
   const label =
     copyTone === 'seedha'
       ? (labels[0] ?? copy.chat.thinking)
       : (labels[index % labels.length] ?? copy.chat.thinking)
+  const showElapsed = elapsed >= 4
+  const showReassurance = elapsed >= 12
+  const reassurance = pickLine(copy.chat.thinkingReassurance, `${persona.id}:reassurance`)
 
   return (
     <Message
@@ -99,31 +154,84 @@ function PendingTurn({ persona }: { persona: PersonaConfig }) {
         aria-hidden="true"
         className="mt-4 hidden size-11 min-w-11 self-start translate-y-0! bg-transparent! sm:flex"
       />
-      <RuledSheet className="min-w-0 gap-2">
+      <RuledSheet className="min-h-20 min-w-0 gap-2">
         <MessageHeader className="flex min-w-0 items-center gap-2">
           <span className="font-display text-sm leading-none text-foreground">
             {persona.name}
           </span>
         </MessageHeader>
-        <div
+        {/* One polite announcement per thinking turn; visible label, elapsed
+            and reassurance stay outside any live region. */}
+        <span
+          data-slot="thinking-status"
           role="status"
           aria-live="polite"
-          data-slot="thinking-turn"
-          className="flex min-w-0 items-center gap-2 font-hand text-base text-muted-foreground"
+          aria-atomic="true"
+          className="sr-only"
         >
-          <span className="sr-only">{copy.chat.thinking}</span>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.span
-              key={label}
+          {copy.chat.thinking}
+        </span>
+        <div
+          data-slot="thinking-turn"
+          data-elapsed-seconds={elapsed}
+          className="flex min-w-0 flex-col gap-1.5"
+        >
+          <div className="flex min-h-6 min-w-0 items-center gap-2 font-hand text-base text-muted-foreground">
+            <span
               aria-hidden="true"
-              variants={presets.fadeSwap}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              className="min-w-0 wrap-break-word [overflow-wrap:anywhere]"
+              data-slot="thinking-scribble"
+              className={cn(
+                'inline-flex shrink-0 items-center',
+                !reduced && 'thinking-scribble',
+              )}
             >
-              {label}
-            </motion.span>
+              <ThinkingScribble />
+            </span>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={label}
+                aria-hidden="true"
+                variants={presets.fadeSwap}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                title={label}
+                className="min-w-0 flex-1 truncate"
+              >
+                {label}
+              </motion.span>
+            </AnimatePresence>
+            <AnimatePresence initial={false}>
+              {showElapsed ? (
+                <motion.span
+                  key="elapsed"
+                  aria-hidden="true"
+                  data-slot="thinking-elapsed"
+                  variants={presets.fadeSwap}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  className="shrink-0 font-hand text-xs tabular-nums text-muted-foreground/80"
+                >
+                  {copy.chat.thinkingElapsed.replace('{s}', String(elapsed))}
+                </motion.span>
+              ) : null}
+            </AnimatePresence>
+          </div>
+          <AnimatePresence initial={false}>
+            {showReassurance ? (
+              <motion.p
+                key="reassurance"
+                data-slot="thinking-reassurance"
+                variants={presets.fadeSwap}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                className="min-w-0 font-hand text-sm leading-snug text-muted-foreground/90 wrap-break-word [overflow-wrap:anywhere]"
+              >
+                {reassurance}
+              </motion.p>
+            ) : null}
           </AnimatePresence>
         </div>
       </RuledSheet>

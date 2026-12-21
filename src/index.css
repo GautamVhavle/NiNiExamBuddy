@@ -816,3 +816,37 @@
     animation: none;
   }
 }
+
+/* Waiting theatre: a tiny pencil scribble on the thinking row. Only transform
+   and opacity animate; reduced motion (settings or OS) holds the pencil still. */
+.thinking-scribble {
+  animation: thinking-scribble 1.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  transform-origin: 65% 65%;
+}
+@keyframes thinking-scribble {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(-4deg);
+    opacity: 0.65;
+  }
+  35% {
+    transform: translate(1.5px, -1px) rotate(5deg);
+    opacity: 1;
+  }
+  70% {
+    transform: translate(-1px, 0.5px) rotate(-2deg);
+    opacity: 0.8;
+  }
+}
+:root[data-motion='reduced'] .thinking-scribble {
+  animation: none !important;
+  transform: none !important;
+  opacity: 0.85;
+}
+@media (prefers-reduced-motion: reduce) {
+  .thinking-scribble {
+    animation: none !important;
+    transform: none !important;
+    opacity: 0.85;
+  }
+}

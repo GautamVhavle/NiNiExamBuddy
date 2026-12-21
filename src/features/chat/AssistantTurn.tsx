@@ -242,7 +242,7 @@ function AssistantTurnImpl({
       ) : (
         <MessageAvatar aria-hidden="true" className="mt-4 self-start translate-y-0!" />
       )}
-      <RuledSheet className="min-w-0 gap-2">
+      <RuledSheet className={cn('min-w-0 gap-2', streaming && 'min-h-20')}>
         <MessageHeader className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className="font-display text-sm leading-none text-foreground">
             {activePersona.name}

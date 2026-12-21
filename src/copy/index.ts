@@ -830,6 +830,24 @@ export const copy = {
     send: 'Bhej de',
     composerLabel: 'Apna message likh',
     thinking: 'Dimaag chal raha hai…',
+    /** Quiet elapsed indicator after 4s in the thinking row; `{s}` is seconds. */
+    thinkingElapsed: '{s}s',
+    /** Calm reassurance line after 12s, plain first (Seedha holds pool[0]). */
+    thinkingReassurance: [
+      'Ek second, dhyaan se soch rahi hoon…',
+      'Thoda intezaar, jawab ban raha hai…',
+    ],
+    /** WorkTrace Reasoning line label in Kalam plus the done timing text. */
+    reasoning: {
+      label: 'Dimaag ka raasta',
+      seconds: '{s}s',
+    },
+    /** Desk checklist summary over the steps NiNi took (Chain of Thought). */
+    workTrace: {
+      ariaLabel: 'Kaam ki checklist',
+      summary: ['Kaam ki list', 'Kaam ki list, dimaag ghis ke'],
+      stepCount: '{n} step',
+    },
     interrupted: 'Jawab beech mein ruk gaya. Phir se try kar sakta hai.',
     retry: 'Phir se try kar',
     transcriptLabel: 'Chat ki baatein',
@@ -1469,6 +1487,14 @@ export const copy = {
     chatSkeletonLabel: 'Chat skeleton, loading thread shape + composer',
     chatEmptySkeletonLabel: 'Chat skeleton, empty desk shape + composer',
     welcomeThinkingLabel: 'Welcome thinking row, NiNi pool (Seedha holds line 1)',
+    waitingTitle: 'Waiting theatre, thinking row, reasoning & work checklist',
+    waitingDescription:
+      'Ruled-sheet thinking row with the CSS pencil scribble, rotating persona labels, quiet elapsed after 4s and calm reassurance after 12s. Reasoning line with the Kalam label, timing text and chevron; WorkTrace desk checklist over long reasoning, notes read and memories recalled with expandable detail.',
+    waitingRowLabel: 'Thinking row, ruled sheet + pencil scribble (4s elapsed, 12s reassurance)',
+    waitingReasoningRunningLabel: 'Reasoning line, running with text',
+    waitingReasoningDoneLabel: 'Reasoning line, done with timing',
+    waitingChecklistRunningLabel: 'WorkTrace checklist, running and open',
+    waitingChecklistDoneLabel: 'WorkTrace checklist, done with count',
     onboardingTitle: 'Pehle intro, onboarding & intro card',
     onboardingDescription:
       '9-step Questionnaire flow with animated items, card composition and Baad mein skip, the Seedha toggle chip (live copyTone switch with toast), both-tone asides and reactions, the dismissible "Intro de de" empty-chat card, the Admit card ink fill (swipe + tick) and the draft-resume hint.',

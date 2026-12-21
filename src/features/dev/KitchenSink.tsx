@@ -111,6 +111,7 @@ import { MemoryChip } from '@/features/chat/MemoryChip'
 import { MemoryManager } from '@/features/memory/MemoryManager'
 import { MessageList } from '@/features/chat/MessageList'
 import { pickNudge } from '@/features/chat/nudges'
+import { ReasoningLine } from '@/features/chat/ReasoningLine'
 import { WorkTrace } from '@/features/chat/WorkTrace'
 import { SourcesLine } from '@/features/chat/SourcesLine'
 import { CheatSheetSheet } from '@/features/studio/CheatSheetViewer'
@@ -2041,6 +2042,143 @@ const KS_MEMORY_TRACE_MESSAGE: NiniUIMessage = {
   },
 }
 
+const KS_WAIT_REASONING =
+  'Pehle main photosynthesis ke dono phases ka flow yaad karti hoon: light reaction thylakoid mein, Calvin cycle stroma mein. Phir tere notes se matching chunks nikalungi aur ek chhoti table mein compare karungi. Aakhir mein ek mnemonic banaungi taaki exam mein dono phases yaad rahein.'
+
+const KS_WAIT_SOURCES: readonly SourceDocumentPart[] = [
+  {
+    type: 'source-document',
+    sourceId: 'KS-S1',
+    mediaType: 'text/plain',
+    title: 'bio-notes.pdf · p.4',
+    filename: 'bio-notes.pdf',
+    providerMetadata: {
+      nini: {
+        locator: 'p.4',
+        snippet: 'Light reaction thylakoid membrane mein hota hai aur ATP aur NADPH banata hai.',
+      },
+    },
+  },
+  {
+    type: 'source-document',
+    sourceId: 'KS-S2',
+    mediaType: 'text/plain',
+    title: 'bio-notes.pdf · p.7',
+    filename: 'bio-notes.pdf',
+    providerMetadata: {
+      nini: {
+        locator: 'p.7',
+        snippet: 'Calvin cycle stroma mein chalta hai aur glucose banata hai.',
+      },
+    },
+  },
+]
+
+const KS_WAIT_USER_MESSAGES: NiniUIMessage[] = [
+  {
+    id: 'ks-wait-user',
+    role: 'user',
+    parts: [
+      {
+        type: 'text',
+        text: 'Photosynthesis ke light reaction aur Calvin cycle ko simple words mein samjha de.',
+      },
+    ],
+    metadata: { createdAt: KS_TIME },
+  },
+]
+
+const KS_WAIT_RUNNING_MESSAGE: NiniUIMessage = {
+  id: 'ks-wait-running',
+  role: 'assistant',
+  parts: [
+    { type: 'reasoning', text: KS_LONG_REASONING, state: 'streaming' },
+    ...KS_WAIT_SOURCES,
+  ],
+  metadata: { createdAt: KS_TIME, personaId: 'nini' },
+}
+
+const KS_WAIT_CHECKLIST_MESSAGE: NiniUIMessage = {
+  id: 'ks-wait-checklist',
+  role: 'assistant',
+  parts: [
+    { type: 'reasoning', text: KS_LONG_REASONING, state: 'done' },
+    ...KS_WAIT_SOURCES,
+    {
+      type: 'text',
+      text: 'Photosynthesis ke do phases hote hain: light reaction aur Calvin cycle, dono ko ek kahani ki tarah yaad rakh.',
+      state: 'done',
+    },
+  ],
+  metadata: {
+    createdAt: KS_TIME,
+    personaId: 'nini',
+    reasoningMs: 4200,
+    memoryIds: ['ks-mem-1', 'ks-mem-2'],
+  },
+}
+
+function WaitingTheatreSamples() {
+  return (
+    <div
+      data-slot="waiting-theatre-samples"
+      className="flex min-w-0 flex-col gap-4"
+    >
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.waitingRowLabel}
+        </span>
+        <div className="flex h-80 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-background">
+          <MessageList
+            messages={KS_WAIT_USER_MESSAGES}
+            busy
+            pendingPersonaId={DEFAULT_PERSONA_ID}
+          />
+        </div>
+      </div>
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-paper p-3">
+          <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.waitingReasoningRunningLabel}
+          </span>
+          <Trace className="min-w-0">
+            <ReasoningLine text={KS_WAIT_REASONING} running />
+          </Trace>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-paper p-3">
+          <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.waitingReasoningDoneLabel}
+          </span>
+          <Trace className="min-w-0">
+            <ReasoningLine text={KS_WAIT_REASONING} running={false} seconds={4} />
+          </Trace>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-paper p-3">
+          <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.waitingChecklistRunningLabel}
+          </span>
+          <WorkTrace
+            message={KS_WAIT_RUNNING_MESSAGE}
+            streaming
+            personaId="nini"
+            memories={KS_TRACE_MEMORIES}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-paper p-3">
+          <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.waitingChecklistDoneLabel}
+          </span>
+          <WorkTrace
+            message={KS_WAIT_CHECKLIST_MESSAGE}
+            personaId="nini"
+            memories={KS_TRACE_MEMORIES}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function MemorySamples() {
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -3570,6 +3708,14 @@ export function KitchenSink() {
                 description={copy.kitchen.chatDescription}
               >
                 <ScriptedChatDemo />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Waiting"
+                title={copy.kitchen.waitingTitle}
+                description={copy.kitchen.waitingDescription}
+              >
+                <WaitingTheatreSamples />
               </PageSection>
 
               <PageSection
