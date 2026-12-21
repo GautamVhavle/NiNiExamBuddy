@@ -105,6 +105,7 @@ import { ContextMeter } from '@/features/chat/ContextMeter'
 import { ChatEmptyState, OnboardingIntroCard } from '@/features/chat/EmptyState'
 import { ErrorTurn } from '@/features/chat/ErrorTurn'
 import { FeedbackStamps } from '@/features/chat/FeedbackStamps'
+import { FloatingNoteArea, FloatingNoteProvider } from '@/features/chat/FloatingNote'
 import { IdleNudgeBubble } from '@/features/chat/IdleNudge'
 import { Markdown } from '@/features/chat/Markdown'
 import { MemoryChip } from '@/features/chat/MemoryChip'
@@ -2578,18 +2579,69 @@ function IdleNudgeSample() {
   const header = pickLine(copy.chat.idleNudges, `ks-nudge:${text}`, {
     name: DEMO_SOUL.name,
   })
+  const longHeader = pickLine(copy.chat.idleNudges, 'ks-nudge-long', {
+    name: DEMO_SOUL.name,
+  })
+  const labelClass = 'min-w-0 font-hand text-xs font-bold text-muted-foreground'
 
   return (
-    <div className="flex min-w-0 flex-col gap-2 overflow-hidden rounded-xl border border-border bg-background p-3 pb-8">
-      <span className="font-hand text-xs font-bold text-muted-foreground">
-        {copy.kitchen.nudgeSampleLabel}
-      </span>
-      <IdleNudgeBubble
-        text={text}
-        header={header}
-        onTap={() => toast(copy.kitchen.nudgeSampleToast.replace('{text}', text))}
-        onDismiss={() => toast(copy.kitchen.nudgeDismissToast)}
-      />
+    <div data-slot="idle-nudge-samples" className="flex min-w-0 flex-col gap-4">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2 overflow-hidden rounded-xl border border-border bg-background p-3 pb-8">
+          <span className={labelClass}>{copy.kitchen.nudgeSampleLabel}</span>
+          <IdleNudgeBubble
+            text={text}
+            header={header}
+            onTap={() => toast(copy.kitchen.nudgeSampleToast.replace('{text}', text))}
+            onDismiss={() => toast(copy.kitchen.nudgeDismissToast)}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2 overflow-hidden rounded-xl border border-border bg-background p-3 pb-8">
+          <span className={labelClass}>{copy.kitchen.nudgeLongLabel}</span>
+          <IdleNudgeBubble
+            text={copy.kitchen.nudgeLongSample}
+            header={longHeader}
+            onTap={() =>
+              toast(
+                copy.kitchen.nudgeSampleToast.replace('{text}', copy.kitchen.nudgeLongSample),
+              )
+            }
+            onDismiss={() => toast(copy.kitchen.nudgeDismissToast)}
+          />
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className={labelClass}>{copy.kitchen.nudgeFloatLabel}</span>
+        <FloatingNoteProvider>
+          <div
+            data-slot="ks-floating-note-demo"
+            className="relative min-w-0 rounded-xl border border-border bg-background px-4 pt-36 pb-3 sm:px-6"
+          >
+            <div className="relative mx-auto w-full max-w-(--chat-width) min-w-0">
+              <FloatingNoteArea>
+                <div className="pointer-events-auto min-w-0">
+                  <IdleNudgeBubble
+                    text={text}
+                    header={header}
+                    onTap={() => toast(copy.kitchen.nudgeSampleToast.replace('{text}', text))}
+                    onDismiss={() => toast(copy.kitchen.nudgeDismissToast)}
+                  />
+                </div>
+              </FloatingNoteArea>
+              <div
+                aria-hidden="true"
+                data-slot="ks-floating-composer-mock"
+                className="flex min-h-11 items-center rounded-lg border border-input bg-card px-3 font-hand text-sm text-muted-foreground"
+              >
+                {copy.kitchen.nudgeComposerMock}
+              </div>
+            </div>
+          </div>
+        </FloatingNoteProvider>
+        <p className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+          {copy.kitchen.nudgeSlotNote}
+        </p>
+      </div>
     </div>
   )
 }
@@ -3391,7 +3443,7 @@ function BootSamples() {
           <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
             {copy.kitchen.chatSkeletonLabel}
           </span>
-          <div className="flex h-80 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-background">
+          <div className="flex h-[700px] min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-background">
             <ChatSkeleton />
           </div>
         </div>
@@ -3399,7 +3451,7 @@ function BootSamples() {
           <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
             {copy.kitchen.chatEmptySkeletonLabel}
           </span>
-          <div className="flex h-80 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-background">
+          <div className="flex h-[700px] min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-background">
             <ChatSkeleton variant="empty" />
           </div>
         </div>

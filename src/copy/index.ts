@@ -1489,8 +1489,9 @@ export const copy = {
     bootDescription:
       'RouteLoading paper page scene (ThemeDoodles, quiet header rule, three skeleton lines, live NiNi sm + rotating route lines), ChatSkeleton for a loading thread and the empty desk, and the welcome thinking row.',
     routeLoadingLabel: 'RouteLoading, paper page skeleton + live NiNi',
-    chatSkeletonLabel: 'Chat skeleton, loading thread shape + composer',
-    chatEmptySkeletonLabel: 'Chat skeleton, empty desk shape + composer',
+    chatSkeletonLabel: 'Chat skeleton, thread shape (sticky note + ruled sheet)',
+    chatEmptySkeletonLabel:
+      'Chat skeleton, empty desk shape (props + desk note + continue card)',
     welcomeThinkingLabel: 'Welcome thinking row, NiNi pool (Seedha holds line 1)',
     waitingTitle: 'Waiting theatre, thinking row, reasoning & work checklist',
     waitingDescription:
@@ -1603,10 +1604,17 @@ export const copy = {
       'Assistant reply ke footer mein teen teacher stamps: pop stagger 40 ms, aria-pressed, stampPress + ink splat, toasts.',
     feedbackInteractiveLabel: 'Interactive, stamp dabao, pressed state aur toast dekho',
     feedbackPressedLabel: 'Pressed state, Samajh aa gaya 😎 selected',
-    nudgeTitle: 'Idle nudge, mascot peek & sticky note',
+    nudgeTitle: 'Idle nudge, peeking NiNi & sticky note',
     nudgeDescription:
-      'Reply ke baad 25 s idle → NiNi peek karta hai + suggestion sticky note. Tap se bhej, × se band; max 2 per thread per session. Naye khali chat pe koi nudge nahi.',
+      'Reply ke baad 25 s idle → NiNi composer edge se peek karti hai + suggestion sticky note. Tap se bhej, × se band; max 2 per thread per session. Ek hi floating note slot hai, Chai break isi slot ko share karega. Naye khali chat pe koi nudge nahi.',
     nudgeSampleLabel: 'Sample nudge, Physics wali soul ke saath',
+    nudgeLongLabel: 'Long Hinglish suggestion, wrap check',
+    nudgeLongSample:
+      'Is topic ka ek chhota example try kar, phir bata kaunsa step sabse zyada confusing laga. Main wahi step ekdum simple shabdon mein dobara samjha dungi, aur ek chhota check sawaal bhi poochh lungi.',
+    nudgeFloatLabel: 'Floating note slot, composer edge ke upar',
+    nudgeComposerMock: 'Composer edge yahan se shuru hota hai',
+    nudgeSlotNote:
+      'Ek hi floating note slot: Idle nudge ya Chai break, dono ek saath kabhi nahi.',
     nudgeSampleToast: 'Sample nudge tap: {text}',
     nudgeDismissToast: 'Sample nudge dismiss, asli chat mein 25 s baad agla aata.',
     settingsTitle: 'Settings, theme cards, memory manager, saved tick & confirm',
@@ -1704,6 +1712,8 @@ export const copy = {
     ui: {
       dismiss: 'Nudge band kar',
       status: 'Naya nudge: {text}',
+      mascotAlt: 'NiNi jhaank rahi hai, trick ke liye tap kar',
+      tapHint: 'Tap se bhej de',
     },
     pools: {
       nini: [

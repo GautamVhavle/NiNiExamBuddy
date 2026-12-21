@@ -4,18 +4,26 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
+import { motion } from 'motion/react'
 import { nanoid } from 'nanoid'
 import type { NiniUIMessage, TierId } from '@shared/types'
 import { RuledSheet } from '@/components/brand/RuledSheet'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button, buttonVariants } from '@/components/ui/button'
+import {
+  Empty,
+  EmptyContent,
+  EmptyHeader,
+  EmptyMedia,
+} from '@/components/ui/empty'
 import { Message, MessageAvatar } from '@/components/ui/message'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AppHeader } from '@/features/shell/AppHeader'
 import { stripEmDashes } from '@shared/text'
 import { copy } from '@/copy'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { presets, useMotionPrefs } from '@/lib/motion'
 import { loadMessages, useLastAssistantInputTokens } from '@/lib/repos/messages'
 import { getNotebook, useNotebooks } from '@/lib/repos/notebooks'
 import type { NotebookColorIndex } from '@/lib/notebook-style'
@@ -84,12 +92,135 @@ function ChatComposerSkeleton() {
   )
 }
 
+/** Empty-desk props matching ChatEmptyState's DeskScene, still decorative. */
+function ChatSkeletonDesk() {
+  return (
+    <div
+      data-slot="chat-skeleton-desk"
+      className="relative flex h-28 w-full max-w-[17rem] items-center justify-center sm:h-32"
+    >
+      <div className="absolute inset-x-6 top-1.5 bottom-1.5 -rotate-3 overflow-hidden rounded-[6px] border-2 border-foreground/30 bg-paper shadow-ink">
+        <div className="absolute inset-y-0 left-5 w-px bg-margin/60" />
+        <div className="absolute inset-x-2 top-4 flex flex-col gap-2.5">
+          <span className="block h-px w-full bg-rule" />
+          <span className="block h-px w-4/5 bg-rule" />
+          <span className="block h-px w-11/12 bg-rule" />
+          <span className="block h-px w-3/5 bg-rule" />
+        </div>
+      </div>
+      <div className="absolute top-0 left-0 flex size-10 -rotate-6 flex-col justify-end gap-1 rounded-[4px] border-2 border-foreground/40 bg-sticky p-1.5 shadow-ink sm:size-11">
+        <span className="block h-0.5 w-full rounded-full bg-foreground/20" />
+        <span className="block h-0.5 w-2/3 rounded-full bg-foreground/20" />
+      </div>
+      <div className="absolute right-1 bottom-2 h-3 w-14 rotate-6 rounded-[2px] bg-hl-2/70" />
+      <svg
+        aria-hidden="true"
+        focusable="false"
+        viewBox="0 0 64 16"
+        className="absolute top-1 right-0 h-4 w-16 rotate-12"
+      >
+        <rect x="2" y="5" width="8" height="6" rx="2" className="fill-hl-2" />
+        <rect x="10" y="5" width="42" height="6" className="fill-hl-1" />
+        <polygon points="52,5 62,8 52,11" className="fill-foreground/80" />
+      </svg>
+      <div className="relative z-10 flex size-24 items-center justify-center rounded-full border border-foreground/25 bg-paper sm:size-28">
+        <Skeleton className="size-16 rounded-full sm:size-20" />
+      </div>
+    </div>
+  )
+}
+
+/** Mirrors NiNi's empty desk: props, greeting, headline, chips, ribbon, note and card. */
+function ChatSkeletonEmpty() {
+  return (
+    <Empty className="min-w-0 justify-center-safe border-0 bg-transparent px-2 py-4">
+      <EmptyHeader className="max-w-xl min-w-0 gap-2">
+        <EmptyMedia className="mb-1 w-full">
+          <ChatSkeletonDesk />
+        </EmptyMedia>
+        <Skeleton className="h-4 w-48 max-w-[80%]" />
+        <Skeleton className="h-7 w-72 max-w-[90%] sm:h-8" />
+        <div className="flex w-full max-w-md min-w-0 flex-col items-center gap-1.5">
+          <Skeleton className="h-4 w-full max-w-sm" />
+          <Skeleton className="h-4 w-2/3 max-w-xs" />
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center justify-center gap-1.5">
+          <Skeleton className="h-7 w-20 rounded-full" />
+          <Skeleton className="h-7 w-24 rounded-full" />
+          <Skeleton className="h-7 w-16 rounded-full" />
+        </div>
+      </EmptyHeader>
+      <EmptyContent className="max-w-xl min-w-0 gap-3">
+        <div className="inline-flex h-6 max-w-full items-center gap-1.5 rounded-[4px] border border-foreground/25 bg-hl-1/50 px-2.5 shadow-ink">
+          <Skeleton className="size-3 shrink-0 rounded-full bg-foreground/15" />
+          <Skeleton className="h-3 w-36 max-w-full bg-foreground/15" />
+        </div>
+        <div className="relative mx-auto w-full max-w-sm min-w-0 -rotate-1 rounded-[4px] border-2 border-foreground/70 bg-sticky px-3.5 pt-3 pb-2.5 shadow-ink">
+          <span className="absolute -top-1.5 right-5 h-3 w-9 -rotate-2 rounded-[2px] border border-foreground/20 bg-hl-1/70" />
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Skeleton className="h-3 w-24 bg-foreground/15" />
+            <Skeleton className="h-4 w-full bg-foreground/15" />
+            <Skeleton className="h-4 w-3/4 bg-foreground/15" />
+          </div>
+        </div>
+        <div className="flex w-full max-w-sm min-w-0 items-center gap-3 rounded-xl bg-card p-3 ring-1 ring-foreground/10">
+          <Skeleton className="size-10 shrink-0 rounded-full" />
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-4 w-3/4" />
+          </div>
+          <Skeleton className="h-4 w-12 shrink-0" />
+        </div>
+      </EmptyContent>
+    </Empty>
+  )
+}
+
+/** Mirrors the welcome first turn: right-aligned sticky note + pending ruled sheet. */
+function ChatSkeletonThread() {
+  return (
+    <div data-slot="chat-skeleton-thread" className="flex min-w-0 flex-col gap-6">
+      <div className="flex min-w-0 flex-col items-end gap-2">
+        <div className="flex w-full min-w-0 justify-end">
+          <Bubble align="end" variant="sticky" tilt="right" className="max-w-[80%] min-w-0">
+            <BubbleContent className="min-w-0">
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <Skeleton className="h-4 w-44 max-w-full bg-foreground/15" />
+                <Skeleton className="h-4 w-28 max-w-full bg-foreground/15" />
+              </div>
+            </BubbleContent>
+          </Bubble>
+        </div>
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-3 w-10" />
+          <Skeleton className="size-5 rounded-md" />
+          <Skeleton className="size-5 rounded-md" />
+        </div>
+      </div>
+      <Message aria-hidden="true" className="min-w-0 max-sm:flex-col">
+        <MessageAvatar className="mt-4 size-11 min-w-11 self-start translate-y-0! bg-paper">
+          <Skeleton className="size-11 rounded-full" />
+        </MessageAvatar>
+        <RuledSheet className="min-h-20 min-w-0 gap-2">
+          <Skeleton className="h-4 w-24" />
+          <div className="flex min-w-0 flex-col gap-2">
+            <Skeleton className="h-4 w-11/12" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-3/5" />
+          </div>
+        </RuledSheet>
+      </Message>
+    </div>
+  )
+}
+
 /**
- * Skeleton shaped like the chat it replaces: the thread variant mirrors a
- * welcome/first turn (sticky note + pending RuledSheet) and the empty variant
- * mirrors NiNi's desk (mascot, greeting, headline, chips, exam ribbon and
- * daily sticky note); both reserve the composer bar so ChatView mounts
- * without a layout jump.
+ * Skeleton shaped like the chat it replaces: the thread variant mirrors the
+ * welcome first turn (tilted sticky note on the right + pending RuledSheet
+ * with the avatar) and the empty variant mirrors NiNi's desk (paper props,
+ * mascot, greeting, headline, chips, exam ribbon, daily sticky note and
+ * continue card); both reserve the composer bar so ChatView mounts without a
+ * layout jump. The root keeps one polite status label; visuals are hidden.
  */
 export function ChatSkeleton({ variant = 'thread' }: { variant?: ChatSkeletonVariant }) {
   return (
@@ -102,46 +233,34 @@ export function ChatSkeleton({ variant = 'thread' }: { variant?: ChatSkeletonVar
       className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
     >
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
-        <div className="mx-auto flex w-full max-w-(--chat-width) min-w-0 flex-1 flex-col gap-6">
-          {variant === 'empty' ? (
-            <div
-              aria-hidden="true"
-              className="flex min-w-0 flex-1 flex-col items-center justify-center gap-3 px-2 py-4 text-center"
-            >
-              <Skeleton className="size-24 rounded-full sm:size-28" />
-              <Skeleton className="h-4 w-40 max-w-[70%] rounded-md" />
-              <Skeleton className="h-7 w-56 max-w-[85%] rounded-md" />
-              <Skeleton className="h-4 w-72 max-w-[92%] rounded-md" />
-              <div className="flex min-w-0 flex-wrap items-center justify-center gap-1.5">
-                <Skeleton className="h-7 w-20 rounded-full" />
-                <Skeleton className="h-7 w-24 rounded-full" />
-                <Skeleton className="h-7 w-16 rounded-full" />
-              </div>
-              <Skeleton className="h-6 w-48 max-w-[80%] rounded-[4px]" />
-              <Skeleton className="h-16 w-64 max-w-[85%] rounded-[4px]" />
-            </div>
-          ) : (
-            <>
-              <div aria-hidden="true" className="flex min-w-0 justify-end">
-                <Bubble align="end" variant="sticky">
-                  <BubbleContent>
-                    <Skeleton className="h-6 w-36" />
-                  </BubbleContent>
-                </Bubble>
-              </div>
-              <Message aria-hidden="true" className="min-w-0 max-sm:flex-col">
-                <MessageAvatar className="mt-4 hidden size-11 min-w-11 self-start translate-y-0! bg-transparent! sm:flex" />
-                <RuledSheet className="min-w-0 gap-2">
-                  <Skeleton className="h-4 w-24" />
-                  <Skeleton className="h-5 w-2/3" />
-                </RuledSheet>
-              </Message>
-            </>
-          )}
+        <div
+          aria-hidden="true"
+          className="mx-auto flex w-full max-w-(--chat-width) min-w-0 flex-1 flex-col gap-6"
+        >
+          {variant === 'empty' ? <ChatSkeletonEmpty /> : <ChatSkeletonThread />}
         </div>
       </div>
       <ChatComposerSkeleton />
     </div>
+  )
+}
+
+/**
+ * Soft opacity fade when a loaded chat replaces the skeleton (reduced motion:
+ * instant). Opacity only, so it never shifts layout.
+ */
+function ChatLoadFade({ children }: { children: ReactNode }) {
+  const { reduced } = useMotionPrefs()
+  return (
+    <motion.div
+      data-slot="chat-load-fade"
+      variants={presets.fadeSwap}
+      initial={reduced ? false : 'initial'}
+      animate="animate"
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
+    >
+      {children}
+    </motion.div>
   )
 }
 
@@ -314,37 +433,41 @@ export default function ChatRoute() {
   let showRouteHeader = true
   if (routeThreadId === undefined) {
     body = (
-      <ChatView
-        key={activeId}
-        threadId={activeId}
-        initialMessages={EMPTY_MESSAGES}
-        title={headerTitle}
-        titlePending={titlePending}
-        usedTokens={usedTokens}
-        onEnsureThread={ensureThread}
-        draftFolder={draftFolder}
-        onDismissDraftFolder={
-          requestedFolderId
-            ? () =>
-                setDismissedFolder({
-                  locationKey: location.key,
-                  folderId: requestedFolderId,
-                })
-            : undefined
-        }
-      />
+      <ChatLoadFade>
+        <ChatView
+          key={activeId}
+          threadId={activeId}
+          initialMessages={EMPTY_MESSAGES}
+          title={headerTitle}
+          titlePending={titlePending}
+          usedTokens={usedTokens}
+          onEnsureThread={ensureThread}
+          draftFolder={draftFolder}
+          onDismissDraftFolder={
+            requestedFolderId
+              ? () =>
+                  setDismissedFolder({
+                    locationKey: location.key,
+                    folderId: requestedFolderId,
+                  })
+              : undefined
+          }
+        />
+      </ChatLoadFade>
     )
     showRouteHeader = false
   } else if (isLive) {
     body = (
-      <ChatView
-        key={activeId}
-        threadId={activeId}
-        initialMessages={EMPTY_MESSAGES}
-        title={headerTitle}
-        titlePending={titlePending}
-        usedTokens={usedTokens}
-      />
+      <ChatLoadFade>
+        <ChatView
+          key={activeId}
+          threadId={activeId}
+          initialMessages={EMPTY_MESSAGES}
+          title={headerTitle}
+          titlePending={titlePending}
+          usedTokens={usedTokens}
+        />
+      </ChatLoadFade>
     )
     showRouteHeader = false
   } else if (loadedConversation === null) {
@@ -391,14 +514,16 @@ export default function ChatRoute() {
     )
   } else {
     body = (
-      <ChatView
-        key={activeId}
-        threadId={activeId}
-        initialMessages={loadedConversation.messages}
-        title={headerTitle}
-        titlePending={titlePending}
-        usedTokens={usedTokens}
-      />
+      <ChatLoadFade>
+        <ChatView
+          key={activeId}
+          threadId={activeId}
+          initialMessages={loadedConversation.messages}
+          title={headerTitle}
+          titlePending={titlePending}
+          usedTokens={usedTokens}
+        />
+      </ChatLoadFade>
     )
     showRouteHeader = false
   }

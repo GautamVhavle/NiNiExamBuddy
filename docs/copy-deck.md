@@ -98,6 +98,8 @@ Pools are `readonly string[]` with the plain line first.
 - Suggestions appear only under an assistant reply, never in a brand-new empty chat.
 - Header: Aage kya? · Ye bhi pooch sakta hai:
 - Idle nudges (after a reply, 25 s idle): Kya hua, dimaag ka WiFi disconnect? Ye pooch: · Chup kyun ho gaye? Exam bhi aise hi chup ho jaayega kya? · Scroll karne aaye the, padhne lag gaye. Proud. Ab ye try kar: · {name}, ek aur sawaal aur phir chai break. Deal?
+- Nudge UI (`copy.nudges.ui`): `mascotAlt` `NiNi jhaank rahi hai, trick ke liye tap kar` · `tapHint` `Tap se bhej de` · `dismiss` `Nudge band kar` · `status` `Naya nudge: {text}`. The sticky note is one tap-to-send button with the hint line inside; the 44 px close button is labelled `Nudge band kar`. Timing, max 2 per thread per session and `pickNudge` are unchanged; the note waits while the single floating slot is held by another ritual note.
+- Kitchen sink labels (`copy.kitchen`): `nudgeTitle` `Idle nudge, peeking NiNi & sticky note` · `nudgeDescription` `Reply ke baad 25 s idle → NiNi composer edge se peek karti hai + suggestion sticky note. Tap se bhej, × se band; max 2 per thread per session. Ek hi floating note slot hai, Chai break isi slot ko share karega. Naye khali chat pe koi nudge nahi.` · `nudgeSampleLabel` `Sample nudge, Physics wali soul ke saath` · `nudgeLongLabel` `Long Hinglish suggestion, wrap check` · `nudgeLongSample` `Is topic ka ek chhota example try kar, phir bata kaunsa step sabse zyada confusing laga. Main wahi step ekdum simple shabdon mein dobara samjha dungi, aur ek chhota check sawaal bhi poochh lungi.` · `nudgeFloatLabel` `Floating note slot, composer edge ke upar` · `nudgeComposerMock` `Composer edge yahan se shuru hota hai` · `nudgeSlotNote` `Ek hi floating note slot: Idle nudge ya Chai break, dono ek saath kabhi nahi.` · `nudgeSampleToast` · `nudgeDismissToast`.
 
 ### Memory
 - Saved chip: 🧠 Yaad rakh liya: {text}
@@ -167,6 +169,7 @@ Pools are `readonly string[]` with the plain line first.
 - Quiz generation: Trap questions bana raha hoon 😈 · Options ko confusing bana raha hoon… · Sharma ji se sawaal mangwa raha hoon…
 - Title pending: shimmer on "Naya chat"
 - Generic skeleton aria-label: Load ho raha hai
+- Chat load skeleton (`ChatSkeleton`, both variants): the root keeps `role="status"`, `aria-busy="true"` and `aria-label` `Load ho raha hai`; the thread shape mirrors the welcome first turn (tilted sticky note on the right, avatar and ruled sheet), the empty shape mirrors NiNi's desk (paper props, greeting, headline, description, chips, exam ribbon, desk note and continue card), and loaded content fades in with opacity only (instant under reduced motion). Kitchen sink labels (`copy.kitchen`): `chatSkeletonLabel` `Chat skeleton, thread shape (sticky note + ruled sheet)` · `chatEmptySkeletonLabel` `Chat skeleton, empty desk shape (props + desk note + continue card)`.
 - Route loading (`copy.empty.loading.routeLines`, plain first, rotated in `RouteLoading`; Seedha and reduced motion hold the first line): Page khul raha hai… · Tera desk set kar rahe hain… · Copy palat ke dekhte hain…
 - Route loading status aria (`copy.empty.loading.routeAria`): Naya page khul raha hai
 

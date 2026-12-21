@@ -155,6 +155,7 @@ import type { StudioKind } from '@/lib/db'
 import { StudioCreateDialog } from '@/features/studio/StudioCreateDialog'
 import { ChatEmptyState } from './EmptyState'
 import { ErrorTurn } from './ErrorTurn'
+import { FloatingNoteArea, FloatingNoteProvider } from './FloatingNote'
 import { IdleNudge } from './IdleNudge'
 import { NotificationAsk } from './NotificationAsk'
 import { MessageList } from './MessageList'
@@ -1535,21 +1536,28 @@ export function ChatView({
         data-slot="chat-composer"
         className="relative z-composer shrink-0 border-t border-border px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:px-6"
       >
-        <IdleNudge
-          threadId={threadId}
-          enabled={idleNudgesEnabled}
-          busy={busy}
-          composerEmpty={!composerHasDraft}
-          ready={
-            lastConversation !== undefined &&
-            lastConversation.role === 'assistant' &&
-            lastConversation.metadata?.interrupted !== true
-          }
-          suggestions={suggestions}
-          personaId={personaId}
-          soul={soul ?? null}
-          onSend={handleQuickSend}
-        />
+        {/* One floating-note area above the composer. IdleNudge holds the slot
+            now; ChaiBreak (Phase 9) mounts inside this same area and uses
+            useFloatingNote('chai-break'), so the two notes never overlap. */}
+        <FloatingNoteProvider>
+          <FloatingNoteArea>
+            <IdleNudge
+              threadId={threadId}
+              enabled={idleNudgesEnabled}
+              busy={busy}
+              composerEmpty={!composerHasDraft}
+              ready={
+                lastConversation !== undefined &&
+                lastConversation.role === 'assistant' &&
+                lastConversation.metadata?.interrupted !== true
+              }
+              suggestions={suggestions}
+              personaId={personaId}
+              soul={soul ?? null}
+              onSend={handleQuickSend}
+            />
+          </FloatingNoteArea>
+        </FloatingNoteProvider>
         <Composer
           ref={composerRef}
           className="mx-auto w-full max-w-(--chat-width)"

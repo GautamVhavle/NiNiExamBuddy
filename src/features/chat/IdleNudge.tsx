@@ -1,10 +1,14 @@
 // src/features/chat/IdleNudge.tsx, idle nudge above the composer (Task 7.5,
-// design-system §3): after 25 s idle on a replied thread with an empty
-// composer and no stream, NiNi peeks and offers a sticky-note suggestion. It
-// never appears on a brand-new empty thread. Tap sends, × dismisses, ≤ 2 per
-// thread per session.
+// polished in Task 3.8, design-system §3): after 25 s idle on a replied
+// thread with an empty composer and no stream, NiNi peeks over the composer
+// edge beside a sticky note with a suggestion. It never appears on a
+// brand-new empty thread. Tap sends, × dismisses, max 2 per thread per
+// session. The note lives in the single FloatingNoteArea slot mounted by
+// ChatView and holds useFloatingNote('idle-nudge') while visible, so a future
+// ChaiBreak note defers it instead of overlapping.
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
+import type { Variants } from 'motion/react'
 import { XIcon } from 'lucide-react'
 import type { Soul } from '@shared/types'
 import { cn } from 'cn'
@@ -12,7 +16,8 @@ import { Mascot } from '@/components/brand/Mascot'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
 import { copy, pickLine } from '@/copy'
-import { duration, ease, spring, useMotionPrefs } from '@/lib/motion'
+import { duration, ease, presets, spring, useMotionPrefs } from '@/lib/motion'
+import { useFloatingNote } from './floating-note'
 import { NUDGE_TIMING, pickNudge } from './nudges'
 
 export type IdleNudgeBubbleProps = {
@@ -23,7 +28,7 @@ export type IdleNudgeBubbleProps = {
   className?: string
 }
 
-/** Presentational peeking mascot + sticky-note suggestion (also in kitchen sink). */
+/** Presentational peeking NiNi + sticky-note suggestion (also in kitchen sink). */
 export function IdleNudgeBubble({
   text,
   header,
@@ -34,28 +39,40 @@ export function IdleNudgeBubble({
   return (
     <div
       data-slot="idle-nudge"
-      className={cn('flex w-full max-w-md min-w-0 items-end gap-2', className)}
+      className={cn('flex w-full max-w-md min-w-0 items-end gap-1.5', className)}
     >
       <span role="status" className="sr-only">
         {copy.nudges.ui.status.replace('{text}', text)}
       </span>
-      <Mascot mood="peek" interactive className="mb-0.5 shrink-0" />
+      <Mascot
+        mood="peek"
+        interactive
+        alt={copy.nudges.ui.mascotAlt}
+        className="relative z-0 mb-0.5 shrink-0"
+      />
       <Bubble
         align="start"
         variant="sticky"
         tilt="left"
-        className="min-w-0 max-w-none flex-1"
+        className="relative z-10 min-w-0 max-w-none flex-1"
       >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-1.5 left-4 h-3 w-8 -rotate-2 rounded-[2px] border border-foreground/20 bg-hl-1/70"
+        />
         <BubbleContent
           render={<button type="button" onClick={onTap} />}
-          className="min-h-11 w-full min-w-0 rounded-[6px] text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
+          className="min-h-11 w-full min-w-0 cursor-pointer rounded-[6px] text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
         >
           <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="min-w-0 font-hand text-xs leading-snug text-foreground/75">
+            <span className="min-w-0 font-hand text-xs leading-snug text-foreground/75 wrap-break-word [overflow-wrap:anywhere]">
               {header}
             </span>
             <span className="min-w-0 text-sm leading-snug font-medium wrap-break-word [overflow-wrap:anywhere]">
               {text}
+            </span>
+            <span className="min-w-0 font-hand text-xs leading-snug text-foreground/75">
+              {copy.nudges.ui.tapHint}
             </span>
           </span>
         </BubbleContent>
@@ -63,9 +80,9 @@ export function IdleNudgeBubble({
       <Button
         type="button"
         variant="ghost"
-        size="icon-sm"
+        size="icon"
         aria-label={copy.nudges.ui.dismiss}
-        className="size-11 shrink-0"
+        className="size-11 shrink-0 rounded-full text-foreground/80"
         onClick={onDismiss}
       >
         <XIcon aria-hidden="true" />
@@ -106,6 +123,19 @@ function useDocumentVisible(): boolean {
   return visible
 }
 
+const NUDGE_ENTER: Variants = {
+  hidden: presets.enterUp.hidden,
+  visible: {
+    ...presets.enterUp.visible,
+    transition: spring.gentle,
+  },
+}
+
+const EXIT_FADE = {
+  opacity: 0,
+  transition: { duration: duration.fast, ease: ease.out },
+} as const
+
 export type IdleNudgeProps = {
   threadId: string
   enabled: boolean
@@ -134,6 +164,7 @@ export function IdleNudge({
 }: IdleNudgeProps) {
   const { reduced } = useMotionPrefs()
   const visible = useDocumentVisible()
+  const { blocked, claim, release, isBlocked } = useFloatingNote('idle-nudge')
   const [nudge, setNudge] = useState<string | null>(null)
   const [cycle, setCycle] = useState(0)
   const suggestionsRef = useRef<string[]>(suggestions ?? [])
@@ -150,12 +181,22 @@ export function IdleNudge({
   const suggestionsKey = (suggestions ?? []).join('\u0000')
   const soulKey = soul ? `${soul.name}\u0000${soul.scarySubjects.join('\u0000')}` : ''
 
+  // Hold the shared floating slot only while a note is actually visible.
+  // The timer callback claims the slot before showing; cleanup releases it.
   useEffect(() => {
-    if (!enabled || !visible || busy || !composerEmpty || !ready) return
+    if (nudge === null) return
+    return () => {
+      release()
+    }
+  }, [nudge, release])
+
+  useEffect(() => {
+    if (!enabled || !visible || busy || !composerEmpty || !ready || blocked) return
     const session = sessionFor(threadId)
     if (session.shown >= NUDGE_TIMING.maxPerThread) return
     const timer = window.setTimeout(() => {
       if (document.visibilityState !== 'visible') return
+      if (isBlocked()) return
       const current = sessionFor(threadId)
       if (current.shown >= NUDGE_TIMING.maxPerThread) return
       const next = pickNudge({
@@ -165,6 +206,7 @@ export function IdleNudge({
         seen: current.seen,
       })
       if (!next) return
+      if (!claim()) return
       current.seen.add(next)
       current.shown += 1
       setNudge(next)
@@ -181,11 +223,14 @@ export function IdleNudge({
     busy,
     composerEmpty,
     ready,
+    blocked,
     threadId,
     suggestionsKey,
     soulKey,
     personaId,
     cycle,
+    claim,
+    isBlocked,
   ])
 
   const dismiss = (): void => {
@@ -206,24 +251,13 @@ export function IdleNudge({
         <motion.div
           key={`idle-nudge:${threadId}:${nudge}`}
           data-slot="idle-nudge-layer"
-          className={cn(
-            'pointer-events-none absolute inset-x-4 bottom-full z-nudge mx-auto mb-2 max-w-(--chat-width) sm:inset-x-6',
-            className,
-          )}
-          initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={
-            reduced
-              ? { opacity: 0 }
-              : {
-                  opacity: 0,
-                  y: 8,
-                  transition: { duration: duration.fast, ease: ease.out },
-                }
-          }
-          transition={
-            reduced ? { duration: duration.fast, ease: ease.out } : spring.gentle
-          }
+          data-floating-note="idle-nudge"
+          className={cn('pointer-events-none min-w-0', className)}
+          variants={reduced ? undefined : NUDGE_ENTER}
+          initial={reduced ? { opacity: 0 } : 'hidden'}
+          animate={reduced ? { opacity: 1 } : 'visible'}
+          exit={EXIT_FADE}
+          transition={reduced ? { duration: duration.fast, ease: ease.out } : undefined}
         >
           <div className="pointer-events-auto min-w-0">
             <IdleNudgeBubble
