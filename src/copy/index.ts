@@ -1696,6 +1696,28 @@ export const copy = {
     deskTitle: 'Desk rituals, DeskNote & ExamCountdown',
     deskDescription:
       'Deterministic daily desk note (same line per local day, changes across days) and the pencil exam ribbon (future days, aaj exam hai, hidden without a future exam date, long goal wraps).',
+    ritualsTitle: 'Chai break & easter eggs',
+    ritualsDescription:
+      'ChaiBreak healthy ritual: 45 minute active, visible, non-streaming chat time ke baad composer ke upar sticky note, ek hi floating slot Idle nudge ke saath, Seedha pehli line. Dev-only kitchen-sink QA override se 3 s timer chalao. Easter eggs: Logo x5 toast, composer phrase hint aur first chat after 1 am toast, sab Seedha mode mein silent.',
+    chaiBreakSampleLabel: 'ChaiBreak sticky note, Seedha-safe body',
+    chaiBreakLiveLabel: 'Live ChaiBreak, 3 s DEV QA timer',
+    chaiBreakStart: '3 s timer chalao',
+    chaiBreakPause: 'Pause karo',
+    chaiBreakResume: 'Resume karo',
+    chaiBreakRunningNote:
+      'Timer sirf active, visible, non-paused time ginta hai; paused ya hidden tab pe rukta hai. Dismiss pe timer reset aur scoped session flag set.',
+    chaiBreakThresholdNote:
+      'Asli threshold 45 minute hai. 3 s override sirf DEV build ke kitchen sink preview mein hai, production mein koi hidden override nahi.',
+    chaiBreakDismissed: 'Chai break band: timer reset, session flag set.',
+    chaiBreakComposerMock: 'Composer edge yahan se shuru hota hai',
+    chaiBreakNarrowLabel: '320 px frame, lambi Hinglish line',
+    easterEggsLabel: 'Easter eggs, Seedha mode mein silent',
+    easterEggsLogoLabel: 'Logo x5 taps in 2.5 s',
+    easterEggsLogoNote:
+      '5 baar tap karo: trick chalti hai aur toast ek baar per burst aata hai. Seedha mode mein sirf trick, toast nahi.',
+    easterEggsPhraseLabel: 'Composer phrase: padhai nahi hogi',
+    easterEggsPhraseNote:
+      'Exact phrase likhne pe inline hint upar aata hai, announced politely once; text badalne pe chala jaata hai aur send waisa hi rehta hai.',
     deskNoteSampleLabel: 'DeskNote, daily line (stable per local date)',
     examCountdownSampleLabel: 'ExamCountdown, future exam + long goal',
     examCountdownTodayLabel: 'ExamCountdown, aaj exam hai',
@@ -4717,6 +4739,14 @@ export const copy = {
       withGoal: '{goal} · Exam: {date} · {days} din baaki',
       today: 'Aaj exam hai. Bas itna yaad rakh.',
       todayWithGoal: '{goal} · Aaj exam hai. Bas itna yaad rakh.',
+    },
+    chaiBreak: {
+      title: 'Chai break?',
+      body: [
+        '45 minute se padh raha hai. 5 minute break le, main yahin hoon.',
+        'Thoda paani, thoda stretch. Phir wapas aana.',
+      ],
+      ack: 'Theek hai',
     },
   },
   easterEggs: {

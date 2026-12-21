@@ -4,6 +4,8 @@ import { PencilIcon } from 'lucide-react'
 import { copy } from '@/copy'
 import { NiniCat, type NiniCatHandle } from '@/components/brand/NiniCat'
 import { haptic } from '@/lib/motion'
+import { showToast } from '@/lib/toast'
+import { useSettings } from '@/stores/settings'
 
 export type LogoProps = {
   className?: string
@@ -28,6 +30,8 @@ function Wordmark() {
  */
 export function Logo({ className, showMark = true, showWordmark = true }: LogoProps) {
   const catRef = useRef<NiniCatHandle>(null)
+  const tapTimesRef = useRef<number[]>([])
+  const copyTone = useSettings((state) => state.copyTone)
 
   if (!showMark) {
     return (
@@ -46,6 +50,16 @@ export function Logo({ className, showMark = true, showWordmark = true }: LogoPr
       onClick={(event) => {
         catRef.current?.interact(event.clientX, event.clientY)
         haptic('tap')
+        if (copyTone === 'seedha') return
+        const now = Date.now()
+        const recent = tapTimesRef.current.filter((time) => now - time <= 2500)
+        recent.push(now)
+        if (recent.length >= 5) {
+          tapTimesRef.current = []
+          showToast(copy.easterEggs.logoTaps)
+        } else {
+          tapTimesRef.current = recent
+        }
       }}
       className={cn(
         'inline-flex min-w-0 cursor-pointer appearance-none items-center gap-2 border-0 bg-transparent p-0 text-left leading-none outline-none',

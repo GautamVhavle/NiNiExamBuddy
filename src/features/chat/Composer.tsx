@@ -219,6 +219,7 @@ export function Composer({
   const { reduced } = useMotionPrefs()
   const afterPaint = useAfterPaint()
   const enterToSend = useSettings((state) => state.enterToSend)
+  const copyTone = useSettings((state) => state.copyTone)
   const soul = useSoul()
   const touchPrimary = useTouchPrimary()
 
@@ -248,6 +249,8 @@ export function Composer({
   const disabledHintId = `${baseId}-disabled`
 
   const disabled = Boolean(disabledReason)
+  const showPadhaiHint =
+    copyTone !== 'seedha' && text.trim().toLowerCase() === 'padhai nahi hogi'
   // `active` drives the send ↔ stop morph; `pending` also covers thread
   // creation before useChat flips status to `submitted`.
   const active = status === 'submitted' || status === 'streaming'
@@ -918,6 +921,24 @@ export function Composer({
           {attachNotice}
         </p>
       ) : null}
+
+      <AnimatePresence initial={false}>
+        {showPadhaiHint ? (
+          <motion.p
+            key="padhai-nahi-hogi"
+            data-slot="padhai-hint"
+            role="status"
+            variants={reduced ? undefined : presets.enterUp}
+            initial={reduced ? { opacity: 0 } : 'hidden'}
+            animate={reduced ? { opacity: 1 } : 'visible'}
+            exit={{ opacity: 0, transition: { duration: duration.fast, ease: ease.out } }}
+            transition={reduced ? { duration: duration.fast, ease: ease.out } : undefined}
+            className="min-w-0 rounded-[4px] border border-foreground/30 bg-sticky px-2.5 py-1 font-hand text-xs leading-snug font-bold text-foreground shadow-ink wrap-break-word [overflow-wrap:anywhere]"
+          >
+            {copy.easterEggs.padhaiNahiHogi}
+          </motion.p>
+        ) : null}
+      </AnimatePresence>
 
       <input
         ref={photoInputRef}

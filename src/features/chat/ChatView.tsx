@@ -33,6 +33,7 @@ import { useScrollChildFlag } from '@/hooks/use-scrolled-flag'
 import { celebrate } from '@/lib/celebrate'
 import { useMotionPrefs } from '@/lib/motion'
 import { showToast } from '@/lib/toast'
+import { scopedKey } from '@/lib/user-scope'
 import { applyMemoryOps, hasMemoryChanges } from '@/features/memory/apply-ops'
 import { usePersonas } from '@/features/personas/usePersonas'
 import { QuizLauncher } from '@/features/quiz/QuizLauncher'
@@ -157,6 +158,7 @@ import { ContextMeterSlot } from './ContextMeterSlot'
 import type { StudioKind } from '@/lib/db'
 import { StudioCreateDialog } from '@/features/studio/StudioCreateDialog'
 import { ChatEmptyState } from './EmptyState'
+import { ChaiBreak } from './ChaiBreak'
 import { ErrorTurn } from './ErrorTurn'
 import { FloatingNoteArea, FloatingNoteProvider } from './FloatingNote'
 import { IdleNudge } from './IdleNudge'
@@ -199,6 +201,34 @@ export type ChatViewProps = {
 const THROTTLE_MS = 50
 const CHECKPOINT_INTERVAL_MS = 900
 const REWIND_UNDO_MS = 5_000
+const FIRST_CHAT_FLAG = 'nini:exp:first-chat-after-1am'
+
+// In-memory companion to the scoped sessionStorage flag so the first-chat
+// toast still fires at most once when storage is blocked.
+const firstChatSeen = new Set<string>()
+
+/**
+ * The first message of a session sent between 01:00 and 04:59 local time gets
+ * one kind late-night toast; the scoped session flag keeps it to once per
+ * session. Attachment-only sends and non-chat intents never reach this check.
+ */
+function claimFirstChatAfterOneAm(): boolean {
+  const hour = new Date().getHours()
+  if (hour < 1 || hour >= 5) return false
+  const key = scopedKey(FIRST_CHAT_FLAG)
+  if (firstChatSeen.has(key)) return false
+  try {
+    if (window.sessionStorage.getItem(key) === '1') {
+      firstChatSeen.add(key)
+      return false
+    }
+    window.sessionStorage.setItem(key, '1')
+  } catch {
+    // Blocked storage: the in-memory set still keeps it once per page session.
+  }
+  firstChatSeen.add(key)
+  return true
+}
 
 type SuggestionsPart = Extract<
   NiniUIMessage['parts'][number],
@@ -586,6 +616,7 @@ export function ChatView({
   const suggestionsEnabled = useSettings((state) => state.suggestions)
   const idleNudgesEnabled = useSettings((state) => state.idleNudges)
   const gamification = useSettings((state) => state.gamification)
+  const copyTone = useSettings((state) => state.copyTone)
   const soul = useSoul()
   const { get: getPersona } = usePersonas()
   const afterPaint = useAfterPaint()
@@ -622,6 +653,7 @@ export function ChatView({
   const chatQuizLauncherRef = useRef<QuizLauncherHandle>(null)
   const composerRef = useRef<ComposerHandle>(null)
   const [studioKind, setStudioKind] = useState<StudioKind | null>(null)
+  const [quizDialogOpen, setQuizDialogOpen] = useState(false)
   const composerBarRef = useRef<HTMLDivElement>(null)
   const chatViewRef = useRef<HTMLDivElement>(null)
   // The chat header mirrors PageShell's scroll-aware hairline: the AI Elements
@@ -1205,12 +1237,20 @@ export function ChatView({
         void enqueuePersist(() =>
           persistTurnStart({ threadId, messages: nextMessages, assistant: placeholder }),
         )
+        if (
+          copyTone !== 'seedha' &&
+          intent === 'chat' &&
+          text.length > 0 &&
+          claimFirstChatAfterOneAm()
+        ) {
+          showToast(copy.easterEggs.firstChatAfter1am)
+        }
       } finally {
         if (needsThread && mountedRef.current) setPreparingThread(false)
         sendInFlightRef.current = false
       }
     },
-    [enqueuePersist, onEnsureThread, sendMessage, startCheckpointTimer, threadId],
+    [enqueuePersist, onEnsureThread, sendMessage, startCheckpointTimer, threadId, copyTone],
   )
 
   const handleQuickSend = useCallback(
@@ -1619,6 +1659,7 @@ export function ChatView({
             tier={tierId}
             personaId={personaId}
             ensureThread={handleQuizEnsureThread}
+            onOpenChange={setQuizDialogOpen}
           />
         }
         actions={<ContextMeterSlot tier={tierId} usedTokens={usedTokens} />}
@@ -1633,6 +1674,7 @@ export function ChatView({
         personaId={personaId}
         messages={messages}
         ensureThread={handleQuizEnsureThread}
+        onOpenChange={setQuizDialogOpen}
       />
       <StudioCreateDialog
         open={studioKind !== null}
@@ -1690,9 +1732,9 @@ export function ChatView({
         data-slot="chat-composer"
         className="relative z-composer shrink-0 border-t border-border px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:px-6"
       >
-        {/* One floating-note area above the composer. IdleNudge holds the slot
-            now; ChaiBreak (Phase 9) mounts inside this same area and uses
-            useFloatingNote('chai-break'), so the two notes never overlap. */}
+        {/* One floating-note area above the composer. Both notes share the
+            single slot through useFloatingNote, so IdleNudge and ChaiBreak
+            never overlap; the break note waits while the nudge is visible. */}
         <FloatingNoteProvider>
           <FloatingNoteArea>
             <IdleNudge
@@ -1709,6 +1751,12 @@ export function ChatView({
               personaId={personaId}
               soul={soul ?? null}
               onSend={handleQuickSend}
+            />
+            <ChaiBreak
+              key={threadId}
+              threadId={threadId}
+              paused={busy || studioKind !== null || quizDialogOpen}
+              onDismiss={() => undefined}
             />
           </FloatingNoteArea>
         </FloatingNoteProvider>

@@ -129,6 +129,7 @@ import { ToolsMenu } from '@/features/chat/ToolsMenu'
 import { Composer } from '@/features/chat/Composer'
 import { ContextMeter } from '@/features/chat/ContextMeter'
 import { ChatEmptyState, OnboardingIntroCard } from '@/features/chat/EmptyState'
+import { ChaiBreak, ChaiBreakNote, setChaiBreakQaThreshold } from '@/features/chat/ChaiBreak'
 import { ErrorTurn } from '@/features/chat/ErrorTurn'
 import { FeedbackStamps } from '@/features/chat/FeedbackStamps'
 import { FeedbackBridge } from '@/features/chat/FeedbackBridge'
@@ -3086,6 +3087,162 @@ function EmptyStateSamples() {
           soul={soulWithExam}
           lastThread={DEMO_THREADS[0] ?? null}
         />
+      </div>
+    </div>
+  )
+}
+
+function ChaiBreakSample() {
+  const [runId, setRunId] = useState(0)
+  const [paused, setPaused] = useState(false)
+  const [log, setLog] = useState('')
+  const copyTone = useSettings((state) => state.copyTone)
+  const labelClass = 'min-w-0 font-hand text-xs font-bold text-muted-foreground'
+  const cardClass =
+    'flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3'
+  const staticBody =
+    copyTone === 'seedha'
+      ? (copy.rituals.chaiBreak.body[0] ?? '')
+      : pickLine(copy.rituals.chaiBreak.body, 'ks-chai-break')
+
+  useEffect(
+    () => () => {
+      setChaiBreakQaThreshold(null)
+    },
+    [],
+  )
+
+  const startQa = () => {
+    setChaiBreakQaThreshold(3000)
+    setPaused(false)
+    setLog('')
+    setRunId((value) => value + 1)
+  }
+
+  const liveThreadId = `ks-chai-break-${runId}`
+
+  return (
+    <div data-slot="chai-break-samples" className="flex min-w-0 flex-col gap-3">
+      <span className={labelClass}>{copy.kitchen.ritualsTitle}</span>
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className={cardClass}>
+          <span className={labelClass}>{copy.kitchen.chaiBreakSampleLabel}</span>
+          <ChaiBreakNote
+            body={staticBody}
+            onDismiss={() => toast(copy.kitchen.chaiBreakDismissed)}
+          />
+        </div>
+        <div className={`${cardClass} w-[320px] max-w-full`}>
+          <span className={labelClass}>{copy.kitchen.chaiBreakNarrowLabel}</span>
+          <ChaiBreakNote
+            body={staticBody}
+            onDismiss={() => toast(copy.kitchen.chaiBreakDismissed)}
+          />
+        </div>
+      </div>
+      <div className={cardClass}>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className={labelClass}>{copy.kitchen.chaiBreakLiveLabel}</span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="min-h-11"
+            onClick={startQa}
+          >
+            {copy.kitchen.chaiBreakStart}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="min-h-11"
+            onClick={() => setPaused((value) => !value)}
+          >
+            {paused ? copy.kitchen.chaiBreakResume : copy.kitchen.chaiBreakPause}
+          </Button>
+        </div>
+        <FloatingNoteProvider>
+          <div
+            data-slot="ks-chai-break-demo"
+            className="relative min-w-0 rounded-xl border border-border bg-background px-4 pt-64 pb-3 sm:px-6"
+          >
+            <div className="relative mx-auto w-full max-w-(--chat-width) min-w-0">
+              <FloatingNoteArea>
+                <ChaiBreak
+                  key={liveThreadId}
+                  threadId={liveThreadId}
+                  paused={paused}
+                  onDismiss={() => {
+                    setLog(copy.kitchen.chaiBreakDismissed)
+                    setPaused(false)
+                  }}
+                />
+              </FloatingNoteArea>
+              <div
+                aria-hidden="true"
+                data-slot="ks-chai-break-composer-mock"
+                className="flex min-h-11 items-center rounded-lg border border-input bg-card px-3 font-hand text-sm text-muted-foreground"
+              >
+                {copy.kitchen.chaiBreakComposerMock}
+              </div>
+            </div>
+          </div>
+        </FloatingNoteProvider>
+        <p className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+          {copy.kitchen.chaiBreakRunningNote}
+        </p>
+        <p className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+          {copy.kitchen.chaiBreakThresholdNote}
+        </p>
+        {log ? (
+          <p
+            data-slot="ks-chai-break-log"
+            className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word"
+          >
+            {log}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+function EasterEggsSample() {
+  const [sent, setSent] = useState('')
+  const labelClass = 'min-w-0 font-hand text-xs font-bold text-muted-foreground'
+
+  return (
+    <div data-slot="easter-eggs-samples" className="flex min-w-0 flex-col gap-3">
+      <span className={labelClass}>{copy.kitchen.easterEggsLabel}</span>
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+          <span className={labelClass}>{copy.kitchen.easterEggsLogoLabel}</span>
+          <Logo />
+          <p className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+            {copy.kitchen.easterEggsLogoNote}
+          </p>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+          <span className={labelClass}>{copy.kitchen.easterEggsPhraseLabel}</span>
+          <div className="w-full max-w-md min-w-0">
+            <Composer
+              onSend={(text) => setSent(text)}
+              status="ready"
+              onStop={() => undefined}
+              threadId="ks-easter-egg-phrase"
+              initialText="padhai nahi hogi"
+            />
+          </div>
+          {sent ? (
+            <p className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word [overflow-wrap:anywhere]">
+              {copy.kitchen.composerSent.replace('{text}', sent)}
+            </p>
+          ) : null}
+          <p className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+            {copy.kitchen.easterEggsPhraseNote}
+          </p>
+        </div>
       </div>
     </div>
   )
@@ -8608,6 +8765,17 @@ export function KitchenSink() {
                 description={copy.kitchen.deskDescription}
               >
                 <DeskSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Desk rituals"
+                title={copy.kitchen.ritualsTitle}
+                description={copy.kitchen.ritualsDescription}
+              >
+                <div className="flex min-w-0 flex-col gap-4">
+                  <ChaiBreakSample />
+                  <EasterEggsSample />
+                </div>
               </PageSection>
 
               <PageSection

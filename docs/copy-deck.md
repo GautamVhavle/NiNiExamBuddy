@@ -171,7 +171,7 @@ Pools are `readonly string[]` with the plain line first.
 - 17-22: `Shaam ho gayi. Kya padhna hai?` · `Shaam ho gayi, syllabus abhi bhi wahi hai.`
 - 22-02: `Raat ka padhai mode.` · `Raat ka padhai mode. Ullu bhi impressed hai. 🦉`
 - 02-05: `Raat ke {time} baje? Chalo padhai karte hain.` · `Raat ke {time} baje? Ya toh topper ho ya kal exam hai.`
-- The chat empty state renders one as the Kalam eyebrow above the welcome title via `pickLine(copy.time.greetings[timeOfDay()], bucket, { name, time })`; a missing soul name falls back to `copy.rituals.greetingFallbackName` (`Dost`), so every first line works in Seedha mode.
+- The chat empty state renders one as the Kalam eyebrow above the welcome title via `pickLine(copy.time.greetings[timeOfDay()], bucket, { name, time })`; a missing soul name falls back to `copy.rituals.greetingFallbackName` (`Dost`), so every first line works in Seedha mode. The greeting lives only in this chat empty eyebrow: the sidebar header and profile menu keep their quiet chrome so one screen never shows two greetings.
 - Naya chat button: Naya chat (desktop tooltip adds `{keys} palette se bhi`, `copy.sidebar.newChatShortcut`; keys come from `copy.shortcuts.keys.palette`) · Search: Doubt ya chat dhoondh… (`copy.command.trigger`; tooltip adds the same `{keys}`) · Pinned header: Dil ke kareeb · Folders: Folders (button: Naya folder) · Chats: Chats (buckets: Aaj / Kal / Is hafte / Pehle)
 - Profile menu account header: existing `copy.auth.account.label` (`Account`), email or `copy.auth.account.fallbackEmail`, group label `copy.auth.account.signedIn` (`Is account se logged in`); **Log out** uses the destructive row styling, no copy change.
 - Folder dialog (`copy.notebooks`): `Naya folder` · `Folder badal` · `Icon chun` (`Icons` / `Emoji` tabs, arrow / Home / End keys) · `Mix kar de` (aria `Icon aur rang random kar de`) · `Rang chun` (Peela, Gulabi, Hara, Neela, Narangi, Firozi, Baingani) · `Folder bana de` / `Save kar` · saving `Save ho raha hai…` (`copy.notebooks.saving`) · delete title `Folder uda de?`, description unchanged, busy `Uda raha hoon…` (`copy.notebooks.deleteBusy`) · inline error `Naam toh likh de, warna folder ko bulayenge kaise?` · cancel `Rehne de` · delete confirm `Haan, uda de`.
@@ -253,6 +253,8 @@ Pools are `readonly string[]` with the plain line first.
 - Desk note (`copy.rituals.deskNoteLabel` + `deskNotes`, plain first, deterministic per local date via `localDateKey()`): label `Aaj ka desk note` · `Ek chhota doubt, ek badi clarity.` · `Aaj ek concept pakka karte hain.` · `Exam se pehle gyaan, exam ke baad bhi gyaan.` · `Chai, copy aur thoda dimaag.` No dismiss; Seedha holds the first line.
 - Greeting fallback (`copy.rituals.greetingFallbackName`): `Dost` when the soul has no name (guest chat).
 - Exam countdown (`copy.rituals.examCountdown`): `Exam: {date} · {days} din baaki` · `{goal} · Exam: {date} · {days} din baaki` · `Aaj exam hai. Bas itna yaad rakh.` · `{goal} · Aaj exam hai. Bas itna yaad rakh.` Hidden when the date is missing, invalid or past; a month-only soul date (`YYYY-MM`) counts to the last day of that month.
+- Chai break (`copy.rituals.chaiBreak`, plain first): title `Chai break?`; body pool `45 minute se padh raha hai. 5 minute break le, main yahin hoon.` · `Thoda paani, thoda stretch. Phir wapas aana.`; ack `Theek hai`. Shown once per thread per session (`nini:exp:chai-break:<threadId>` in scoped sessionStorage) after 45 minutes of active, visible, non-streaming chat time; Seedha holds the first body line. Close uses `copy.common.close` (`Band kar`). No sound, no auto-focus, never blocks the composer.
+- Desk note + exam countdown appear on Progress (reusing `DeskNote` and `ExamCountdown`; hero greeting uses `copy.progress.greeting`), and in the chat empty state. Both stay local-date deterministic so the same day shows the same desk note.
 
 ### Loading lines
 - Doc extraction: Padh raha hoon… p.{n}/{total} · Ye PDF toh lamba hai, ruk…
@@ -414,7 +416,9 @@ An admission interview with NiNi: every question lives in a sticky-note bubble w
 
 ### Easter eggs (small, rare, delightful)
 - Sending an empty message (button disabled → tooltip): Khaali message? Deep. Par main mind-reader nahi hoon.
-- Tapping the logo 5 times: mascot does a spin; toast "Haan haan, main cute hoon. Ab padh."
-- Typing "padhai nahi hogi" exactly: placeholder answers "Hogi. Ek chhota sawaal se shuru kar."
-- First chat after 1 am: toast once "Raat ke 1 baje padhai? Sharma ji ka beta bhi so gaya."
+- Tapping the shell logo 5 times within 2.5 s: NiNi plays a trick (as every tap does), haptic tap, and one toast per burst `Haan haan, main cute hoon. Ab padh.` (`copy.easterEggs.logoTaps`); no navigation.
+- Typing `padhai nahi hogi` in the composer (trimmed, lowercased, exact): a small inline sticky hint appears above the composer with `Hogi. Ek chhota sawaal se shuru kar.` (`copy.easterEggs.padhaiNahiHogi`), announced politely once; it disappears when the text changes and never alters send.
+- First chat after 1 am: the first non-empty chat message sent between 01:00 and 04:59 local time shows the toast once per scoped session (`Raat ke 1 baje padhai? Sharma ji ka beta bhi so gaya.`). It never fires for attachment-only or quiz flows.
+- All three wired eggs are suppressed in Seedha mode; `emptyMessage` stays as before.
+- Kitchen sink labels (`copy.kitchen`): `ritualsTitle` `Chai break & easter eggs` · `chaiBreakSampleLabel` · `chaiBreakLiveLabel` · `chaiBreakStart` · `chaiBreakPause` / `chaiBreakResume` · `chaiBreakDismissed` · `chaiBreakRunningNote` · `chaiBreakThresholdNote` · `easterEggsLogoLabel` · `easterEggsPhraseLabel`.
 - Konami code in kitchen sink only: confetti. (Dev joke, never in prod copy.)
