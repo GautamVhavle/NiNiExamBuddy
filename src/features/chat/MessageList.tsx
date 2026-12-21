@@ -256,6 +256,8 @@ export type MessageListProps = {
   onMemoryForgotten?: (messageId: string, memoryId: string) => void
   /** Suggestions rendered below the latest reply (SuggestionChips). */
   suggestionsSlot?: ReactNode
+  /** Live mastery cue slot rendered under the latest reply's stamps. */
+  masteryCueSlot?: ReactNode
   /**
    * Transient re-explain bridge label (Task 4.4): rendered right above the
    * active follow-up explanation turn, never as a persisted marker.
@@ -443,6 +445,7 @@ type AssistantGroupRowProps = {
   reduced: boolean
   feedbackDisabled: boolean
   error: unknown
+  masteryCue?: ReactNode
   onRegenerate?: (messageId: string) => void
   onFeedback?: (messageId: string, feedback: Feedback) => void
   onRewind?: (messageId: string) => void
@@ -461,6 +464,7 @@ const AssistantGroupRow = memo(
     reduced,
     feedbackDisabled,
     error,
+    masteryCue,
     onRegenerate,
     onFeedback,
     onRewind,
@@ -497,6 +501,7 @@ const AssistantGroupRow = memo(
                 feedbackDisabled={feedbackDisabled && isLastInGroup}
                 feedbackAnimateIn={feedbackAnimateIn && isLastInGroup}
                 memoryAnimateIn={memoryAnimateIn && isLastInGroup}
+                masteryCue={isLastInGroup ? masteryCue : undefined}
                 onRewind={canRewind ? onRewind : undefined}
                 onMemoryForgotten={onMemoryForgotten}
                 error={
@@ -524,6 +529,7 @@ const AssistantGroupRow = memo(
     previous.reduced === next.reduced &&
     previous.feedbackDisabled === next.feedbackDisabled &&
     previous.error === next.error &&
+    previous.masteryCue === next.masteryCue &&
     previous.onRegenerate === next.onRegenerate &&
     previous.onFeedback === next.onFeedback &&
     previous.onRewind === next.onRewind &&
@@ -542,6 +548,7 @@ export function MessageList({
   onRewind,
   onMemoryForgotten,
   suggestionsSlot,
+  masteryCueSlot,
   bridge = null,
   scrollMargin = 0,
   empty,
@@ -725,6 +732,9 @@ export function MessageList({
                   reduced={reduced}
                   feedbackDisabled={busy && isLastMessage}
                   error={isLastMessage ? error : undefined}
+                  masteryCue={
+                    rowIndex === lastAssistantRowIndex ? masteryCueSlot : undefined
+                  }
                   onRegenerate={onRegenerate}
                   onFeedback={onFeedback}
                   onRewind={onRewind}

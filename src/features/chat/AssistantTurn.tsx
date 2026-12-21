@@ -2,6 +2,7 @@
 // ruled sheet with the character avatar in the margin, WorkTrace, Markdown,
 // notices, interrupted badge and Message pattern footer actions.
 import { Suspense, lazy, memo, useMemo } from 'react'
+import type { ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { CheckIcon, CopyIcon, RefreshCcwIcon } from 'lucide-react'
 import { cn } from 'cn'
@@ -61,6 +62,8 @@ export type AssistantTurnProps = {
   feedbackAnimateIn?: boolean
   /** Slide/fade the memory notes only when this reply just landed in session. */
   memoryAnimateIn?: boolean
+  /** Live mastery cue slot, only passed for the latest completed reply. */
+  masteryCue?: ReactNode
   /** Rewind to this assistant turn (offered only when later messages exist). */
   onRewind?: (messageId: string) => void
   onOpenSource?: (part: SourceDocumentPart) => void
@@ -123,6 +126,7 @@ function AssistantTurnImpl({
   feedbackDisabled = false,
   feedbackAnimateIn = false,
   memoryAnimateIn = false,
+  masteryCue,
   onRewind,
   onOpenSource,
   onOpenMemory,
@@ -288,6 +292,8 @@ function AssistantTurnImpl({
             </TurnActions>
           </MessageFooter>
         ) : null}
+
+        {completedReply && masteryCue ? masteryCue : null}
       </RuledSheet>
     </Message>
   )

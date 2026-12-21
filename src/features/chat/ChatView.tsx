@@ -160,6 +160,7 @@ import { ChatEmptyState } from './EmptyState'
 import { ErrorTurn } from './ErrorTurn'
 import { FloatingNoteArea, FloatingNoteProvider } from './FloatingNote'
 import { IdleNudge } from './IdleNudge'
+import { MasteryCue } from './MasteryCue'
 import { NotificationAsk } from './NotificationAsk'
 import { MessageList } from './MessageList'
 import {
@@ -307,6 +308,24 @@ function latestConceptInTranscript(
     if (concept) return concept
   }
   return null
+}
+
+/**
+ * Exact concept names the feedback handler would update for a reply, so the
+ * live mastery cue watches the same record (Task 4.7). Read-only.
+ */
+function replyConceptNames(
+  reply: NiniUIMessage | undefined,
+  messages: NiniUIMessage[],
+  threadMemory: Thread['memory'] | undefined,
+): string[] {
+  if (!reply || reply.role !== 'assistant') return []
+  const own = conceptInMessage(reply)
+  if (own) return [own.name]
+  const latest = latestConceptInTranscript(messages)
+  if (latest) return [latest.name]
+  const memoryConcept = threadMemory?.concepts.at(-1)
+  return memoryConcept ? [memoryConcept] : []
 }
 
 function isMarkerOnlyMessage(message: NiniUIMessage): boolean {
@@ -566,6 +585,7 @@ export function ChatView({
   const defaultTier = useSettings((state) => state.defaultTier)
   const suggestionsEnabled = useSettings((state) => state.suggestions)
   const idleNudgesEnabled = useSettings((state) => state.idleNudges)
+  const gamification = useSettings((state) => state.gamification)
   const soul = useSoul()
   const { get: getPersona } = usePersonas()
   const afterPaint = useAfterPaint()
@@ -1477,6 +1497,35 @@ export function ChatView({
     () => lastConversationMessage(messages),
     [messages],
   )
+  const masteryReplyId =
+    lastConversation?.role === 'assistant' ? lastConversation.id : null
+  const masteryReplyCompleted =
+    lastConversation?.role === 'assistant' &&
+    lastConversation.metadata?.interrupted !== true
+  const masteryCueConceptNames = useMemo(
+    () => replyConceptNames(lastConversation, messages, threadMemory),
+    [lastConversation, messages, threadMemory],
+  )
+  const masteryCueNamesKey = masteryCueConceptNames.join('|')
+  const masteryCueSlot = useMemo(() => {
+    if (!gamification || status !== 'ready') return null
+    if (!masteryReplyCompleted || masteryReplyId === null) return null
+    if (masteryCueConceptNames.length === 0) return null
+    return (
+      <MasteryCue
+        key={`${masteryReplyId}:${masteryCueNamesKey}`}
+        conceptNames={masteryCueConceptNames}
+        enabled
+      />
+    )
+  }, [
+    gamification,
+    status,
+    masteryReplyCompleted,
+    masteryReplyId,
+    masteryCueNamesKey,
+    masteryCueConceptNames,
+  ])
   const canShowSuggestions =
     suggestionsEnabled &&
     status === 'ready' &&
@@ -1608,6 +1657,7 @@ export function ChatView({
           onRewind={handleRewind}
           onMemoryForgotten={handleMemoryForgotten}
           bridge={feedbackBridge}
+          masteryCueSlot={masteryCueSlot}
           suggestionsSlot={
             canShowSuggestions ? (
               <SuggestionChips

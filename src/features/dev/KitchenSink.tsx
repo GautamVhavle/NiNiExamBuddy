@@ -111,6 +111,7 @@ import { FloatingNoteArea, FloatingNoteProvider } from '@/features/chat/Floating
 import { IdleNudgeBubble } from '@/features/chat/IdleNudge'
 import { NotificationAskNote } from '@/features/chat/NotificationAsk'
 import { Markdown } from '@/features/chat/Markdown'
+import { MasteryCue } from '@/features/chat/MasteryCue'
 import { MemoryChip } from '@/features/chat/MemoryChip'
 import { MemoryManager } from '@/features/memory/MemoryManager'
 import { MessageList } from '@/features/chat/MessageList'
@@ -3044,6 +3045,68 @@ function FeedbackStampSamples() {
   )
 }
 
+function MasteryCueSamples() {
+  const [replay, setReplay] = useState(0)
+  const labelClass = 'min-w-0 font-hand text-xs font-bold text-muted-foreground'
+
+  return (
+    <div data-slot="mastery-cue-samples" className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-paper p-3">
+        <span className={labelClass}>{copy.kitchen.masteryCueForcedLabel}</span>
+        <div className="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-2">
+          {(['shaky', 'learning', 'solid'] as const).map((status) => (
+            <MasteryCue
+              key={status}
+              preview={{ concept: copy.kitchen.masteryCueSampleConcept, status }}
+            />
+          ))}
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className={labelClass}>{copy.kitchen.masteryCueAutoFadeLabel}</span>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={() => setReplay((key) => key + 1)}
+          >
+            {copy.kitchen.masteryCueReplayLabel}
+          </Button>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-rule/60 bg-background p-3">
+          <FeedbackStamps
+            messageId="ks-mastery-cue-stamps"
+            value="got-it"
+            onChange={() => undefined}
+          />
+          <MasteryCue
+            key={`ks-mastery-cue-fade-${replay}`}
+            preview={{
+              concept: copy.kitchen.masteryCueSampleConcept,
+              status: 'learning',
+              autoHide: true,
+            }}
+          />
+        </div>
+        <p className="min-w-0 font-hand text-xs leading-relaxed text-muted-foreground wrap-break-word">
+          {copy.kitchen.masteryCueNote}
+        </p>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <span className={labelClass}>{copy.kitchen.masteryCueLongLabel}</span>
+        <div className="w-[320px] max-w-full min-w-0 rounded-lg border border-rule/60 bg-paper p-3">
+          <MasteryCue
+            preview={{
+              concept: copy.kitchen.masteryCueLongConcept,
+              status: 'solid',
+            }}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function IdleNudgeSample() {
   const text =
     pickNudge({
@@ -4559,6 +4622,14 @@ export function KitchenSink() {
                 description={copy.kitchen.feedbackDescription}
               >
                 <FeedbackStampSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Learning loop"
+                title={copy.kitchen.masteryCueTitle}
+                description={copy.kitchen.masteryCueDescription}
+              >
+                <MasteryCueSamples />
               </PageSection>
 
               <PageSection

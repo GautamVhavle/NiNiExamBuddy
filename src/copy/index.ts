@@ -930,6 +930,14 @@ export const copy = {
       simpler: 'Aur simple karke samjhati hoon…',
       bouncer: 'Rewind: ekdum shuru se.',
     },
+    /** Live mastery cue under the latest reply when a concept status changes. */
+    masteryCue: {
+      label: 'Mastery: {concept} ab {status}',
+      aria: '{label}. Progress kholo.',
+      prefix: 'Mastery:',
+      statusSuffix: 'ab {status}',
+      linkTitle: 'Progress khol',
+    },
   },
   composer: {
     placeholders: {
@@ -1700,6 +1708,18 @@ export const copy = {
     feedbackBridgeHideLabel: 'Bridge hatao',
     feedbackBridgeSampleReply:
       'Force kabhi akeli nahi lagti. Jo bhi dhakka lagta hai, uska barabar aur ulta dhakka kisi doosri cheez pe lagta hai.',
+    masteryCueTitle: 'Live mastery cue, status change under reply',
+    masteryCueDescription:
+      'Forced-prop mastery cue previews: highlighter pill under the reply stamps, mastery status colours, 6 s auto-fade replay and the long-concept 320 px frame. Live chat shows it only when gamification is on and a tracked concept status changes after mount.',
+    masteryCueForcedLabel: 'Forced props: Learning / Solid / Shaky status colours',
+    masteryCueAutoFadeLabel: '6 s auto-fade (focus, hover ya hidden tab pe pause)',
+    masteryCueReplayLabel: 'Cue phir se dikhao',
+    masteryCueLongLabel: 'Long concept name, 320 px frame',
+    masteryCueNote:
+      'Live cue sirf tab dikhta hai jab gamification on ho aur tracked concept ka status reply screen pe rehte badle. Ye read-only hai, koi concept write nahi karta.',
+    masteryCueSampleConcept: 'Light reaction',
+    masteryCueLongConcept:
+      'Photosystem II aur photosystem I ka electron transport chain, water splitting ke saath',
     nudgeTitle: 'Idle nudge, peeking NiNi & sticky note',
     nudgeDescription:
       'Reply ke baad 25 s idle → NiNi composer edge se peek karti hai + suggestion sticky note. Tap se bhej, × se band; max 2 per thread per session. Ek hi floating note slot hai, Chai break isi slot ko share karega. Naye khali chat pe koi nudge nahi.',
