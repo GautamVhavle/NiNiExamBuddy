@@ -1681,6 +1681,26 @@ export const copy = {
     docDeleteLabel: 'Delete confirm: paper note, destructive label, cancel safe default',
     docDeleteOpen: 'Delete confirm kholo',
     docSampleToast: 'KS doc: {action} ({name})',
+    notebookDialogLabel:
+      'Folder dialog: paper form, live folder-chip preview, 44 px icon and colour pickers',
+    notebookDialogHint:
+      'Create, edit, subfolder aur lamba naam kholo. Icons / Emoji tabs arrow keys se chalein, colour swatches pe check aur ring, inline validation; phone pe Drawer, desktop pe Dialog.',
+    notebookDialogCreateOpen: 'Naya folder kholo',
+    notebookDialogEditOpen: 'Folder badal kholo',
+    notebookDialogSubOpen: 'Subfolder kholo',
+    notebookDialogLongOpen: 'Lamba folder badal kholo',
+    notebookDialogDeleteLabel:
+      'Folder delete confirm: paper note, destructive icon tile, cancel safe default',
+    notebookDialogDeleteOpen: 'Folder uda de kholo',
+    folderMenuLabel: 'Move-to-folder menu: tinted folder rows, nested indent, filter',
+    folderMenuHint:
+      '6 se zyada folders pe filter input; nested folders indent hote hain aur current folder pe check. Har row 44 px, lamba naam truncate, koi overflow nahi.',
+    folderMenuOpen: 'Folder menu kholo',
+    folderMenuSubOpen: 'Unfiled folder menu kholo',
+    folderRowMenuLabel: 'Sidebar folder row: hover overlay + edit / destructive delete menu',
+    folderRowMenuHint:
+      'Desktop mouse pe + aur ⋯ row ke aakhir mein overlay hote hain, touch pe dono visible rehte hain. Menu rows 44 px, delete alag separator ke saath destructive.',
+    notebookSampleToast: 'KS folder: {action}',
     markerDemoLabel: 'Thread markers, compaction, rewind, character, level, quiz',
     turnChromeTitle: 'Turn chrome, actions & margin markers',
     turnChromeDescription:
@@ -2219,6 +2239,7 @@ export const copy = {
       football: 'Football',
     },
     save: 'Save kar',
+    saving: 'Save ho raha hai…',
     createSubmit: 'Folder bana de',
     cancel: 'Rehne de',
     empty: 'Is folder mein abhi koi chat nahi.',
@@ -2227,6 +2248,7 @@ export const copy = {
     created: 'Folder ban gaya',
     updated: 'Folder update ho gaya',
     deleted: 'Folder uda diya. Uske chats aur files ab bina folder ke hain.',
+    deleteBusy: 'Uda raha hoon…',
   },
   command: {
     title: 'Doubt launcher',

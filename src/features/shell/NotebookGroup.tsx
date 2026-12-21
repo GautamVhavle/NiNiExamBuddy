@@ -21,6 +21,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { SidebarMenu } from '@/components/ui/sidebar'
@@ -193,18 +194,26 @@ export const NotebookGroup = memo(function NotebookGroup({
             >
               <MoreHorizontalIcon aria-hidden="true" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-48">
-              <DropdownMenuItem className="min-h-11 sm:min-h-9" onClick={() => onEdit(notebook)}>
+            <DropdownMenuContent align="end" className="min-w-52">
+              <DropdownMenuItem
+                className="min-h-11 min-w-0 gap-2 rounded-lg px-2 py-1.5 sm:min-h-11"
+                onClick={() => onEdit(notebook)}
+              >
                 <PencilIcon aria-hidden="true" />
-                {copy.notebooks.edit}
+                <span className="min-w-0 flex-1 truncate text-sm">
+                  {copy.notebooks.edit}
+                </span>
               </DropdownMenuItem>
+              <DropdownMenuSeparator className="-mx-1 my-1" />
               <DropdownMenuItem
                 variant="destructive"
-                className="min-h-11 sm:min-h-9"
+                className="min-h-11 min-w-0 gap-2 rounded-lg px-2 py-1.5 sm:min-h-11"
                 onClick={() => onDelete(notebook)}
               >
                 <Trash2Icon aria-hidden="true" />
-                {copy.notebooks.delete}
+                <span className="min-w-0 flex-1 truncate text-sm">
+                  {copy.notebooks.delete}
+                </span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

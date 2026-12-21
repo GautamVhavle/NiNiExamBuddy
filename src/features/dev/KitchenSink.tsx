@@ -9,6 +9,7 @@ import {
   CircleHelpIcon,
   ClipboardPenLineIcon,
   DownloadIcon,
+  FolderInputIcon,
   IdCardIcon,
   KeyRoundIcon,
   LibraryIcon,
@@ -25,6 +26,7 @@ import {
   TicketIcon,
   TrendingUpIcon,
   TypeIcon,
+  Trash2Icon,
   UploadIcon,
   UsersIcon,
   WandSparklesIcon,
@@ -73,6 +75,11 @@ import { SettingRow } from '@/components/layout/SettingRow'
 import { Badge } from '@/components/ui/badge'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { ItemGroup } from '@/components/ui/item'
 import { Kbd } from '@/components/ui/kbd'
 import {
@@ -249,8 +256,9 @@ import { StashPaperInbox, StashUploadList } from '@/features/study/StashInbox'
 import { StashDeskEmpty, StashDocGroup } from '@/features/study/StashDesk'
 import type { UploadItem } from '@/features/study/use-doc-upload'
 import { CommandSearch, CommandSearchPreview } from '@/features/shell/CommandSearch'
-import { NotebookDialog } from '@/features/shell/NotebookDialog'
+import { DeleteNotebookDialog, NotebookDialog } from '@/features/shell/NotebookDialog'
 import { NotebookGroup } from '@/features/shell/NotebookGroup'
+import { MoveToFolderMenu } from '@/features/shell/MoveToFolderMenu'
 import { SidebarAccountHeader } from '@/features/shell/SidebarAccountHeader'
 import { SidebarSection } from '@/features/shell/SidebarSection'
 import { StorageBanner } from '@/features/shell/StorageBanner'
@@ -500,6 +508,125 @@ const KS_PALETTE_THREADS: readonly Thread[] = [
     updatedAt: KS_PALETTE_TIME - 20 * 86_400_000,
   },
 ]
+
+const KS_FOLDER_MENU_THREADS: readonly Thread[] = [
+  {
+    ...DEMO_THREADS[0],
+    id: 'ks-menu-thread-1',
+    notebookId: 'ks-menu-bio',
+  },
+  {
+    ...DEMO_THREADS[1],
+    id: 'ks-menu-thread-2',
+    notebookId: 'ks-menu-bio',
+  },
+]
+
+const KS_FOLDER_MENU_UNFILED: readonly Thread[] = [
+  {
+    ...DEMO_THREADS[1],
+    id: 'ks-menu-thread-unfiled',
+    notebookId: null,
+    title: 'Organic reaction mechanisms ka ek page',
+  },
+]
+
+const KS_FOLDER_MENU_NOTEBOOKS: readonly Notebook[] = [
+  {
+    id: 'ks-menu-bio',
+    name: 'Biology ke rough notes',
+    emoji: '🧬',
+    icon: 'dna',
+    colorIndex: 2,
+    pinned: false,
+    createdAt: 1,
+    updatedAt: 1,
+  },
+  {
+    id: 'ks-menu-phys',
+    name: 'Physics ke dukh',
+    emoji: '🔭',
+    icon: 'atom',
+    colorIndex: 3,
+    pinned: false,
+    createdAt: 2,
+    updatedAt: 2,
+  },
+  {
+    id: 'ks-menu-phys-newton',
+    parentId: 'ks-menu-phys',
+    name: 'Newton laws aur friction ke saare traps',
+    emoji: '🍎',
+    icon: 'rocket',
+    colorIndex: 4,
+    pinned: false,
+    createdAt: 3,
+    updatedAt: 3,
+  },
+  {
+    id: 'ks-menu-phys-optics',
+    parentId: 'ks-menu-phys',
+    name: 'Optics aur ray diagrams',
+    emoji: '💡',
+    icon: 'bulb',
+    colorIndex: 0,
+    pinned: false,
+    createdAt: 4,
+    updatedAt: 4,
+  },
+  {
+    id: 'ks-menu-phys-newton-pyq',
+    parentId: 'ks-menu-phys-newton',
+    name: 'Newton PYQ 2026 special',
+    emoji: '📝',
+    icon: 'pencil',
+    colorIndex: 5,
+    pinned: false,
+    createdAt: 5,
+    updatedAt: 5,
+  },
+  {
+    id: 'ks-menu-chem',
+    name: 'Organic Chemistry ke reaction mechanisms aur exceptions',
+    emoji: '🧪',
+    icon: 'flask',
+    colorIndex: 1,
+    pinned: false,
+    createdAt: 6,
+    updatedAt: 6,
+  },
+  {
+    id: 'ks-menu-maths',
+    name: 'Maths formula sheet',
+    emoji: '📐',
+    icon: 'calculator',
+    colorIndex: 6,
+    pinned: false,
+    createdAt: 7,
+    updatedAt: 7,
+  },
+  {
+    id: 'ks-menu-chai',
+    name: 'Chai break notes (legacy emoji)',
+    emoji: '☕',
+    colorIndex: 1,
+    pinned: false,
+    createdAt: 8,
+    updatedAt: 8,
+  },
+]
+
+const KS_LONG_NOTEBOOK: Notebook = {
+  id: 'ks-folder-long',
+  name: 'Organic Chemistry mechanisms',
+  emoji: '🧪',
+  icon: 'flask',
+  colorIndex: 4,
+  brief: 'JEE Organic: mechanism pehle, phir exceptions. Har sawaal mein ek reaction map.',
+  pinned: false,
+  createdAt: 1,
+  updatedAt: 1,
+}
 
 const KS_SIDEBAR_SCROLL_THREADS: readonly Thread[] = [
   { ...DEMO_THREADS[1], id: 'ks-scroll-1', pinned: false },
@@ -2026,6 +2153,196 @@ function FolderWorkspaceSamples() {
           />
         </div>
       </div>
+    </div>
+  )
+}
+
+function NotebookDialogSamples() {
+  const [dialog, setDialog] = useState<{
+    open: boolean
+    notebook: Notebook | null
+    parentId?: string | null
+    parentName?: string | null
+  }>({ open: false, notebook: null })
+  const [deleteTarget, setDeleteTarget] = useState<Notebook | null>(null)
+  const sampleFolder = DEMO_NOTEBOOKS[0]
+  const notify = (action: string) =>
+    toast(copy.kitchen.notebookSampleToast.replace('{action}', action))
+
+  const reportMove = (
+    threads: readonly Thread[],
+    folderId: string | null,
+    folders: readonly Notebook[],
+  ) => {
+    const folder = folders.find((item) => item.id === folderId)
+    notify(
+      folder
+        ? `${threads.length} chats -> ${folder.name}`
+        : copy.sidebar.removeFromFolder,
+    )
+  }
+
+  return (
+    <div data-slot="notebook-dialog-samples" className="flex min-w-0 flex-col gap-5">
+      <div className="flex min-w-0 flex-col gap-2.5 rounded-xl border border-border bg-paper px-4 py-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.notebookDialogLabel}
+        </span>
+        <p className="min-w-0 text-xs leading-relaxed text-muted-foreground wrap-break-word">
+          {copy.kitchen.notebookDialogHint}
+        </p>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 px-3"
+            onClick={() => setDialog({ open: true, notebook: null })}
+          >
+            {copy.kitchen.notebookDialogCreateOpen}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 px-3"
+            onClick={() => setDialog({ open: true, notebook: sampleFolder })}
+          >
+            {copy.kitchen.notebookDialogEditOpen}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 px-3"
+            onClick={() =>
+              setDialog({
+                open: true,
+                notebook: null,
+                parentId: sampleFolder.id,
+                parentName: sampleFolder.name,
+              })
+            }
+          >
+            {copy.kitchen.notebookDialogSubOpen}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 px-3"
+            onClick={() => setDialog({ open: true, notebook: KS_LONG_NOTEBOOK })}
+          >
+            {copy.kitchen.notebookDialogLongOpen}
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card/40 px-4 py-3">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.folderMenuLabel}
+          </span>
+          <p className="min-w-0 text-xs leading-relaxed text-muted-foreground wrap-break-word">
+            {copy.kitchen.folderMenuHint}
+          </p>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button type="button" variant="outline" className="min-h-11 gap-1.5 px-3" />
+                }
+              >
+                <FolderInputIcon aria-hidden="true" />
+                {copy.kitchen.folderMenuOpen}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="min-w-56">
+                <MoveToFolderMenu
+                  threads={KS_FOLDER_MENU_THREADS}
+                  notebooks={KS_FOLDER_MENU_NOTEBOOKS}
+                  onMoved={(threads, folderId) =>
+                    reportMove(threads, folderId, KS_FOLDER_MENU_NOTEBOOKS)
+                  }
+                  onCreateFolder={() => notify(copy.sidebar.newFolderAndMove)}
+                />
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button type="button" variant="outline" className="min-h-11 gap-1.5 px-3" />
+                }
+              >
+                <FolderInputIcon aria-hidden="true" />
+                {copy.kitchen.folderMenuSubOpen}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="min-w-56">
+                <MoveToFolderMenu
+                  threads={KS_FOLDER_MENU_UNFILED}
+                  notebooks={DEMO_NOTEBOOKS}
+                  onMoved={(threads, folderId) =>
+                    reportMove(threads, folderId, DEMO_NOTEBOOKS)
+                  }
+                  onCreateFolder={() => notify(copy.sidebar.newFolderAndMove)}
+                />
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card/40 px-4 py-3">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.folderRowMenuLabel}
+          </span>
+          <div className="flex w-64 max-w-full min-w-0 flex-col rounded-xl border border-border bg-sidebar p-1 text-sidebar-foreground">
+            <SidebarProvider className="min-h-0 w-full">
+              <SidebarMenu>
+                <NotebookGroup
+                  notebook={KS_LONG_NOTEBOOK}
+                  threads={KS_FOLDER_MENU_THREADS}
+                  notebooks={KS_FOLDER_MENU_NOTEBOOKS}
+                  activeThreadId={null}
+                  onNavigate={() => undefined}
+                  onEdit={(notebook) => setDialog({ open: true, notebook })}
+                  onDelete={(notebook) => setDeleteTarget(notebook)}
+                />
+              </SidebarMenu>
+            </SidebarProvider>
+          </div>
+          <p className="min-w-0 text-xs leading-relaxed text-muted-foreground wrap-break-word">
+            {copy.kitchen.folderRowMenuHint}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="destructive"
+          className="min-h-11 gap-1.5 px-3"
+          onClick={() => setDeleteTarget(sampleFolder)}
+        >
+          <Trash2Icon aria-hidden="true" />
+          {copy.kitchen.notebookDialogDeleteOpen}
+        </Button>
+        <span className="min-w-0 font-hand text-xs leading-relaxed text-muted-foreground wrap-break-word">
+          {copy.kitchen.notebookDialogDeleteLabel}
+        </span>
+      </div>
+
+      <NotebookDialog
+        open={dialog.open}
+        notebook={dialog.notebook}
+        parentId={dialog.parentId ?? null}
+        parentName={dialog.parentName ?? null}
+        onOpenChange={(open) => {
+          if (!open) setDialog((current) => ({ ...current, open: false }))
+        }}
+        onCreated={(created) => notify(`${copy.notebooks.created}: ${created.name}`)}
+      />
+      <DeleteNotebookDialog
+        open={deleteTarget !== null}
+        notebook={deleteTarget}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+      />
     </div>
   )
 }
@@ -7629,6 +7946,14 @@ export function KitchenSink() {
                 description="Paper folder workspace: tinted cover strip with folder icon, chat count, parent breadcrumb and new chat CTA; section tabs with count badges and a highlighter indicator (tab panels rise 6 px and fade, fade only under reduced motion); subfolder cards; sticky-note empty folder with both actions; Brief paper note editor with helper title, live counter and save states; and the shared FolderBrowser in a 320 px frame. Folder Files reuses StashPaperInbox, StashUploadList and DocCard from the Stash previews above."
               >
                 <FolderWorkspaceSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Study"
+                title="Folder dialog & folder menus"
+                description="Paper folder dialog openers (create, edit, subfolder, long folder name and the delete confirm with cancel as the safe default), live move-to-folder menus with tinted folder icons, nested indent, filter input past six folders, current folder check, remove and new-folder rows, plus a sidebar folder row with the hover overlay and edit / destructive delete menu. Phone gets the bottom Drawer, desktop the centred Dialog; every menu row is 44 px."
+              >
+                <NotebookDialogSamples />
               </PageSection>
 
               <PageSection

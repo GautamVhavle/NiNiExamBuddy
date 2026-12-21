@@ -1,8 +1,14 @@
-import { useEffect, useId, useMemo, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import type { ComponentProps, FormEvent, ReactNode } from 'react'
 import { cn } from 'cn'
 import { LIMITS } from '@shared/limits'
-import { CheckIcon, ChevronRightIcon, ShuffleIcon, XIcon } from 'lucide-react'
+import {
+  CheckIcon,
+  LoaderCircleIcon,
+  ShuffleIcon,
+  Trash2Icon,
+  XIcon,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import {
   DEFAULT_NOTEBOOK_ICON_ID,
@@ -24,11 +30,11 @@ import {
   DrawerClose,
   DrawerContent,
   DrawerDescription,
-  DrawerHeader,
   DrawerTitle,
 } from '@/components/ui/drawer'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { copy } from '@/copy'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -77,36 +83,114 @@ const NOTEBOOK_EMOJIS = [
 
 const DEFAULT_EMOJI = NOTEBOOK_EMOJIS[0]
 
-type ResponsiveOverlayProps = {
+const PICKER_TAB_CLASS = cn(
+  'h-auto min-h-11 flex-none gap-1 rounded-md border border-transparent px-3 font-hand text-xs font-bold whitespace-nowrap text-muted-foreground',
+  'transition-[color,background-color,border-color] duration-150 ease-out hover:bg-paper/70 hover:text-foreground',
+  'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring',
+  'data-active:border-foreground/60 data-active:bg-paper data-active:text-foreground data-active:shadow-none',
+  'motion-reduce:transition-none after:hidden',
+)
+
+const PAPER_INPUT_CLASS =
+  'h-11 min-w-0 rounded-xl border-2 border-foreground/40 bg-background/70 px-3 text-base text-foreground shadow-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring md:text-base'
+
+type NotebookOverlayProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
   description: string
+  icon: ReactNode
+  dataSlot?: string
+  initialFocus?: ComponentProps<typeof DialogContent>['initialFocus']
   children?: ReactNode
   footer?: ReactNode
 }
 
-/** Phones get a bottom Drawer; tablet/desktop get a centred Dialog (design-system §5.9). */
-function ResponsiveOverlay({
+/**
+ * Paper folder-form shell: phones get a bottom Drawer, tablet/desktop the
+ * centred Dialog (design-system §7 folder dialog). Both share the ink header,
+ * scrollable body and safe-area footer.
+ */
+function NotebookOverlay({
   open,
   onOpenChange,
   title,
   description,
+  icon,
+  dataSlot,
+  initialFocus,
   children,
   footer,
-}: ResponsiveOverlayProps) {
+}: NotebookOverlayProps) {
   const isMobile = useIsMobile()
 
   if (isMobile) {
     return (
       <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
-        <DrawerContent>
-          <div className="flex min-w-0 shrink-0 items-start justify-between gap-2 px-4 pt-2">
-            <DrawerHeader className="min-w-0 flex-1 p-0 pb-2 text-left">
-              <DrawerTitle>{title}</DrawerTitle>
-              <DrawerDescription>{description}</DrawerDescription>
-            </DrawerHeader>
-            <DrawerClose
+        <DrawerContent
+          initialFocus={initialFocus}
+          className="max-h-[calc(100dvh-1.5rem)] rounded-t-2xl! border-t-2! border-foreground/80 bg-paper text-foreground [--drawer-bleed-background:var(--color-paper)]"
+        >
+          <div data-slot={dataSlot} className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className="flex min-w-0 shrink-0 items-start gap-3 border-b-2 border-foreground/80 bg-paper px-4 pt-2 pb-3">
+              {icon}
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <DrawerTitle className="min-w-0 font-display text-lg leading-tight text-foreground wrap-break-word">
+                  {title}
+                </DrawerTitle>
+                <DrawerDescription className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+                  {description}
+                </DrawerDescription>
+              </div>
+              <DrawerClose
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-lg"
+                    className="size-11 shrink-0"
+                    aria-label={copy.common.close}
+                  />
+                }
+              >
+                <XIcon aria-hidden="true" />
+              </DrawerClose>
+            </div>
+            {children ? (
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+                {children}
+              </div>
+            ) : null}
+            {footer ? (
+              <div className="shrink-0 border-t-2 border-foreground/80 bg-paper px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
+                {footer}
+              </div>
+            ) : null}
+          </div>
+        </DrawerContent>
+      </Drawer>
+    )
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        showCloseButton={false}
+        initialFocus={initialFocus}
+        className="flex max-h-[calc(100dvh-1.25rem)] w-full max-w-[calc(100%-1.25rem)] flex-col gap-0 overflow-hidden rounded-xl border-2 border-foreground/80 bg-paper p-0 text-foreground shadow-ink ring-0 sm:max-w-md"
+      >
+        <div data-slot={dataSlot} className="flex min-h-0 min-w-0 flex-col">
+          <div className="flex min-w-0 shrink-0 items-start gap-3 border-b-2 border-foreground/80 bg-paper px-5 pt-4 pb-3">
+            {icon}
+            <DialogHeader className="min-w-0 flex-1 gap-0.5 text-left">
+              <DialogTitle className="min-w-0 font-display text-lg leading-tight text-foreground wrap-break-word">
+                {title}
+              </DialogTitle>
+              <DialogDescription className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+                {description}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogClose
               render={
                 <Button
                   type="button"
@@ -118,59 +202,19 @@ function ResponsiveOverlay({
               }
             >
               <XIcon aria-hidden="true" />
-            </DrawerClose>
+            </DialogClose>
           </div>
           {children ? (
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
               {children}
             </div>
           ) : null}
           {footer ? (
-            <div
-              className="shrink-0 border-t border-border/70 bg-popover px-4 pt-3"
-              style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
-            >
+            <div className="shrink-0 border-t-2 border-foreground/80 bg-paper px-5 py-3">
               {footer}
             </div>
           ) : null}
-        </DrawerContent>
-      </Drawer>
-    )
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="flex max-h-[min(90dvh,44rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-md"
-        showCloseButton={false}
-      >
-        <div className="flex min-w-0 shrink-0 items-start justify-between gap-2 px-4 pt-4">
-          <DialogHeader className="min-w-0 flex-1 gap-1">
-            <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>{description}</DialogDescription>
-          </DialogHeader>
-          <DialogClose
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-lg"
-                className="size-11 shrink-0"
-                aria-label={copy.common.close}
-              />
-            }
-          >
-            <XIcon aria-hidden="true" />
-          </DialogClose>
         </div>
-        {children ? (
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
-            {children}
-          </div>
-        ) : null}
-        {footer ? (
-          <div className="shrink-0 border-t border-border/70 bg-muted/30 px-4 py-3">{footer}</div>
-        ) : null}
       </DialogContent>
     </Dialog>
   )
@@ -238,30 +282,47 @@ export function NotebookDialog({
         </span>
         <div
           data-slot="notebook-preview"
-          className="flex min-w-0 items-center gap-2 rounded-xl border border-border bg-sidebar/70 p-1.5 text-sidebar-foreground"
-          style={{ backgroundColor: notebookTint(colorIndex, 8) }}
+          className="relative flex min-w-0 items-center gap-2 overflow-hidden rounded-xl border-2 p-2 pr-2.5 text-foreground shadow-ink"
+          style={{
+            backgroundColor: notebookTint(colorIndex, 10),
+            borderColor: notebookTint(colorIndex, 40),
+          }}
         >
-          <ChevronRightIcon
+          <span
             aria-hidden="true"
-            className="size-4 shrink-0 text-sidebar-foreground/70"
+            className="pointer-events-none absolute inset-y-0 left-0 w-1.5"
+            style={{ backgroundColor: notebookTint(colorIndex, 38) }}
           />
           <NotebookIcon
             icon={previewIcon}
             emoji={previewEmoji}
             colorIndex={colorIndex}
             size="md"
+            className="ml-1 border-2"
           />
-          <span className="min-w-0 flex-1 truncate text-sm font-medium">{previewName}</span>
           <span
-            className="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums"
-            style={{ backgroundColor: notebookTint(colorIndex, 22) }}
+            title={previewName}
+            className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground"
           >
+            {previewName}
+          </span>
+          <span className="shrink-0 rounded-full border border-foreground/20 bg-paper px-2 py-0.5 font-hand text-xs leading-none font-bold text-foreground tabular-nums">
             {copy.notebooks.previewCount.replace('{count}', '0')}
           </span>
         </div>
       </div>
     ),
     [colorIndex, previewEmoji, previewIcon, previewName],
+  )
+
+  const headerIcon = (
+    <NotebookIcon
+      icon={previewIcon}
+      emoji={previewEmoji}
+      colorIndex={colorIndex}
+      size="lg"
+      className="mt-0.5 size-11 rounded-xl border-2 text-lg"
+    />
   )
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -310,7 +371,7 @@ export function NotebookDialog({
   }
 
   return (
-    <ResponsiveOverlay
+    <NotebookOverlay
       open={open}
       onOpenChange={onOpenChange}
       title={isEdit ? copy.notebooks.editTitle : copy.notebooks.createTitle}
@@ -321,25 +382,44 @@ export function NotebookDialog({
             ? copy.notebooks.createInside.replace('{name}', parentName)
             : copy.notebooks.createDescription
       }
+      icon={headerIcon}
+      dataSlot="notebook-dialog"
       footer={
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <div className="flex min-w-0 flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button
             type="button"
             variant="outline"
-            className="min-h-11"
+            className="min-h-11 px-4 whitespace-normal"
             onClick={() => onOpenChange(false)}
           >
             {copy.notebooks.cancel}
           </Button>
-          <Button type="submit" form={formId} className="min-h-11" disabled={saving}>
-            {isEdit ? copy.notebooks.save : copy.notebooks.createSubmit}
+          <Button
+            type="submit"
+            form={formId}
+            className="min-h-11 gap-1.5 px-4 whitespace-normal"
+            disabled={saving}
+            aria-busy={saving || undefined}
+          >
+            {saving ? (
+              <LoaderCircleIcon
+                data-icon="inline-start"
+                aria-hidden="true"
+                className="animate-spin motion-reduce:animate-none"
+              />
+            ) : null}
+            {saving
+              ? copy.notebooks.saving
+              : isEdit
+                ? copy.notebooks.save
+                : copy.notebooks.createSubmit}
           </Button>
         </div>
       }
     >
       <form
         id={formId}
-        className="flex min-w-0 flex-col gap-4 pt-2"
+        className="flex min-w-0 flex-col gap-4"
         onSubmit={(event) => void handleSubmit(event)}
       >
         <div className="flex min-w-0 items-end gap-2">
@@ -361,7 +441,7 @@ export function NotebookDialog({
           <div className="flex min-w-0 items-center justify-between gap-2">
             <FieldLabel htmlFor={nameId}>{copy.notebooks.nameLabel}</FieldLabel>
             <span
-              className="shrink-0 text-xs tabular-nums text-muted-foreground"
+              className="shrink-0 rounded-full border border-foreground/20 bg-background px-2 py-0.5 font-hand text-xs leading-none font-bold text-muted-foreground tabular-nums"
               aria-hidden="true"
             >
               {name.length}/{NAME_MAX}
@@ -379,10 +459,14 @@ export function NotebookDialog({
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}
             autoComplete="off"
-            className="h-11 text-base"
+            className={PAPER_INPUT_CLASS}
           />
           {error ? (
-            <p id={errorId} className="text-xs text-destructive">
+            <p
+              id={errorId}
+              role="alert"
+              className="min-w-0 rounded-lg border border-destructive/40 bg-destructive/10 px-2.5 py-1.5 text-xs leading-snug font-medium text-destructive wrap-break-word [overflow-wrap:anywhere]"
+            >
               {error}
             </p>
           ) : null}
@@ -391,11 +475,11 @@ export function NotebookDialog({
         {isEdit ? (
           <div className="flex min-w-0 flex-col gap-1.5">
             <div className="flex min-w-0 items-center justify-between gap-2">
-              <label htmlFor={briefId} className="text-sm font-medium text-foreground">
+              <label htmlFor={briefId} className="text-sm font-semibold text-foreground">
                 {copy.folders.briefLabel}
               </label>
               <span
-                className="shrink-0 text-xs tabular-nums text-muted-foreground"
+                className="shrink-0 rounded-full border border-foreground/20 bg-background px-2 py-0.5 font-hand text-xs leading-none font-bold text-muted-foreground tabular-nums"
                 aria-hidden="true"
               >
                 {brief.length}/{LIMITS.folderBriefChars}
@@ -409,55 +493,47 @@ export function NotebookDialog({
               placeholder={copy.folders.briefPlaceholder}
               rows={3}
               aria-describedby={`${briefId}-help`}
-              className="min-h-20 text-base md:text-sm"
+              className="min-h-20 rounded-xl border-2 border-foreground/40 bg-background/70 px-3 py-2.5 text-base leading-relaxed text-foreground shadow-none md:text-base"
             />
             <p
               id={`${briefId}-help`}
-              className="min-w-0 text-xs text-muted-foreground wrap-break-word"
+              className="min-w-0 rounded-lg border border-dashed border-foreground/20 bg-card/50 px-2.5 py-1.5 text-xs leading-snug text-muted-foreground wrap-break-word"
             >
               {copy.folders.briefHelp}
             </p>
           </div>
         ) : null}
 
-        <div className="flex min-w-0 flex-col gap-2">
+        <Tabs
+          value={pickerTab}
+          onValueChange={(value) => {
+            if (value === 'icons' || value === 'emoji') setPickerTab(value)
+          }}
+          className="min-w-0 gap-2"
+        >
           <div className="flex min-w-0 items-center justify-between gap-2">
-            <span id={`${nameId}-icon`} className="text-sm font-medium text-foreground">
+            <span id={`${nameId}-icon`} className="text-sm font-semibold text-foreground">
               {copy.notebooks.iconLabel}
             </span>
-            <div
-              role="tablist"
+            <TabsList
+              activateOnFocus
               aria-label={copy.notebooks.iconLabel}
-              className="flex rounded-lg border border-border bg-muted/50 p-0.5"
+              className="h-auto! w-fit min-w-0 gap-0.5 rounded-lg border border-foreground/25 bg-background/60 p-0.5"
             >
-              {(['icons', 'emoji'] as const).map((tab) => {
-                const selected = pickerTab === tab
-                return (
-                  <button
-                    key={tab}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    className={cn(
-                      'min-h-11 rounded-lg px-3 text-xs font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
-                      selected
-                        ? 'bg-background text-foreground shadow-soft'
-                        : 'text-muted-foreground hover:text-foreground',
-                    )}
-                    onClick={() => setPickerTab(tab)}
-                  >
-                    {tab === 'icons' ? copy.notebooks.iconTab : copy.notebooks.emojiTab}
-                  </button>
-                )
-              })}
-            </div>
+              <TabsTrigger value="icons" type="button" className={PICKER_TAB_CLASS}>
+                {copy.notebooks.iconTab}
+              </TabsTrigger>
+              <TabsTrigger value="emoji" type="button" className={PICKER_TAB_CLASS}>
+                {copy.notebooks.emojiTab}
+              </TabsTrigger>
+            </TabsList>
           </div>
 
-          {pickerTab === 'icons' ? (
+          <TabsContent value="icons" className="min-w-0">
             <div
               role="group"
               aria-labelledby={`${nameId}-icon`}
-              className="grid grid-cols-6 gap-1.5"
+              className="grid grid-cols-5 gap-1.5 min-[360px]:grid-cols-6"
             >
               {NOTEBOOK_ICONS.map(({ id, Icon }) => {
                 const selected = iconId === id
@@ -473,27 +549,35 @@ export function NotebookDialog({
                     title={label}
                     onClick={() => setIconId(id)}
                     className={cn(
-                      'size-11 rounded-xl border p-0 text-foreground',
+                      'relative size-11 justify-self-start rounded-xl border p-0 text-foreground',
                       selected
-                        ? 'border-transparent ring-2 ring-ring ring-offset-2 ring-offset-popover'
+                        ? 'border-transparent ring-2 ring-ring ring-offset-2 ring-offset-paper'
                         : 'border-transparent hover:bg-muted',
                     )}
                     style={
-                      selected
-                        ? { backgroundColor: notebookTint(colorIndex, 26) }
-                        : undefined
+                      selected ? { backgroundColor: notebookTint(colorIndex, 26) } : undefined
                     }
                   >
                     <Icon aria-hidden="true" className="size-5 shrink-0" />
+                    {selected ? (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-0.5 right-0.5 flex size-4 items-center justify-center rounded-full border border-foreground/20 bg-paper text-primary shadow-soft"
+                      >
+                        <CheckIcon className="size-2.5" />
+                      </span>
+                    ) : null}
                   </Button>
                 )
               })}
             </div>
-          ) : (
+          </TabsContent>
+
+          <TabsContent value="emoji" className="min-w-0">
             <div
               role="group"
               aria-labelledby={`${nameId}-icon`}
-              className="grid grid-cols-6 gap-1"
+              className="grid grid-cols-5 gap-1.5 min-[360px]:grid-cols-6"
             >
               {NOTEBOOK_EMOJIS.map((option) => {
                 const selected = emoji === option
@@ -504,28 +588,31 @@ export function NotebookDialog({
                     variant="ghost"
                     size="icon-lg"
                     aria-pressed={selected}
+                    title={option}
                     onClick={() => setEmoji(option)}
                     className={cn(
-                      'size-11 text-lg',
-                      selected && 'bg-accent ring-2 ring-ring',
+                      'size-11 justify-self-start rounded-xl border p-0 text-lg',
+                      selected
+                        ? 'border-foreground/40 bg-accent ring-2 ring-ring ring-offset-2 ring-offset-paper'
+                        : 'border-transparent hover:bg-muted',
                     )}
                   >
-                    {option}
+                    <span aria-hidden="true">{option}</span>
                   </Button>
                 )
               })}
             </div>
-          )}
-        </div>
+          </TabsContent>
+        </Tabs>
 
         <div className="flex min-w-0 flex-col gap-2">
-          <span id={`${nameId}-color`} className="text-sm font-medium text-foreground">
+          <span id={`${nameId}-color`} className="text-sm font-semibold text-foreground">
             {copy.notebooks.colorLabel}
           </span>
           <div
             role="group"
             aria-labelledby={`${nameId}-color`}
-            className="flex flex-wrap items-center gap-2"
+            className="grid grid-cols-4 gap-2 min-[380px]:grid-cols-7 min-[380px]:gap-1.5"
           >
             {NOTEBOOK_COLORS.map((option) => {
               const selected = colorIndex === option.index
@@ -534,18 +621,19 @@ export function NotebookDialog({
                 <button
                   key={option.index}
                   type="button"
+                  data-motion-still
                   aria-pressed={selected}
                   aria-label={label}
                   title={label}
                   onClick={() => setColorIndex(option.index)}
                   className={cn(
-                    'relative flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-foreground/75 outline-none transition-transform focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover active:scale-95',
-                    selected && 'ring-2 ring-ring ring-offset-2 ring-offset-popover',
+                    'relative flex size-11 shrink-0 items-center justify-center justify-self-start rounded-full border-2 border-foreground/75 outline-none transition-transform duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-paper active:scale-95 motion-reduce:transition-none',
+                    selected && 'ring-2 ring-ring ring-offset-2 ring-offset-paper',
                   )}
                   style={{ backgroundColor: option.cssVar }}
                 >
                   {selected ? (
-                    <span className="flex size-6 items-center justify-center rounded-full bg-popover text-foreground shadow-soft">
+                    <span className="flex size-6 items-center justify-center rounded-full border border-foreground/20 bg-paper text-foreground shadow-soft">
                       <CheckIcon aria-hidden="true" className="size-3.5" />
                     </span>
                   ) : null}
@@ -554,9 +642,8 @@ export function NotebookDialog({
             })}
           </div>
         </div>
-
       </form>
-    </ResponsiveOverlay>
+    </NotebookOverlay>
   )
 }
 
@@ -573,6 +660,7 @@ export function DeleteNotebookDialog({
   onOpenChange,
 }: DeleteNotebookDialogProps) {
   const [deleting, setDeleting] = useState(false)
+  const cancelRef = useRef<HTMLButtonElement>(null)
 
   const handleDelete = async () => {
     if (!notebook || deleting) return
@@ -586,18 +674,32 @@ export function DeleteNotebookDialog({
     }
   }
 
+  const icon = (
+    <span
+      aria-hidden="true"
+      className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-xl border-2 border-foreground/80 bg-destructive/10 text-destructive shadow-ink"
+    >
+      <Trash2Icon className="size-5 shrink-0" />
+    </span>
+  )
+
   return (
-    <ResponsiveOverlay
+    <NotebookOverlay
       open={open}
       onOpenChange={onOpenChange}
       title={copy.notebooks.deleteTitle}
       description={copy.notebooks.deleteDescription.replace('{name}', notebook?.name ?? '')}
+      icon={icon}
+      dataSlot="notebook-delete-confirm"
+      initialFocus={cancelRef}
       footer={
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <div className="flex min-w-0 flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button
+            ref={cancelRef}
             type="button"
             variant="outline"
-            className="min-h-11"
+            className="min-h-11 px-4 whitespace-normal"
+            disabled={deleting}
             onClick={() => onOpenChange(false)}
           >
             {copy.notebooks.deleteConfirmNo}
@@ -605,11 +707,21 @@ export function DeleteNotebookDialog({
           <Button
             type="button"
             variant="destructive"
-            className="min-h-11"
+            className="min-h-11 gap-1.5 border-2 border-destructive/50 px-4 py-2 font-semibold whitespace-normal"
             disabled={deleting || !notebook}
+            aria-busy={deleting || undefined}
             onClick={() => void handleDelete()}
           >
-            {copy.notebooks.deleteConfirmYes}
+            {deleting ? (
+              <LoaderCircleIcon
+                data-icon="inline-start"
+                aria-hidden="true"
+                className="animate-spin motion-reduce:animate-none"
+              />
+            ) : (
+              <Trash2Icon data-icon="inline-start" aria-hidden="true" />
+            )}
+            {deleting ? copy.notebooks.deleteBusy : copy.notebooks.deleteConfirmYes}
           </Button>
         </div>
       }
