@@ -169,6 +169,7 @@ import {
 import { QuizLoadingView } from '@/features/quiz/QuizSheet'
 import { QuizQuestionCard } from '@/features/quiz/QuizQuestionCard'
 import { QuizReportCard, formatQuizScore } from '@/features/quiz/QuizReportCard'
+import { QuizResultScreen } from '@/features/quiz/QuizResultScreen'
 import { QuizScoreChip } from '@/features/quiz/QuizScoreChip'
 import { emptyQuestionRun } from '@/features/quiz/useQuizRun'
 import type { QuizQuestionResult, QuizQuestionRun } from '@/features/quiz/useQuizRun'
@@ -3888,6 +3889,96 @@ function QuizExamChromeSamples() {
   )
 }
 
+function QuizResultSamples() {
+  const total = KS_REPORT_QUIZ.questions.length
+  const passSample = KS_QUIZ_BAND_SAMPLES[2] ?? KS_QUIZ_BAND_SAMPLES[0]
+  const failSample = KS_QUIZ_BAND_SAMPLES[0] ?? KS_QUIZ_BAND_SAMPLES[2]
+  if (!passSample || !failSample) return null
+  const passResults = buildKsReportResults(passSample)
+  const failResults = buildKsReportResults(failSample)
+  const passScore = passResults.reduce((sum, result) => sum + result.run.awarded, 0)
+  const failScore = failResults.reduce((sum, result) => sum + result.run.awarded, 0)
+  const passPercent = Math.round((passScore / total) * 100)
+  const failPercent = Math.round((failScore / total) * 100)
+  const passMissed = Array.from(
+    new Set(passResults.filter((result) => result.missed).map((result) => result.question.concept)),
+  )
+  const failMissed = Array.from(
+    new Set(failResults.filter((result) => result.missed).map((result) => result.question.concept)),
+  )
+  const longMissed = [
+    'Calvin cycle ka poora dark reaction',
+    'Stomata aur gas exchange',
+    'Chlorophyll ka absorption spectrum',
+    'Limiting factors',
+  ]
+  const longQuiz: Quiz = {
+    ...KS_REPORT_QUIZ,
+    id: 'ks-result-long',
+    title: 'Photosynthesis, light reaction aur Calvin cycle ka poora scene',
+  }
+  const noop = () => toast(copy.kitchen.quizSampleToast)
+
+  return (
+    <div className="grid min-w-0 gap-6 xl:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.quizResultPassedLabel}
+        </span>
+        <QuizResultScreen
+          quiz={{ ...KS_REPORT_QUIZ, id: 'ks-result-passed' }}
+          score={passScore}
+          total={total}
+          percent={passPercent}
+          results={passResults}
+          missedConcepts={passMissed}
+          passed
+          candidateName={SAMPLE_NAME}
+          onViewReport={noop}
+          onAnotherRound={noop}
+          onReExplain={noop}
+        />
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.quizResultFailedLabel}
+        </span>
+        <QuizResultScreen
+          quiz={{ ...KS_REPORT_QUIZ, id: 'ks-result-failed' }}
+          score={failScore}
+          total={total}
+          percent={failPercent}
+          results={failResults}
+          missedConcepts={failMissed}
+          passed={false}
+          candidateName={SAMPLE_NAME}
+          onViewReport={noop}
+          onAnotherRound={noop}
+          onReExplain={noop}
+        />
+      </div>
+      <div className="flex w-[320px] max-w-full min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.quizResultLongLabel}
+        </span>
+        <QuizResultScreen
+          quiz={longQuiz}
+          score={0}
+          total={total}
+          percent={0}
+          results={failResults}
+          missedConcepts={longMissed}
+          passed={false}
+          candidateName="Aarav Sharma Long Nickname Wala"
+          onViewReport={noop}
+          onAnotherRound={noop}
+          onReExplain={noop}
+        />
+      </div>
+    </div>
+  )
+}
+
 function QuizReportSamples() {
   const total = KS_REPORT_QUIZ.questions.length
   return (
@@ -3911,6 +4002,7 @@ function QuizReportSamples() {
               percent={percent}
               results={results}
               missedConcepts={missedConcepts}
+              candidateName={SAMPLE_NAME}
               onReExplain={() => toast(copy.kitchen.quizSampleToast)}
               onAnotherRound={() => toast(copy.kitchen.quizSampleToast)}
             />
@@ -4318,6 +4410,35 @@ function FlashcardsSinkSample() {
   )
 }
 
+const KS_REPORT_PAYLOAD: Extract<ShareCardPayload, { kind: 'report' }> = {
+  kind: 'report',
+  quizTitle: KS_REPORT_QUIZ.title,
+  candidateName: SAMPLE_NAME,
+  score: 4,
+  total: 5,
+  percent: 80,
+  bandId: 'topper',
+  missedConcepts: ['Stomata'],
+  dateLabel: '21 Dec 2026',
+}
+
+const KS_REPORT_LONG_PAYLOAD: Extract<ShareCardPayload, { kind: 'report' }> = {
+  kind: 'report',
+  quizTitle: 'Photosynthesis, light reaction aur Calvin cycle ka poora scene',
+  candidateName: 'Aarav Sharma Long Nickname Wala',
+  score: 1,
+  total: 5,
+  percent: 20,
+  bandId: 'backbencher',
+  missedConcepts: [
+    'Calvin cycle ka poora dark reaction',
+    'Stomata aur gas exchange',
+    'Chlorophyll ka absorption spectrum',
+    'Limiting factors',
+  ],
+  dateLabel: '21 Dec 2026',
+}
+
 function ShareCardSinkSample() {
   const [open, setOpen] = useState(false)
   const [payload, setPayload] = useState<ShareCardPayload | null>(null)
@@ -4331,7 +4452,16 @@ function ShareCardSinkSample() {
   const shareText =
     payload && payload.kind === 'admit'
       ? `${copy.shareCard.titles.admit}: ${payload.name} · ${copy.shareCard.admit.header}`
-      : undefined
+      : payload && payload.kind === 'report'
+        ? [
+            copy.quiz.shareHeader.replace('{title}', payload.quizTitle),
+            copy.quiz.shareScoreLine
+              .replace('{score}', String(payload.score))
+              .replace('{total}', String(payload.total))
+              .replace('{percent}', String(payload.percent))
+              .replace('{rank}', copy.quiz.reportRanks[payload.bandId]),
+          ].join('\n')
+        : undefined
 
   return (
     <div data-slot="share-card-sample" className="flex min-w-0 flex-col gap-4">
@@ -4383,6 +4513,23 @@ function ShareCardSinkSample() {
           >
             <Share2Icon aria-hidden="true" />
             Long copy
+          </Button>
+          <Button
+            type="button"
+            className="min-h-11 gap-1.5"
+            onClick={() => show(KS_REPORT_PAYLOAD)}
+          >
+            <Share2Icon aria-hidden="true" />
+            {copy.shareCard.titles.report} khol
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 gap-1.5"
+            onClick={() => show(KS_REPORT_LONG_PAYLOAD)}
+          >
+            <Share2Icon aria-hidden="true" />
+            Report long copy
           </Button>
         </div>
       </div>
@@ -4853,7 +5000,7 @@ export function KitchenSink() {
               <PageSection
                 eyebrow="Experience"
                 title="Share card dialog"
-                description="Admit card PNG in a phone Drawer or desktop Dialog: loading state opens without a payload, ready state renders the real 1080x1350 card."
+                description="Admit and report card PNGs in a phone Drawer or desktop Dialog: loading state opens without a payload, ready state renders the real 1080x1350 card."
               >
                 <ShareCardSinkSample />
               </PageSection>
@@ -5186,6 +5333,12 @@ export function KitchenSink() {
                   <div className="grid min-w-0 gap-4 lg:grid-cols-2">
                     <QuizQuestionMotionSample />
                     <QuizQuestionLongSample />
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-2">
+                    <span className="font-hand text-xs font-bold text-muted-foreground">
+                      {copy.kitchen.quizResultLabel}
+                    </span>
+                    <QuizResultSamples />
                   </div>
                   <div className="flex min-w-0 flex-col gap-2">
                     <span className="font-hand text-xs font-bold text-muted-foreground">

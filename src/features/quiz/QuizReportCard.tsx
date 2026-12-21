@@ -1,18 +1,21 @@
 // src/features/quiz/QuizReportCard.tsx, the rough-copy report card
 // (design-system §3/§7): red-pen circled score, pixel-character rank stamp,
-// missed concepts, per-question review and the *Galtiyan samjha* / *Ek aur
-// round* / *Share* actions.
+// missed concepts, expandable per-question review, the *Galtiyan samjha* /
+// *Ek aur round* actions and the report share card dialog.
+import { useMemo, useState } from 'react'
 import { motion } from 'motion/react'
-import { Share2Icon } from 'lucide-react'
-import { toast } from 'sonner'
+import { ChevronDownIcon, Share2Icon } from 'lucide-react'
 import { cn } from 'cn'
 import type { Quiz } from '@shared/types'
 import { PixelBuddy } from '@/components/brand/PixelBuddy'
+import { ShareCardDialog } from '@/components/experience/ShareCardDialog'
 import { Button } from '@/components/ui/button'
 import { copy, pickLine } from '@/copy'
 import { Markdown } from '@/features/chat/Markdown'
 import { duration, ease, presets, useMotionPrefs } from '@/lib/motion'
 import type { BuddyMood, PixelCharacterId } from '@/lib/pixel-buddies/types'
+import { useSoul } from '@/lib/repos/soul'
+import type { ShareCardPayload } from '@/lib/share-card'
 import type { QuizQuestionRun, QuizQuestionResult } from './useQuizRun'
 
 export type QuizRankBand = 'backbencher' | 'average' | 'topper' | 'sharma'
@@ -83,31 +86,13 @@ export function buildQuizShareText(input: {
   return lines.join('\n')
 }
 
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text)
-      return true
-    }
-  } catch {
-    // Fall through to the execCommand fallback (e.g. denied clipboard permission).
-  }
-  if (typeof document === 'undefined') return false
-  try {
-    const area = document.createElement('textarea')
-    area.value = text
-    area.setAttribute('readonly', '')
-    area.style.position = 'fixed'
-    area.style.top = '-1000px'
-    area.style.opacity = '0'
-    document.body.appendChild(area)
-    area.select()
-    const ok = document.execCommand('copy')
-    document.body.removeChild(area)
-    return ok
-  } catch {
-    return false
-  }
+/** Local date label drawn on the report share card, e.g. `21 Dec 2026`. */
+function reportDateLabel(date: Date = new Date()): string {
+  return date.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
 }
 
 function reviewStatus(run: QuizQuestionRun): { label: string; className: string } {
@@ -136,6 +121,8 @@ export type QuizReportCardProps = {
   percent: number
   results: readonly QuizQuestionResult[]
   missedConcepts: readonly string[]
+  /** Candidate label for the share card; falls back to the soul name, then `Topper`. */
+  candidateName?: string
   /** Posts the missed-concepts message into the thread; hidden when absent/none missed. */
   onReExplain?: () => void
   onAnotherRound: () => void
@@ -149,14 +136,19 @@ export function QuizReportCard({
   percent,
   results,
   missedConcepts,
+  candidateName,
   onReExplain,
   onAnotherRound,
   className,
 }: QuizReportCardProps) {
   const { reduced } = useMotionPrefs()
+  const soul = useSoul()
+  const [shareOpen, setShareOpen] = useState(false)
   const band = rankBandFor(percent)
   const bandInfo = QUIZ_RANK_BANDS[band]
   const rankLine = rankLineFor(quiz.id, band)
+  const candidate =
+    candidateName?.trim() || soul?.name?.trim() || copy.quiz.candidateFallback
   const scoreText = copy.quiz.scoreLine
     .replace('{score}', formatQuizScore(score))
     .replace('{total}', String(total))
@@ -164,46 +156,64 @@ export function QuizReportCard({
     .replace('{percent}', String(percent))
     .replace('{score}', formatQuizScore(score))
     .replace('{total}', String(total))
-
-  const handleShare = async () => {
-    const text = buildQuizShareText({
-      quiz,
+  const shareText = useMemo(
+    () => buildQuizShareText({ quiz, score, total, percent, band, missedConcepts }),
+    [band, missedConcepts, percent, quiz, score, total],
+  )
+  const sharePayload = useMemo<Extract<ShareCardPayload, { kind: 'report' }>>(
+    () => ({
+      kind: 'report',
+      quizTitle: quiz.title,
+      candidateName: candidate,
       score,
       total,
       percent,
-      band,
-      missedConcepts,
-    })
-    const ok = await copyText(text)
-    if (ok) toast(copy.quiz.shareCopied)
-    else toast.error(copy.quiz.shareFailed)
-  }
+      bandId: band,
+      missedConcepts: [...missedConcepts],
+      dateLabel: reportDateLabel(),
+    }),
+    [band, candidate, missedConcepts, percent, quiz.title, score, total],
+  )
 
   return (
-    <article
-      data-slot="quiz-report-card"
-      data-band={band}
-      className={cn(
-        'relative min-w-0 overflow-hidden rounded-lg border-2 border-foreground/80 bg-paper text-foreground shadow-ink',
-        className,
-      )}
-    >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 left-5 w-0.5 bg-margin sm:left-6"
-      />
-      <div className="relative flex min-w-0 flex-col gap-4 py-4 pr-4 pl-9 sm:pl-11">
-        <header className="flex min-w-0 flex-col gap-0.5">
-          <p className="font-hand text-xs font-bold tracking-wide text-margin uppercase">
-            {copy.quiz.reportTitle}
-          </p>
-          <h3 className="min-w-0 font-display text-lg leading-tight wrap-break-word [overflow-wrap:anywhere]">
-            {quiz.title}
-          </h3>
-          <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
-            {quiz.topic} · {copy.quiz.difficulties[quiz.difficulty]}
-          </p>
-        </header>
+    <>
+      <article
+        data-slot="quiz-report-card"
+        data-band={band}
+        className={cn(
+          'relative min-w-0 overflow-hidden rounded-lg border-2 border-foreground/80 bg-paper text-foreground shadow-ink',
+          className,
+        )}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-5 w-0.5 bg-margin sm:left-6"
+        />
+        <div className="relative flex min-w-0 flex-col gap-4 py-4 pr-4 pl-9 sm:pl-11">
+          <header className="flex min-w-0 items-start justify-between gap-2">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <p className="font-hand text-xs font-bold tracking-wide text-margin uppercase">
+                {copy.quiz.reportTitle}
+              </p>
+              <h3 className="min-w-0 font-display text-lg leading-tight wrap-break-word [overflow-wrap:anywhere]">
+                {quiz.title}
+              </h3>
+              <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
+                {quiz.topic} · {copy.quiz.difficulties[quiz.difficulty]}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-lg"
+              className="size-11 shrink-0"
+              aria-label={copy.quiz.reportShareAria}
+              title={copy.quiz.reportShare}
+              onClick={() => setShareOpen(true)}
+            >
+              <Share2Icon aria-hidden="true" />
+            </Button>
+          </header>
 
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-4">
           <div
@@ -225,7 +235,11 @@ export function QuizReportCard({
                 strokeLinejoin="round"
                 initial={reduced ? false : { pathLength: 0, opacity: 0 }}
                 animate={{ pathLength: 1, opacity: 0.95 }}
-                transition={{ duration: duration.slow, ease: ease.out }}
+                transition={
+                  reduced
+                    ? { duration: 0 }
+                    : { duration: duration.slow, ease: ease.out }
+                }
               />
               <motion.path
                 d="M96 102 C64 110 28 104 16 84 C6 66 20 46 44 36"
@@ -235,7 +249,11 @@ export function QuizReportCard({
                 strokeLinecap="round"
                 initial={reduced ? false : { pathLength: 0, opacity: 0 }}
                 animate={{ pathLength: 1, opacity: 0.7 }}
-                transition={{ duration: duration.base, ease: ease.out, delay: duration.instant }}
+                transition={
+                  reduced
+                    ? { duration: 0 }
+                    : { duration: duration.base, ease: ease.out, delay: duration.instant }
+                }
               />
             </svg>
             <div className="relative flex shrink-0 flex-col items-center">
@@ -248,7 +266,7 @@ export function QuizReportCard({
             </div>
           </div>
 
-          <div className="flex min-w-0 flex-1 flex-col items-start gap-2 sm:items-end">
+          <div className="flex min-w-0 grow basis-32 flex-col items-start gap-2 sm:items-end">
             <motion.div
               variants={presets.stampPress}
               initial={reduced ? false : 'initial'}
@@ -267,7 +285,7 @@ export function QuizReportCard({
                   decorative
                 />
               </span>
-              <span className="inline-block -rotate-3 rounded-full border-2 border-foreground/80 bg-hl-3 px-3 py-1 text-center font-hand text-sm font-bold text-hl-ink shadow-ink">
+              <span className="inline-block max-w-full -rotate-3 rounded-full border-2 border-foreground/80 bg-hl-3 px-3 py-1 text-center font-hand text-sm font-bold text-hl-ink shadow-ink">
                 {bandInfo.label}
               </span>
             </motion.div>
@@ -286,7 +304,8 @@ export function QuizReportCard({
               {missedConcepts.map((concept) => (
                 <li
                   key={concept}
-                  className="max-w-full rounded-md border-2 border-foreground/70 bg-hl-2 px-2 py-0.5 font-hand text-xs font-bold wrap-break-word text-hl-ink"
+                  data-slot="quiz-missed-chip"
+                  className="max-w-full rounded-md border-2 border-foreground/70 bg-hl-2 px-2.5 py-0.5 font-hand text-xs font-bold text-hl-ink shadow-soft wrap-break-word [overflow-wrap:anywhere]"
                 >
                   {concept}
                 </li>
@@ -311,35 +330,43 @@ export function QuizReportCard({
                 <li
                   key={question.id}
                   data-slot="quiz-review-item"
-                  className="flex min-w-0 flex-col gap-1 rounded-md border border-rule/70 bg-background/60 px-3 py-2"
+                  className="min-w-0"
                 >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      className={cn(
-                        'shrink-0 rounded-md border-2 px-1.5 py-0.5 font-hand text-xs font-bold',
-                        status.className,
-                      )}
-                    >
-                      {status.label}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate font-hand text-sm font-bold">
-                      {question.concept}
-                    </span>
-                    <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                      {formatQuizScore(run.awarded)} / 1
-                    </span>
-                  </div>
-                  <Markdown
-                    text={question.prompt}
-                    accent={0}
-                    className="text-xs text-muted-foreground [--typeset-size:0.75rem] [--typeset-leading:1.45] [&_p]:my-0"
-                  />
-                  {missed && correctOption ? (
-                    <p className="min-w-0 text-xs leading-snug wrap-break-word">
-                      <span className="font-bold">{copy.quiz.correctAnswerLabel}: </span>
-                      {correctOption.text}
-                    </p>
-                  ) : null}
+                  <details className="group min-w-0 rounded-md border border-rule/70 bg-background/60 open:bg-background/80">
+                    <summary className="flex min-h-11 min-w-0 cursor-pointer list-none items-center gap-2 rounded-md px-3 py-2 outline-none focus-visible:ring-3 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                      <span
+                        className={cn(
+                          'shrink-0 rounded-md border-2 px-1.5 py-0.5 font-hand text-xs font-bold',
+                          status.className,
+                        )}
+                      >
+                        {status.label}
+                      </span>
+                      <span className="min-w-0 flex-1 font-hand text-sm font-bold wrap-break-word [overflow-wrap:anywhere]">
+                        {question.concept}
+                      </span>
+                      <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
+                        {formatQuizScore(run.awarded)} / 1
+                      </span>
+                      <ChevronDownIcon
+                        aria-hidden="true"
+                        className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 ease-out group-open:rotate-180 motion-reduce:transition-none"
+                      />
+                    </summary>
+                    <div className="flex min-w-0 flex-col gap-1.5 border-t border-rule/60 px-3 py-2">
+                      <Markdown
+                        text={question.prompt}
+                        accent={0}
+                        className="text-xs text-muted-foreground [--typeset-size:0.75rem] [--typeset-leading:1.45] [&_p]:my-0"
+                      />
+                      {missed && correctOption ? (
+                        <p className="min-w-0 text-xs leading-snug wrap-break-word">
+                          <span className="font-bold">{copy.quiz.correctAnswerLabel}: </span>
+                          {correctOption.text}
+                        </p>
+                      ) : null}
+                    </div>
+                  </details>
                 </li>
               )
             })}
@@ -368,16 +395,21 @@ export function QuizReportCard({
             type="button"
             variant="outline"
             className="min-h-11 w-full sm:flex-1"
-            onClick={() => {
-              void handleShare()
-            }}
+            onClick={() => setShareOpen(true)}
           >
             <Share2Icon data-icon="inline-start" aria-hidden="true" />
-            {copy.quiz.share}
+            {copy.quiz.reportShare}
           </Button>
         </div>
       </div>
-    </article>
+      </article>
+      <ShareCardDialog
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        payload={sharePayload}
+        shareText={shareText}
+      />
+    </>
   )
 }
 

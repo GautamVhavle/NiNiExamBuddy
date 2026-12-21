@@ -1,9 +1,10 @@
 // src/features/quiz/QuizResultScreen.tsx, the two end screens for the exam tab:
-// a passed result (green stamp, confetti, accomplished feeling) and a failed
-// result (red stamp, motivating better-luck-next-time copy). Both randomly pick
-// one of several lines every time the result is shown.
-import { useEffect, useMemo, useState } from 'react'
-import { motion } from 'motion/react'
+// a passed result (green stamp, one milestone confetti burst, accomplished
+// feeling) and a failed result (red stamp, kind motivational copy, no
+// confetti). The sheet reads like a physical result card with a paper dog-ear
+// and ruled header; the PASS/FAIL stamp presses in and the score settles.
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { animate, motion } from 'motion/react'
 import {
   ArrowRightIcon,
   RefreshCwIcon,
@@ -16,10 +17,14 @@ import { cn } from 'cn'
 import type { Quiz } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { copy } from '@/copy'
-import { fireConfetti, themeConfettiColors } from '@/lib/confetti'
+import { celebrate } from '@/lib/celebrate'
 import { spring, useMotionPrefs } from '@/lib/motion'
+import { useSettings } from '@/stores/settings'
 import { buildQuizShareText, formatQuizScore, rankBandFor, QUIZ_RANK_BANDS } from './QuizReportCard'
 import type { QuizQuestionResult } from './useQuizRun'
+
+const RULED_HEADER_IMAGE =
+  'repeating-linear-gradient(to bottom, transparent 0, transparent calc(1.5rem - 1px), var(--rule) calc(1.5rem - 1px), var(--rule) 1.5rem)'
 
 function pickRandom<T>(items: readonly T[]): T | undefined {
   if (items.length === 0) return undefined
@@ -55,6 +60,9 @@ export function QuizResultScreen({
   className,
 }: QuizResultScreenProps) {
   const { reduced } = useMotionPrefs()
+  const paperStyle = useSettings((state) => state.paperStyle)
+  const [displayPercent, setDisplayPercent] = useState(0)
+  const celebratedRef = useRef(false)
   const [title] = useState(() =>
     (passed ? pickRandom(copy.quiz.passTitles) : pickRandom(copy.quiz.failTitles)) ?? '',
   )
@@ -71,23 +79,26 @@ export function QuizResultScreen({
     .replace('{score}', formatQuizScore(score))
     .replace('{total}', String(total))
 
+  // Score settles with a quick count-up; reduced motion snaps to the value.
   useEffect(() => {
-    if (!passed || reduced) return
-    try {
-      const colors = themeConfettiColors()
-      void fireConfetti({
-        particleCount: 70,
-        spread: 80,
-        startVelocity: 34,
-        ticks: 160,
-        scalar: 0.9,
-        origin: { x: 0.5, y: 0.35 },
-        colors: colors.length > 0 ? colors : undefined,
-        zIndex: 80,
-      })
-    } catch {
-      // Confetti is a nicety.
-    }
+    if (reduced) return
+    const controls = animate(0, percent, {
+      ...spring.snappy,
+      onUpdate: (value) => {
+        setDisplayPercent(Math.max(0, Math.min(percent, Math.round(value))))
+      },
+      onComplete: () => setDisplayPercent(percent),
+    })
+    return () => controls.stop()
+  }, [percent, reduced])
+
+  const shownPercent = reduced ? percent : displayPercent
+
+  // One milestone burst for passed results only, at most once per mount.
+  useEffect(() => {
+    if (!passed || reduced || celebratedRef.current) return
+    celebratedRef.current = true
+    celebrate('milestone', { reduced, origin: { x: 0.5, y: 0.35 } })
   }, [passed, reduced])
 
   const handleShare = async () => {
@@ -132,8 +143,28 @@ export function QuizResultScreen({
             passed ? 'bg-hl-3' : 'bg-hl-2',
           )}
         />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 right-0 z-base size-5 sm:size-6"
+        >
+          <svg viewBox="0 0 32 32" className="size-full">
+            <polygon points="0,0 32,0 32,32" className="fill-paper" />
+            <polygon points="0,0 32,32 0,32" className="fill-secondary" />
+            <path
+              d="M0 0 L32 32"
+              className="stroke-foreground/50"
+              strokeWidth="2"
+              fill="none"
+            />
+          </svg>
+        </span>
         <div className="flex min-w-0 flex-col gap-4 px-4 py-5 sm:px-6 sm:py-6">
-          <header className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+          <header
+            className="-mx-4 -mt-5 flex min-w-0 flex-wrap items-start justify-between gap-3 border-b-2 border-dashed border-rule/80 bg-paper px-4 pt-5 pb-4 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6"
+            style={
+              paperStyle === 'plain' ? undefined : { backgroundImage: RULED_HEADER_IMAGE }
+            }
+          >
             <div className="flex min-w-0 flex-col gap-1">
               <p className="font-hand text-xs font-bold tracking-wide text-margin uppercase">
                 {copy.quiz.resultEyebrow}
@@ -147,9 +178,11 @@ export function QuizResultScreen({
             </div>
 
             <motion.div
-              initial={reduced ? false : { scale: 1.35, rotate: -8, opacity: 0 }}
+              initial={
+                reduced ? false : { scale: 1.35, rotate: passed ? -14 : 10, opacity: 0 }
+              }
               animate={{ scale: 1, rotate: passed ? -7 : 5, opacity: 1 }}
-              transition={reduced ? { duration: 0.15 } : spring.bouncy}
+              transition={reduced ? { duration: 0 } : { ...spring.bouncy, delay: 0.08 }}
               className="shrink-0"
             >
               <span
@@ -169,14 +202,18 @@ export function QuizResultScreen({
             </motion.div>
           </header>
 
-          <div
+          <motion.div
+            data-slot="quiz-result-score"
+            initial={reduced ? false : { opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={reduced ? { duration: 0 } : { ...spring.gentle, delay: 0.06 }}
             className="flex min-w-0 flex-wrap items-center justify-between gap-4 rounded-lg border-2 border-dashed border-rule/80 bg-background/60 px-4 py-3"
             role="img"
             aria-label={scoreAria}
           >
             <div className="flex min-w-0 items-end gap-2">
-              <span className="font-display text-5xl leading-none text-foreground sm:text-6xl">
-                {percent}%
+              <span className="font-display text-5xl leading-none text-foreground tabular-nums sm:text-6xl">
+                {shownPercent}%
               </span>
               <span className="pb-1 font-hand text-sm text-muted-foreground">
                 {copy.quiz.scoredOf
@@ -189,13 +226,13 @@ export function QuizResultScreen({
                 {copy.quiz.candidate}
               </span>
               <span className="max-w-full truncate font-display text-base text-foreground">
-                {candidateName || 'Topper'}
+                {candidateName || copy.quiz.candidateFallback}
               </span>
               <span className="font-hand text-xs text-muted-foreground">
                 {QUIZ_RANK_BANDS[band].label}
               </span>
             </div>
-          </div>
+          </motion.div>
 
           <p
             data-slot="quiz-result-line"

@@ -667,6 +667,7 @@ function ExamSession({ draft, quiz, onAnotherRound }: ExamSessionProps) {
                   percent={run.percent}
                   results={run.results}
                   missedConcepts={run.missedConcepts}
+                  candidateName={candidateName}
                   onReExplain={
                     run.missedConcepts.length > 0 ? handleReExplain : undefined
                   }
