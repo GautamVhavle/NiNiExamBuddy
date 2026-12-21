@@ -486,6 +486,38 @@ const SAMPLE_SOURCES: readonly SourceDocumentPart[] = [
   },
 ]
 
+const SAMPLE_LONG_SOURCES: readonly SourceDocumentPart[] = [
+  {
+    type: 'source-document',
+    sourceId: 'S1',
+    mediaType: 'text/plain',
+    title:
+      'physics-chapter-4-work-energy-power-class-11-notes-2026-final.pdf · p.12 · Section 4.3',
+    filename:
+      'physics-chapter-4-work-energy-power-class-11-notes-2026-final.pdf',
+    providerMetadata: {
+      nini: {
+        snippet:
+          'Work-energy theorem kehta hai ki net work kinetic energy ke change ke barabar hota hai, chahe path kaisa bhi ho. Isliye friction wale sawaal mein bhi pehle aur aakhri speed likh ke aage badho.',
+        locator: 'p.12 · Section 4.3',
+      },
+    },
+  },
+  {
+    type: 'source-document',
+    sourceId: 'S2',
+    mediaType: 'text/plain',
+    title: 'physics-chapter-4-formula-sheet.pdf · p.2',
+    filename: 'physics-chapter-4-formula-sheet.pdf',
+    providerMetadata: {
+      nini: {
+        snippet: 'W = F s cos θ, aur conservative forces ke liye W = -ΔU.',
+        locator: 'p.2',
+      },
+    },
+  },
+]
+
 const KS_CITATION_MARKDOWN = [
   'Light reaction mein **ATP** aur NADPH banta hai [S1]. Calvin cycle stroma mein chalta hai [S2].',
   '',
@@ -1103,14 +1135,38 @@ function SourcesAndStashSamples() {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="min-w-0 rounded-xl border border-border bg-card px-4 py-3">
-        <p className="mb-2 font-hand text-xs text-muted-foreground">SourcesLine (Trace)</p>
-        <SourcesLine sources={SAMPLE_SOURCES} messageId="ks-sources" />
+      <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-paper px-4 py-3">
+        <div className="min-w-0">
+          <p className="mb-2 font-hand text-xs text-muted-foreground">
+            {copy.kitchen.sourcesTrayLabel}
+          </p>
+          <SourcesLine sources={SAMPLE_LONG_SOURCES} messageId="ks-sources" />
+        </div>
+        <div className="w-full max-w-[320px] min-w-0">
+          <p className="mb-2 font-hand text-xs text-muted-foreground">
+            {copy.kitchen.sourcesCompactLabel}
+          </p>
+          <SourcesLine
+            sources={SAMPLE_SOURCES}
+            messageId="ks-sources-compact"
+            defaultOpen={false}
+          />
+        </div>
+        <div className="w-full max-w-[320px] min-w-0">
+          <p className="mb-2 font-hand text-xs text-muted-foreground">
+            {copy.kitchen.sourcesLongLabel}
+          </p>
+          <SourcesLine
+            sources={SAMPLE_LONG_SOURCES}
+            messageId="ks-sources-long"
+            defaultOpen
+          />
+        </div>
       </div>
 
       <div className="min-w-0 rounded-xl border border-border bg-paper px-4 py-3">
         <p className="mb-2 font-hand text-xs text-muted-foreground">
-          Markdown + Inline Citation ([S1] hover / tap; [S9] & code literal)
+          {copy.kitchen.sourcesCitationLabel}
         </p>
         <Markdown text={KS_CITATION_MARKDOWN} sources={SAMPLE_SOURCES} accent={0} />
       </div>
@@ -4900,7 +4956,7 @@ export function KitchenSink() {
               <PageSection
                 eyebrow="Study"
                 title="Sources, Inline Citation & Mera Stash"
-                description="SourcesLine over source-document parts, [S1] Inline Citation hover cards (tap on phones) with doc name + page + snippet, DocCard states and the StashPicker preview."
+                description="Kitab ke page tray over source-document parts (desktop open, phone compact, long 320 px), [S1] highlighter Inline Citation chips with scannable hover cards (title, page, snippet; tap on phones), DocCard states and the StashPicker preview."
               >
                 <SourcesAndStashSamples />
               </PageSection>

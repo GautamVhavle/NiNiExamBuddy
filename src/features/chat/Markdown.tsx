@@ -37,7 +37,7 @@ import {
 } from '@/components/ui/hover-card'
 import { copy } from '@/copy'
 import { useHighlightedCode } from '@/hooks/use-highlighted-code'
-import { readSourceMeta } from './SourcesLine'
+import { readSourceMeta, SourceCardBody } from './SourcesLine'
 import type { SourceDocumentPart } from './SourcesLine'
 
 export type MarkdownAccent = 0 | 1 | 2
@@ -326,14 +326,25 @@ function MarkdownSummary({
   return <summary className={cn('md-summary', className)} {...splitNode(props)} />
 }
 
+/** Highlighter tint per message accent; hl-1..3 all pass AA with `text-hl-ink`. */
+const CITATION_ACCENT: Record<MarkdownAccent, string> = {
+  0: 'bg-hl-1 text-hl-ink hover:bg-hl-1 hover:text-hl-ink dark:hover:bg-hl-1',
+  1: 'bg-hl-2 text-hl-ink hover:bg-hl-2 hover:text-hl-ink dark:hover:bg-hl-2',
+  2: 'bg-hl-3 text-hl-ink hover:bg-hl-3 hover:text-hl-ink dark:hover:bg-hl-3',
+}
+
 /**
  * AI Elements Inline Citation (docs/ai-elements.md §4.6, vendored
- * ai-elements/inline-citation.md): HoverCard on a `Button size="xs"`. Hover and
+ * ai-elements/inline-citation.md): HoverCard on a `Button size="xs"` skinned
+ * as a tactile highlighter-tinted [S1] chip (2 px ink border, `shadow-ink`,
+ * presses 1 px on fine pointers and active, 44 px hit area on touch). Hover and
  * keyboard focus open it on desktop; on touch a tap toggles it (pointerType
- * `touch`), and the invisible `after:` hit area grows to ~44 px on phones.
+ * `touch`), and Base UI's PreviewCard dismisses on Escape. The card is
+ * scannable: source title, page/section pill and snippet.
  */
 function CitationChip({ source, label }: { source: SourceDocumentPart; label: string }) {
   const [open, setOpen] = useState(false)
+  const accent = useContext(MarkdownAccentContext)
   const meta = readSourceMeta(source)
   const title = meta.locator ? `${meta.docName} · ${meta.locator}` : meta.docName
 
@@ -345,13 +356,17 @@ function CitationChip({ source, label }: { source: SourceDocumentPart; label: st
         render={
           <Button
             type="button"
-            variant="secondary"
+            variant="ghost"
             size="xs"
             data-citation-ref={meta.ref}
+            data-motion-still="true"
             aria-label={copy.markdown.citationAria
               .replace('{ref}', meta.ref)
               .replace('{title}', title)}
-            className="relative mx-0.5 inline-flex h-6 min-w-7 align-baseline font-mono text-xs font-semibold after:absolute after:-inset-2.5 after:content-[''] sm:after:hidden"
+            className={cn(
+              `relative mx-0.5 inline-flex h-6 min-w-7 items-center justify-center gap-0.5 rounded-md border-2 border-foreground/80 px-1.5 align-baseline font-mono text-[0.68rem] leading-none font-bold text-hl-ink shadow-ink transition-[color,background-color,border-color,box-shadow,translate,transform] duration-150 ease-out hover:border-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring data-popup-open:border-foreground data-popup-open:shadow-none active:shadow-none pointer-fine:hover:shadow-none motion-safe:active:translate-x-px motion-safe:active:translate-y-px motion-safe:pointer-fine:hover:translate-x-px motion-safe:pointer-fine:hover:translate-y-px motion-reduce:transition-none after:absolute after:-inset-2.5 after:content-[''] sm:after:hidden`,
+              CITATION_ACCENT[accent],
+            )}
             onPointerDown={(event) => {
               if (event.pointerType === 'touch') setOpen((value) => !value)
             }}
@@ -360,16 +375,11 @@ function CitationChip({ source, label }: { source: SourceDocumentPart; label: st
       >
         [{label}]
       </HoverCardTrigger>
-      <HoverCardContent className="flex w-72 max-w-[calc(100vw-1.5rem)] flex-col gap-1">
-        <div className="min-w-0 text-sm font-medium wrap-break-word [overflow-wrap:anywhere]">
-          {meta.docName}
-        </div>
-        {meta.locator ? (
-          <div className="font-mono text-xs text-muted-foreground">{meta.locator}</div>
-        ) : null}
-        <p className="min-w-0 text-xs text-muted-foreground wrap-break-word [overflow-wrap:anywhere]">
-          {meta.snippet || copy.trace.sourceSnippetMissing}
-        </p>
+      <HoverCardContent
+        data-citation-card={meta.ref}
+        className="flex w-72 max-w-[calc(100vw-1.5rem)] flex-col gap-2 border border-rule/70 p-3"
+      >
+        <SourceCardBody meta={meta} />
       </HoverCardContent>
     </HoverCard>
   )

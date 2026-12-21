@@ -879,14 +879,30 @@ export const copy = {
     ],
     context: {
       label: 'Dimaag meter',
-      aria: 'Dimaag meter: {percent}% bhara',
+      chipLabel: 'Dimaag',
+      aria: 'Dimaag meter: {percent}% bhara, detail khol',
+      explainer:
+        'Is chat ki baatein dimaag mein kitni jagah le rahi hain, woh yahan dikhta hai.',
+      usedLabel: 'Kitni jagah bhari',
       tokens: '{used} / {limit} token',
       progressAria: 'Dimaag ka kitna hissa bhara hai',
+      thresholdMid: '50%',
+      thresholdHigh: '80%',
+      band: {
+        low: 'Halka',
+        mid: 'Bhar raha',
+        high: 'Full',
+      },
       low: 'Dimaag fresh hai. Aur pooch.',
       mid: 'Dimaag thoda bhar raha hai. Koi tension nahi, main sambhaal lunga.',
       high: 'Dimaag full! Purani baatein notes mein likh raha hoon taaki kuch na bhoole.',
+      compactionTitle: '80% ke baad kya hota hai',
       compactionNote:
         'Lambi chat mein purani baatein notes mein save hoti rehti hain, isliye continuity bani rehti hai.',
+    },
+    sources: {
+      label: 'Kitab ke page',
+      chipAria: 'Source {ref}: {title}, note kholo',
     },
     markers: {
       compaction: '📒 Purani baatein notes mein likh li, ab dimaag halka hai',
@@ -1580,7 +1596,7 @@ export const copy = {
     composerSentFiles: 'Bheja: {count} photo ke saath',
     followupsTitle: 'Suggestion chips, Dimaag meter & markers',
     followupsDescription:
-      'Follow-up tabs in a scroll-fade row with the Quiz le mera slot, 🧠 context meter bands, Checkpoint markers and the assistant ⋯ rewind menu.',
+      'Follow-up tabs in a scroll-fade row with the Quiz le mera slot, Dimaag meter bands, Checkpoint markers and the assistant ⋯ rewind menu.',
     suggestionsDemoLabel: 'Suggestions, latest reply ke neeche',
     suggestions: [
       'Mitosis aur meiosis ka farq ek line mein bata de',
@@ -1589,7 +1605,12 @@ export const copy = {
       'Chapter ka 5-point revision de',
     ],
     suggestionPicked: 'Suggestion tap: {text}',
-    contextDemoLabel: 'Dimaag meter, low, mid, high bands',
+    contextDemoLabel:
+      'Dimaag meter: low, mid, high bands (hover, focus ya tap pe popover)',
+    sourcesTrayLabel: 'Kitab ke page tray: desktop khula, phone compact',
+    sourcesCompactLabel: 'Kitab ke page tray: compact (tap se khule)',
+    sourcesLongLabel: 'Long doc name, section aur snippet, 320 px frame',
+    sourcesCitationLabel: 'Inline citations: highlighter chips, [S9] aur code literal',
     markerDemoLabel: 'Thread markers, compaction, rewind, character, level, quiz',
     rewindDemoLabel: 'Assistant ⋯ menu, Yahan tak wapas chal',
     rewindSampleReply:

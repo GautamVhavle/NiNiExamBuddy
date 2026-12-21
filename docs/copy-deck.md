@@ -112,10 +112,21 @@ Pools are `readonly string[]` with the plain line first.
 - Paused banner: Yaadein band hain. Main goldfish mode mein hoon. 🐟
 - Empty memory: Abhi kuch yaad nahi. Thoda baat kar, dost ban jayenge.
 
+### Sources tray & citations (`SourcesLine`, `[S1]` chips)
+- Tray label: `Kitab ke page` (`copy.chat.sources.label`); the count pool stays `Tere notes se {n} jagah padha` (`copy.trace.sources`).
+- Source chip accessible name: `Source {ref}: {title}, note kholo` (`copy.chat.sources.chipAria`, `{title}` = doc name + page/section). Every chip opens the existing source preview sheet (or the `onOpenSource` seam).
+- `[S1]` Inline Citation aria stays `Source {ref}: {title}` (`copy.markdown.citationAria`); the hover/focus/tap card shows the ref, doc name, page/section pill and the chunk snippet, falling back to `copy.trace.sourceSnippetMissing`.
+- Kitchen sink labels (`copy.kitchen`): `sourcesTrayLabel` `Kitab ke page tray: desktop khula, phone compact` · `sourcesCompactLabel` `Kitab ke page tray: compact (tap se khule)` · `sourcesLongLabel` `Long doc name, section aur snippet, 320 px frame` · `sourcesCitationLabel` `Inline citations: highlighter chips, [S9] aur code literal`.
+
 ### Dimaag meter (Context)
+- Chip: `BrainIcon` + `Dimaag` (label hidden on phones) + `{percent}%`; aria `Dimaag meter: {percent}% bhara, detail khol` (`copy.chat.context.aria`). No emoji icon.
+- Popover: title `Dimaag meter`, plain explainer `Is chat ki baatein dimaag mein kitni jagah le rahi hain, woh yahan dikhta hai.` (`explainer`), token row `Kitni jagah bhari` (`usedLabel`) + `{used} / {limit} token` (`tokens`), band-tinted Progress bar (hl-3 low, hl-1 mid, hl-2 high) with 50% and 80% ticks (`thresholdMid`, `thresholdHigh`).
+- Band labels: `Halka` · `Bhar raha` · `Full` (`copy.chat.context.band`).
 - < 50%: Dimaag fresh hai. Aur pooch.
-- 50–80%: Dimaag thoda bhar raha hai. Koi tension nahi, main sambhaal lunga.
+- 50-80%: Dimaag thoda bhar raha hai. Koi tension nahi, main sambhaal lunga.
 - > 80%: Dimaag full! Purani baatein notes mein likh raha hoon taaki kuch na bhoole.
+- High band adds `80% ke baad kya hota hai` (`compactionTitle`) + `Lambi chat mein purani baatein notes mein save hoti rehti hain, isliye continuity bani rehti hai.` (`compactionNote`).
+- Kitchen sink label (`copy.kitchen`): `contextDemoLabel` `Dimaag meter: low, mid, high bands (hover, focus ya tap pe popover)`.
 
 ### Thread markers
 - Compaction: 📒 Purani baatein notes mein likh li — ab dimaag halka hai

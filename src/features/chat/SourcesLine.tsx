@@ -1,12 +1,14 @@
 // src/features/chat/SourcesLine.tsx, AI Elements Sources pattern over the
 // message's `source-document` parts (docs/ai-elements.md §4.4, vendored
 // docs/vendor/shadcn/ai-elements/sources.md):
-//   "Tere notes se {n} jagah padha" → TraceCollapsible list of TraceLines
-//   (`FileTextIcon`, `notes.pdf · p.4`). Hover/focus reveals the chunk snippet
-//   (from the part's providerMetadata) and clicking opens the source preview
-//   (or calls the `onOpenSource` seam).
-import { useState } from 'react'
-import { FileTextIcon } from 'lucide-react'
+//   "Tere notes se {n} jagah padha" inside a compact "Kitab ke page" tray
+//   (`Trace` + `TraceCollapsible`): BookOpen tile + count line and source chips
+//   (`FileTextIcon`, `[S1]`, doc name, page/section pill). Chips open on hover
+//   or focus as a scannable HoverCard (title, page, snippet) and a click opens
+//   the source preview Sheet (`onOpenSource` seam). On phones the tray starts
+//   compact and the chip list expands inline with the same `TraceCollapsible`.
+import { useState, useSyncExternalStore } from 'react'
+import { BookOpenIcon, FileTextIcon } from 'lucide-react'
 import type { NiniUIMessage } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
@@ -32,8 +34,8 @@ import {
   TraceTitle,
 } from '@/components/ui/trace'
 import { copy, pickLine } from '@/copy'
+import { cn } from 'cn'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { ChecklistMark } from './ChecklistMark'
 
 export type SourceDocumentPart = Extract<
   NiniUIMessage['parts'][number],
@@ -46,6 +48,30 @@ export type SourceMeta = {
   title: string
   snippet: string
   locator?: string
+}
+
+/** Design-system phone breakpoint (< 640 px): the tray starts compact there. */
+const PHONE_QUERY = '(max-width: 639px)'
+
+function subscribePhone(onChange: () => void): () => void {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return () => {}
+  }
+  const media = window.matchMedia(PHONE_QUERY)
+  media.addEventListener('change', onChange)
+  return () => media.removeEventListener('change', onChange)
+}
+
+function getPhoneSnapshot(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false
+  }
+  return window.matchMedia(PHONE_QUERY).matches
+}
+
+/** Sync phone-breakpoint read (no first-mount flash, resize-safe). */
+function useIsPhone(): boolean {
+  return useSyncExternalStore(subscribePhone, getPhoneSnapshot, () => false)
 }
 
 function readString(record: Record<string, unknown> | undefined, key: string): string | undefined {
@@ -98,6 +124,50 @@ export function collectSources(parts: NiniUIMessage['parts']): SourceDocumentPar
   return sources
 }
 
+/**
+ * Scannable source card body shared by the sources tray chips and the `[S1]`
+ * Inline Citation hover cards: ref + title, page/section pill, chunk snippet.
+ */
+export function SourceCardBody({ meta }: { meta: SourceMeta }) {
+  const heading = meta.locator ? `${meta.docName} · ${meta.locator}` : meta.docName
+  return (
+    <>
+      <div className="flex min-w-0 items-start gap-2">
+        <span
+          aria-hidden="true"
+          className="flex size-7 shrink-0 items-center justify-center rounded-[5px] border border-foreground/30 bg-hl-1 text-hl-ink"
+        >
+          <FileTextIcon className="size-4" />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="flex min-w-0 items-baseline gap-1.5">
+            <span className="shrink-0 font-mono text-[0.65rem] font-bold text-muted-foreground">
+              [{meta.ref}]
+            </span>
+            <span
+              className="min-w-0 font-sans text-sm leading-snug font-semibold text-foreground wrap-break-word [overflow-wrap:anywhere]"
+              title={heading}
+            >
+              {meta.docName}
+            </span>
+          </div>
+          {meta.locator ? (
+            <span
+              className="w-fit max-w-full rounded-sm border border-foreground/30 bg-hl-1 px-1.5 py-0.5 font-mono text-[0.65rem] leading-none font-bold text-hl-ink wrap-break-word [overflow-wrap:anywhere]"
+              title={meta.locator}
+            >
+              {meta.locator}
+            </span>
+          ) : null}
+        </div>
+      </div>
+      <p className="min-w-0 rounded-md border border-rule/70 bg-card px-2.5 py-2 font-sans text-xs leading-relaxed text-foreground wrap-break-word [overflow-wrap:anywhere]">
+        {meta.snippet || copy.trace.sourceSnippetMissing}
+      </p>
+    </>
+  )
+}
+
 function SourcePreviewSheet({
   source,
   onOpenChange,
@@ -123,6 +193,9 @@ function SourcePreviewSheet({
           <>
             <SheetHeader className="min-w-0">
               <SheetTitle className="min-w-0 font-display text-base wrap-break-word [overflow-wrap:anywhere]">
+                <span className="me-1.5 font-mono text-xs font-bold text-muted-foreground">
+                  [{meta.ref}]
+                </span>
                 {meta.docName}
               </SheetTitle>
               <SheetDescription className="min-w-0 wrap-break-word">
@@ -130,7 +203,7 @@ function SourcePreviewSheet({
               </SheetDescription>
             </SheetHeader>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-2">
-              <p className="min-w-0 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap wrap-break-word [overflow-wrap:anywhere]">
+              <p className="min-w-0 rounded-md border border-rule/70 bg-card px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap text-foreground wrap-break-word [overflow-wrap:anywhere]">
                 {meta.snippet || copy.trace.sourceSnippetMissing}
               </p>
             </div>
@@ -154,13 +227,32 @@ export type SourcesLineProps = {
   messageId: string
   /** Seam: parent handles the source click (defaults to the built-in preview sheet). */
   onOpenSource?: (part: SourceDocumentPart) => void
+  /** Preview override for /dev/kitchen-sink: start open or compact on any viewport. */
+  defaultOpen?: boolean
   className?: string
 }
 
-/** Sources pattern: `Trace` + `TraceCollapsible` (vendored sources.md). */
-export function SourcesLine({ sources, messageId, onOpenSource, className }: SourcesLineProps) {
+/**
+ * AI Elements Sources pattern: `Trace` + `TraceCollapsible` (vendored
+ * sources.md) skinned as the compact "Kitab ke page" tray. Tablets/desktop
+ * show the page chips straight away; phones start compact and expand inline.
+ */
+export function SourcesLine({
+  sources,
+  messageId,
+  onOpenSource,
+  defaultOpen,
+  className,
+}: SourcesLineProps) {
   const [preview, setPreview] = useState<SourceDocumentPart | null>(null)
+  const [expanded, setExpanded] = useState<boolean | undefined>(defaultOpen)
+  const isPhone = useIsPhone()
   if (sources.length === 0) return null
+
+  const open = expanded ?? !isPhone
+  const countLine = pickLine(copy.trace.sources, `${messageId}:sources`, {
+    n: String(sources.length),
+  })
 
   const openSource = (part: SourceDocumentPart) => {
     if (onOpenSource) onOpenSource(part)
@@ -169,66 +261,103 @@ export function SourcesLine({ sources, messageId, onOpenSource, className }: Sou
 
   return (
     <>
-      <Trace className={className}>
-        <TraceCollapsible>
-          <TraceCollapsibleTrigger>
-            <TraceLine data-work-trace-sources="true">
-              <ChecklistMark />
-              <TraceTitle>
-                {pickLine(copy.trace.sources, `${messageId}:sources`, {
-                  n: String(sources.length),
-                })}
-              </TraceTitle>
-            </TraceLine>
-          </TraceCollapsibleTrigger>
-          <TraceCollapsibleContent>
-            <Trace>
-              {sources.map((source) => {
-                const meta = readSourceMeta(source)
-                return (
-                  <HoverCard key={source.sourceId}>
-                    <HoverCardTrigger
-                      delay={10}
-                      closeDelay={100}
-                      render={
-                        <button
-                          type="button"
-                          className="flex min-h-11 w-fit max-w-full min-w-0 items-center rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring sm:min-h-0"
-                          onClick={() => openSource(source)}
-                        />
-                      }
-                    >
-                      <TraceLine>
-                        <TraceIcon>
-                          <FileTextIcon />
-                        </TraceIcon>
-                        <TraceTitle>{meta.title}</TraceTitle>
-                      </TraceLine>
-                    </HoverCardTrigger>
-                    <HoverCardContent className="flex w-72 max-w-[calc(100vw-1.5rem)] flex-col gap-1">
-                      <div className="min-w-0 text-sm font-medium wrap-break-word [overflow-wrap:anywhere]">
-                        {meta.docName}
-                      </div>
-                      {meta.locator ? (
-                        <div className="font-mono text-xs text-muted-foreground">
-                          {meta.locator}
-                        </div>
-                      ) : null}
-                      <p className="min-w-0 text-xs text-muted-foreground wrap-break-word [overflow-wrap:anywhere]">
-                        {meta.snippet || copy.trace.sourceSnippetMissing}
-                      </p>
-                    </HoverCardContent>
-                  </HoverCard>
-                )
-              })}
-            </Trace>
-          </TraceCollapsibleContent>
-        </TraceCollapsible>
-      </Trace>
+      <div
+        data-slot="sources-tray"
+        data-open={open ? 'true' : 'false'}
+        className={cn('min-w-0 rounded-md border border-rule/70 bg-card/70', className)}
+      >
+        <Trace className="gap-0.5">
+          <TraceCollapsible open={open} onOpenChange={(next) => setExpanded(next)}>
+            <TraceCollapsibleTrigger className="w-full max-w-full gap-2 rounded-md px-2 py-1.5 text-left text-foreground hover:bg-muted/40 hover:text-foreground">
+              <TraceLine
+                data-work-trace-sources="true"
+                className="min-w-0 flex-1 items-center gap-2 text-foreground in-[button:hover]:text-foreground"
+              >
+                <span
+                  aria-hidden="true"
+                  className="flex size-7 shrink-0 items-center justify-center rounded-[5px] border border-foreground/30 bg-hl-1 text-hl-ink"
+                >
+                  <BookOpenIcon className="size-4" />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="font-hand text-xs leading-tight font-bold text-foreground">
+                    {copy.chat.sources.label}
+                  </span>
+                  <TraceTitle
+                    className="min-w-0 font-sans text-xs leading-snug text-muted-foreground"
+                    title={countLine}
+                  >
+                    {countLine}
+                  </TraceTitle>
+                </span>
+              </TraceLine>
+            </TraceCollapsibleTrigger>
+            <TraceCollapsibleContent className="mt-0 mb-0 ml-0 border-l-0 pr-0 pl-0">
+              <Trace className="gap-1.5 px-2 pb-2">
+                <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:flex-wrap">
+                  {sources.map((source) => {
+                    const meta = readSourceMeta(source)
+                    const heading = meta.locator
+                      ? `${meta.docName} · ${meta.locator}`
+                      : meta.docName
+                    return (
+                      <HoverCard key={source.sourceId}>
+                        <HoverCardTrigger
+                          delay={10}
+                          closeDelay={100}
+                          render={
+                            <button
+                              type="button"
+                              data-source-ref={meta.ref}
+                              data-motion-still="true"
+                              aria-label={copy.chat.sources.chipAria
+                                .replace('{ref}', meta.ref)
+                                .replace('{title}', heading)}
+                              aria-haspopup="dialog"
+                              className="flex min-h-11 w-full max-w-full min-w-0 items-center rounded-md border border-rule/80 bg-paper px-2 py-1.5 text-left text-foreground outline-none transition-[background-color,border-color,translate] duration-150 ease-out hover:border-foreground/50 hover:bg-sticky focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring active:bg-sticky motion-safe:active:translate-y-px motion-safe:pointer-fine:hover:-translate-y-px motion-reduce:transition-none sm:min-h-9 sm:w-auto"
+                              onClick={() => openSource(source)}
+                            />
+                          }
+                        >
+                          <TraceLine className="w-full min-w-0 gap-1.5 text-foreground in-[button:hover]:text-foreground sm:w-auto">
+                            <TraceIcon className="text-muted-foreground">
+                              <FileTextIcon />
+                            </TraceIcon>
+                            <span className="shrink-0 font-mono text-[0.65rem] leading-none font-bold text-muted-foreground">
+                              [{meta.ref}]
+                            </span>
+                            <TraceTitle
+                              className="min-w-0 flex-1 font-sans text-xs font-medium text-foreground sm:flex-none sm:max-w-48 lg:max-w-64"
+                              title={heading}
+                            >
+                              {meta.docName}
+                            </TraceTitle>
+                            {meta.locator ? (
+                              <span
+                                className="max-w-28 shrink-0 truncate rounded-sm border border-foreground/30 bg-hl-1 px-1.5 py-0.5 font-mono text-[0.65rem] leading-none font-bold text-hl-ink"
+                                title={meta.locator}
+                              >
+                                {meta.locator}
+                              </span>
+                            ) : null}
+                          </TraceLine>
+                        </HoverCardTrigger>
+                        <HoverCardContent className="flex w-72 max-w-[calc(100vw-1.5rem)] flex-col gap-2 border border-rule/70 p-3">
+                          <SourceCardBody meta={meta} />
+                        </HoverCardContent>
+                      </HoverCard>
+                    )
+                  })}
+                </div>
+              </Trace>
+            </TraceCollapsibleContent>
+          </TraceCollapsible>
+        </Trace>
+      </div>
       <SourcePreviewSheet
         source={preview}
-        onOpenChange={(open) => {
-          if (!open) setPreview(null)
+        onOpenChange={(openSheet) => {
+          if (!openSheet) setPreview(null)
         }}
       />
     </>

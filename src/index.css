@@ -482,6 +482,21 @@
   }
 }
 
+/* Paper chips (citations, source chips, Dimaag meter): hover and press shifts
+   are movement, so the in-app reduced-motion setting and the OS preference
+   keep them still while colour and shadow changes stay. */
+:root[data-motion='reduced'] [data-motion-still] {
+  translate: none !important;
+  transform: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-motion-still] {
+    translate: none !important;
+    transform: none !important;
+  }
+}
+
 /* Route changes cross-fade through a Web Animations opacity fade applied to
    <main> in ShellLayout (docs/design-system.md §3.7). No ::view-transition-*
    rules: the browser View Transitions API is deliberately not used. */
