@@ -2,7 +2,7 @@
 // (docs/ai-elements.md §4.5): DropdownMenuRadioGroup of the five levels with
 // size Badge, Hinglish label + blurb, 👁️ for photo support and a text-only
 // hint for the higher levels. Level names/blurbs live in shared/tiers.ts.
-import { ChevronDownIcon } from 'lucide-react'
+import { ChevronDownIcon, EyeIcon } from 'lucide-react'
 import { cn } from 'cn'
 import type { TierId } from '@shared/types'
 import { DEFAULT_TIER, TIERS } from '@shared/tiers'
@@ -18,6 +18,9 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { InputGroupButton } from '@/components/ui/input-group'
 import { copy } from '@/copy'
+
+const GROUP_LABEL =
+  'font-hand text-sm leading-tight font-bold tracking-wide text-muted-foreground'
 
 /** Tier order in the menu (docs/ai-elements.md §4.5: S → XXL). */
 const TIER_ORDER: readonly TierId[] = [
@@ -56,20 +59,20 @@ export function TierRadioItems({ value, onValueChange, className }: TierRadioIte
             key={tier.id}
             value={tier.id}
             closeOnClick
-            className={cn('min-h-11 items-start gap-2 py-2', className)}
+            className={cn('min-h-11 items-start gap-2.5 py-2', className)}
           >
+            <span className="mt-0.5 inline-flex h-7 min-w-8 shrink-0 items-center justify-center rounded-md border border-foreground/20 bg-hl-1 px-1.5 font-mono text-xs font-bold text-hl-ink">
+              {tier.size}
+            </span>
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-                <Badge variant="secondary" className="shrink-0 px-1.5 text-xs font-bold">
-                  {tier.size}
-                </Badge>
+              <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
                 <span className="min-w-0 truncate font-medium">{tier.label}</span>
                 {tier.vision ? (
                   <span
                     title={copy.composer.tier.vision}
-                    className="inline-flex shrink-0 items-center text-xs text-muted-foreground"
+                    className="inline-flex shrink-0 items-center text-muted-foreground"
                   >
-                    <span aria-hidden="true">👁️</span>
+                    <EyeIcon aria-hidden="true" className="size-3.5" />
                     <span className="sr-only">{copy.composer.tier.vision}</span>
                   </span>
                 ) : (
@@ -78,8 +81,8 @@ export function TierRadioItems({ value, onValueChange, className }: TierRadioIte
                   </span>
                 )}
               </span>
-              <span className="min-w-0 text-xs font-normal whitespace-normal text-muted-foreground">
-                {tier.blurb}
+              <span className="min-w-0 text-xs leading-snug font-normal text-muted-foreground wrap-break-word">
+                {copy.tiers.hints[tier.id]}
               </span>
             </span>
           </DropdownMenuRadioItem>
@@ -141,10 +144,12 @@ export function TierPicker({
       <DropdownMenuContent
         align={align}
         side={side}
-        className="w-72 max-w-[calc(100vw-1rem)]"
+        className="max-h-[min(30rem,var(--available-height,30rem))] w-80 max-w-[calc(100vw-1rem)]"
       >
         <DropdownMenuGroup>
-          <DropdownMenuLabel>{copy.composer.tier.menuLabel}</DropdownMenuLabel>
+          <DropdownMenuLabel className={GROUP_LABEL}>
+            {copy.composer.tier.menuLabel}
+          </DropdownMenuLabel>
           <TierRadioItems value={current.id} onValueChange={onChange} />
         </DropdownMenuGroup>
       </DropdownMenuContent>

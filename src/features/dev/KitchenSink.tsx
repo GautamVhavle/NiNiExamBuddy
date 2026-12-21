@@ -98,6 +98,8 @@ import { AssistantTurn } from '@/features/chat/AssistantTurn'
 import { AttachmentChips, DropOverlay } from '@/features/chat/AttachmentChips'
 import type { AttachmentDraft, DocumentAttachmentDraft } from '@/features/chat/AttachmentChips'
 import { ChatSkeleton } from '@/features/chat/ChatRoute'
+import { AttachMenu } from '@/features/chat/AttachMenu'
+import { ToolsMenu } from '@/features/chat/ToolsMenu'
 import { Composer } from '@/features/chat/Composer'
 import { ContextMeter } from '@/features/chat/ContextMeter'
 import { ChatEmptyState, OnboardingIntroCard } from '@/features/chat/EmptyState'
@@ -1065,36 +1067,78 @@ function SourcesAndStashSamples() {
 function PickerSamples() {
   const [personaId, setPersonaId] = useState(DEFAULT_PERSONA_ID)
   const [tier, setTier] = useState<TierId>('medium')
+  const [menuLog, setMenuLog] = useState('')
+
+  const notePick = (item: string) => {
+    setMenuLog(copy.kitchen.menuPickLog.replace('{item}', item))
+  }
 
   return (
-    <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
-        <span className="font-hand text-xs font-bold text-muted-foreground">
-          {copy.kitchen.pickerPersonaLabel}
-        </span>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <PersonaPicker
-            value={personaId}
-            onChange={setPersonaId}
-            side="bottom"
-            align="start"
-          />
-          <span className="min-w-0 font-mono text-xs text-muted-foreground">
-            {copy.kitchen.pickerPersonaSelected.replace('{id}', personaId)}
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.pickerPersonaLabel}
           </span>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <PersonaPicker
+              value={personaId}
+              onChange={setPersonaId}
+              side="bottom"
+              align="start"
+            />
+            <span className="min-w-0 font-mono text-xs text-muted-foreground">
+              {copy.kitchen.pickerPersonaSelected.replace('{id}', personaId)}
+            </span>
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.pickerTierLabel}
+          </span>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <TierPicker value={tier} onChange={setTier} side="bottom" align="start" />
+            <span className="min-w-0 font-mono text-xs text-muted-foreground">
+              {copy.kitchen.pickerTierSelected.replace('{id}', tier)}
+            </span>
+          </div>
         </div>
       </div>
-      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
-        <span className="font-hand text-xs font-bold text-muted-foreground">
-          {copy.kitchen.pickerTierLabel}
-        </span>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <TierPicker value={tier} onChange={setTier} side="bottom" align="start" />
-          <span className="min-w-0 font-mono text-xs text-muted-foreground">
-            {copy.kitchen.pickerTierSelected.replace('{id}', tier)}
+      <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.menuToolsLabel}
           </span>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <ToolsMenu
+              onOpenQuiz={() => notePick(copy.composer.tools.quiz)}
+              onOpenGame={() => notePick(copy.composer.tools.game)}
+              onOpenCheatSheet={() => notePick(copy.composer.tools.cheatSheet)}
+              onOpenVisual={() => notePick(copy.composer.tools.visual)}
+              onOpenFlashcard={() => notePick(copy.composer.tools.flashcard)}
+            />
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.menuAttachLabel}
+          </span>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <AttachMenu onPick={(key) => notePick(copy.composer.attach[key])} />
+            <span className="font-hand text-xs text-muted-foreground">
+              {copy.composer.attach.label}
+            </span>
+          </div>
         </div>
       </div>
+      {menuLog ? (
+        <p
+          data-slot="ks-menu-log"
+          className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word [overflow-wrap:anywhere]"
+        >
+          {menuLog}
+        </p>
+      ) : null}
     </div>
   )
 }

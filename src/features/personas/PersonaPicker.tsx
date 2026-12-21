@@ -53,19 +53,61 @@ export function RoastMeter({ level }: { level: PersonaConfig['sarcasm'] }) {
   )
 }
 
+const GROUP_LABEL =
+  'font-hand text-sm leading-tight font-bold tracking-wide text-muted-foreground'
+
+function PersonaRow({
+  persona,
+  className,
+}: {
+  persona: PersonaConfig
+  className?: string
+}) {
+  return (
+    <DropdownMenuRadioItem
+      value={persona.id}
+      closeOnClick
+      className={cn('min-h-14 items-center gap-3 py-2.5', className)}
+    >
+      <PersonaAvatar persona={persona} size="default" className="size-11" />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span title={persona.name} className="min-w-0 max-w-full truncate font-medium">
+            {persona.name}
+          </span>
+          {!persona.builtIn ? (
+            <Badge variant="secondary" className="shrink-0 px-1.5 text-xs">
+              {copy.composer.persona.customTag}
+            </Badge>
+          ) : null}
+          <RoastMeter level={persona.sarcasm} />
+        </span>
+        <span
+          title={persona.tagline}
+          className="min-w-0 truncate text-xs font-normal text-muted-foreground"
+        >
+          {persona.tagline}
+        </span>
+      </span>
+    </DropdownMenuRadioItem>
+  )
+}
+
 export type PersonaRadioItemsProps = {
   value: string
   onValueChange: (id: string) => void
   className?: string
 }
 
-/** Character radio rows (built-ins + custom from Dexie); shared with the phone chip. */
+/** Character radio rows grouped as Built-in + Mere characters; shared with the phone chip. */
 export function PersonaRadioItems({
   value,
   onValueChange,
   className,
 }: PersonaRadioItemsProps) {
   const { all } = usePersonas()
+  const builtIns = all.filter((persona) => persona.builtIn)
+  const customs = all.filter((persona) => !persona.builtIn)
   const selected = all.some((persona) => persona.id === value)
     ? value
     : DEFAULT_PERSONA_ID
@@ -77,30 +119,31 @@ export function PersonaRadioItems({
         if (typeof next === 'string') onValueChange(next)
       }}
     >
-      {all.map((persona) => (
-        <DropdownMenuRadioItem
-          key={persona.id}
-          value={persona.id}
-          closeOnClick
-          className={cn('min-h-14 items-center gap-3 py-2.5', className)}
-        >
-          <PersonaAvatar persona={persona} size="default" className="size-11" />
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span className="min-w-0 truncate font-medium">{persona.name}</span>
-              {!persona.builtIn ? (
-                <Badge variant="secondary" className="shrink-0 px-1.5 text-xs">
-                  {copy.composer.persona.customTag}
-                </Badge>
-              ) : null}
-              <RoastMeter level={persona.sarcasm} />
-            </span>
-            <span className="min-w-0 text-xs font-normal whitespace-normal text-muted-foreground">
-              {persona.tagline}
-            </span>
-          </span>
-        </DropdownMenuRadioItem>
-      ))}
+      <DropdownMenuGroup>
+        <DropdownMenuLabel className={GROUP_LABEL}>
+          {copy.composer.persona.builtInGroup}
+        </DropdownMenuLabel>
+        {builtIns.map((persona) => (
+          <PersonaRow key={persona.id} persona={persona} className={className} />
+        ))}
+      </DropdownMenuGroup>
+      <DropdownMenuGroup>
+        <DropdownMenuLabel className={GROUP_LABEL}>
+          {copy.composer.persona.customGroup}
+        </DropdownMenuLabel>
+        {customs.length > 0 ? (
+          customs.map((persona) => (
+            <PersonaRow key={persona.id} persona={persona} className={className} />
+          ))
+        ) : (
+          <p
+            data-slot="persona-empty"
+            className="min-w-0 px-1.5 py-1 font-hand text-xs leading-snug text-muted-foreground wrap-break-word"
+          >
+            {copy.composer.persona.customEmpty}
+          </p>
+        )}
+      </DropdownMenuGroup>
     </DropdownMenuRadioGroup>
   )
 }
@@ -110,7 +153,7 @@ export function NewCharacterMenuItem() {
   return (
     <DropdownMenuGroup>
       <DropdownMenuItem
-        className="min-h-11 gap-2 font-medium"
+        className="min-h-11 gap-2 font-medium sm:min-h-11"
         render={<Link to="/characters" />}
         aria-label={copy.composer.persona.newCharacterAria}
       >
@@ -182,12 +225,10 @@ export function PersonaPicker({
       <DropdownMenuContent
         align={align}
         side={side}
-        className="w-80 max-w-[calc(100vw-1rem)]"
+        aria-label={copy.composer.persona.menuLabel}
+        className="max-h-[min(34rem,var(--available-height,34rem))] w-80 max-w-[calc(100vw-1rem)]"
       >
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{copy.composer.persona.menuLabel}</DropdownMenuLabel>
-          <PersonaRadioItems value={current.id} onValueChange={onChange} />
-        </DropdownMenuGroup>
+        <PersonaRadioItems value={current.id} onValueChange={onChange} />
         <DropdownMenuSeparator />
         <NewCharacterMenuItem />
       </DropdownMenuContent>
@@ -248,17 +289,19 @@ export function MobileCharacterTierPicker({
       <DropdownMenuContent
         align="end"
         side="top"
-        className="w-80 max-w-[calc(100vw-1rem)]"
+        aria-label={copy.composer.mobilePickerAria
+          .replace('{persona}', currentPersona.name)
+          .replace('{tier}', currentTier.label)}
+        className="max-h-[min(34rem,var(--available-height,34rem))] w-80 max-w-[calc(100vw-1rem)]"
       >
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{copy.composer.persona.menuLabel}</DropdownMenuLabel>
-          <PersonaRadioItems value={currentPersona.id} onValueChange={onPersonaChange} />
-        </DropdownMenuGroup>
+        <PersonaRadioItems value={currentPersona.id} onValueChange={onPersonaChange} />
         <DropdownMenuSeparator />
         <NewCharacterMenuItem />
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuLabel>{copy.composer.tier.menuLabel}</DropdownMenuLabel>
+          <DropdownMenuLabel className={GROUP_LABEL}>
+            {copy.composer.tier.menuLabel}
+          </DropdownMenuLabel>
           <TierRadioItems value={currentTier.id} onValueChange={onTierChange} />
         </DropdownMenuGroup>
       </DropdownMenuContent>
