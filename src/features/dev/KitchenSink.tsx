@@ -2297,6 +2297,30 @@ const KS_MEMORY_CHIP_UNDONE_RESULT: AppliedMemoryOps = {
   removed: [],
 }
 
+const KS_MEMORY_SAVED_LONG: MemoryItem = {
+  id: 'ks-chip-saved-long',
+  text: copy.kitchen.memoryLongNote,
+  kind: 'preference',
+  source: 'chat',
+  pinned: false,
+  createdAt: KS_TIME,
+  updatedAt: KS_TIME,
+}
+
+const KS_MEMORY_CHIP_OVERFLOW_RESULT: AppliedMemoryOps = {
+  threadId: 'ks-thread',
+  added: [KS_MEMORY_SAVED, KS_MEMORY_SAVED_2, KS_MEMORY_UPDATED, KS_MEMORY_REMOVED],
+  updated: [],
+  removed: [],
+}
+
+const KS_MEMORY_CHIP_LONG_RESULT: AppliedMemoryOps = {
+  threadId: 'ks-thread',
+  added: [KS_MEMORY_SAVED_LONG],
+  updated: [KS_MEMORY_UPDATED],
+  removed: [],
+}
+
 const KS_TRACE_MEMORIES: readonly Pick<MemoryItem, 'id' | 'text' | 'kind'>[] = [
   {
     id: 'ks-mem-1',
@@ -2581,7 +2605,7 @@ function MemorySamples() {
         <span className="font-hand text-xs font-bold text-muted-foreground">
           {copy.kitchen.memoryChipLabel}
         </span>
-        <MemoryChip result={KS_MEMORY_CHIP_RESULT} preview />
+        <MemoryChip result={KS_MEMORY_CHIP_RESULT} preview animateIn />
         <div className="flex min-w-0 flex-col gap-1.5">
           <span className="font-hand text-xs text-muted-foreground">
             {copy.kitchen.memoryChipUndoneLabel}
@@ -2591,6 +2615,28 @@ function MemorySamples() {
             preview
             previewUndone={[KS_MEMORY_SAVED.id]}
           />
+        </div>
+      </div>
+      <div className="grid min-w-0 gap-4 md:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.memoryChipOverflowLabel}
+          </span>
+          <MemoryChip result={KS_MEMORY_CHIP_OVERFLOW_RESULT} preview animateIn />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.memoryChipStaticLabel}
+          </span>
+          <MemoryChip result={KS_MEMORY_CHIP_RESULT} preview />
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.memoryChipLongLabel}
+        </span>
+        <div className="w-full max-w-80 min-w-0">
+          <MemoryChip result={KS_MEMORY_CHIP_LONG_RESULT} preview animateIn />
         </div>
       </div>
       <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-paper p-3">

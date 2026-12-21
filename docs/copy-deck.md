@@ -117,11 +117,14 @@ Pools are `readonly string[]` with the plain line first.
 - Kitchen sink labels (`copy.kitchen`): `nudgeTitle` `Idle nudge, peeking NiNi & sticky note` · `nudgeDescription` `Reply ke baad 25 s idle → NiNi composer edge se peek karti hai + suggestion sticky note. Tap se bhej, × se band; max 2 per thread per session. Ek hi floating note slot hai, Chai break isi slot ko share karega. Naye khali chat pe koi nudge nahi.` · `nudgeSampleLabel` `Sample nudge, Physics wali soul ke saath` · `nudgeLongLabel` `Long Hinglish suggestion, wrap check` · `nudgeLongSample` `Is topic ka ek chhota example try kar, phir bata kaunsa step sabse zyada confusing laga. Main wahi step ekdum simple shabdon mein dobara samjha dungi, aur ek chhota check sawaal bhi poochh lungi.` · `nudgeFloatLabel` `Floating note slot, composer edge ke upar` · `nudgeComposerMock` `Composer edge yahan se shuru hota hai` · `nudgeSlotNote` `Ek hi floating note slot: Idle nudge ya Chai break, dono ek saath kabhi nahi.` · `nudgeSampleToast` · `nudgeDismissToast`.
 
 ### Memory
-- Saved chip: 🧠 Yaad rakh liya: {text}
-- Undo: Bhool ja
+- Saved note: pinned sticky note (washi accent, `bg-sticky`, `shadow-ink`) with `🧠 Yaad rakh liya: {text}`; up to 3 notes visible, extra memories collapse to `aur {n}` (`copy.memory.more`). Updated/removed entries stay quiet highlighter summary rows.
+- Undo: Bhool ja (44 px); failure toast `Yaad delete nahi hui. Phir se try kar.` (`copy.memory.undoFailed`) and no pretend success.
 - After undo: Bhool gaya. Main bhi bhool jaata hoon, exam ke din tere jaise.
+- Expanded chip link: `Saari yaadein` (`copy.memory.allLink`, aria `Saari yaadein, settings mein khol`) → `/settings/memory`.
+- Motion: new chips slide up + fade with 40 ms stagger (`animateIn` only; historical static), reduced motion fades only; one polite live region announces added notes once; the 4 s auto-collapse pauses on hover, focus-within, pending undo or hidden tab and never collapses while hidden.
 - Paused banner: Yaadein band hain. Main goldfish mode mein hoon. 🐟
 - Empty memory: Abhi kuch yaad nahi. Thoda baat kar, dost ban jayenge.
+- Kitchen sink labels (`copy.kitchen`): `memoryTitle` `Pinned memory notes & WorkTrace MemoryLine` · `memoryChipLabel` `Naya chip (animateIn on): pinned notes, summaries, Saari yaadein link` · `memoryChipOverflowLabel` `4 added: max 3 notes + aur 1` · `memoryChipStaticLabel` `Historical chip (animateIn off): mount pe koi slide ya announcement nahi` · `memoryChipLongLabel` `Lambi yaad, 320 px frame mein wrap` · `memoryLongNote`.
 
 ### Sources tray & citations (`SourcesLine`, `[S1]` chips)
 - Tray label: `Kitab ke page` (`copy.chat.sources.label`); the count pool stays `Tere notes se {n} jagah padha` (`copy.trace.sources`).

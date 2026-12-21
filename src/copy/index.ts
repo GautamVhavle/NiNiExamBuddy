@@ -1660,11 +1660,17 @@ export const copy = {
       'Ye sample reply hai. Footer ke ⋯ menu se "Yahan tak wapas chal" dabao, Undo toast dikhega.',
     rewindSampleToast:
       'Sample rewind, asli chat mein messages hat jaate aur Undo toast aata.',
-    memoryTitle: 'MemoryChip & WorkTrace MemoryLine',
+    memoryTitle: 'Pinned memory notes & WorkTrace MemoryLine',
     memoryDescription:
-      'Har save reply ke neeche dikhta hai, 🧠 Yaad rakh liya + Bhool ja; update/remove summary aur undo ke baad ka state bhi.',
-    memoryChipLabel: 'Memory chips, added, updated, removed, undone',
+      'Added yaadein pinned sticky notes mein (max 3 + aur n, washi accent) Bhool ja ke saath; 4 s auto-collapse hover/focus/hidden pe pause, reduced fade only. Updated/removed quiet summaries, expanded chip pe Saari yaadein link, historical chips static.',
+    memoryChipLabel: 'Naya chip (animateIn on): pinned notes, summaries, Saari yaadein link',
     memoryChipUndoneLabel: 'Ek Bhool ja ke baad, sirf bachi hui yaad dikhti hai',
+    memoryChipOverflowLabel: '4 added: max 3 notes + aur 1',
+    memoryChipStaticLabel:
+      'Historical chip (animateIn off): mount pe koi slide ya announcement nahi',
+    memoryChipLongLabel: 'Lambi yaad, 320 px frame mein wrap',
+    memoryLongNote:
+      'Physics ke numericals pehle graph se samjhaana, seedha formula yaad karne se pehle',
     memoryLineLabel: 'WorkTrace MemoryLine, is turn mein kaun si yaadein gayi',
     memoryLineMessage:
       'Is sample turn mein NiNi ne teri saved yaadein use ki hain, trace khol ke dekh sakta hai.',
@@ -1898,9 +1904,12 @@ export const copy = {
     saved: '🧠 Yaad rakh liya: {text}',
     updated: '🧠 Yaad update kiya: {text}',
     removed: '🧠 Yaad se hata diya: {text}',
+    more: 'aur {n}',
     undo: 'Bhool ja',
     undoAria: 'Bhool ja: {text}',
     chipAria: 'Yaad rakhi hui baatein',
+    allLink: 'Saari yaadein',
+    allLinkAria: 'Saari yaadein, settings mein khol',
     undone: 'Bhool gaya. Main bhi bhool jaata hoon, exam ke din tere jaise.',
     undoFailed: 'Yaad delete nahi hui. Phir se try kar.',
     paused: 'Yaadein band hain. Main goldfish mode mein hoon. 🐟',

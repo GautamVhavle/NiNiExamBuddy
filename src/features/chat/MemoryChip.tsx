@@ -1,12 +1,21 @@
 // src/features/chat/MemoryChip.tsx, transparent long-term memory chip under an
 // assistant reply (docs/ai-engineering §6.3, design-system §3 "Memory saved",
-// Review Focus 7). Every save shows immediately as "🧠 Yaad rakh liya: …" with
-// *Bhool ja*; updates/removes get a quiet summary line. The applied result is
-// persisted in the assistant turn's `data-memoryChip` part so the chip (and
-// undo) survives a reload; rows whose memory was deleted elsewhere hide too.
-import { useEffect, useMemo, useState } from 'react'
+// Review Focus 7). Added memories show as a small stack of pinned sticky notes
+// (one per memory, max 3 visible plus "aur {n}") with *Bhool ja*; updates and
+// removes keep their quiet summary rows. The applied result is persisted in
+// the assistant turn's `data-memoryChip` part so the chip (and undo) survives
+// a reload; rows whose memory was deleted elsewhere hide too.
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
+import type { FocusEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { Variants } from 'motion/react'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { cn } from 'cn'
 import { stripEmDashes } from '@shared/text'
@@ -17,10 +26,12 @@ import { forgetMemory, hasMemoryChanges } from '@/features/memory/apply-ops'
 import { db, useLive } from '@/lib/db'
 import { duration, ease, useMotionPrefs } from '@/lib/motion'
 
-/** Signature moment: the chip slides up + fades, then auto-collapses after 4 s. */
+/** Signature moment: notes slide up + fade, then the chip auto-collapses after 4 s. */
 const COLLAPSE_AFTER_MS = 4_000
 const STAGGER_S = 0.04
 const MAX_STAGGER_ITEMS = 6
+const MAX_VISIBLE_NOTES = 3
+const LIVE_ANNOUNCE_DELAY_MS = 60
 
 type ChipEntry = {
   key: string
@@ -29,10 +40,17 @@ type ChipEntry = {
   memory?: MemoryItem
 }
 
+type AddedChipEntry = ChipEntry & { kind: 'added'; memory: MemoryItem }
+
 export type MemoryChipProps = {
   result: AppliedMemoryOps
   /** Called after a single memory was forgotten so the owner persists the chip. */
   onForgotten?: (memoryId: string) => void
+  /**
+   * Play the entrance and announce added notes once. Only the newest reply
+   * that landed in this session passes true; historical chips mount static.
+   */
+  animateIn?: boolean
   /** Kitchen sink: no IndexedDB writes; `previewUndone` ids render as undone. */
   preview?: boolean
   previewUndone?: readonly string[]
@@ -56,6 +74,33 @@ const entryVariants: Variants = {
     y: 4,
     transition: { duration: duration.fast, ease: ease.out },
   },
+}
+
+/** Reduced motion: fades only, no slide or layout movement. */
+const fadeVariants: Variants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: { duration: duration.base, ease: ease.out },
+  },
+  exit: {
+    opacity: 0,
+    transition: { duration: duration.fast, ease: ease.out },
+  },
+}
+
+const subscribeDocumentVisible = (onChange: () => void): (() => void) => {
+  if (typeof document === 'undefined') return () => {}
+  document.addEventListener('visibilitychange', onChange)
+  return () => document.removeEventListener('visibilitychange', onChange)
+}
+
+const getDocumentVisible = (): boolean =>
+  typeof document === 'undefined' || document.visibilityState === 'visible'
+
+/** Sync tab-visibility read so hidden tabs never start the collapse timer. */
+function useDocumentVisible(): boolean {
+  return useSyncExternalStore(subscribeDocumentVisible, getDocumentVisible, () => true)
 }
 
 /**
@@ -105,10 +150,11 @@ function buildEntries(
   return entries
 }
 
-/** Memory saved chip: saved rows + *Bhool ja*, update/remove summaries. */
+/** Memory saved chip: pinned note stack + *Bhool ja*, quiet update/remove rows. */
 export function MemoryChip({
   result,
   onForgotten,
+  animateIn = false,
   preview = false,
   previewUndone,
   className,
@@ -121,20 +167,69 @@ export function MemoryChip({
   )
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(() => new Set())
   const [collapsed, setCollapsed] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const documentVisible = useDocumentVisible()
+  const [announcement, setAnnouncement] = useState('')
+  const announcedRef = useRef<Set<string> | null>(null)
 
   const entries = useMemo(
     () => buildEntries(result, forgotten, liveIds),
     [result, forgotten, liveIds],
   )
+  const addedEntries = useMemo(
+    () =>
+      entries.filter(
+        (entry): entry is AddedChipEntry =>
+          entry.kind === 'added' && entry.memory !== undefined,
+      ),
+    [entries],
+  )
+  const summaryEntries = useMemo(
+    () => entries.filter((entry) => entry.kind !== 'added'),
+    [entries],
+  )
+  const visibleNotes = addedEntries.slice(0, MAX_VISIBLE_NOTES)
+  const overflowNotes = addedEntries.slice(MAX_VISIBLE_NOTES)
   const hasEntries = entries.length > 0
+  const paused = hovered || focused || !documentVisible || pendingIds.size > 0
 
+  // Pause the 4 s auto-collapse while hovered, focus-within, pending or hidden.
+  // Leave/blur/visible restarts the full 4 s; a hidden tab never collapses.
   useEffect(() => {
-    if (!hasEntries) return
-    const timer = window.setTimeout(() => setCollapsed(true), COLLAPSE_AFTER_MS)
+    if (!hasEntries || collapsed || paused) return
+    const timer = window.setTimeout(() => {
+      if (document.visibilityState !== 'hidden') setCollapsed(true)
+    }, COLLAPSE_AFTER_MS)
     return () => window.clearTimeout(timer)
-  }, [hasEntries, result])
+  }, [hasEntries, collapsed, paused])
+
+  // One persistent polite live region: new chips announce their added notes
+  // once; historical chips seed the seen set on mount and stay silent.
+  useEffect(() => {
+    if (announcedRef.current === null) {
+      if (!animateIn) {
+        announcedRef.current = new Set(addedEntries.map((entry) => entry.key))
+        return
+      }
+      announcedRef.current = new Set<string>()
+    }
+    if (addedEntries.length === 0) return
+    const announced = announcedRef.current
+    const fresh = addedEntries.filter((entry) => !announced.has(entry.key))
+    if (fresh.length === 0) return
+    const text = fresh.map((entry) => entry.label).join(' ')
+    setAnnouncement('')
+    const timer = window.setTimeout(() => {
+      for (const entry of fresh) announced.add(entry.key)
+      setAnnouncement(text)
+    }, LIVE_ANNOUNCE_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [addedEntries, animateIn])
 
   if (!hasMemoryChanges(result) || !hasEntries) return null
+
+  const variants = reduced ? fadeVariants : entryVariants
 
   const handleForget = async (item: MemoryItem): Promise<void> => {
     if (pendingIds.has(item.id)) return
@@ -161,51 +256,92 @@ export function MemoryChip({
     toast(preview ? copy.kitchen.memoryForgotToast : copy.memory.undone)
   }
 
+  const handleBlur = (event: FocusEvent<HTMLDivElement>): void => {
+    if (
+      event.relatedTarget instanceof Node &&
+      event.currentTarget.contains(event.relatedTarget)
+    ) {
+      return
+    }
+    setFocused(false)
+  }
+
   return (
-    <motion.div
+    <div
       data-slot="memory-chip"
+      data-animate-in={animateIn ? 'true' : undefined}
+      data-collapsed={collapsed ? 'true' : undefined}
       role="group"
       aria-label={copy.memory.chipAria}
-      initial={reduced ? false : 'hidden'}
-      animate="visible"
-      className={cn('flex min-w-0 flex-col items-start gap-1.5', className)}
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse' || event.pointerType === 'pen') {
+          setHovered(true)
+        }
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === 'mouse' || event.pointerType === 'pen') {
+          setHovered(false)
+        }
+      }}
+      onFocusCapture={() => setFocused(true)}
+      onBlurCapture={handleBlur}
+      className={cn('flex min-w-0 flex-col items-start gap-2', className)}
     >
-      <AnimatePresence initial={false}>
-        {entries.map((entry, index) => {
-          const memory = entry.kind === 'added' ? entry.memory : undefined
+      <span
+        data-slot="memory-chip-status"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+      >
+        {announcement}
+      </span>
+
+      <AnimatePresence>
+        {visibleNotes.map((entry, index) => {
+          const memory = entry.memory
           return (
             <motion.div
               key={entry.key}
-              layout
+              layout={!reduced}
               custom={index}
-              variants={entryVariants}
-              exit={reduced ? undefined : 'exit'}
-              className={cn(
-                'flex min-w-0 max-w-full items-center gap-1 rounded-md border-2 border-foreground/70 bg-hl-1 px-2 py-0.5 font-hand text-sm font-bold text-hl-ink',
-                entry.kind !== 'added' && 'bg-hl-1/70',
-              )}
+              variants={variants}
+              initial={animateIn ? 'hidden' : false}
+              animate="visible"
+              exit="exit"
+              data-slot="memory-note"
+              className="relative min-w-0 max-w-full rounded-[6px] border-2 border-foreground/80 bg-sticky px-2.5 pt-2.5 pb-1.5 text-foreground shadow-ink"
             >
-              <button
-                type="button"
-                aria-expanded={!collapsed}
-                onClick={() => setCollapsed((value) => !value)}
-                className="flex min-h-11 min-w-0 flex-1 items-center rounded-sm px-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
-              >
-                <span
-                  className={cn(
-                    'block min-w-0 wrap-break-word [overflow-wrap:anywhere]',
-                    collapsed && 'truncate',
-                  )}
+              <span
+                aria-hidden="true"
+                data-slot="memory-note-tape"
+                className={cn(
+                  'pointer-events-none absolute -top-2 h-3.5 w-10 max-w-[50%] rounded-[2px] border border-foreground/25 bg-hl-3/80',
+                  index % 2 === 0 ? 'left-4 -rotate-2' : 'right-4 rotate-2',
+                )}
+              />
+              <div className="flex min-w-0 items-center gap-1">
+                <button
+                  type="button"
+                  aria-expanded={!collapsed}
+                  onClick={() => setCollapsed((value) => !value)}
+                  className="flex min-h-11 min-w-0 flex-1 items-center rounded-sm px-1 text-left text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring"
                 >
-                  {entry.label}
-                </span>
-              </button>
-              {memory ? (
+                  <span
+                    title={entry.label}
+                    className={cn(
+                      'block min-w-0 wrap-break-word font-hand text-sm font-bold [overflow-wrap:anywhere]',
+                      collapsed && 'truncate',
+                    )}
+                  >
+                    {entry.label}
+                  </span>
+                </button>
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="min-h-11 shrink-0 px-2 font-hand text-sm font-bold text-hl-ink underline decoration-2 underline-offset-2 hover:bg-foreground/10 hover:text-hl-ink"
+                  className="min-h-11 shrink-0 px-2 font-hand text-sm font-bold text-foreground underline decoration-2 underline-offset-2 hover:bg-foreground/10 hover:text-foreground"
                   aria-label={copy.memory.undoAria.replace('{text}', memory.text)}
                   disabled={pendingIds.has(memory.id)}
                   onClick={() => {
@@ -214,11 +350,70 @@ export function MemoryChip({
                 >
                   {copy.memory.undo}
                 </Button>
-              ) : null}
+              </div>
             </motion.div>
           )
         })}
       </AnimatePresence>
-    </motion.div>
+
+      {overflowNotes.length > 0 ? (
+        <motion.span
+          custom={visibleNotes.length}
+          variants={variants}
+          initial={animateIn ? 'hidden' : false}
+          animate="visible"
+          data-slot="memory-note-overflow"
+          title={overflowNotes.map((entry) => entry.label).join(' ')}
+          className="ms-3 inline-flex min-h-6 items-center rounded-md border border-foreground/50 bg-sticky px-2 font-hand text-xs font-bold text-foreground shadow-ink"
+        >
+          {copy.memory.more.replace('{n}', String(overflowNotes.length))}
+        </motion.span>
+      ) : null}
+
+      <AnimatePresence>
+        {summaryEntries.map((entry, index) => (
+          <motion.div
+            key={entry.key}
+            layout={!reduced}
+            custom={visibleNotes.length + index}
+            variants={variants}
+            initial={animateIn ? 'hidden' : false}
+            animate="visible"
+            exit="exit"
+            data-slot="memory-summary"
+            data-memory-kind={entry.kind}
+            className="flex min-w-0 max-w-full items-center gap-1 rounded-md border-2 border-foreground/70 bg-hl-1/70 px-2 py-0.5 font-hand text-sm font-bold text-hl-ink"
+          >
+            <button
+              type="button"
+              aria-expanded={!collapsed}
+              onClick={() => setCollapsed((value) => !value)}
+              className="flex min-h-11 min-w-0 flex-1 items-center rounded-sm px-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
+            >
+              <span
+                title={entry.label}
+                className={cn(
+                  'block min-w-0 wrap-break-word [overflow-wrap:anywhere]',
+                  collapsed && 'truncate',
+                )}
+              >
+                {entry.label}
+              </span>
+            </button>
+          </motion.div>
+        ))}
+      </AnimatePresence>
+
+      {!collapsed ? (
+        <Link
+          to="/settings/memory"
+          data-slot="memory-chip-link"
+          aria-label={copy.memory.allLinkAria}
+          className="ms-1 inline-flex min-h-11 items-center rounded-sm px-1 font-hand text-xs font-bold text-foreground underline decoration-2 underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring"
+        >
+          {copy.memory.allLink}
+        </Link>
+      ) : null}
+    </div>
   )
 }

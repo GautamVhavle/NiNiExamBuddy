@@ -59,6 +59,8 @@ export type AssistantTurnProps = {
   feedbackDisabled?: boolean
   /** Pop-stagger the stamps only when this is the newest reply that just landed. */
   feedbackAnimateIn?: boolean
+  /** Slide/fade the memory notes only when this reply just landed in session. */
+  memoryAnimateIn?: boolean
   /** Rewind to this assistant turn (offered only when later messages exist). */
   onRewind?: (messageId: string) => void
   onOpenSource?: (part: SourceDocumentPart) => void
@@ -120,6 +122,7 @@ function AssistantTurnImpl({
   onFeedback,
   feedbackDisabled = false,
   feedbackAnimateIn = false,
+  memoryAnimateIn = false,
   onRewind,
   onOpenSource,
   onOpenMemory,
@@ -234,6 +237,7 @@ function AssistantTurnImpl({
         {memoryChipPart ? (
           <MemoryChip
             result={memoryChipPart.data}
+            animateIn={memoryAnimateIn}
             onForgotten={
               onMemoryForgotten
                 ? (memoryId) => onMemoryForgotten(message.id, memoryId)
