@@ -1,57 +1,37 @@
 // src/features/chats/AllChatsRoute.tsx, `/chats`: every chat with search,
 // folder filter chips, sort, day buckets, selection mode with bulk move / pin
 // / delete (one undo toast), and the same ⋯ actions menu as the sidebar.
+// Presentation lives in ChatsParts: sticky paper toolbar, highlighter chips,
+// 72 px rows, sticky bulk bar and doodle-backed empty states.
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
-import {
-  ArrowUpDownIcon,
-  CheckIcon,
-  ChevronDownIcon,
-  FolderInputIcon,
-  PinIcon,
-  PlusIcon,
-  SearchIcon,
-  Trash2Icon,
-} from 'lucide-react'
+import { motion } from 'motion/react'
 import { toast } from 'sonner'
 import { BUILT_IN_PERSONAS } from '@shared/personas'
 import { stripEmDashes } from '@shared/text'
-import { EmptyState } from '@/components/layout/EmptyState'
 import { PageShell } from '@/components/layout/PageShell'
-import { Button, buttonVariants } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
-import { Item, ItemActions } from '@/components/ui/item'
 import { SidebarTrigger } from '@/components/ui/sidebar-core'
 import { Skeleton } from '@/components/ui/skeleton'
 import { copy } from '@/copy'
-import { cn } from 'cn'
 import { db, useLive } from '@/lib/db'
 import type { Notebook, Thread } from '@/lib/db'
+import { duration, ease, useMotionPrefs } from '@/lib/motion'
 import { buildNotebookTree } from '@/lib/notebook-tree'
-import { notebookAccent, notebookTint } from '@/lib/notebook-style'
 import { useNotebooksState } from '@/lib/repos/notebooks'
 import { useCustomPersonas } from '@/lib/repos/personas'
 import { sortThreads, updateThread } from '@/lib/repos/threads'
-import { formatAgo } from '@/lib/time-ago'
-import { MoveToFolderMenu } from '@/features/shell/MoveToFolderMenu'
 import { useMoveToFolder } from '@/features/shell/use-move-to-folder'
 import { LOOSE_BUCKETS, looseBucket, startOfLocalDay } from '@/features/shell/sidebar-sections'
 import type { LooseBucket } from '@/features/shell/sidebar-sections'
 import { deleteThreadsWithUndo } from '@/features/shell/thread-delete'
-import { ThreadActionsMenu } from '@/features/shell/ThreadActionsMenu'
-import { ThreadRenameInput } from '@/features/shell/ThreadRenameInput'
-
-type SortKey = 'newest' | 'oldest' | 'name'
-type FolderFilter = 'all' | 'none' | (string & {})
-
-const SORT_KEYS: readonly SortKey[] = ['newest', 'oldest', 'name']
+import {
+  ChatRow,
+  ChatsBulkBar,
+  ChatsFilterChips,
+  ChatsNoChatsEmpty,
+  ChatsNoResultsEmpty,
+  ChatsToolbar,
+} from './ChatsParts'
+import type { ChatsFolderFilter, ChatsSortKey } from './ChatsParts'
 
 const displayTitle = (thread: Thread): string =>
   stripEmDashes(thread.title.trim()) || copy.empty.loading.titlePending
@@ -82,6 +62,7 @@ export default function AllChatsRoute() {
   const notebooksState = useNotebooksState()
   const customPersonas = useCustomPersonas()
   const move = useMoveToFolder()
+  const { reduced } = useMotionPrefs()
 
   const loading = threads === undefined
   const allThreads = useMemo(() => threads ?? [], [threads])
@@ -98,10 +79,27 @@ export default function AllChatsRoute() {
   }, [customPersonas])
   const folderList = useMemo(() => flattenNotebooks(notebooks), [notebooks])
 
+  // Exact-filter counts for the folder chips: every thread lands either in its
+  // own folder or in Bina folder (missing/deleted notebook included), matching
+  // the route's filter predicates.
+  const chatCounts = useMemo(() => {
+    const byFolder = new Map<string, number>()
+    let loose = 0
+    for (const thread of allThreads) {
+      const folderId = thread.notebookId ?? null
+      if (folderId === null || !notebookMap.has(folderId)) {
+        loose += 1
+        continue
+      }
+      byFolder.set(folderId, (byFolder.get(folderId) ?? 0) + 1)
+    }
+    return { byFolder, loose }
+  }, [allThreads, notebookMap])
+
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
-  const [filter, setFilter] = useState<FolderFilter>('all')
-  const [sort, setSort] = useState<SortKey>('newest')
+  const [filter, setFilter] = useState<ChatsFolderFilter>('all')
+  const [sort, setSort] = useState<ChatsSortKey>('newest')
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [renamingId, setRenamingId] = useState<string | null>(null)
@@ -142,7 +140,7 @@ export default function AllChatsRoute() {
     })
   }, [allThreads, selected.size])
 
-  const activeFilter: FolderFilter =
+  const activeFilter: ChatsFolderFilter =
     filter === 'all' || filter === 'none' || notebookMap.has(filter) ? filter : 'all'
 
   const filtered = useMemo(() => {
@@ -240,12 +238,7 @@ export default function AllChatsRoute() {
     })
   }
 
-  const sortLabel =
-    sort === 'newest'
-      ? copy.chats.sortNewest
-      : sort === 'oldest'
-        ? copy.chats.sortOldest
-        : copy.chats.sortName
+  const listKey = `${sort}|${activeFilter}|${debouncedQuery}`
 
   return (
     <>
@@ -258,366 +251,97 @@ export default function AllChatsRoute() {
             {copy.chats.subtitle.replace('{count}', String(allThreads.length))}
           </p>
 
-          <div className="flex min-w-0 flex-col gap-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <div className="relative min-w-0 flex-1 basis-56">
-                <SearchIcon
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                />
-                <Input
-                  type="search"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder={copy.chats.searchPlaceholder}
-                  aria-label={copy.chats.searchLabel}
-                  className="min-h-11 w-full pl-9 text-base md:text-sm"
-                />
-              </div>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      type="button"
-                      variant="outline"
-                      aria-label={`${copy.chats.sortLabel}: ${sortLabel}`}
-                      className="min-h-11 shrink-0 gap-1.5"
-                    />
-                  }
-                >
-                  <ArrowUpDownIcon aria-hidden="true" className="size-4" />
-                  <span>{sortLabel}</span>
-                  <ChevronDownIcon aria-hidden="true" className="size-4" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-44">
-                  <DropdownMenuRadioGroup
-                    value={sort}
-                    onValueChange={(value) => {
-                      if (SORT_KEYS.includes(value as SortKey)) setSort(value as SortKey)
-                    }}
-                  >
-                    <DropdownMenuRadioItem className="min-h-11 sm:min-h-9" value="newest">
-                      {copy.chats.sortNewest}
-                    </DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem className="min-h-11 sm:min-h-9" value="oldest">
-                      {copy.chats.sortOldest}
-                    </DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem className="min-h-11 sm:min-h-9" value="name">
-                      {copy.chats.sortName}
-                    </DropdownMenuRadioItem>
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <Button
-                type="button"
-                variant={selecting ? 'default' : 'outline'}
-                className="min-h-11 shrink-0"
-                aria-pressed={selecting}
-                onClick={toggleSelecting}
-              >
-                {selecting ? copy.chats.selectDone : copy.chats.select}
-              </Button>
-            </div>
+          <ChatsToolbar
+            query={query}
+            onQueryChange={setQuery}
+            sort={sort}
+            onSortChange={setSort}
+            selecting={selecting}
+            onToggleSelecting={toggleSelecting}
+          />
 
-            {folderList.length > 0 ? (
-              <div
-                role="group"
-                aria-label={copy.chats.filterLabel}
-                className="flex min-w-0 flex-wrap items-center gap-1.5"
-              >
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={activeFilter === 'all' ? 'default' : 'outline'}
-                  aria-pressed={activeFilter === 'all'}
-                  className="min-h-11 rounded-full px-3 md:pointer-fine:min-h-9"
-                  onClick={() => setFilter('all')}
-                >
-                  {copy.chats.filterAll}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={activeFilter === 'none' ? 'default' : 'outline'}
-                  aria-pressed={activeFilter === 'none'}
-                  className="min-h-11 rounded-full px-3 md:pointer-fine:min-h-9"
-                  onClick={() => setFilter('none')}
-                >
-                  {copy.chats.filterNoFolder}
-                </Button>
-                {folderList.map((notebook) => (
-                  <Button
-                    key={notebook.id}
-                    type="button"
-                    size="sm"
-                    variant={activeFilter === notebook.id ? 'default' : 'outline'}
-                    aria-pressed={activeFilter === notebook.id}
-                    className="min-h-11 max-w-full rounded-full px-3 md:pointer-fine:min-h-9"
-                    onClick={() => setFilter(notebook.id)}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="size-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: notebookAccent(notebook.colorIndex) }}
-                    />
-                    <span className="min-w-0 truncate">{notebook.name}</span>
-                  </Button>
-                ))}
-              </div>
-            ) : null}
-          </div>
+          {folderList.length > 0 ? (
+            <ChatsFilterChips
+              notebooks={folderList}
+              total={allThreads.length}
+              looseCount={chatCounts.loose}
+              folderCounts={chatCounts.byFolder}
+              activeFilter={activeFilter}
+              onFilterChange={setFilter}
+            />
+          ) : null}
 
           {loading ? (
             <div className="flex min-w-0 flex-col gap-2" aria-busy="true">
               {[0, 1, 2, 3, 4].map((row) => (
-                <Skeleton key={row} className="h-16 w-full rounded-xl" />
+                <Skeleton key={row} className="h-18 w-full rounded-xl" />
               ))}
             </div>
           ) : allThreads.length === 0 ? (
-            <EmptyState
-              mood="idle"
-              doodles
-              title={copy.chats.emptyTitle}
-              description={copy.chats.emptyDescription}
-              actions={
-                <Link to="/chat" className={buttonVariants({ className: 'min-h-11 px-4' })}>
-                  <PlusIcon aria-hidden="true" />
-                  {copy.sidebar.newChat}
-                </Link>
-              }
-            />
+            <ChatsNoChatsEmpty />
           ) : sorted.length === 0 ? (
-            <EmptyState
-              title={copy.chats.emptySearchTitle}
-              description={
-                debouncedQuery.trim()
-                  ? copy.chats.emptySearch.replace('{q}', debouncedQuery.trim())
-                  : copy.chats.emptyFilter
-              }
-              actions={
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  onClick={clearFilters}
-                >
-                  {copy.chats.clearFilters}
-                </Button>
-              }
-            />
+            <ChatsNoResultsEmpty query={debouncedQuery} onClearFilters={clearFilters} />
           ) : (
-            <div
+            <motion.div
+              key={listKey}
               data-slot="chats-list"
               aria-label={copy.chats.listLabel}
+              initial={reduced ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={
+                reduced ? { duration: 0 } : { duration: duration.fast, ease: ease.out }
+              }
               className="flex min-w-0 flex-col gap-5"
             >
               {groups.map((group) => (
-                <section key={group.key} data-bucket={group.key} className="flex min-w-0 flex-col gap-2">
+                <section
+                  key={group.key}
+                  data-bucket={group.key}
+                  className="flex min-w-0 flex-col gap-2"
+                >
                   {group.label ? (
                     <h2 className="font-hand text-sm font-bold tracking-wide text-muted-foreground">
                       {group.label}
                     </h2>
                   ) : null}
-                  <ul className="flex min-w-0 list-none flex-col gap-1.5 p-0">
-                    {group.threads.map((thread) => {
-                      const title = displayTitle(thread)
-                      const notebook = thread.notebookId
-                        ? notebookMap.get(thread.notebookId)
-                        : undefined
-                      const accent = notebook
-                        ? notebookAccent(notebook.colorIndex)
-                        : 'var(--sidebar-primary)'
-                      const personaName = personaNames.get(thread.personaId)
-                      const checked = selected.has(thread.id)
-                      const meta = (
-                        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-                          {notebook ? (
-                            <span
-                              className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[0.7rem] font-medium text-foreground"
-                              style={{ backgroundColor: notebookTint(notebook.colorIndex, 18) }}
-                            >
-                              <span
-                                aria-hidden="true"
-                                className="size-1.5 shrink-0 rounded-full"
-                                style={{ backgroundColor: accent }}
-                              />
-                              <span className="min-w-0 truncate">{notebook.name}</span>
-                            </span>
-                          ) : null}
-                          {personaName ? (
-                            <span className="min-w-0 truncate">
-                              <span className="sr-only">{copy.chats.personaLabel}: </span>
-                              {personaName}
-                            </span>
-                          ) : null}
-                          <span className="whitespace-nowrap">{formatAgo(thread.updatedAt, now)}</span>
-                        </span>
-                      )
-                      return (
-                        <li
-                          key={thread.id}
-                          data-slot="chat-row"
-                          data-selected={checked ? 'true' : undefined}
-                          className="min-w-0 [contain-intrinsic-size:auto_64px] [content-visibility:auto]"
-                        >
-                          <Item
-                            variant="outline"
-                            size="sm"
-                            className={cn(
-                              'min-h-16 min-w-0 gap-0 rounded-xl p-0 transition-colors',
-                              !selecting && 'hover:bg-sidebar-accent/45',
-                              checked && 'border-primary/60 bg-sidebar-accent/60',
-                            )}
-                          >
-                            {selecting ? (
-                              <button
-                                type="button"
-                                aria-pressed={checked}
-                                aria-label={copy.chats.selectOne.replace('{title}', title)}
-                                onClick={() => toggleSelected(thread.id)}
-                                className="flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                              >
-                                <span
-                                  aria-hidden="true"
-                                  className={cn(
-                                    'flex size-5 shrink-0 items-center justify-center rounded-md border',
-                                    checked
-                                      ? 'border-primary bg-primary text-primary-foreground'
-                                      : 'border-input bg-background',
-                                  )}
-                                >
-                                  {checked ? <CheckIcon className="size-3.5" /> : null}
-                                </span>
-                                <span className="flex min-w-0 flex-1 flex-col gap-1">
-                                  <span className="min-w-0 truncate text-sm font-medium text-foreground">
-                                    {title}
-                                  </span>
-                                  {meta}
-                                </span>
-                              </button>
-                            ) : renamingId === thread.id ? (
-                              <div className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-3 py-2">
-                                {thread.pinned ? (
-                                  <PinIcon
-                                    aria-hidden="true"
-                                    className="size-4 shrink-0 text-margin"
-                                  />
-                                ) : (
-                                  <span
-                                    aria-hidden="true"
-                                    className="size-2.5 shrink-0 rounded-full"
-                                    style={{ backgroundColor: accent }}
-                                  />
-                                )}
-                                <ThreadRenameInput
-                                  threadId={thread.id}
-                                  initialTitle={thread.title}
-                                  onDone={() => setRenamingId(null)}
-                                />
-                              </div>
-                            ) : (
-                              <>
-                                <Link
-                                  to={`/c/${thread.id}`}
-                                  className="flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                >
-                                  {thread.pinned ? (
-                                    <PinIcon
-                                      aria-hidden="true"
-                                      className="size-4 shrink-0 text-margin"
-                                    />
-                                  ) : (
-                                    <span
-                                      aria-hidden="true"
-                                      className="size-2.5 shrink-0 rounded-full"
-                                      style={{ backgroundColor: accent }}
-                                    />
-                                  )}
-                                  <span className="flex min-w-0 flex-1 flex-col gap-1">
-                                    <span className="min-w-0 truncate text-sm font-medium text-foreground">
-                                      {title}
-                                    </span>
-                                    {meta}
-                                  </span>
-                                </Link>
-                                <ItemActions className="shrink-0 pr-1">
-                                  <ThreadActionsMenu
-                                    thread={thread}
-                                    notebooks={notebooks}
-                                    displayTitle={title}
-                                    onRename={() => setRenamingId(thread.id)}
-                                    triggerClassName="size-11 shrink-0 rounded-xl text-muted-foreground hover:text-foreground"
-                                  />
-                                </ItemActions>
-                              </>
-                            )}
-                          </Item>
-                        </li>
-                      )
-                    })}
+                  <ul className="flex min-w-0 list-none flex-col gap-2 p-0">
+                    {group.threads.map((thread) => (
+                      <ChatRow
+                        key={thread.id}
+                        thread={thread}
+                        notebooks={notebooks}
+                        notebook={
+                          thread.notebookId
+                            ? (notebookMap.get(thread.notebookId) ?? null)
+                            : null
+                        }
+                        personaName={personaNames.get(thread.personaId)}
+                        title={displayTitle(thread)}
+                        now={now}
+                        selecting={selecting}
+                        checked={selected.has(thread.id)}
+                        renaming={renamingId === thread.id}
+                        onToggleSelected={() => toggleSelected(thread.id)}
+                        onRename={() => setRenamingId(thread.id)}
+                        onRenameDone={() => setRenamingId(null)}
+                      />
+                    ))}
                   </ul>
                 </section>
               ))}
-            </div>
+            </motion.div>
           )}
 
           {selecting ? (
-            <div
-              data-slot="chats-bulk-bar"
-              role="region"
-              aria-label={copy.chats.bulkLabel}
-              className="sticky bottom-2 z-composer mx-auto flex min-w-0 flex-wrap items-center justify-center gap-2 rounded-2xl border border-border bg-popover/95 px-3 py-2 shadow-soft"
-            >
-              <span className="px-1 text-sm font-medium tabular-nums text-foreground">
-                {copy.chats.selectedCount.replace('{count}', String(selectedThreads.length))}
-              </span>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="min-h-11 gap-1.5"
-                      disabled={selectedThreads.length === 0}
-                    />
-                  }
-                >
-                  <FolderInputIcon aria-hidden="true" />
-                  {copy.chats.bulkMove}
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-52">
-                  <MoveToFolderMenu
-                    threads={selectedThreads}
-                    notebooks={notebooks}
-                    onMoved={(targets, folderId) => void move.moveThreads(targets, folderId)}
-                    onCreateFolder={move.createFolderFor}
-                  />
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="min-h-11 gap-1.5"
-                disabled={selectedThreads.length === 0}
-                onClick={bulkPin}
-              >
-                <PinIcon aria-hidden="true" />
-                {copy.chats.bulkPin}
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                className="min-h-11 gap-1.5"
-                disabled={selectedThreads.length === 0}
-                onClick={bulkDelete}
-              >
-                <Trash2Icon aria-hidden="true" />
-                {copy.chats.bulkDelete}
-              </Button>
-            </div>
+            <ChatsBulkBar
+              count={selectedThreads.length}
+              selectedThreads={selectedThreads}
+              notebooks={notebooks}
+              onMove={(targets, folderId) => void move.moveThreads(targets, folderId)}
+              onCreateFolder={move.createFolderFor}
+              onPin={bulkPin}
+              onDelete={bulkDelete}
+            />
           ) : null}
         </div>
       </PageShell>

@@ -1701,6 +1701,18 @@ export const copy = {
     folderRowMenuHint:
       'Desktop mouse pe + aur ⋯ row ke aakhir mein overlay hote hain, touch pe dono visible rehte hain. Menu rows 44 px, delete alag separator ke saath destructive.',
     notebookSampleToast: 'KS folder: {action}',
+    chatsTitle: 'Saari chats: paper toolbar, chips, rows, bulk bar & empties',
+    chatsDescription:
+      'Sticky paper toolbar (clear search, sort menu, select toggle), highlighter filter chips with exact counts and phone horizontal scroll with edge fade, 72 px paper rows (pin marker, folder tint chip, character, relative time, 44 px ⋯ menu), select-mode checkbox rows with a sticky bulk bar above the bottom safe area, and the doodle-backed no-chats / no-results empty states. Reduced motion snaps the list fade and bulk-bar rise while every colour state stays.',
+    chatsToolbarLabel:
+      'Live library: sticky paper toolbar, filter chips, rows and select-mode bulk bar in a scroll frame',
+    chatsPhoneHint:
+      'Toolbar upar sticky rehta hai; select mode mein bulk bar bottom safe area ke upar float karta hai. Phone pe chips horizontally scroll hote hain.',
+    chatsLongLabel:
+      '320 px frame: lamba title, long folder chip aur select-mode checkbox + bulk bar wrap',
+    chatsEmptyNoChatsLabel: 'No chats: NiNi peek + theme doodles + Naya chat CTA',
+    chatsEmptyNoResultsLabel: 'No results: NiNi peek + theme doodles + Filters hata de',
+    chatsSampleToast: 'KS chats: {action}',
     markerDemoLabel: 'Thread markers, compaction, rewind, character, level, quiz',
     turnChromeTitle: 'Turn chrome, actions & margin markers',
     turnChromeDescription:
@@ -2100,9 +2112,13 @@ export const copy = {
     subtitle: '{count} chats, sab tere device pe.',
     searchPlaceholder: 'Chat ka naam dhoondh…',
     searchLabel: 'Chats search karo',
+    searchClear: 'Search hata de',
+    toolbarLabel: 'Saari chats ka toolbar',
     filterAll: 'Sab',
     filterNoFolder: 'Bina folder',
     filterLabel: 'Folder se filter karo',
+    filterChipAria: '{label}, {count} chats',
+    filterChipAriaOne: '{label}, 1 chat',
     sortLabel: 'Chats ka order',
     sortNewest: 'Naya pehle',
     sortOldest: 'Purana pehle',

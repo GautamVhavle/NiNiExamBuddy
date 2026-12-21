@@ -248,6 +248,15 @@ import {
   FolderTabPanel,
   FolderTabsBar,
 } from '@/features/folders/FolderWorkspace'
+import {
+  ChatRow,
+  ChatsBulkBar,
+  ChatsFilterChips,
+  ChatsNoChatsEmpty,
+  ChatsNoResultsEmpty,
+  ChatsToolbar,
+} from '@/features/chats/ChatsParts'
+import type { ChatsFolderFilter, ChatsSortKey } from '@/features/chats/ChatsParts'
 import { DocCard, DocCardSkeleton } from '@/features/study/DocCard'
 import { DeleteDocConfirm, DocPreviewSheet, DocUploadStatus } from '@/features/study/DocSheets'
 import { FolderBrowser } from '@/features/study/FolderBrowser'
@@ -2343,6 +2352,223 @@ function NotebookDialogSamples() {
           if (!open) setDeleteTarget(null)
         }}
       />
+    </div>
+  )
+}
+
+function AllChatsSamples() {
+  const notebooks = KS_PALETTE_NOTEBOOKS
+  const notebooksById = useMemo(
+    () => new Map(notebooks.map((notebook) => [notebook.id, notebook])),
+    [notebooks],
+  )
+  const personaNames = useMemo(() => {
+    const names = new Map<string, string>()
+    for (const persona of BUILT_IN_PERSONAS) names.set(persona.id, persona.name)
+    return names
+  }, [])
+  const [now] = useState(() => Date.now())
+  const longThread: Thread = useMemo(
+    () => ({
+      ...(KS_PALETTE_THREADS[1] as Thread),
+      id: 'ks-chats-long',
+      notebookId: 'ks-palette-long',
+      title: 'Electrostatics, Gauss law aur conductors ke saare exam traps ek jagah',
+      updatedAt: KS_PALETTE_TIME - 25 * 60_000,
+    }),
+    [],
+  )
+  const threads = useMemo(() => [...KS_PALETTE_THREADS, longThread], [longThread])
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<ChatsSortKey>('newest')
+  const [filter, setFilter] = useState<ChatsFolderFilter>('all')
+  const [selecting, setSelecting] = useState(false)
+  const [selected, setSelected] = useState<ReadonlySet<string>>(
+    () => new Set([KS_PALETTE_THREADS[0]?.id ?? '', KS_PALETTE_THREADS[1]?.id ?? '']),
+  )
+  const [renamingId, setRenamingId] = useState<string | null>(null)
+
+  const counts = useMemo(() => {
+    const byFolder = new Map<string, number>()
+    let loose = 0
+    for (const thread of threads) {
+      const folderId = thread.notebookId ?? null
+      if (folderId === null || !notebooksById.has(folderId)) loose += 1
+      else byFolder.set(folderId, (byFolder.get(folderId) ?? 0) + 1)
+    }
+    return { byFolder, loose }
+  }, [threads, notebooksById])
+
+  const q = query.trim().toLowerCase()
+  const visible = threads.filter((thread) => {
+    if (q && !thread.title.toLowerCase().includes(q)) return false
+    const folderId = thread.notebookId ?? null
+    if (filter === 'none') return folderId === null || !notebooksById.has(folderId)
+    if (filter !== 'all') return folderId === filter
+    return true
+  })
+  const selectedThreads = threads.filter((thread) => selected.has(thread.id))
+  const notify = (action: string) =>
+    toast(copy.kitchen.chatsSampleToast.replace('{action}', action))
+
+  const toggleSelected = (threadId: string) => {
+    setSelected((current) => {
+      const next = new Set(current)
+      if (next.has(threadId)) next.delete(threadId)
+      else next.add(threadId)
+      return next
+    })
+  }
+
+  const labelClass = 'min-w-0 font-hand text-xs font-bold text-muted-foreground'
+
+  return (
+    <div data-slot="chats-library-samples" className="flex min-w-0 flex-col gap-5">
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className={labelClass}>{copy.kitchen.chatsToolbarLabel}</span>
+          <div className="h-[30rem] min-w-0 overflow-hidden rounded-2xl border border-border bg-background">
+            <div
+              data-slot="chats-scroll-frame"
+              className="flex h-full min-w-0 flex-col gap-3 overflow-y-auto overscroll-contain p-3"
+            >
+              <ChatsToolbar
+                query={query}
+                onQueryChange={setQuery}
+                sort={sort}
+                onSortChange={setSort}
+                selecting={selecting}
+                onToggleSelecting={() => {
+                  setRenamingId(null)
+                  if (selecting) setSelected(new Set())
+                  setSelecting(!selecting)
+                }}
+              />
+              <ChatsFilterChips
+                notebooks={notebooks}
+                total={threads.length}
+                looseCount={counts.loose}
+                folderCounts={counts.byFolder}
+                activeFilter={filter}
+                onFilterChange={setFilter}
+              />
+              {visible.length > 0 ? (
+                <ul className="flex min-w-0 shrink-0 list-none flex-col gap-2 p-0">
+                  {visible.map((thread) => (
+                    <ChatRow
+                      key={thread.id}
+                      thread={thread}
+                      notebooks={notebooks}
+                      notebook={
+                        thread.notebookId ? (notebooksById.get(thread.notebookId) ?? null) : null
+                      }
+                      personaName={personaNames.get(thread.personaId)}
+                      title={thread.title}
+                      now={now}
+                      selecting={selecting}
+                      checked={selected.has(thread.id)}
+                      renaming={renamingId === thread.id}
+                      onToggleSelected={() => toggleSelected(thread.id)}
+                      onRename={() => setRenamingId(thread.id)}
+                      onRenameDone={() => setRenamingId(null)}
+                    />
+                  ))}
+                </ul>
+              ) : (
+                <ChatsNoResultsEmpty
+                  query={query}
+                  onClearFilters={() => {
+                    setQuery('')
+                    setFilter('all')
+                    notify('filters clear')
+                  }}
+                />
+              )}
+              {selecting ? (
+                <ChatsBulkBar
+                  count={selectedThreads.length}
+                  selectedThreads={selectedThreads}
+                  notebooks={notebooks}
+                  onMove={(targets, folderId) => {
+                    const folder = folderId ? notebooksById.get(folderId) : null
+                    notify(
+                      folder
+                        ? `${targets.length} chats -> ${folder.name}`
+                        : `${targets.length} chats unfiled`,
+                    )
+                    setSelected(new Set())
+                  }}
+                  onCreateFolder={() => notify('new folder dialog')}
+                  onPin={() => notify(`${selectedThreads.length} chats pinned`)}
+                  onDelete={() => notify(`${selectedThreads.length} chats deleted + undo`)}
+                />
+              ) : null}
+            </div>
+          </div>
+          <p className="max-w-2xl min-w-0 font-hand text-xs leading-relaxed text-muted-foreground wrap-break-word">
+            {copy.kitchen.chatsPhoneHint}
+          </p>
+        </div>
+
+        <div className="flex w-full max-w-[320px] min-w-0 flex-col gap-2">
+          <span className={labelClass}>{copy.kitchen.chatsLongLabel}</span>
+          <div className="flex min-w-0 flex-col gap-2 rounded-2xl border border-border bg-background p-2.5">
+            <ul className="flex min-w-0 list-none flex-col gap-2 p-0">
+              <ChatRow
+                thread={longThread}
+                notebooks={notebooks}
+                notebook={notebooksById.get('ks-palette-long') ?? null}
+                personaName={personaNames.get(longThread.personaId)}
+                title={longThread.title}
+                now={now}
+                selecting
+                checked
+                onToggleSelected={() => undefined}
+                onRename={() => undefined}
+                onRenameDone={() => undefined}
+              />
+              <ChatRow
+                thread={{
+                  ...(KS_PALETTE_THREADS[0] as Thread),
+                  pinned: true,
+                  notebookId: 'ks-palette-bio',
+                }}
+                notebooks={notebooks}
+                notebook={notebooksById.get('ks-palette-bio') ?? null}
+                personaName={personaNames.get('sharma-ji-ka-beta') ?? 'Sharma Ji Ka Beta'}
+                title={KS_PALETTE_THREADS[0]?.title ?? copy.chats.emptyTitle}
+                now={now}
+                selecting
+                checked={false}
+                onToggleSelected={() => undefined}
+                onRename={() => undefined}
+                onRenameDone={() => undefined}
+              />
+            </ul>
+            <ChatsBulkBar
+              count={2}
+              selectedThreads={threads.slice(0, 2)}
+              notebooks={notebooks}
+              onMove={() => notify('move')}
+              onCreateFolder={() => notify('new folder')}
+              onPin={() => notify('pin')}
+              onDelete={() => notify('delete + undo')}
+              className="static"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className={labelClass}>{copy.kitchen.chatsEmptyNoChatsLabel}</span>
+          <ChatsNoChatsEmpty />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className={labelClass}>{copy.kitchen.chatsEmptyNoResultsLabel}</span>
+          <ChatsNoResultsEmpty query="entropy" onClearFilters={() => notify('filters clear')} />
+        </div>
+      </div>
     </div>
   )
 }
@@ -7954,6 +8180,14 @@ export function KitchenSink() {
                 description="Paper folder dialog openers (create, edit, subfolder, long folder name and the delete confirm with cancel as the safe default), live move-to-folder menus with tinted folder icons, nested indent, filter input past six folders, current folder check, remove and new-folder rows, plus a sidebar folder row with the hover overlay and edit / destructive delete menu. Phone gets the bottom Drawer, desktop the centred Dialog; every menu row is 44 px."
               >
                 <NotebookDialogSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Study"
+                title={copy.kitchen.chatsTitle}
+                description={copy.kitchen.chatsDescription}
+              >
+                <AllChatsSamples />
               </PageSection>
 
               <PageSection
