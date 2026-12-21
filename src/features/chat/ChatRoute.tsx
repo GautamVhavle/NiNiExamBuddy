@@ -87,7 +87,8 @@ function ChatComposerSkeleton() {
 /**
  * Skeleton shaped like the chat it replaces: the thread variant mirrors a
  * welcome/first turn (sticky note + pending RuledSheet) and the empty variant
- * mirrors the empty desk; both reserve the composer bar so ChatView mounts
+ * mirrors NiNi's desk (mascot, greeting, headline, chips, exam ribbon and
+ * daily sticky note); both reserve the composer bar so ChatView mounts
  * without a layout jump.
  */
 export function ChatSkeleton({ variant = 'thread' }: { variant?: ChatSkeletonVariant }) {
@@ -108,6 +109,7 @@ export function ChatSkeleton({ variant = 'thread' }: { variant?: ChatSkeletonVar
               className="flex min-w-0 flex-1 flex-col items-center justify-center gap-3 px-2 py-4 text-center"
             >
               <Skeleton className="size-24 rounded-full sm:size-28" />
+              <Skeleton className="h-4 w-40 max-w-[70%] rounded-md" />
               <Skeleton className="h-7 w-56 max-w-[85%] rounded-md" />
               <Skeleton className="h-4 w-72 max-w-[92%] rounded-md" />
               <div className="flex min-w-0 flex-wrap items-center justify-center gap-1.5">
@@ -115,6 +117,8 @@ export function ChatSkeleton({ variant = 'thread' }: { variant?: ChatSkeletonVar
                 <Skeleton className="h-7 w-24 rounded-full" />
                 <Skeleton className="h-7 w-16 rounded-full" />
               </div>
+              <Skeleton className="h-6 w-48 max-w-[80%] rounded-[4px]" />
+              <Skeleton className="h-16 w-64 max-w-[85%] rounded-[4px]" />
             </div>
           ) : (
             <>

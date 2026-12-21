@@ -6,12 +6,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'
+import type { Variants } from 'motion/react'
 import { ArrowRightIcon, XIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { stripEmDashes } from '@shared/text'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { Soul } from '@shared/types'
 import { Mascot } from '@/components/brand/Mascot'
+import { DeskNote } from '@/components/experience/DeskNote'
+import { ExamCountdown } from '@/components/experience/ExamCountdown'
 import { PersonaAvatar } from '@/features/personas/PersonaAvatar'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -23,8 +26,9 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
-import { copy } from '@/copy'
+import { copy, pickLine } from '@/copy'
 import type { Thread } from '@/lib/db'
+import { timeOfDay, useLocalDate } from '@/lib/desk'
 import { presets, useMotionPrefs } from '@/lib/motion'
 import { useSoul } from '@/lib/repos/soul'
 import { scopedKey } from '@/lib/user-scope'
@@ -117,6 +121,69 @@ export function OnboardingIntroCard({ onStart, onDismiss, className }: Onboardin
         ) : null}
       </div>
     </Card>
+  )
+}
+
+const DESK_STAGGER: Variants = {
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.03 } },
+}
+
+/** NiNi's desk: paper sheet, sticky note, highlighter and pencil props behind the live cat. */
+function DeskScene({ reduced }: { reduced: boolean }) {
+  return (
+    <div
+      data-slot="desk-scene"
+      className="relative flex h-28 w-full max-w-[17rem] items-center justify-center sm:h-32"
+    >
+      <motion.div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        variants={reduced ? undefined : DESK_STAGGER}
+        initial={reduced ? false : 'hidden'}
+        animate="visible"
+      >
+        <motion.div
+          variants={presets.enterUp}
+          className="absolute inset-x-6 top-1.5 bottom-1.5 -rotate-3 overflow-hidden rounded-[6px] border-2 border-foreground/40 bg-paper shadow-ink"
+        >
+          <div className="absolute inset-y-0 left-5 w-px bg-margin/70" />
+          <div className="absolute inset-x-2 top-4 flex flex-col gap-2.5">
+            <div className="h-px w-full bg-rule" />
+            <div className="h-px w-4/5 bg-rule" />
+            <div className="h-px w-11/12 bg-rule" />
+            <div className="h-px w-3/5 bg-rule" />
+          </div>
+        </motion.div>
+        <motion.div
+          variants={presets.enterUp}
+          className="absolute top-0 left-0 flex size-10 -rotate-6 flex-col justify-end gap-1 rounded-[4px] border-2 border-foreground/70 bg-sticky p-1.5 shadow-ink sm:size-11"
+        >
+          <span className="block h-0.5 w-full rounded-full bg-foreground/30" />
+          <span className="block h-0.5 w-2/3 rounded-full bg-foreground/30" />
+        </motion.div>
+        <motion.div
+          variants={presets.enterUp}
+          className="absolute right-1 bottom-2 h-3 w-14 rotate-6 rounded-[2px] bg-hl-2/80"
+        />
+        <motion.svg
+          variants={presets.enterUp}
+          focusable="false"
+          viewBox="0 0 64 16"
+          className="absolute top-1 right-0 h-4 w-16 rotate-12"
+        >
+          <rect x="2" y="5" width="8" height="6" rx="2" className="fill-hl-2" />
+          <rect x="10" y="5" width="42" height="6" className="fill-hl-1" />
+          <polygon points="52,5 62,8 52,11" className="fill-foreground/80" />
+        </motion.svg>
+      </motion.div>
+      <Mascot
+        mood="curious"
+        size="xl"
+        interactive
+        className="relative z-10 size-24 sm:size-28"
+      />
+    </div>
   )
 }
 
@@ -237,11 +304,10 @@ export function ChatEmptyState({
   const showIntroCard = onboarding === 'skipped' && !introDismissed
   const rootRef = useRef<HTMLDivElement>(null)
 
-  // The skipped-intro empty state is taller than a 360 px viewport; the
-  // scroller opens at the bottom anchor, so bring the top (mascot + headline)
+  // The desk empty state can be taller than a 360 x 640 viewport; the scroller
+  // opens at the bottom anchor, so bring the top (NiNi + greeting + headline)
   // into view first.
   useEffect(() => {
-    if (!showIntroCard) return
     const frame = window.requestAnimationFrame(() => {
       const viewport = rootRef.current?.closest<HTMLElement>(
         '[data-slot="message-scroller-viewport"]',
@@ -258,6 +324,13 @@ export function ChatEmptyState({
   }, [lastThread, liveThreads, currentThreadId])
 
   const welcome = useMemo(() => buildWelcomeCopy(activeSoul), [activeSoul])
+  const today = useLocalDate()
+  const greetingBucket = timeOfDay(today)
+  const greetingName = activeSoul?.name.trim() || copy.rituals.greetingFallbackName
+  const greeting = pickLine(copy.time.greetings[greetingBucket], greetingBucket, {
+    name: greetingName,
+    time: String(today.getHours()),
+  })
 
   return (
     <Empty
@@ -271,25 +344,16 @@ export function ChatEmptyState({
     >
       <EmptyHeader className="max-w-xl min-w-0 gap-2">
         {showIntroCard ? null : (
-          <EmptyMedia className="mb-1">
-            <span className="relative inline-flex items-center justify-center">
-              <span
-                aria-hidden="true"
-                className="absolute top-3 -left-4 z-0 size-7 -rotate-6 rounded-[4px] border-2 border-foreground/70 bg-sticky shadow-ink sm:-left-5 sm:size-8"
-              />
-              <span
-                aria-hidden="true"
-                className="absolute -right-4 bottom-2 z-0 size-6 rotate-6 rounded-[4px] border-2 border-foreground/70 bg-hl-2 shadow-ink sm:-right-5 sm:size-7"
-              />
-              <Mascot
-                mood="curious"
-                size="xl"
-                interactive
-                className="relative z-10 size-24 sm:size-28"
-              />
-            </span>
+          <EmptyMedia className="mb-1 w-full">
+            <DeskScene reduced={reduced} />
           </EmptyMedia>
         )}
+        <p
+          data-slot="desk-greeting"
+          className="min-w-0 font-hand text-sm leading-snug font-bold text-primary wrap-break-word"
+        >
+          {greeting}
+        </p>
         <EmptyTitle className="min-w-0 font-display text-2xl leading-snug wrap-break-word text-foreground sm:text-3xl">
           {welcome.headline}
         </EmptyTitle>
@@ -313,30 +377,34 @@ export function ChatEmptyState({
         ) : null}
       </EmptyHeader>
 
-      {showIntroCard || continueThread ? (
-        <EmptyContent className="max-w-xl min-w-0 gap-3">
-          <AnimatePresence initial={false}>
-            {showIntroCard ? (
-              <motion.div
-                key="onboarding-intro-card"
-                variants={presets.pop}
-                initial={reduced ? false : 'hidden'}
-                animate="visible"
-                exit={reduced ? undefined : 'exit'}
-                className="w-full min-w-0"
-              >
-                <OnboardingIntroCard
-                  onDismiss={() => {
-                    persistIntroCardDismissed()
-                    setIntroDismissed(true)
-                  }}
-                />
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-          {continueThread ? <ContinueCard thread={continueThread} /> : null}
-        </EmptyContent>
-      ) : null}
+      <EmptyContent className="max-w-xl min-w-0 gap-3">
+        <ExamCountdown
+          examDate={activeSoul?.examDate}
+          examGoal={activeSoul?.examGoal}
+          className="max-w-full"
+        />
+        <DeskNote className="mx-auto w-full max-w-sm" />
+        <AnimatePresence initial={false}>
+          {showIntroCard ? (
+            <motion.div
+              key="onboarding-intro-card"
+              variants={presets.pop}
+              initial={reduced ? false : 'hidden'}
+              animate="visible"
+              exit={reduced ? undefined : 'exit'}
+              className="w-full min-w-0"
+            >
+              <OnboardingIntroCard
+                onDismiss={() => {
+                  persistIntroCardDismissed()
+                  setIntroDismissed(true)
+                }}
+              />
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+        {continueThread ? <ContinueCard thread={continueThread} /> : null}
+      </EmptyContent>
     </Empty>
   )
 }

@@ -50,6 +50,8 @@ import { OfflineNotice } from '@/components/experience/OfflineNotice'
 import { RouteLoadingScene } from '@/components/experience/RouteLoadingScene'
 import { ShareCardDialog } from '@/components/experience/ShareCardDialog'
 import { ThemeDoodles } from '@/components/experience/ThemeDoodles'
+import { DeskNote } from '@/components/experience/DeskNote'
+import { ExamCountdown } from '@/components/experience/ExamCountdown'
 import { AuthConfigMissing } from '@/features/auth/AuthConfigMissing'
 import { AuthLoading } from '@/features/auth/AuthLoading'
 import { LoginCard } from '@/features/auth/LoginCard'
@@ -163,6 +165,7 @@ import {
 import { previousDay } from '@/features/progress/record'
 import type { DailyMissionState, DayStatus } from '@/features/progress/record'
 import { localDay } from '@/lib/repos/progress'
+import { localDateKey } from '@/lib/desk'
 import type { ConceptRecord, Notebook, QuizRecord, StudyDoc, Thread } from '@/lib/db'
 import type { ShareCardPayload } from '@/lib/share-card'
 import { useScrollShadows } from '@/hooks/use-scroll-shadows'
@@ -1321,7 +1324,18 @@ function AttachmentSamples() {
   )
 }
 
+function dateKeyFromNow(days: number): string {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  return localDateKey(date)
+}
+
 function EmptyStateSamples() {
+  const soulWithExam: Soul = {
+    ...DEMO_SOUL,
+    examGoal: 'JEE Advanced 2027, IIT Bombay CSE',
+    examDate: dateKeyFromNow(18),
+  }
   return (
     <div className="grid min-w-0 gap-4 lg:grid-cols-2">
       <div className="flex min-w-0 flex-col rounded-xl border border-border bg-background p-2">
@@ -1332,6 +1346,59 @@ function EmptyStateSamples() {
           soul={DEMO_SOUL}
           lastThread={DEMO_THREADS[0] ?? null}
         />
+      </div>
+      <div className="flex min-w-0 flex-col rounded-xl border border-border bg-background p-2">
+        <ChatEmptyState
+          soul={soulWithExam}
+          lastThread={DEMO_THREADS[0] ?? null}
+        />
+      </div>
+    </div>
+  )
+}
+
+function DeskSamples() {
+  const futureExamDate = dateKeyFromNow(18)
+  const futureMonth = dateKeyFromNow(40).slice(0, 7)
+  const today = localDateKey()
+  const pastExamDate = dateKeyFromNow(-3)
+  const labelClass = 'min-w-0 font-hand text-xs font-bold text-muted-foreground'
+  const cardClass =
+    'flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3'
+  return (
+    <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+      <div className={cardClass}>
+        <span className={labelClass}>{copy.kitchen.deskNoteSampleLabel}</span>
+        <DeskNote className="max-w-sm" />
+      </div>
+      <div className={cardClass}>
+        <span className={labelClass}>{copy.kitchen.examCountdownSampleLabel}</span>
+        <ExamCountdown
+          examDate={futureExamDate}
+          examGoal="JEE Advanced 2027, IIT Bombay CSE"
+        />
+      </div>
+      <div className={cardClass}>
+        <span className={labelClass}>{copy.kitchen.examCountdownTodayLabel}</span>
+        <ExamCountdown examDate={today} examGoal="NEET" />
+      </div>
+      <div className={cardClass}>
+        <span className={labelClass}>{copy.kitchen.examCountdownMonthLabel}</span>
+        <ExamCountdown examDate={futureMonth} examGoal="Boards" />
+      </div>
+      <div className={cardClass}>
+        <span className={labelClass}>{copy.kitchen.examCountdownHiddenLabel}</span>
+        <ExamCountdown examDate={pastExamDate} />
+        <span className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
+          {copy.kitchen.examCountdownHiddenNote}
+        </span>
+      </div>
+      <div className={cardClass}>
+        <span className={labelClass}>{copy.kitchen.examCountdownNoDateLabel}</span>
+        <ExamCountdown />
+        <span className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
+          {copy.kitchen.examCountdownHiddenNote}
+        </span>
       </div>
     </div>
   )
@@ -3449,6 +3516,14 @@ export function KitchenSink() {
                 description={copy.kitchen.emptyStateDescription}
               >
                 <EmptyStateSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Desk"
+                title={copy.kitchen.deskTitle}
+                description={copy.kitchen.deskDescription}
+              >
+                <DeskSamples />
               </PageSection>
 
               <PageSection

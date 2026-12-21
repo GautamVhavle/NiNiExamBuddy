@@ -1409,7 +1409,17 @@ export const copy = {
     composerStopped: 'Stop dabaya, aadha jawab yahin ruk gaya.',
     emptyStateTitle: 'Chat empty state',
     emptyStateDescription:
-      'Mascot, personalised welcome headline and soul-based profile chips, continue card and skipped-intro card. No starter suggestions in an empty chat.',
+      'NiNi ki desk: live mascot with paper/sticky props, time-of-day greeting eyebrow, personalised welcome headline and soul-based profile chips, daily desk note, exam countdown ribbon, continue card and skipped-intro card. No starter suggestions in an empty chat.',
+    deskTitle: 'Desk rituals, DeskNote & ExamCountdown',
+    deskDescription:
+      'Deterministic daily desk note (same line per local day, changes across days) and the pencil exam ribbon (future days, aaj exam hai, hidden without a future exam date, long goal wraps).',
+    deskNoteSampleLabel: 'DeskNote, daily line (stable per local date)',
+    examCountdownSampleLabel: 'ExamCountdown, future exam + long goal',
+    examCountdownTodayLabel: 'ExamCountdown, aaj exam hai',
+    examCountdownMonthLabel: 'ExamCountdown, month-only soul date (YYYY-MM)',
+    examCountdownHiddenLabel: 'ExamCountdown, past exam date (hidden)',
+    examCountdownHiddenNote: 'Past ya invalid exam date pe ribbon render nahi hota.',
+    examCountdownNoDateLabel: 'ExamCountdown, no soul exam date (hidden)',
     bootTitle: 'Boot, route loading & first chat',
     bootDescription:
       'RouteLoading paper page scene (ThemeDoodles, quiet header rule, three skeleton lines, live NiNi sm + rotating route lines), ChatSkeleton for a loading thread and the empty desk, and the welcome thinking row.',
@@ -3971,6 +3981,22 @@ export const copy = {
         'Raat ke {time} baje? Chalo padhai karte hain.',
         'Raat ke {time} baje? Ya toh topper ho ya kal exam hai.',
       ],
+    },
+  },
+  rituals: {
+    deskNoteLabel: 'Aaj ka desk note',
+    deskNotes: [
+      'Ek chhota doubt, ek badi clarity.',
+      'Aaj ek concept pakka karte hain.',
+      'Exam se pehle gyaan, exam ke baad bhi gyaan.',
+      'Chai, copy aur thoda dimaag.',
+    ],
+    greetingFallbackName: 'Dost',
+    examCountdown: {
+      line: 'Exam: {date} · {days} din baaki',
+      withGoal: '{goal} · Exam: {date} · {days} din baaki',
+      today: 'Aaj exam hai. Bas itna yaad rakh.',
+      todayWithGoal: '{goal} · Aaj exam hai. Bas itna yaad rakh.',
     },
   },
   easterEggs: {

@@ -93,12 +93,13 @@ Pools are `readonly string[]` with the plain line first.
 - Quiz done: Quiz khatam — {score}/{total}. {rankLine}
 - Rewind: Yahan tak wapas aa gaye. Time travel complete.
 
-### Sidebar & time-of-day greetings (sidebar header subtitle)
-- 05–11: Subah subah padhai? Kaun ho tum. · Good morning, {name}. Chai pe charcha?
-- 11–17: Dopahar ki neend se ladte hue? Respect.
-- 17–22: Shaam ho gayi, syllabus abhi bhi wahi hai.
-- 22–02: Raat ka padhai mode. Ullu bhi impressed hai. 🦉
-- 02–05: Raat ke {time} baje? Ya toh topper ho ya kal exam hai.
+### Sidebar & time-of-day greetings (chat empty eyebrow)
+- Pools live in `copy.time.greetings`, plain first per bucket: 05-11 `Good morning, {name}. Chai pe charcha?` · `Subah subah padhai? Kaun ho tum.`
+- 11-17: `Dopahar ka samay hai. Kya padhna hai?` · `Dopahar ki neend se ladte hue? Respect.`
+- 17-22: `Shaam ho gayi. Kya padhna hai?` · `Shaam ho gayi, syllabus abhi bhi wahi hai.`
+- 22-02: `Raat ka padhai mode.` · `Raat ka padhai mode. Ullu bhi impressed hai. 🦉`
+- 02-05: `Raat ke {time} baje? Chalo padhai karte hain.` · `Raat ke {time} baje? Ya toh topper ho ya kal exam hai.`
+- The chat empty state renders one as the Kalam eyebrow above the welcome title via `pickLine(copy.time.greetings[timeOfDay()], bucket, { name, time })`; a missing soul name falls back to `copy.rituals.greetingFallbackName` (`Dost`), so every first line works in Seedha mode.
 - Naya chat button: Naya chat (desktop tooltip adds `{keys} palette se bhi`, `copy.sidebar.newChatShortcut`; keys come from `copy.shortcuts.keys.palette`) · Search: Doubt ya chat dhoondh… (`copy.command.trigger`; tooltip adds the same `{keys}`) · Pinned header: Dil ke kareeb · Folders: Folders (button: Naya folder) · Chats: Chats (buckets: Aaj / Kal / Is hafte / Pehle)
 - Profile menu account header: existing `copy.auth.account.label` (`Account`), email or `copy.auth.account.fallbackEmail`, group label `copy.auth.account.signedIn` (`Is account se logged in`); **Log out** uses the destructive row styling, no copy change.
 - Folder dialog: Naya folder · Folder badal · Icon chun (Icons / Emoji tabs) · Mix kar de · Rang chun (Peela, Gulabi, Hara, Neela, Narangi, Firozi, Baingani) · Folder bana de
@@ -124,12 +125,18 @@ Pools are `readonly string[]` with the plain line first.
 
 ### Empty states
 - New chat welcome (personalised from the soul, never random): {name}, aaj kya clear karte hain? · {name}, {goal} ka scene kya hai? · {name}, aaj kya explore karein? · {name}, kaam ke beech 5 minute nikale?
+- Desk empty state: time-of-day greeting eyebrow (Kalam, above the welcome title), live NiNi on paper/sticky props, then the deterministic welcome headline/description and profile chips. A `DeskNote` daily sticky and a thin `ExamCountdown` pencil ribbon sit below the chips; the continue card and skipped-intro card stay as before.
 - Empty chat helper: Neeche apna doubt ya topic likh, ya Stash se file bhej. Profile chips show stage, focus, darr/boss and analogies. No starter suggestion cards in an empty chat.
 - Library: Stash khaali hai. PDF daal, main padh lunga — tu chill kar. 📄
 - Characters (no customs): Apna khud ka teacher bana. Gussa kam, mazaa zyada.
 - Progress (new): Abhi toh paudha hai. Roz thoda paani (padhai) daal. 🌱
 - Search no results: Kuch nahi mila. Shayad tune wo chat kabhi kiya hi nahi?
 - 404 route: Ye page syllabus mein nahi hai. Ghar chal. · Buttons: Ghar chal (home) · Chat kholo (chat)
+
+### Desk rituals (`copy.rituals`)
+- Desk note (`copy.rituals.deskNoteLabel` + `deskNotes`, plain first, deterministic per local date via `localDateKey()`): label `Aaj ka desk note` · `Ek chhota doubt, ek badi clarity.` · `Aaj ek concept pakka karte hain.` · `Exam se pehle gyaan, exam ke baad bhi gyaan.` · `Chai, copy aur thoda dimaag.` No dismiss; Seedha holds the first line.
+- Greeting fallback (`copy.rituals.greetingFallbackName`): `Dost` when the soul has no name (guest chat).
+- Exam countdown (`copy.rituals.examCountdown`): `Exam: {date} · {days} din baaki` · `{goal} · Exam: {date} · {days} din baaki` · `Aaj exam hai. Bas itna yaad rakh.` · `{goal} · Aaj exam hai. Bas itna yaad rakh.` Hidden when the date is missing, invalid or past; a month-only soul date (`YYYY-MM`) counts to the last day of that month.
 
 ### Loading lines
 - Doc extraction: Padh raha hoon… p.{n}/{total} · Ye PDF toh lamba hai, ruk…
