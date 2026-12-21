@@ -295,6 +295,15 @@ import {
 } from '@/features/settings/sections/Goals'
 import { TierShopCards } from '@/features/settings/sections/Levels'
 import { ProfileForm } from '@/features/settings/profile-form'
+import { AboutCreatorNote } from '@/features/settings/sections/About'
+import {
+  BackupCard,
+  ImportCard,
+  KhatraZoneCard,
+  PrivacyCard,
+  StorageMeterCard,
+} from '@/features/settings/data-parts'
+import type { ImportSummary } from '@/lib/db'
 import { OnboardingFlow } from '@/features/soul/OnboardingFlow'
 import { AdmitCard } from '@/features/soul/onboarding/AdmitCard'
 import { OnboardingFinale } from '@/features/soul/onboarding/Finale'
@@ -5553,6 +5562,175 @@ function SavedIndicatorSample() {
   )
 }
 
+const KS_IMPORT_RECEIPT: ImportSummary = {
+  schemaVersion: 1,
+  importedAt: 0,
+  counts: {
+    notebooks: 2,
+    threads: 5,
+    messages: 42,
+    docs: 3,
+    chunks: 18,
+    personas: 1,
+    quizzes: 2,
+    soul: 1,
+    memories: 4,
+    concepts: 3,
+    progress: 9,
+    studioFolders: 1,
+    games: 1,
+    cheatsheets: 1,
+    visuals: 0,
+    flashcards: 2,
+  },
+}
+
+function SettingsDataSamples() {
+  const kitchen = copy.kitchen
+  const section = copy.settings.data
+  const labelClass = 'min-w-0 font-hand text-xs font-bold text-muted-foreground wrap-break-word'
+  const hintClass = 'min-w-0 text-xs leading-relaxed text-muted-foreground wrap-break-word'
+  const sampleToast = (action: string) =>
+    toast(kitchen.settingsDataSampleToast.replace('{action}', action))
+  const handleSampleFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+    event.target.value = ''
+    sampleToast(section.importButton)
+  }
+  const MB = 1024 * 1024
+  const khatraProps = {
+    exporting: false,
+    onBackupFirst: () => sampleToast(section.khatraZoneBackupButton),
+    onDeleteChats: () => sampleToast(section.deleteChatsButton),
+    onDeleteDocs: () => sampleToast(section.deleteDocsButton),
+    onDeleteMemories: () => sampleToast(section.deleteMemoriesButton),
+    onDeleteEverything: () => sampleToast(section.deleteEverythingButton),
+  }
+  return (
+    <div data-slot="settings-data-samples" className="flex min-w-0 flex-col gap-5">
+      <div className="flex min-w-0 flex-col gap-1">
+        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+          {kitchen.settingsDataTitle}
+        </h3>
+        <p className={hintClass}>{kitchen.settingsDataDescription}</p>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <h4 className={labelClass}>{kitchen.settingsDataStorageLabel}</h4>
+        <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+          <StorageMeterCard
+            status="ready"
+            usage={12 * MB}
+            quota={200 * MB}
+            health="ok"
+            onRefresh={() => sampleToast(section.storageRefresh)}
+          />
+          <StorageMeterCard
+            status="ready"
+            usage={172 * MB}
+            quota={200 * MB}
+            health="nearly-full"
+            onRefresh={() => sampleToast(section.storageRefresh)}
+          />
+          <StorageMeterCard
+            status="ready"
+            usage={196 * MB}
+            quota={200 * MB}
+            health="ok"
+            onRefresh={() => sampleToast(section.storageRefresh)}
+          />
+          <StorageMeterCard
+            status="ready"
+            usage={172 * MB}
+            quota={200 * MB}
+            health="ok"
+            refreshing
+            onRefresh={() => sampleToast(section.storageRefresh)}
+          />
+          <StorageMeterCard
+            status="error"
+            usage={null}
+            quota={null}
+            health={null}
+            onRefresh={() => sampleToast(section.storageRefresh)}
+          />
+          <StorageMeterCard
+            status="loading"
+            usage={null}
+            quota={null}
+            health={null}
+            onRefresh={() => sampleToast(section.storageRefresh)}
+          />
+          <StorageMeterCard
+            status="ready"
+            usage={null}
+            quota={null}
+            health="unavailable"
+            onRefresh={() => sampleToast(section.storageRefresh)}
+          />
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <h4 className={labelClass}>{kitchen.settingsDataBackupLabel}</h4>
+        <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+          <BackupCard exporting={false} onExport={() => sampleToast(section.exportButton)} />
+          <BackupCard exporting onExport={() => sampleToast(section.exportButton)} />
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <h4 className={labelClass}>{kitchen.settingsDataImportLabel}</h4>
+        <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+          <ImportCard
+            importing={false}
+            onFileChange={handleSampleFile}
+            receipt={KS_IMPORT_RECEIPT}
+          />
+          <ImportCard importing onFileChange={handleSampleFile} receipt={null} />
+        </div>
+        <p className={hintClass}>{kitchen.settingsDataReceiptNote}</p>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <h4 className={labelClass}>{kitchen.settingsDataImportNarrowLabel}</h4>
+        <div className="w-[320px] max-w-full min-w-0 rounded-xl border border-border bg-background p-3">
+          <ImportCard
+            importing={false}
+            onFileChange={handleSampleFile}
+            receipt={KS_IMPORT_RECEIPT}
+          />
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <h4 className={labelClass}>{kitchen.settingsDataRouteLabel}</h4>
+        <div className="w-full max-w-[760px] min-w-0">
+          <PrivacyCard />
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <h4 className={labelClass}>{kitchen.settingsDataKhatraLabel}</h4>
+        <div className="w-full max-w-[760px] min-w-0">
+          <KhatraZoneCard {...khatraProps} />
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <h4 className={labelClass}>{kitchen.settingsDataKhatraNarrowLabel}</h4>
+        <div className="w-[320px] max-w-full min-w-0 rounded-xl border border-border bg-background p-3">
+          <KhatraZoneCard {...khatraProps} />
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <h4 className={labelClass}>{kitchen.settingsDataAboutLabel}</h4>
+        <div className="w-full max-w-[760px] min-w-0">
+          <AboutCreatorNote />
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <h4 className={labelClass}>{kitchen.settingsDataAboutNarrowLabel}</h4>
+        <div className="w-[320px] max-w-full min-w-0 rounded-xl border border-border bg-background p-3">
+          <AboutCreatorNote />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function SettingsTask104Samples() {
   const sectionAppearance = copy.settings.appearance
   const sectionChat = copy.settings.chat
@@ -5845,6 +6023,7 @@ function SettingsSamples() {
           />
         </div>
         <MemoryBoardSamples />
+        <SettingsDataSamples />
       </div>
     </SavedNoticeProvider>
   )

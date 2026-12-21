@@ -43,6 +43,79 @@ function readVersion(value: unknown): string | null {
   return typeof version === 'string' && version.trim().length > 0 ? version.trim() : null
 }
 
+/** Warm creator paper note with the existing website and GitHub star links (Task 10.5). */
+export function AboutCreatorNote() {
+  const section = copy.settings.about
+  return (
+    <div
+      data-slot="about-creator-note"
+      className="@container relative min-w-0 rounded-[6px] border-2 border-foreground/80 bg-sticky p-4 text-foreground shadow-ink sm:p-5"
+    >
+      <span
+        aria-hidden="true"
+        data-slot="about-creator-note-tape"
+        className="pointer-events-none absolute -top-2 left-6 h-4 w-16 -rotate-2 rounded-[2px] border border-foreground/25 bg-hl-3/80"
+      />
+      <div className="flex min-w-0 flex-col gap-4 @md:flex-row @md:items-start @md:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <Mascot size="lg" mood="smug" interactive className="shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="min-w-0 font-hand text-xs font-bold text-muted-foreground wrap-break-word">
+              {section.makerEyebrow}
+            </p>
+            <p className="mt-0.5 min-w-0 font-display text-lg leading-tight text-foreground wrap-break-word">
+              {section.makerHeading}
+            </p>
+            <p className="mt-1.5 min-w-0 text-sm leading-relaxed text-foreground wrap-break-word">
+              {section.makerBody}
+            </p>
+          </div>
+        </div>
+        <div className="flex min-w-0 shrink-0 flex-wrap gap-2 @md:flex-col @md:items-stretch">
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 border-foreground/60 bg-paper text-foreground"
+            nativeButton={false}
+            render={
+              <a
+                href={MAKER_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={section.makerCtaAria}
+              />
+            }
+          >
+            <GlobeIcon data-icon="inline-start" aria-hidden="true" />
+            {section.makerCta}
+            <ArrowUpRightIcon aria-hidden="true" className="size-3.5" />
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 border-foreground/60 bg-paper text-foreground"
+            nativeButton={false}
+            render={
+              <a
+                href={GITHUB_REPO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={section.githubCtaAria}
+              />
+            }
+          >
+            <GithubMark className="size-4" />
+            {section.githubCta}
+          </Button>
+        </div>
+      </div>
+      <p className="mt-3 min-w-0 font-hand text-sm font-bold text-primary wrap-break-word">
+        {section.madeWith}
+      </p>
+    </div>
+  )
+}
+
 export default function AboutSection() {
   const section = copy.settings.about
   const { user } = useAuth0()
@@ -152,69 +225,12 @@ export default function AboutSection() {
               </span>
               <span className="min-w-0 wrap-break-word text-foreground">{section.fonts}</span>
             </div>
-            <p className="min-w-0 font-hand text-sm font-bold text-primary wrap-break-word">
-              {section.madeWith}
-            </p>
           </CardContent>
         </Card>
       </PageSection>
 
       <PageSection title={section.makerTitle} className="gap-5">
-        <Card className="min-w-0">
-          <CardContent className="flex min-w-0 flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-            <div className="flex min-w-0 items-start gap-3 sm:items-center">
-              <Mascot size="lg" mood="smug" interactive className="shrink-0" />
-              <div className="min-w-0">
-                <p className="font-hand text-xs font-bold text-muted-foreground">
-                  {section.makerEyebrow}
-                </p>
-                <p className="mt-0.5 text-base leading-snug font-semibold wrap-break-word">
-                  {section.makerHeading}
-                </p>
-                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                  {section.makerBody}
-                </p>
-              </div>
-            </div>
-            <div className="flex shrink-0 flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                nativeButton={false}
-                render={
-                  <a
-                    href={MAKER_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={section.makerCtaAria}
-                  />
-                }
-              >
-                <GlobeIcon data-icon="inline-start" aria-hidden="true" />
-                {section.makerCta}
-                <ArrowUpRightIcon aria-hidden="true" className="size-3.5" />
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                nativeButton={false}
-                render={
-                  <a
-                    href={GITHUB_REPO_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={section.githubCtaAria}
-                  />
-                }
-              >
-                <GithubMark className="size-4" />
-                {section.githubCta}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+        <AboutCreatorNote />
       </PageSection>
 
       <PageSection
