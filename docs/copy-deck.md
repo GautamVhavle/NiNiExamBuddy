@@ -381,10 +381,25 @@ An admission interview with NiNi: every question lives in a sticky-note bubble w
 - Show thinking: NiNi kya soch rahi hai, live dekh.
 - Idle nudges: Chup ho jaane pe NiNi tujhe poke karega.
 - Gamification: Points, streaks, ranks. Band kar sakta hai, judge nahi karunga.
-- Copy tone: Masti ya seedha — jokes chahiye ya nahi.
+- Copy tone: Masti ya seedha, jokes chahiye ya nahi.
 - Memory switch: NiNi ko yaad rakhne de.
 - Delete everything: Sab kuch hamesha ke liye uda dega. Wapas nahi aayega.
 - Delete confirm input hint: Pakka hai toh "haan pakka" likh.
+
+### Settings desk hub (`copy.settings.hub`)
+- Home list heading: `Tera desk` (`hub.title`) under the existing `Tera control room` eyebrow and `Ek section chun le, sab kuch turant save hota hai, koi Save button nahi.` helper.
+- Hero line (phone home list only): soul name greeting `{name} ka desk` (`hub.greeting`), guest line `Tera desk ready hai` (`hub.greetingGuest`) and `Buddy: {character}` (`hub.buddy`) from the live default character; NiNi shows when there is no soul name.
+- Groups (same order in the phone list and the desktop sticky paper index): `Tera intro aur yaadein` (Tu, Yaadein), `Padhai` (Levels, Padhai goals, Chat ka mood), `Look & feel` (Look & feel), `System` (Data & privacy, About). Group labels live in `hub.groups`.
+- Live summary subtitles (`hub.summaries`, factual and Seedha-safe; fall back to the section description when a value is unavailable):
+  - Profile: `{name} · Buddy: {character}` (`profile`), `Buddy: {character}` when there is no soul name (`profileNoName`).
+  - Memory: `{count} yaadein saved` (`memory`), `Abhi koi yaad nahi` when empty (`memoryEmpty`), `Yaadein band hain · {count} saved` when paused (`memoryPaused`).
+  - Levels: `Default: {tier}` from `TIERS[settings.defaultTier].label`.
+  - Goals: `Roz {goal} Dimaag Points` (`goals`), plus ` · Gamification off` when gamification is off (`goalsOff`).
+  - Chat: `Copy tone: {tone}` from `copy.settings.chat.tones`.
+  - Appearance: `Theme: {theme}` from `THEMES[resolveTheme(settings.theme)].label` (refreshed when the OS scheme changes under System).
+  - Data: `Storage theek hai · backup aur khatra zone` when the existing storage bus reports `ok`; `copy.settings.data.storageNearlyFull` / `storageBlocked` when unhealthy; the section description while storage health is unknown.
+- About keeps its section description. The saved tick, destructive confirms and Seedha mode behavior are unchanged.
+- Kitchen sink labels (`copy.kitchen`): `settingsHubTitle` `Tera desk hub, grouped cards & sticky index` · `settingsHubDescription` as above · `settingsHubLiveLabel` `Tera desk hub, live values from stores` · `settingsHubIndexLabel` `Desktop sticky paper index, active highlighter` · `settingsHubLongLabel` `320 px frame: lamba desk copy aur buddy wrap` · `settingsHubLongName` `Riya Sharma-Verma` · `settingsHubLongBuddy` `Sharma Ji Ka Beta` · `settingsHubLongSubtitle` `Roz 100 Dimaag Points · Gamification off · Copy tone: Masti · Theme: Mango Lassi (lamba live hint)`.
 
 ### Global status strips (shell)
 - Offline strip (`copy.status.offline.pool`, plain first, picked by `pickLine` with key `offline`; Seedha holds the first line): `Net nahi hai. Purane chats khulenge, naye jawab ke liye net chahiye.` · `Net chala gaya, copy yahin hai. Purane chats khulenge, naya jawab net aane pe.` · `WiFi ne chhutti le li. Purane chats aur notes abhi bhi khulenge.` · `Net nahi hai, par padhai rukti nahi. Purani chats padh le, naya jawab baad mein.`

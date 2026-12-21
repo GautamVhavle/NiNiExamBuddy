@@ -266,6 +266,11 @@ import type { QuizQuestionResult, QuizQuestionRun } from '@/features/quiz/useQui
 import { TierPicker } from '@/features/tiers/TierPicker'
 import { ConfirmDialog } from '@/features/settings/ConfirmDialog'
 import { SavedIndicator, SavedNoticeProvider, useSavedNotice } from '@/features/settings/SavedNotice'
+import {
+  SettingsHubIndex,
+  SettingsHubList,
+  useSettingsHub,
+} from '@/features/settings/SettingsHub'
 import { ThemeCardGrid, type ThemeChoice } from '@/features/settings/ThemePreviewCard'
 import { OnboardingFlow } from '@/features/soul/OnboardingFlow'
 import { AdmitCard } from '@/features/soul/onboarding/AdmitCard'
@@ -5342,11 +5347,61 @@ function SavedIndicatorSample() {
 }
 
 function SettingsSamples() {
+  const hub = useSettingsHub()
   const [themeChoice, setThemeChoice] = useState<ThemeChoice>('rough-copy')
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const longGroups = hub.groups.map((group) => ({
+    ...group,
+    sections: group.sections.map((section) => ({
+      ...section,
+      subtitle: copy.kitchen.settingsHubLongSubtitle,
+    })),
+  }))
   return (
     <SavedNoticeProvider>
-      <div className="flex min-w-0 flex-col gap-5">
+      <div className="flex min-w-0 flex-col gap-5" data-slot="settings-samples">
+        <div className="flex min-w-0 flex-col gap-3" data-slot="settings-hub-samples">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h3 className="font-hand text-sm font-bold text-muted-foreground">
+              {copy.kitchen.settingsHubTitle}
+            </h3>
+            <p className="min-w-0 text-xs leading-relaxed text-muted-foreground wrap-break-word">
+              {copy.kitchen.settingsHubDescription}
+            </p>
+          </div>
+          <div className="flex min-w-0 flex-col gap-2">
+            <h4 className="font-hand text-sm font-bold text-muted-foreground">
+              {copy.kitchen.settingsHubLiveLabel}
+            </h4>
+            <div className="w-full max-w-md min-w-0">
+              <SettingsHubList
+                groups={hub.groups}
+                name={hub.name}
+                characterName={hub.characterName}
+              />
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-col gap-2">
+            <h4 className="font-hand text-sm font-bold text-muted-foreground">
+              {copy.kitchen.settingsHubLongLabel}
+            </h4>
+            <div className="w-[320px] max-w-full min-w-0 rounded-xl border border-border bg-background p-3">
+              <SettingsHubList
+                groups={longGroups}
+                name={copy.kitchen.settingsHubLongName}
+                characterName={copy.kitchen.settingsHubLongBuddy}
+              />
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-col gap-2">
+            <h4 className="font-hand text-sm font-bold text-muted-foreground">
+              {copy.kitchen.settingsHubIndexLabel}
+            </h4>
+            <div className="w-60 max-w-full min-w-0">
+              <SettingsHubIndex groups={hub.groups} currentId="appearance" sticky={false} />
+            </div>
+          </div>
+        </div>
         <div className="flex min-w-0 flex-col gap-2">
           <h3 className="font-hand text-sm font-bold text-muted-foreground">
             {copy.kitchen.settingsThemeLabel}
