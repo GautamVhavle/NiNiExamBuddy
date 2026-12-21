@@ -3,10 +3,11 @@
 //
 // New / Remix → creates a custom character; edit custom → updates it; a built-in
 // id opens in Remix mode (the built-in itself is never modified). Desktop is a
-// two-pane layout (form left, live Test kar preview right); phones/tablets get
-// *Banao* / *Test kar* tabs. Sections: Basics · Soul · Teaching · Signature.
-// Unsaved changes are guarded in-app (useBlocker + confirm Dialog/Drawer) and
-// on unload (beforeunload).
+// two-pane layout (build room left, live Test kar preview right); phones/tablets
+// get *Banao* / *Test kar* tabs plus a sticky safe-area action bar. Sections:
+// Basics · Soul · Teaching · Signature, shown as step cards with existing
+// validation driving tick/error markers. Unsaved changes are guarded in-app
+// (useBlocker + confirm Drawer/Dialog) and on unload (beforeunload).
 import {
   useCallback,
   useEffect,
@@ -16,50 +17,19 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import type { ChangeEvent } from 'react'
-import {
-  Link,
-  useBlocker,
-  useNavigate,
-  useParams,
-  useSearchParams,
-} from 'react-router'
+import { Link, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
 import type { BlockerFunction } from 'react-router'
-import {
-  ArrowLeftIcon,
-  ImagePlusIcon,
-  PlusIcon,
-  SaveIcon,
-  SparklesIcon,
-  Trash2Icon,
-  XIcon,
-} from 'lucide-react'
+import { ArrowLeftIcon, CheckIcon, PlusIcon, SparklesIcon, Trash2Icon } from 'lucide-react'
 import { nanoid } from 'nanoid'
 import { toast } from 'sonner'
 import { cn } from 'cn'
 import { LIMITS } from '@shared/limits'
-import { BUILT_IN_PERSONAS } from '@shared/personas'
+import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { PersonaConfig, TeachingStyle } from '@shared/types'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { PageSection } from '@/components/layout/PageSection'
 import { PageShell } from '@/components/layout/PageShell'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerHeader,
-  DrawerTitle,
-} from '@/components/ui/drawer'
 import {
   Field,
   FieldDescription,
@@ -75,19 +45,18 @@ import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { PixelBuddy } from '@/components/brand/PixelBuddy'
 import { copy } from '@/copy'
 import { isPixelPersonaId } from '@/lib/pixel-buddies/buddies'
-import { pixelAvatarValue, pixelCharacterIdFromAvatar } from '@/lib/pixel-buddies/avatar'
-import { useIsMobile } from '@/hooks/use-mobile'
+import { pixelAvatarValue } from '@/lib/pixel-buddies/avatar'
 import {
+  deletePersona,
   getPersona,
   savePersona,
   useCustomPersonas,
 } from '@/lib/repos/personas'
+import { updateThread, useThreads } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
 import {
-  PERSONA_AVATAR_PRESETS,
   PERSONA_EMOJI_CHOICES,
   buildPersonaFromDraft,
   createBlankPersonaDraft,
@@ -98,7 +67,22 @@ import {
 } from './character-card'
 import type { PersonaDraft, PersonaDraftErrors } from './character-card'
 import { CharacterPreview } from './CharacterPreview'
-import { PersonaAvatar } from './PersonaAvatar'
+import { ConfirmPaperDialog } from './editor/ConfirmPaperDialog'
+import { EditorActionBar, EditorActionButtons } from './editor/EditorActions'
+import { EditorAvatarPicker } from './editor/EditorAvatarPicker'
+import { EditorBuildRoom } from './editor/EditorBuildRoom'
+import { EditorSourceNote } from './editor/EditorSourceNote'
+import { PersonaSummaryCard } from './editor/PersonaSummaryCard'
+import {
+  PAPER_CHIP_CLASS,
+  PAPER_COUNTER_CLASS,
+  PAPER_COUNTER_OVER_CLASS,
+  PAPER_FIELD_CLASS,
+  PAPER_LABEL_CLASS,
+  PAPER_TEXTAREA_CLASS,
+} from './editor/form-styles'
+import { getSectionStatus } from './editor/section-status'
+import type { EditorSectionId, EditorSectionStatus } from './editor/section-status'
 
 const DESKTOP_QUERY = '(min-width: 1024px)'
 const AVATAR_KB = Math.round(LIMITS.persona.avatarBytes / 1000)
@@ -122,19 +106,7 @@ const ANALOGY_PRESETS = [
 const ACCENT_SWATCH = ['bg-hl-1', 'bg-hl-2', 'bg-hl-3'] as const
 
 type EditorMode = 'new' | 'edit' | 'remix'
-type SectionId = 'basics' | 'soul' | 'teaching' | 'signature'
 type ViewId = 'build' | 'test'
-
-const SECTIONS: readonly { id: SectionId; label: string }[] = [
-  { id: 'basics', label: copy.characters.editor.sectionBasics },
-  { id: 'soul', label: copy.characters.editor.sectionSoul },
-  { id: 'teaching', label: copy.characters.editor.sectionTeaching },
-  { id: 'signature', label: copy.characters.editor.sectionSignature },
-]
-
-function isSectionId(value: string): value is SectionId {
-  return value === 'basics' || value === 'soul' || value === 'teaching' || value === 'signature'
-}
 
 function isAnalogyPreset(world: string): boolean {
   return (ANALOGY_PRESETS as readonly string[]).includes(world)
@@ -263,14 +235,15 @@ function CharacterEditorInner({
   builtInRoute = false,
 }: CharacterEditorInnerProps) {
   const navigate = useNavigate()
-  const isMobile = useIsMobile()
   const isDesktop = useIsDesktop()
+  const threads = useThreads()
   const defaultPersonaId = useSettings((state) => state.defaultPersonaId)
   const baseId = useId()
   const ids = {
     name: `${baseId}-name`,
     emoji: `${baseId}-emoji`,
     tagline: `${baseId}-tagline`,
+    avatarLabel: `${baseId}-avatar-label`,
     avatarUpload: `${baseId}-avatar`,
     soul: `${baseId}-soul`,
     sarcasm: `${baseId}-sarcasm`,
@@ -289,13 +262,14 @@ function CharacterEditorInner({
   }
   const [draft, setDraft] = useState<PersonaDraft>(initialDraft)
   const [initialSnapshot] = useState(() => JSON.stringify(initialDraft()))
-  const [section, setSection] = useState<SectionId>('basics')
+  const [section, setSection] = useState<EditorSectionId>('basics')
   const [view, setView] = useState<ViewId>('build')
   const [saving, setSaving] = useState(false)
   const [attemptedSave, setAttemptedSave] = useState(false)
   const [worldInput, setWorldInput] = useState('')
   const [worldError, setWorldError] = useState<string | null>(null)
-  const avatarFileRef = useRef<HTMLInputElement>(null)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const skipGuardRef = useRef(false)
 
   const currentSnapshot = useMemo(() => JSON.stringify(draft), [draft])
@@ -342,11 +316,8 @@ function CharacterEditorInner({
     })
   }, [])
 
-  const handleAvatarFile = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0]
-      event.target.value = ''
-      if (!file) return
+  const applyAvatarFile = useCallback(
+    (file: File) => {
       if (!file.type.startsWith('image/')) {
         toast.error(copy.characters.editor.avatarNotImage)
         return
@@ -459,7 +430,7 @@ function CharacterEditorInner({
     Boolean(errors.name) && (attemptedSave || draft.name.length > 0)
   const emojiInvalid =
     Boolean(errors.emoji) && (attemptedSave || draft.emoji.length > 0)
-  const hasSectionError = (sectionId: SectionId): boolean => {
+  const hasSectionError = (sectionId: EditorSectionId): boolean => {
     if (sectionId === 'basics') {
       return nameInvalid || emojiInvalid || Boolean(errors.avatar || errors.tagline)
     }
@@ -467,13 +438,19 @@ function CharacterEditorInner({
     if (sectionId === 'teaching') return Boolean(errors.analogyWorlds)
     return Boolean(errors.catchphrases || errors.greeting)
   }
+  const sectionStatuses: Record<EditorSectionId, EditorSectionStatus> = {
+    basics: getSectionStatus(draft, 'basics', hasSectionError('basics')),
+    soul: getSectionStatus(draft, 'soul', hasSectionError('soul')),
+    teaching: getSectionStatus(draft, 'teaching', hasSectionError('teaching')),
+    signature: getSectionStatus(draft, 'signature', hasSectionError('signature')),
+  }
 
   const handleSave = useCallback(() => {
     void (async () => {
       if (saving) return
       if (Object.keys(errors).length > 0) {
         setAttemptedSave(true)
-        const firstSection: SectionId =
+        const firstSection: EditorSectionId =
           errors.name || errors.emoji || errors.avatar || errors.tagline
             ? 'basics'
             : errors.soul
@@ -516,6 +493,56 @@ function CharacterEditorInner({
       toast.error(copy.characters.defaultFailed)
     }
   }, [base])
+
+  const canDelete = mode === 'edit' && base !== null && !base.builtIn
+
+  const openDelete = useCallback(() => {
+    if (!canDelete) return
+    setDeleteOpen(true)
+  }, [canDelete])
+
+  const handleDeleteOpenChange = useCallback(
+    (open: boolean) => {
+      if (!open && deleting) return
+      setDeleteOpen(open)
+    },
+    [deleting],
+  )
+
+  const confirmDelete = useCallback(() => {
+    if (!base || deleting) return
+    const target = base
+    void (async () => {
+      setDeleting(true)
+      try {
+        // Threads using this character fall back to NiNi, matching the cast
+        // sheet delete flow (repos and updateThread are unchanged).
+        const affected = threads.filter((thread) => thread.personaId === target.id)
+        await Promise.all(
+          affected.map((thread) =>
+            updateThread(thread.id, { personaId: DEFAULT_PERSONA_ID }),
+          ),
+        )
+        if (useSettings.getState().defaultPersonaId === target.id) {
+          useSettings.getState().set({ defaultPersonaId: DEFAULT_PERSONA_ID })
+        }
+        const removed = await deletePersona(target.id)
+        if (!removed) {
+          toast.error(copy.characters.deleteFailed)
+          setDeleteOpen(false)
+          return
+        }
+        skipGuardRef.current = true
+        toast.success(copy.characters.deleted)
+        setDeleteOpen(false)
+        navigate('/characters')
+      } catch {
+        toast.error(copy.characters.deleteFailed)
+      } finally {
+        setDeleting(false)
+      }
+    })()
+  }, [base, deleting, navigate, threads])
 
   const pageTitle =
     mode === 'new'
@@ -563,18 +590,15 @@ function CharacterEditorInner({
   const basicsForm = (
     <FieldGroup className="min-w-0 gap-5">
       <div className="flex min-w-0 flex-col gap-4">
-        <Field
-          data-invalid={nameInvalid ? true : undefined}
-          className="min-w-0"
-        >
+        <Field data-invalid={nameInvalid ? true : undefined} className="min-w-0">
           <div className="flex min-w-0 items-center justify-between gap-2">
-            <FieldLabel htmlFor={ids.name}>
+            <FieldLabel htmlFor={ids.name} className={PAPER_LABEL_CLASS}>
               {copy.characters.editor.nameLabel}
             </FieldLabel>
             <span
               className={cn(
-                'shrink-0 font-mono text-xs text-muted-foreground',
-                draft.name.length > LIMITS.persona.name && 'text-destructive',
+                PAPER_COUNTER_CLASS,
+                draft.name.length > LIMITS.persona.name && PAPER_COUNTER_OVER_CLASS,
               )}
             >
               {draft.name.length}/{LIMITS.persona.name}
@@ -585,7 +609,7 @@ function CharacterEditorInner({
             value={draft.name}
             onChange={(event) => update({ name: event.target.value })}
             placeholder={copy.characters.editor.namePlaceholder}
-            className="min-h-11 text-base"
+            className={PAPER_FIELD_CLASS}
             aria-invalid={nameInvalid ? true : undefined}
             autoComplete="off"
           />
@@ -596,17 +620,16 @@ function CharacterEditorInner({
           )}
         </Field>
 
-        <Field
-          data-invalid={emojiInvalid ? true : undefined}
-          className="min-w-0"
-        >
-          <FieldLabel htmlFor={ids.emoji}>{copy.characters.editor.emojiLabel}</FieldLabel>
+        <Field data-invalid={emojiInvalid ? true : undefined} className="min-w-0">
+          <FieldLabel htmlFor={ids.emoji} className={PAPER_LABEL_CLASS}>
+            {copy.characters.editor.emojiLabel}
+          </FieldLabel>
           <Input
             id={ids.emoji}
             value={draft.emoji}
             onChange={(event) => update({ emoji: event.target.value })}
             placeholder={copy.characters.editor.emojiPlaceholder}
-            className="min-h-11 max-w-28 text-base"
+            className={cn(PAPER_FIELD_CLASS, 'max-w-28')}
             aria-invalid={emojiInvalid ? true : undefined}
             autoComplete="off"
           />
@@ -628,7 +651,10 @@ function CharacterEditorInner({
                   type="button"
                   variant={selected ? 'tab' : 'outline'}
                   size="icon-lg"
-                  className="size-11 text-lg"
+                  className={cn(
+                    'size-11 min-h-11 rounded-lg p-0 text-lg',
+                    selected && 'ring-2 ring-primary ring-offset-2 ring-offset-paper',
+                  )}
                   aria-label={copy.characters.editor.emojiQuickAria.replace(
                     '{emoji}',
                     emoji,
@@ -646,13 +672,13 @@ function CharacterEditorInner({
 
       <Field data-invalid={errors.tagline ? true : undefined} className="min-w-0">
         <div className="flex min-w-0 items-center justify-between gap-2">
-          <FieldLabel htmlFor={ids.tagline}>
+          <FieldLabel htmlFor={ids.tagline} className={PAPER_LABEL_CLASS}>
             {copy.characters.editor.taglineLabel}
           </FieldLabel>
           <span
             className={cn(
-              'shrink-0 font-mono text-xs text-muted-foreground',
-              draft.tagline.length > LIMITS.persona.tagline && 'text-destructive',
+              PAPER_COUNTER_CLASS,
+              draft.tagline.length > LIMITS.persona.tagline && PAPER_COUNTER_OVER_CLASS,
             )}
           >
             {draft.tagline.length}/{LIMITS.persona.tagline}
@@ -663,7 +689,7 @@ function CharacterEditorInner({
           value={draft.tagline}
           onChange={(event) => update({ tagline: event.target.value })}
           placeholder={copy.characters.editor.taglinePlaceholder}
-          className="min-h-11 text-base"
+          className={PAPER_FIELD_CLASS}
           aria-invalid={errors.tagline ? true : undefined}
           autoComplete="off"
         />
@@ -675,108 +701,19 @@ function CharacterEditorInner({
       </Field>
 
       <Field data-invalid={errors.avatar ? true : undefined} className="min-w-0">
-        <FieldLabel htmlFor={ids.avatarUpload}>
+        <FieldLabel id={ids.avatarLabel} className={PAPER_LABEL_CLASS}>
           {copy.characters.editor.avatarLabel}
         </FieldLabel>
-        <div className="flex min-w-0 flex-wrap items-center gap-3">
-          <div
-            role="img"
-            aria-label={copy.characters.editor.avatarCurrent}
-            className="flex shrink-0 items-center"
-          >
-            <PersonaAvatar
-              persona={avatarPreviewPersona}
-              size="lg"
-              className="size-14"
-            />
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <input
-                ref={avatarFileRef}
-                id={ids.avatarUpload}
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif"
-                className="sr-only"
-                tabIndex={-1}
-                aria-hidden="true"
-                onChange={handleAvatarFile}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 px-3"
-                onClick={() => avatarFileRef.current?.click()}
-              >
-                <ImagePlusIcon data-icon="inline-start" aria-hidden="true" />
-                {draft.avatar
-                  ? copy.characters.editor.avatarReplace
-                  : copy.characters.editor.avatarUpload}
-              </Button>
-              {draft.avatar ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="min-h-11 px-3"
-                  onClick={removeAvatar}
-                >
-                  <XIcon data-icon="inline-start" aria-hidden="true" />
-                  {copy.characters.editor.avatarRemove}
-                </Button>
-              ) : null}
-            </div>
-            <p className="min-w-0 text-xs text-muted-foreground wrap-break-word">
-              {draft.avatar
-                ? copy.characters.editor.avatarSetNote
-                : copy.characters.editor.avatarUsesEmoji}
-            </p>
-          </div>
-        </div>
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <p className="font-hand text-xs font-bold text-muted-foreground">
-            {copy.characters.editor.avatarPresetsLabel}
-          </p>
-          <div
-            role="group"
-            aria-label={copy.characters.editor.avatarPresetsLabel}
-            className="flex flex-wrap gap-2"
-          >
-            {PERSONA_AVATAR_PRESETS.map((src, index) => {
-              const selected = draft.avatar === src
-              const buddy = pixelCharacterIdFromAvatar(src)
-              const label = buddy
-                ? copy.characters.editor.avatarPresetBuddyAria.replace(
-                    '{name}',
-                    copy.pixelBuddies.names[buddy],
-                  )
-                : copy.characters.editor.avatarPresetAria.replace('{n}', String(index + 1))
-              return (
-                <Button
-                  key={src}
-                  type="button"
-                  variant={selected ? 'tab' : 'outline'}
-                  size="icon-lg"
-                  className={cn('size-12 p-0', selected && 'ring-2 ring-primary')}
-                  aria-label={label}
-                  aria-pressed={selected}
-                  onClick={() => update({ avatar: selected ? undefined : src })}
-                >
-                  {buddy ? (
-                    <PixelBuddy
-                      body={buddy}
-                      size={48}
-                      track={false}
-                      decorative
-                      className="pointer-events-none"
-                    />
-                  ) : (
-                    <img src={src} alt="" width={36} height={36} className="size-9 object-contain" />
-                  )}
-                </Button>
-              )
-            })}
-          </div>
-        </div>
+        <EditorAvatarPicker
+          avatar={draft.avatar}
+          inputId={ids.avatarUpload}
+          labelId={ids.avatarLabel}
+          invalid={Boolean(errors.avatar)}
+          previewPersona={avatarPreviewPersona}
+          onPickAvatar={(avatar) => update({ avatar })}
+          onRemoveAvatar={removeAvatar}
+          onFile={applyAvatarFile}
+        />
         {errors.avatar ? (
           <FieldError>{errors.avatar}</FieldError>
         ) : (
@@ -792,11 +729,13 @@ function CharacterEditorInner({
     <FieldGroup className="min-w-0 gap-5">
       <Field data-invalid={errors.soul ? true : undefined} className="min-w-0">
         <div className="flex min-w-0 items-center justify-between gap-2">
-          <FieldLabel htmlFor={ids.soul}>{copy.characters.editor.soulLabel}</FieldLabel>
+          <FieldLabel htmlFor={ids.soul} className={PAPER_LABEL_CLASS}>
+            {copy.characters.editor.soulLabel}
+          </FieldLabel>
           <span
             className={cn(
-              'shrink-0 font-mono text-xs text-muted-foreground',
-              draft.soul.length > LIMITS.persona.soul && 'text-destructive',
+              PAPER_COUNTER_CLASS,
+              draft.soul.length > LIMITS.persona.soul && PAPER_COUNTER_OVER_CLASS,
             )}
           >
             {draft.soul.length}/{LIMITS.persona.soul}
@@ -807,7 +746,7 @@ function CharacterEditorInner({
           value={draft.soul}
           onChange={(event) => update({ soul: event.target.value })}
           placeholder={copy.characters.editor.soulPlaceholder}
-          className="min-h-44 text-base"
+          className={cn(PAPER_TEXTAREA_CLASS, 'min-h-44 text-base')}
           aria-invalid={errors.soul ? true : undefined}
         />
         {errors.soul ? (
@@ -817,10 +756,16 @@ function CharacterEditorInner({
         )}
       </Field>
 
-      <div className="flex min-w-0 flex-col gap-2">
-        <p className="font-hand text-base font-bold text-foreground">
-          {copy.characters.editor.inspireLabel}
-        </p>
+      <div
+        data-slot="editor-inspire-box"
+        className="flex min-w-0 flex-col gap-2 rounded-xl border-2 border-dashed border-foreground/30 bg-card/40 p-3"
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <SparklesIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />
+          <p className="font-hand text-base font-bold text-foreground">
+            {copy.characters.editor.inspireLabel}
+          </p>
+        </div>
         <p className="min-w-0 text-xs text-muted-foreground wrap-break-word">
           {copy.characters.editor.inspireHint}
         </p>
@@ -830,11 +775,16 @@ function CharacterEditorInner({
               key={index}
               type="button"
               variant="outline"
-              className="h-auto min-h-11 w-full min-w-0 justify-start px-3 py-2 text-left text-sm font-normal whitespace-normal"
+              className="h-auto min-h-11 w-full min-w-0 justify-start gap-2 border-2 border-foreground/30 bg-paper px-3 py-2 text-left text-sm font-normal whitespace-normal shadow-none hover:border-foreground/60"
               onClick={() => applyInspire(example)}
             >
-              <SparklesIcon data-icon="inline-start" aria-hidden="true" />
-              <span className="min-w-0 wrap-break-word">{example}</span>
+              <span
+                aria-hidden="true"
+                className="flex size-5 shrink-0 items-center justify-center rounded-md border border-foreground/30 bg-sticky font-mono text-[0.65rem] leading-none font-bold text-foreground"
+              >
+                {index + 1}
+              </span>
+              <span className="min-w-0 text-left wrap-break-word">{example}</span>
             </Button>
           ))}
         </div>
@@ -845,7 +795,9 @@ function CharacterEditorInner({
   const teachingForm = (
     <FieldGroup className="min-w-0 gap-6">
       <Field className="min-w-0">
-        <FieldLabel>{copy.characters.editor.styleLabel}</FieldLabel>
+        <FieldLabel className={PAPER_LABEL_CLASS}>
+          {copy.characters.editor.styleLabel}
+        </FieldLabel>
         <FieldDescription>{copy.characters.editor.styleHint}</FieldDescription>
         <ToggleGroup
           className="grid w-full min-w-0 grid-cols-1 gap-2 sm:grid-cols-2"
@@ -855,21 +807,32 @@ function CharacterEditorInner({
             if (value) update({ style: value as TeachingStyle })
           }}
         >
-          {TEACHING_STYLES.map((style) => (
-            <ToggleGroupItem
-              key={style}
-              value={style}
-              variant="outline"
-              className="h-auto min-h-11 w-full min-w-0 flex-col items-start gap-0.5 rounded-lg px-3 py-2 text-left whitespace-normal aria-pressed:border-primary aria-pressed:bg-hl-1/50"
-            >
-              <span className="min-w-0 text-sm font-semibold wrap-break-word">
-                {copy.onboarding.styleOptions[style].label}
-              </span>
-              <span className="min-w-0 text-xs font-normal text-muted-foreground whitespace-normal wrap-break-word">
-                {copy.onboarding.styleOptions[style].demo}
-              </span>
-            </ToggleGroupItem>
-          ))}
+          {TEACHING_STYLES.map((style) => {
+            const selected = draft.style === style
+            return (
+              <ToggleGroupItem
+                key={style}
+                value={style}
+                variant="outline"
+                className="h-auto min-h-14 w-full min-w-0 flex-col items-start justify-start gap-1 rounded-xl border-2 border-foreground/30 bg-paper px-3 py-2.5 text-left whitespace-normal text-foreground shadow-none transition-[background-color,border-color,box-shadow] duration-150 ease-out aria-pressed:border-foreground/80 aria-pressed:bg-hl-1/45 aria-pressed:shadow-ink motion-reduce:transition-none"
+              >
+                <span className="flex w-full min-w-0 items-center justify-between gap-2">
+                  <span className="min-w-0 text-sm font-semibold wrap-break-word">
+                    {copy.onboarding.styleOptions[style].label}
+                  </span>
+                  {selected ? (
+                    <CheckIcon
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0 text-success"
+                    />
+                  ) : null}
+                </span>
+                <span className="min-w-0 text-xs leading-snug font-normal text-muted-foreground whitespace-normal wrap-break-word">
+                  {copy.onboarding.styleOptions[style].demo}
+                </span>
+              </ToggleGroupItem>
+            )
+          })}
         </ToggleGroup>
       </Field>
 
@@ -878,14 +841,14 @@ function CharacterEditorInner({
         className="min-w-0"
       >
         <div className="flex min-w-0 items-center justify-between gap-2">
-          <FieldLabel htmlFor={ids.world}>
+          <FieldLabel htmlFor={ids.world} className={PAPER_LABEL_CLASS}>
             {copy.characters.editor.analogyLabel}
           </FieldLabel>
           <span
             className={cn(
-              'shrink-0 font-mono text-xs text-muted-foreground',
+              PAPER_COUNTER_CLASS,
               draft.analogyWorlds.length > LIMITS.persona.analogyWorlds &&
-                'text-destructive',
+                PAPER_COUNTER_OVER_CLASS,
             )}
           >
             {draft.analogyWorlds.length}/{LIMITS.persona.analogyWorlds}
@@ -909,7 +872,7 @@ function CharacterEditorInner({
                   type="button"
                   variant="tab"
                   size="sm"
-                  className="min-h-11 gap-1 px-3"
+                  className="min-h-11 gap-1.5 rounded-md px-3 whitespace-normal"
                   aria-label={copy.characters.editor.analogyRemove.replace(
                     '{world}',
                     world,
@@ -917,13 +880,13 @@ function CharacterEditorInner({
                   onClick={() => removeWorld(world)}
                 >
                   <span className="min-w-0 wrap-break-word">{world}</span>
-                  <XIcon aria-hidden="true" />
+                  <Trash2Icon aria-hidden="true" className="size-3.5" />
                 </Button>
               ))}
             </div>
           </div>
         ) : (
-          <p className="min-w-0 text-xs text-muted-foreground wrap-break-word">
+          <p className="min-w-0 rounded-lg border border-dashed border-foreground/25 bg-card/40 px-3 py-2 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
             {copy.characters.editor.analogyEmpty}
           </p>
         )}
@@ -938,16 +901,25 @@ function CharacterEditorInner({
             value={presetWorlds}
             onValueChange={handlePresetWorlds}
           >
-            {ANALOGY_PRESETS.map((world) => (
-              <ToggleGroupItem
-                key={world}
-                value={world}
-                variant="outline"
-                className="min-h-11 w-auto shrink-0 px-3 whitespace-normal aria-pressed:border-primary aria-pressed:bg-hl-1/50"
-              >
-                {world}
-              </ToggleGroupItem>
-            ))}
+            {ANALOGY_PRESETS.map((world) => {
+              const selected = presetWorlds.includes(world)
+              return (
+                <ToggleGroupItem
+                  key={world}
+                  value={world}
+                  variant="outline"
+                  className={PAPER_CHIP_CLASS}
+                >
+                  {selected ? (
+                    <CheckIcon
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0 text-success"
+                    />
+                  ) : null}
+                  <span className="min-w-0">{world}</span>
+                </ToggleGroupItem>
+              )
+            })}
           </ToggleGroup>
         </div>
 
@@ -966,7 +938,7 @@ function CharacterEditorInner({
               }
             }}
             placeholder={copy.characters.editor.analogyPlaceholder}
-            className="min-h-11 min-w-0 flex-1 text-base"
+            className={cn(PAPER_FIELD_CLASS, 'min-w-0 flex-1')}
             aria-label={copy.characters.editor.analogyCustomAria}
             aria-invalid={worldError ? true : undefined}
             autoComplete="off"
@@ -974,7 +946,7 @@ function CharacterEditorInner({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 shrink-0 px-3"
+            className="min-h-11 shrink-0 border-2 border-foreground/50 bg-paper px-3 whitespace-normal"
             onClick={addCustomWorld}
           >
             <PlusIcon data-icon="inline-start" aria-hidden="true" />
@@ -987,47 +959,47 @@ function CharacterEditorInner({
       </Field>
 
       <Field className="min-w-0">
-        <div className="flex min-w-0 items-center justify-between gap-2">
-          <FieldLabel htmlFor={ids.sarcasm}>
-            {copy.characters.editor.sarcasmLabel}
-          </FieldLabel>
-          <span className="shrink-0 font-mono text-xs text-muted-foreground">
-            {draft.sarcasm}/5
-          </span>
+        <div className="flex min-w-0 flex-col gap-3 rounded-xl border-2 border-foreground/40 bg-card/40 p-3">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <FieldLabel htmlFor={ids.sarcasm} className={PAPER_LABEL_CLASS}>
+              {copy.characters.editor.sarcasmLabel}
+            </FieldLabel>
+            <span className={PAPER_COUNTER_CLASS}>{draft.sarcasm}/5</span>
+          </div>
+          <div className="flex min-w-0 items-center gap-3">
+            <span aria-hidden="true" className="font-mono text-xs text-muted-foreground">
+              0
+            </span>
+            <Slider
+              id={ids.sarcasm}
+              className={cn(
+                'min-w-0 flex-1 py-2',
+                '[&_[data-slot=slider-track]]:h-2',
+                '[&_[data-slot=slider-thumb]]:size-5',
+                '[&_[data-slot=slider-thumb]]:after:-inset-3',
+              )}
+              min={0}
+              max={5}
+              step={1}
+              value={[draft.sarcasm]}
+              onValueChange={(value) => {
+                const next = Array.isArray(value) ? value[0] : value
+                if (typeof next === 'number') update({ sarcasm: clampSarcasm(next) })
+              }}
+              aria-label={copy.characters.editor.sarcasmSliderAria}
+            />
+            <span aria-hidden="true" className="font-mono text-xs text-muted-foreground">
+              5
+            </span>
+          </div>
+          <p className="min-w-0 font-hand text-sm font-bold text-foreground">
+            {copy.onboarding.roastLabels[draft.sarcasm]}
+          </p>
+          <p className="min-h-10 min-w-0 rounded-lg border border-dashed border-foreground/30 bg-paper px-3 py-2 text-sm leading-relaxed text-muted-foreground wrap-break-word">
+            {sarcasmSample}
+          </p>
+          <FieldDescription>{copy.characters.editor.sarcasmGuardrail}</FieldDescription>
         </div>
-        <div className="flex min-w-0 items-center gap-3">
-          <span aria-hidden="true" className="font-mono text-xs text-muted-foreground">
-            0
-          </span>
-          <Slider
-            id={ids.sarcasm}
-            className={cn(
-              'min-w-0 flex-1 py-2',
-              '[&_[data-slot=slider-track]]:h-2',
-              '[&_[data-slot=slider-thumb]]:size-5',
-              '[&_[data-slot=slider-thumb]]:after:-inset-3',
-            )}
-            min={0}
-            max={5}
-            step={1}
-            value={[draft.sarcasm]}
-            onValueChange={(value) => {
-              const next = Array.isArray(value) ? value[0] : value
-              if (typeof next === 'number') update({ sarcasm: clampSarcasm(next) })
-            }}
-            aria-label={copy.characters.editor.sarcasmSliderAria}
-          />
-          <span aria-hidden="true" className="font-mono text-xs text-muted-foreground">
-            5
-          </span>
-        </div>
-        <p className="min-w-0 font-hand text-sm font-bold text-foreground">
-          {copy.onboarding.roastLabels[draft.sarcasm]}
-        </p>
-        <p className="min-h-10 min-w-0 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm leading-relaxed text-muted-foreground wrap-break-word">
-          {sarcasmSample}
-        </p>
-        <FieldDescription>{copy.characters.editor.sarcasmGuardrail}</FieldDescription>
       </Field>
     </FieldGroup>
   )
@@ -1036,12 +1008,14 @@ function CharacterEditorInner({
     <FieldGroup className="min-w-0 gap-6">
       <Field data-invalid={errors.catchphrases ? true : undefined} className="min-w-0">
         <div className="flex min-w-0 items-center justify-between gap-2">
-          <FieldLabel>{copy.characters.editor.catchphrasesLabel}</FieldLabel>
+          <FieldLabel className={PAPER_LABEL_CLASS}>
+            {copy.characters.editor.catchphrasesLabel}
+          </FieldLabel>
           <span
             className={cn(
-              'shrink-0 font-mono text-xs text-muted-foreground',
+              PAPER_COUNTER_CLASS,
               draft.catchphrases.length > LIMITS.persona.catchphrases &&
-                'text-destructive',
+                PAPER_COUNTER_OVER_CLASS,
             )}
           >
             {draft.catchphrases.length}/{LIMITS.persona.catchphrases}
@@ -1053,7 +1027,7 @@ function CharacterEditorInner({
             .replace('{chars}', String(LIMITS.persona.catchphrase))}
         </FieldDescription>
         {draft.catchphrases.length === 0 ? (
-          <p className="min-w-0 text-xs text-muted-foreground wrap-break-word">
+          <p className="min-w-0 rounded-lg border border-dashed border-foreground/25 bg-card/40 px-3 py-2 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
             {copy.characters.editor.catchphraseEmpty}
           </p>
         ) : (
@@ -1075,8 +1049,8 @@ function CharacterEditorInner({
                       </label>
                       <span
                         className={cn(
-                          'shrink-0 font-mono text-xs text-muted-foreground',
-                          over && 'text-destructive',
+                          PAPER_COUNTER_CLASS,
+                          over && PAPER_COUNTER_OVER_CLASS,
                         )}
                       >
                         {phrase.length}/{LIMITS.persona.catchphrase}
@@ -1087,7 +1061,7 @@ function CharacterEditorInner({
                       value={phrase}
                       onChange={(event) => updateCatchphrase(index, event.target.value)}
                       placeholder={copy.characters.editor.catchphrasePlaceholder}
-                      className="min-h-11 text-base"
+                      className={PAPER_FIELD_CLASS}
                       aria-invalid={over ? true : undefined}
                       autoComplete="off"
                     />
@@ -1108,29 +1082,39 @@ function CharacterEditorInner({
           </div>
         )}
         {errors.catchphrases ? <FieldError>{errors.catchphrases}</FieldError> : null}
-        <div>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 px-3"
-            disabled={draft.catchphrases.length >= LIMITS.persona.catchphrases}
-            onClick={addCatchphrase}
-          >
-            <PlusIcon data-icon="inline-start" aria-hidden="true" />
-            {copy.characters.editor.catchphraseAdd}
-          </Button>
+        <div className="flex min-w-0 flex-col gap-1">
+          <div>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 border-2 border-foreground/50 bg-paper px-3 whitespace-normal"
+              disabled={draft.catchphrases.length >= LIMITS.persona.catchphrases}
+              onClick={addCatchphrase}
+            >
+              <PlusIcon data-icon="inline-start" aria-hidden="true" />
+              {copy.characters.editor.catchphraseAdd}
+            </Button>
+          </div>
+          {draft.catchphrases.length >= LIMITS.persona.catchphrases ? (
+            <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
+              {copy.characters.editor.catchphraseMax.replace(
+                '{max}',
+                String(LIMITS.persona.catchphrases),
+              )}
+            </p>
+          ) : null}
         </div>
       </Field>
 
       <Field data-invalid={errors.greeting ? true : undefined} className="min-w-0">
         <div className="flex min-w-0 items-center justify-between gap-2">
-          <FieldLabel htmlFor={ids.greeting}>
+          <FieldLabel htmlFor={ids.greeting} className={PAPER_LABEL_CLASS}>
             {copy.characters.editor.greetingLabel}
           </FieldLabel>
           <span
             className={cn(
-              'shrink-0 font-mono text-xs text-muted-foreground',
-              draft.greeting.length > LIMITS.persona.greeting && 'text-destructive',
+              PAPER_COUNTER_CLASS,
+              draft.greeting.length > LIMITS.persona.greeting && PAPER_COUNTER_OVER_CLASS,
             )}
           >
             {draft.greeting.length}/{LIMITS.persona.greeting}
@@ -1141,7 +1125,7 @@ function CharacterEditorInner({
           value={draft.greeting}
           onChange={(event) => update({ greeting: event.target.value })}
           placeholder={copy.characters.editor.greetingPlaceholder}
-          className="min-h-20 text-base"
+          className={cn(PAPER_TEXTAREA_CLASS, 'min-h-20 text-base')}
           aria-invalid={errors.greeting ? true : undefined}
         />
         {errors.greeting ? (
@@ -1157,7 +1141,9 @@ function CharacterEditorInner({
       </Field>
 
       <Field className="min-w-0">
-        <FieldLabel>{copy.characters.editor.accentLabel}</FieldLabel>
+        <FieldLabel className={PAPER_LABEL_CLASS}>
+          {copy.characters.editor.accentLabel}
+        </FieldLabel>
         <FieldDescription>{copy.characters.editor.accentHint}</FieldDescription>
         <ToggleGroup
           className="flex w-full min-w-0 flex-wrap gap-2"
@@ -1169,62 +1155,50 @@ function CharacterEditorInner({
             }
           }}
         >
-          {([0, 1, 2] as const).map((accent) => (
-            <ToggleGroupItem
-              key={accent}
-              value={String(accent)}
-              variant="outline"
-              className="min-h-11 w-auto gap-2 px-3 aria-pressed:border-primary aria-pressed:bg-muted"
-              aria-label={copy.characters.editor.accentAria.replace(
-                '{label}',
-                copy.characters.editor.accentNames[accent],
-              )}
-            >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'size-4 shrink-0 rounded-sm border border-foreground/60',
-                  ACCENT_SWATCH[accent],
+          {([0, 1, 2] as const).map((accent) => {
+            const selected = draft.accent === accent
+            return (
+              <ToggleGroupItem
+                key={accent}
+                value={String(accent)}
+                variant="outline"
+                className={cn(PAPER_CHIP_CLASS, 'gap-2')}
+                aria-label={copy.characters.editor.accentAria.replace(
+                  '{label}',
+                  copy.characters.editor.accentNames[accent],
                 )}
-              />
-              <span className="min-w-0">{copy.characters.editor.accentNames[accent]}</span>
-            </ToggleGroupItem>
-          ))}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'size-4 shrink-0 rounded-sm border border-foreground/60',
+                    ACCENT_SWATCH[accent],
+                  )}
+                />
+                <span className="min-w-0">{copy.characters.editor.accentNames[accent]}</span>
+                {selected ? (
+                  <CheckIcon
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-success"
+                  />
+                ) : null}
+              </ToggleGroupItem>
+            )
+          })}
         </ToggleGroup>
       </Field>
+
+      <PersonaSummaryCard persona={avatarPreviewPersona} />
     </FieldGroup>
   )
 
   const formContent = (
     <div className="flex min-w-0 flex-col gap-4">
-      <Tabs
-        value={section}
-        onValueChange={(next) => {
-          if (typeof next === 'string' && isSectionId(next)) setSection(next)
-        }}
-        className="min-w-0 gap-4"
+      <EditorBuildRoom
+        section={section}
+        onSectionChange={setSection}
+        statuses={sectionStatuses}
       >
-        <TabsList
-          aria-label={copy.characters.editor.sectionsAria}
-          className="grid h-auto! min-h-11 w-full grid-cols-4"
-        >
-          {SECTIONS.map((item) => (
-            <TabsTrigger
-              key={item.id}
-              value={item.id}
-              data-invalid={hasSectionError(item.id) ? 'true' : undefined}
-              className="h-auto! min-h-11 min-w-0 gap-1 px-1 text-xs sm:px-2 sm:text-sm"
-            >
-              <span className="min-w-0 truncate">{item.label}</span>
-              {hasSectionError(item.id) ? (
-                <span
-                  aria-hidden="true"
-                  className="size-1.5 shrink-0 rounded-full bg-destructive"
-                />
-              ) : null}
-            </TabsTrigger>
-          ))}
-        </TabsList>
         <TabsContent value="basics" className="min-w-0">
           {basicsForm}
         </TabsContent>
@@ -1237,19 +1211,19 @@ function CharacterEditorInner({
         <TabsContent value="signature" className="min-w-0">
           {signatureForm}
         </TabsContent>
-      </Tabs>
+      </EditorBuildRoom>
 
-      <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border pt-4">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 border-t-2 border-dashed border-foreground/20 pt-4">
         {mode === 'edit' && base ? (
           defaultPersonaId === base.id ? (
-            <span className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-xs font-medium text-muted-foreground">
+            <span className="inline-flex min-h-11 -rotate-1 items-center rounded-full border-2 border-foreground/80 bg-hl-3 px-3 font-hand text-xs leading-none font-bold text-hl-ink shadow-ink">
               {copy.characters.defaultTag}
             </span>
           ) : (
             <Button
               type="button"
               variant="outline"
-              className="min-h-11 px-3"
+              className="min-h-11 border-2 border-foreground/50 bg-paper px-3 whitespace-normal"
               onClick={handleSetDefault}
             >
               {copy.characters.setDefault}
@@ -1258,7 +1232,7 @@ function CharacterEditorInner({
         ) : null}
         <Button
           variant="ghost"
-          className="min-h-11 px-3"
+          className="min-h-11 px-3 whitespace-normal"
           nativeButton={false}
           render={<Link to="/characters" />}
         >
@@ -1296,6 +1270,35 @@ function CharacterEditorInner({
     </div>
   )
 
+  const deleteActions = (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <Button
+        type="button"
+        variant="ghost"
+        className="min-h-11 px-4"
+        disabled={deleting}
+        onClick={() => setDeleteOpen(false)}
+      >
+        {copy.characters.deleteCancel}
+      </Button>
+      <Button
+        type="button"
+        variant="destructive"
+        className="min-h-11 px-4"
+        disabled={deleting}
+        aria-busy={deleting || undefined}
+        onClick={confirmDelete}
+      >
+        {deleting ? (
+          <Spinner className="size-3.5" aria-hidden="true" />
+        ) : (
+          <Trash2Icon data-icon="inline-start" aria-hidden="true" />
+        )}
+        {deleting ? copy.characters.editor.deleting : copy.characters.deleteConfirm}
+      </Button>
+    </div>
+  )
+
   return (
     <>
       <PageShell
@@ -1319,21 +1322,18 @@ function CharacterEditorInner({
           </div>
         }
         actions={
-          <Button
-            type="button"
-            className="min-h-11 px-3 sm:px-4"
-            disabled={saving}
-            onClick={handleSave}
-          >
-            {saving ? (
-              <Spinner className="size-3.5" aria-hidden="true" />
-            ) : (
-              <SaveIcon data-icon="inline-start" className="hidden sm:block" aria-hidden="true" />
-            )}
-            {saveLabel}
-          </Button>
+          isDesktop ? (
+            <EditorActionButtons
+              saveLabel={saveLabel}
+              saving={saving}
+              canDelete={canDelete}
+              deleting={deleting}
+              onSave={handleSave}
+              onDelete={openDelete}
+            />
+          ) : undefined
         }
-        contentClassName="max-w-5xl"
+        contentClassName="min-h-full max-w-5xl"
       >
         <PageSection
           eyebrow={eyebrow}
@@ -1342,53 +1342,14 @@ function CharacterEditorInner({
           className="min-w-0"
         >
           {mode === 'remix' && base ? (
-            <div
-              data-slot="remix-source-banner"
-              className="flex min-w-0 flex-wrap items-start gap-3 rounded-xl border border-border bg-card p-3"
-            >
-              <PersonaAvatar
-                persona={base}
-                size="default"
-                className="size-11 shrink-0"
-              />
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                  <span className="min-w-0 font-sans text-sm font-semibold text-foreground wrap-break-word">
-                    {copy.characters.editor.remixBannerTitle.replace(
-                      '{name}',
-                      sourceName ?? base.name,
-                    )}
-                  </span>
-                  <Badge variant="hand" className="shrink-0">
-                    {copy.characters.remix}
-                  </Badge>
-                  <Badge variant="secondary" className="shrink-0">
-                    {copy.characters.editor.remixOriginalSafe}
-                  </Badge>
-                </div>
-                <p className="min-w-0 text-xs leading-relaxed text-muted-foreground wrap-break-word">
-                  {builtInRoute
-                    ? copy.characters.editor.remixBannerBuiltIn
-                    : copy.characters.editor.remixBannerCustom}
-                </p>
-                <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
-                  {copy.characters.editor.remixNameHint}
-                </p>
-              </div>
-            </div>
+            <EditorSourceNote
+              mode="remix"
+              base={base}
+              sourceName={sourceName}
+              builtInRoute={builtInRoute}
+            />
           ) : mode === 'new' ? (
-            <div
-              data-slot="new-character-banner"
-              className="flex min-w-0 items-start gap-2 rounded-xl border border-dashed border-border bg-card/50 px-3 py-2.5"
-            >
-              <SparklesIcon
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0 text-primary"
-              />
-              <p className="min-w-0 text-xs leading-relaxed text-muted-foreground wrap-break-word">
-                {copy.characters.editor.newBanner}
-              </p>
-            </div>
+            <EditorSourceNote mode="new" />
           ) : null}
 
           {isDesktop ? (
@@ -1426,65 +1387,41 @@ function CharacterEditorInner({
             </Tabs>
           )}
         </PageSection>
+
+        {!isDesktop ? (
+          <EditorActionBar
+            saveLabel={saveLabel}
+            saving={saving}
+            canDelete={canDelete}
+            deleting={deleting}
+            onSave={handleSave}
+            onDelete={openDelete}
+          />
+        ) : null}
       </PageShell>
 
-      {isMobile ? (
-        <Drawer
-          open={blocked !== null}
-          onOpenChange={(open) => {
-            if (!open && blocked) blocked.reset()
-          }}
-          showSwipeHandle
-        >
-          <DrawerContent>
-            <DrawerHeader className="min-w-0 text-left">
-              <DrawerTitle className="font-display text-lg">
-                {copy.characters.unsaved.title}
-              </DrawerTitle>
-              <DrawerDescription className="min-w-0 wrap-break-word">
-                {copy.characters.unsaved.description}
-              </DrawerDescription>
-            </DrawerHeader>
-            <div className="px-4 pt-3 pb-4">
-              {guardActions}
-            </div>
-          </DrawerContent>
-        </Drawer>
-      ) : (
-        <Dialog
-          open={blocked !== null}
-          onOpenChange={(open) => {
-            if (!open && blocked) blocked.reset()
-          }}
-        >
-          <DialogContent showCloseButton={false} className="sm:max-w-md">
-            <div className="flex min-w-0 items-start justify-between gap-2">
-              <DialogHeader className="min-w-0 flex-1 gap-1">
-                <DialogTitle className="font-display text-lg">
-                  {copy.characters.unsaved.title}
-                </DialogTitle>
-                <DialogDescription className="min-w-0 wrap-break-word">
-                  {copy.characters.unsaved.description}
-                </DialogDescription>
-              </DialogHeader>
-              <DialogClose
-                render={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-lg"
-                    className="size-11 shrink-0"
-                    aria-label={copy.common.close}
-                  />
-                }
-              >
-                <XIcon aria-hidden="true" />
-              </DialogClose>
-            </div>
-            {guardActions}
-          </DialogContent>
-        </Dialog>
-      )}
+      <ConfirmPaperDialog
+        open={blocked !== null}
+        onOpenChange={(open) => {
+          if (!open && blocked) blocked.reset()
+        }}
+        title={copy.characters.unsaved.title}
+        description={copy.characters.unsaved.description}
+        actions={guardActions}
+      />
+
+      <ConfirmPaperDialog
+        open={deleteOpen}
+        onOpenChange={handleDeleteOpenChange}
+        dismissible={!deleting}
+        title={copy.characters.deleteTitle}
+        description={
+          base
+            ? copy.characters.deleteDescription.replace('{name}', base.name)
+            : ''
+        }
+        actions={deleteActions}
+      />
     </>
   )
 }

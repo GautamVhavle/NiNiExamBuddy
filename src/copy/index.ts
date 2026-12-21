@@ -1341,6 +1341,16 @@ export const copy = {
       'Paste ya .json file, inline error aur success toast; phone pe Drawer, desktop pe Dialog. Kuch save nahi hota.',
     kitchenImportOpen: 'Import dialog kholo',
     kitchenImportToast: 'Preview import: {name} (kuch save nahi hua).',
+    kitchenEditorLabel:
+      'Editor build room: section ticks, live avatar presets, intro card aur sticky action bar',
+    kitchenEditorHint:
+      'Tabs draft ke existing validation se tick ya dhyan ka nishan dikhate hain; avatar presets live pixel buddies hain; summary card intro preview deta hai; sticky bar 320 px pe safe area ke saath wrap hota hai.',
+    kitchenEditorRoomLabel: 'Build room live: section tabs, avatar presets aur intro card',
+    kitchenEditorNoteLabel: 'Remix note: washi-taped sticky paper with source avatar',
+    kitchenEditorBarLabel: 'Sticky action bar, 320 px frame: Rehne de, Delete aur Save',
+    kitchenEditorLongLabel:
+      '320 px long-copy summary: lamba naam, greeting aur catchphrase wrap',
+    kitchenEditorToast: 'KS editor preview: {action}',
     card: {
       empty: 'Card khaali hai. Character card ka JSON paste kar.',
       tooBig: 'Ye character card bahut bada hai. Chhoti card file bhej.',
@@ -1391,6 +1401,11 @@ export const copy = {
       builtInNote:
         'Built-in seedha edit nahi hota, isliye iska remix khula hai. Save karne pe naya custom copy banega.',
       sectionsAria: 'Character ke sections',
+      buildRoomLabel: 'Character banane ka desk',
+      sectionsProgress: '{done}/{total} sections taiyaar',
+      sectionStatusDone: 'taiyaar hai',
+      sectionStatusError: 'yahan dhyan de',
+      sectionStatusTodo: 'abhi baaki hai',
       sectionBasics: 'Basics',
       sectionSoul: 'Soul',
       sectionTeaching: 'Teaching',
@@ -1425,6 +1440,7 @@ export const copy = {
       avatarNotImage: 'Ye image file nahi lag rahi. PNG, JPG, WebP ya GIF chun le.',
       avatarUnknownPixel: 'Ye pixel buddy nahi mila. Neeche se koi pixel avatar chun le.',
       avatarReadFailed: 'Image read nahi ho payi. Phir se try kar.',
+      avatarDropHint: 'Image yahan drag karke chhod de, ya button se chun le.',
       soulLabel: 'Backstory & voice',
       soulPlaceholder: 'Kaun hai ye? Kaise baat karta hai? Kya pasand hai?',
       soulHint:
@@ -1479,6 +1495,11 @@ export const copy = {
       accentHint: 'Bold words pe yahi highlighter chalega.',
       accentAria: 'Highlighter {label}',
       accentNames: ['Peela', 'Pink', 'Green'],
+      summaryTitle: 'Character ka intro',
+      summaryHint: 'Chat mein aise milega.',
+      summaryGreetingLabel: 'Pehli baar kya bolega',
+      summaryGreetingEmpty: 'Koi greeting nahi, seedha hello bolega.',
+      summaryCatchphraseEmpty: 'Koi catchphrase nahi, simple lines bolega.',
       save: 'Save kar',
       saveNew: 'Character banao',
       saveRemix: 'Remix save kar',
@@ -1486,6 +1507,8 @@ export const copy = {
       saved: 'Character save ho gaya',
       savedRemix: 'Remix save ho gaya, naya character ban gaya',
       backToList: 'Characters pe wapas',
+      cancel: 'Rehne de',
+      deleting: 'Uda raha hoon…',
       errors: {
         fix: 'Kuch fields theek nahi hain. Highlight kiye hue fix kar.',
         nameRequired: 'Naam toh likh de, bina naam ka teacher kaun samjhega?',

@@ -207,7 +207,24 @@ import {
   CharacterImportDialog,
 } from '@/features/personas/CharactersRoute'
 import { CharacterPreview } from '@/features/personas/CharacterPreview'
-import { personaToDraft } from '@/features/personas/character-card'
+import {
+  PERSONA_AVATAR_PRESETS,
+  createBlankPersonaDraft,
+  personaToDraft,
+  previewPersonaFromDraft,
+  validatePersonaDraft,
+} from '@/features/personas/character-card'
+import type { PersonaDraft } from '@/features/personas/character-card'
+import { EditorActionBar } from '@/features/personas/editor/EditorActions'
+import { EditorAvatarPicker } from '@/features/personas/editor/EditorAvatarPicker'
+import { EditorBuildRoom } from '@/features/personas/editor/EditorBuildRoom'
+import { EditorSourceNote } from '@/features/personas/editor/EditorSourceNote'
+import { PersonaSummaryCard } from '@/features/personas/editor/PersonaSummaryCard'
+import { getSectionStatus } from '@/features/personas/editor/section-status'
+import type {
+  EditorSectionId,
+  EditorSectionStatus,
+} from '@/features/personas/editor/section-status'
 import { ChitSlip, ChitsDialog } from '@/features/quiz/ChitsDialog'
 import type { ChitKind, ChitUsage } from '@/features/quiz/ChitsDialog'
 import {
@@ -4773,6 +4790,174 @@ function CharacterStudioSamples() {
         className="min-h-20 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-2 text-base"
       />
       <CharacterPreview draft={draft} />
+      <CharacterEditorSamples />
+    </div>
+  )
+}
+
+function CharacterEditorSamples() {
+  const labelClass = 'min-w-0 font-hand text-xs font-bold text-muted-foreground'
+  const remixBase =
+    BUILT_IN_PERSONAS.find((persona) => persona.id === 'jugaadu-senior') ??
+    BUILT_IN_PERSONAS[0]
+  const [section, setSection] = useState<EditorSectionId>('basics')
+  const [draft, setDraft] = useState<PersonaDraft>(() => ({
+    ...createBlankPersonaDraft(),
+    name: 'Mess Menu Senior',
+    emoji: '🍛',
+    avatar: PERSONA_AVATAR_PRESETS[0],
+    tagline: 'Har formula ko mess ke menu se samjhata hai.',
+    soul: 'Ek senior jo har formula ko hostel ke mess menu se samjhata hai, sarkastic par jab atakta hai toh haath pakad leta hai.',
+    analogyWorlds: ['rasoi', 'hostel life', 'cricket'],
+    catchphrases: ['Thali lagao, concept clear.'],
+    greeting: 'Aaja, aaj ka menu simple hai: pehle concept, phir mazaa.',
+    accent: 1,
+  }))
+  const errors = useMemo(() => validatePersonaDraft(draft), [draft])
+  const previewPersona = useMemo(
+    () => previewPersonaFromDraft(draft, 'ks-editor-preview'),
+    [draft],
+  )
+  const nameInvalid = Boolean(errors.name) && draft.name.length > 0
+  const emojiInvalid = Boolean(errors.emoji) && draft.emoji.length > 0
+  const basicsError =
+    nameInvalid || emojiInvalid || Boolean(errors.avatar || errors.tagline)
+  const statuses: Record<EditorSectionId, EditorSectionStatus> = {
+    basics: getSectionStatus(draft, 'basics', basicsError),
+    soul: getSectionStatus(draft, 'soul', Boolean(errors.soul)),
+    teaching: getSectionStatus(draft, 'teaching', Boolean(errors.analogyWorlds)),
+    signature: getSectionStatus(
+      draft,
+      'signature',
+      Boolean(errors.catchphrases || errors.greeting),
+    ),
+  }
+  const longPersona = useMemo(
+    () =>
+      previewPersonaFromDraft(
+        {
+          ...draft,
+          name: 'Raat Ke Do Baje Wala Organic Chemistry Senior',
+          greeting:
+            'Aaja beta, aaj reaction mechanism ko hostel ki late-night maggi story se samjhenge, aur exam se pehle ek chhota mnemonic bhi milega.',
+          catchphrases: [
+            'Electron ne bhi itna drama nahi kiya jitna ye mechanism karta hai.',
+            'Pehle nucleophile ko chai pilao, phir reaction shuru karo.',
+          ],
+        },
+        'ks-editor-long',
+      ),
+    [draft],
+  )
+  const logAction = (action: string) => {
+    toast(copy.characters.kitchenEditorToast.replace('{action}', action))
+  }
+  const pickAvatar = (avatar: string | undefined) => {
+    setDraft((previous) => ({ ...previous, avatar }))
+  }
+  const removeAvatar = () => {
+    setDraft((previous) => {
+      const next = { ...previous }
+      delete next.avatar
+      return next
+    })
+  }
+  const avatarLabelId = 'ks-editor-avatar-label'
+
+  return (
+    <div data-slot="editor-build-room-samples" className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className={labelClass}>{copy.characters.kitchenEditorLabel}</span>
+        <p className="min-w-0 font-hand text-xs leading-relaxed text-muted-foreground wrap-break-word">
+          {copy.characters.kitchenEditorHint}
+        </p>
+      </div>
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className={labelClass}>{copy.characters.kitchenEditorRoomLabel}</span>
+          <EditorBuildRoom
+            section={section}
+            onSectionChange={setSection}
+            statuses={statuses}
+          >
+            <TabsContent value="basics" className="min-w-0">
+              <div className="flex min-w-0 flex-col gap-2">
+                <span
+                  id={avatarLabelId}
+                  className="font-hand text-sm leading-none font-bold text-foreground"
+                >
+                  {copy.characters.editor.avatarLabel}
+                </span>
+                <EditorAvatarPicker
+                  avatar={draft.avatar}
+                  inputId="ks-editor-avatar"
+                  labelId={avatarLabelId}
+                  previewPersona={previewPersona}
+                  onPickAvatar={pickAvatar}
+                  onRemoveAvatar={removeAvatar}
+                  onFile={() => logAction('Avatar upload')}
+                />
+              </div>
+            </TabsContent>
+            <TabsContent value="soul" className="min-w-0">
+              <p className="min-w-0 rounded-lg border border-dashed border-foreground/25 bg-card/40 p-3 text-sm leading-relaxed text-muted-foreground wrap-break-word">
+                {draft.soul}
+              </p>
+              <p className="mt-2 min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
+                {copy.characters.editor.soulHint}
+              </p>
+            </TabsContent>
+            <TabsContent value="teaching" className="min-w-0">
+              <div className="flex min-w-0 flex-col gap-1">
+                <p className="min-w-0 font-hand text-sm font-bold text-foreground wrap-break-word">
+                  {copy.onboarding.styleOptions[draft.style].label}
+                </p>
+                <p className="min-w-0 text-xs leading-relaxed text-muted-foreground wrap-break-word">
+                  {copy.onboarding.styleOptions[draft.style].demo}
+                </p>
+                <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
+                  {copy.characters.editor.sarcasmGuardrail}
+                </p>
+              </div>
+            </TabsContent>
+            <TabsContent value="signature" className="min-w-0">
+              <PersonaSummaryCard persona={previewPersona} />
+            </TabsContent>
+          </EditorBuildRoom>
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-2">
+            <span className={labelClass}>{copy.characters.kitchenEditorNoteLabel}</span>
+            <EditorSourceNote
+              mode="remix"
+              base={remixBase}
+              sourceName={remixBase.name}
+              builtInRoute
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-2">
+            <span className={labelClass}>{copy.characters.kitchenEditorBarLabel}</span>
+            <div className="w-full max-w-[320px] min-w-0 overflow-hidden rounded-xl border-2 border-foreground/80 bg-paper shadow-ink">
+              <EditorActionBar
+                sticky={false}
+                className="mx-0 mt-0 rounded-b-xl sm:mx-0"
+                saveLabel={copy.characters.editor.saveNew}
+                saving={false}
+                canDelete
+                deleting={false}
+                onSave={() => logAction('Save')}
+                onDelete={() => logAction('Delete')}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className={labelClass}>{copy.characters.kitchenEditorLongLabel}</span>
+        <div className="w-full max-w-[320px] min-w-0">
+          <PersonaSummaryCard persona={longPersona} />
+        </div>
+      </div>
     </div>
   )
 }
