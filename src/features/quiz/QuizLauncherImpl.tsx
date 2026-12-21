@@ -16,12 +16,13 @@ import {
 import type { Ref } from 'react'
 import {
   ChevronDownIcon,
+  ClipboardPenLineIcon,
   FileTextIcon,
   FileUpIcon,
   FolderOpenIcon,
-  ListChecksIcon,
   LoaderCircleIcon,
   MinusIcon,
+  PlayIcon,
   PlusIcon,
   XIcon,
 } from 'lucide-react'
@@ -55,6 +56,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { copy } from '@/copy'
 import { ChoiceGroup } from '@/features/settings/ChoiceGroup'
+import type { ChoiceOption } from '@/features/settings/ChoiceGroup'
 import { DocExtractError, docMaxMb, documentKindOf, extractDocument } from '@/features/study/extract'
 import { chunkDocument } from '@/features/study/chunk'
 import { usePersonas } from '@/features/personas/usePersonas'
@@ -129,6 +131,21 @@ const DIFFICULTY_ORDER: readonly QuizDifficulty[] = [
 
 const STYLE_ORDER: readonly QuizQuestionStyle[] = ['balanced', 'concept', 'numerical']
 
+const DIFFICULTY_OPTIONS: readonly ChoiceOption<QuizDifficulty>[] = DIFFICULTY_ORDER.map(
+  (value) => ({
+    value,
+    label: copy.quiz.difficulties[value],
+    description: copy.quiz.difficultyHints[value],
+  }),
+)
+
+/** Kalam red-ink labels for the exam form sections. */
+const FORM_LABEL_CLASS = 'font-hand text-[0.68rem] font-bold tracking-wide text-margin uppercase'
+
+/** ChoiceGroup cards restyled as 2 px ink paper cards. */
+const DIFFICULTY_GROUP_CLASS =
+  'w-full items-stretch [&_[data-slot=toggle-group-item]]:border-2 [&_[data-slot=toggle-group-item]]:border-foreground/80 [&_[data-slot=toggle-group-item][data-pressed]]:border-primary'
+
 const DOC_ACCEPT =
   '.pdf,.docx,.txt,.md,application/pdf,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
@@ -147,7 +164,7 @@ export type QuizConfigFormProps = {
   className?: string
 }
 
-/** Legacy compact config form (kept for the kitchen sink sample). */
+/** Compact exam-form preview (kept for the kitchen sink sample). */
 export function QuizConfigForm({
   difficulty,
   onDifficultyChange,
@@ -164,14 +181,6 @@ export function QuizConfigForm({
 }: QuizConfigFormProps) {
   const countLabelId = useId()
   const topicId = useId()
-  const difficultyOptions = useMemo(
-    () =>
-      DIFFICULTY_ORDER.map((value) => ({
-        value,
-        label: copy.quiz.difficulties[value],
-      })),
-    [],
-  )
 
   return (
     <form
@@ -183,19 +192,39 @@ export function QuizConfigForm({
       }}
     >
       <div className="flex min-w-0 flex-col gap-1.5">
-        <p className="text-sm font-medium text-foreground">{copy.quiz.difficultyLabel}</p>
+        <Label htmlFor={topicId} className={FORM_LABEL_CLASS}>
+          {copy.quiz.subjectLabel}
+        </Label>
+        <Input
+          id={topicId}
+          value={topic}
+          onChange={(event) => onTopicChange(event.target.value.slice(0, LIMITS.quizTopicChars))}
+          placeholder={copy.quiz.topicPlaceholder}
+          maxLength={LIMITS.quizTopicChars}
+          autoComplete="off"
+          title={topic || undefined}
+          className="h-11 min-h-11 border-2 border-foreground/80 bg-paper text-base"
+        />
+        <p className="min-w-0 text-xs leading-snug text-muted-foreground">
+          {copy.quiz.topicHint}
+        </p>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <p className={FORM_LABEL_CLASS}>{copy.quiz.difficultyLabel}</p>
         <ChoiceGroup
           value={difficulty}
           onChange={onDifficultyChange}
-          options={difficultyOptions}
+          options={DIFFICULTY_OPTIONS}
           ariaLabel={copy.quiz.difficultyLabel}
-          layout="chips"
-          className="w-full"
+          layout="cards"
+          columns={3}
+          className={DIFFICULTY_GROUP_CLASS}
         />
       </div>
 
       <div className="flex min-w-0 flex-col gap-1.5">
-        <p id={countLabelId} className="text-sm font-medium text-foreground">
+        <p id={countLabelId} className={FORM_LABEL_CLASS}>
           {copy.quiz.countLabel}
         </p>
         <div
@@ -216,7 +245,7 @@ export function QuizConfigForm({
           </Button>
           <output
             aria-live="polite"
-            className="min-w-0 flex-1 rounded-lg border border-input bg-background px-3 py-2 text-center font-mono text-sm text-foreground tabular-nums"
+            className="min-w-0 flex-1 rounded-lg border-2 border-foreground/80 bg-paper px-3 py-2 text-center font-mono text-sm text-foreground tabular-nums"
           >
             {copy.quiz.countValue.replace('{count}', String(count))}
           </output>
@@ -234,37 +263,19 @@ export function QuizConfigForm({
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <Label htmlFor={topicId} className="text-sm font-medium text-foreground">
-          {copy.quiz.topicLabel}
-        </Label>
-        <Input
-          id={topicId}
-          value={topic}
-          onChange={(event) => onTopicChange(event.target.value.slice(0, LIMITS.quizTopicChars))}
-          placeholder={copy.quiz.topicPlaceholder}
-          maxLength={LIMITS.quizTopicChars}
-          autoComplete="off"
-          className="h-11 min-h-11 text-base"
-        />
-        <p className="min-w-0 text-xs leading-snug text-muted-foreground">
-          {copy.quiz.topicHint}
-        </p>
-      </div>
-
       {focusConcepts && focusConcepts.length > 0 ? (
-        <p className="min-w-0 rounded-md border border-dashed border-border bg-muted/40 px-2.5 py-2 font-hand text-xs text-muted-foreground wrap-break-word">
+        <p className="min-w-0 rounded-lg border-2 border-dashed border-rule/70 bg-background/40 px-2.5 py-2 font-hand text-xs text-muted-foreground wrap-break-word">
           {copy.quiz.focusHint.replace('{concepts}', focusConcepts.slice(0, 5).join(', '))}
         </p>
       ) : null}
 
       {contextLabel ? (
-        <p className="min-w-0 rounded-md border border-dashed border-border bg-muted/40 px-2.5 py-2 font-hand text-xs text-muted-foreground wrap-break-word">
+        <p className="min-w-0 rounded-lg border-2 border-dashed border-rule/70 bg-background/40 px-2.5 py-2 font-hand text-xs text-muted-foreground wrap-break-word">
           {copy.quiz.docContextHint.replace('{name}', contextLabel)}
         </p>
       ) : null}
 
-      <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
+      <div className="flex min-w-0 flex-col gap-2 border-t-2 border-dashed border-rule/70 pt-4 sm:flex-row sm:items-center">
         {onCancel ? (
           <Button
             type="button"
@@ -275,7 +286,8 @@ export function QuizConfigForm({
             {copy.quiz.cancel}
           </Button>
         ) : null}
-        <Button type="submit" className="min-h-11 flex-1">
+        <Button type="submit" className="min-h-11 flex-1 gap-1.5">
+          <PlayIcon aria-hidden="true" />
           {submitLabel ?? copy.quiz.start}
         </Button>
       </div>
@@ -325,6 +337,9 @@ export function QuizLauncher({
   const promptId = useId()
   const countLabelId = useId()
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const topicInputRef = useRef<HTMLInputElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const returnFocusRef = useRef<HTMLElement | null>(null)
   const uploadAbortRef = useRef<AbortController | null>(null)
 
   const [flowOpen, setFlowOpen] = useState(false)
@@ -380,9 +395,19 @@ export function QuizLauncher({
   }, [applyFlowOpen, resetTransient])
 
   const openConfig = useCallback(() => {
+    const active = document.activeElement
+    returnFocusRef.current =
+      active instanceof HTMLElement && active !== document.body ? active : triggerRef.current
     resetTransient()
     applyFlowOpen(true)
   }, [applyFlowOpen, resetTransient])
+
+  const resolveFinalFocus = useCallback(() => {
+    const target = returnFocusRef.current
+    if (target && target.isConnected) return target
+    if (triggerRef.current?.isConnected) return triggerRef.current
+    return true
+  }, [])
 
   useImperativeHandle(ref, () => ({ openConfig, close: closeFlow }), [closeFlow, openConfig])
 
@@ -673,14 +698,6 @@ export function QuizLauncher({
     [closeFlow, openConfig, starting],
   )
 
-  const difficultyOptions = useMemo(
-    () =>
-      DIFFICULTY_ORDER.map((value) => ({
-        value,
-        label: copy.quiz.difficulties[value],
-      })),
-    [],
-  )
   const styleOptions = useMemo(
     () =>
       STYLE_ORDER.map((value) => ({
@@ -705,7 +722,7 @@ export function QuizLauncher({
 
   const triggerContent = (
     <>
-      <ListChecksIcon aria-hidden="true" />
+      <ClipboardPenLineIcon aria-hidden="true" />
       <span className="hidden sm:inline">{copy.quiz.launcherTitle}</span>
       <span className="sm:hidden">{copy.quiz.headerCta}</span>
     </>
@@ -718,10 +735,12 @@ export function QuizLauncher({
     >
       {showTrigger ? (
         <Button
+          ref={triggerRef}
           type="button"
           variant="outline"
           size="sm"
-          className="min-h-11 min-w-11 shrink-0 gap-1.5 px-2.5 pointer-fine:min-h-8"
+          className="min-h-11 min-w-11 shrink-0 gap-1.5 border-2 border-foreground/80 bg-paper px-2.5 text-foreground shadow-ink pointer-fine:min-h-8 pointer-fine:hover:translate-x-[2px] pointer-fine:hover:translate-y-[2px] pointer-fine:hover:shadow-none active:translate-x-0.5 active:translate-y-0.5 active:shadow-none motion-reduce:transform-none motion-reduce:transition-none"
+          data-motion-still="true"
           aria-label={copy.quiz.launcherTitle}
           onClick={openConfig}
         >
@@ -732,34 +751,41 @@ export function QuizLauncher({
       <Dialog open={flowOpen} onOpenChange={handleDialogOpenChange}>
         <DialogContent
           showCloseButton={false}
-          className="flex max-h-[calc(100dvh-1.25rem)] w-full max-w-[calc(100%-1.25rem)] flex-col gap-0 overflow-hidden rounded-xl p-0 sm:max-w-lg"
+          initialFocus={(openType) => (openType === 'touch' ? null : topicInputRef.current)}
+          finalFocus={resolveFinalFocus}
+          className="flex max-h-[calc(100dvh-1.25rem)] w-full max-w-[calc(100%-1.25rem)] flex-col gap-0 overflow-hidden rounded-xl border-2 border-foreground/80 bg-paper p-0 text-foreground shadow-ink ring-0 sm:max-w-lg"
         >
-          <DialogHeader className="flex shrink-0 flex-row items-start gap-3 border-b-2 border-foreground/80 bg-paper px-4 py-3.5 text-left sm:px-5">
-            <span
-              aria-hidden="true"
-              className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 bg-hl-1 text-hl-ink shadow-ink"
-            >
-              <ListChecksIcon className="size-5" />
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <DialogTitle className="font-display text-lg leading-tight text-foreground">
-                {copy.quiz.launcherTitle}
-              </DialogTitle>
-              <DialogDescription className="font-hand text-xs leading-snug text-muted-foreground">
-                {copy.quiz.setupDescription}
-              </DialogDescription>
+          <DialogHeader className="flex shrink-0 flex-col gap-2 border-b-2 border-foreground/80 bg-paper px-4 py-3.5 text-left sm:px-5">
+            <div className="flex min-w-0 items-start gap-3">
+              <span
+                aria-hidden="true"
+                className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 bg-hl-1 text-hl-ink shadow-ink"
+              >
+                <ClipboardPenLineIcon className="size-5" />
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <p className="font-hand text-[0.65rem] leading-none font-bold tracking-wide text-margin uppercase">
+                  {copy.quiz.formEyebrow}
+                </p>
+                <DialogTitle className="min-w-0 font-display text-lg leading-tight text-foreground wrap-break-word">
+                  {copy.quiz.launcherTitle}
+                </DialogTitle>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-lg"
+                className="size-11 shrink-0"
+                aria-label={copy.common.close}
+                disabled={starting}
+                onClick={closeFlow}
+              >
+                <XIcon aria-hidden="true" />
+              </Button>
             </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-lg"
-              className="size-11 shrink-0"
-              aria-label={copy.common.close}
-              disabled={starting}
-              onClick={closeFlow}
-            >
-              <XIcon aria-hidden="true" />
-            </Button>
+            <DialogDescription className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+              {copy.quiz.setupDescription}
+            </DialogDescription>
           </DialogHeader>
 
           <form
@@ -771,21 +797,129 @@ export function QuizLauncher({
               handleSubmit()
             }}
           >
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
-              <div className="flex min-w-0 flex-col gap-4">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-paper px-4 py-4 sm:px-5">
+              <div className="flex min-w-0 flex-col gap-5">
+                <div data-slot="quiz-setup-subject" className="flex min-w-0 flex-col gap-1.5">
+                  <Label htmlFor={topicId} className={FORM_LABEL_CLASS}>
+                    {copy.quiz.subjectLabel}
+                  </Label>
+                  <Input
+                    ref={topicInputRef}
+                    id={topicId}
+                    value={topic}
+                    onChange={(event) => {
+                      setTopic(event.target.value.slice(0, LIMITS.quizTopicChars))
+                      setFormError(null)
+                    }}
+                    placeholder={copy.quiz.topicPlaceholder}
+                    maxLength={LIMITS.quizTopicChars}
+                    autoComplete="off"
+                    title={topic || undefined}
+                    className="h-11 min-h-11 border-2 border-foreground/80 bg-paper text-base"
+                  />
+                  <p className="min-w-0 text-xs leading-snug text-muted-foreground">
+                    {copy.quiz.topicHint}
+                  </p>
+                </div>
+
                 <p
                   data-slot="quiz-setup-context"
-                  className="min-w-0 rounded-lg border border-dashed border-rule/70 bg-muted/30 px-3 py-2 font-hand text-xs leading-snug text-muted-foreground wrap-break-word"
+                  className="min-w-0 rounded-lg border-2 border-dashed border-rule/70 bg-background/40 px-3 py-2 font-hand text-xs leading-snug text-muted-foreground wrap-break-word"
                 >
                   {contextMessage}
                 </p>
 
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <p className={FORM_LABEL_CLASS}>{copy.quiz.difficultyLabel}</p>
+                  <ChoiceGroup
+                    value={difficulty}
+                    onChange={setDifficulty}
+                    options={DIFFICULTY_OPTIONS}
+                    ariaLabel={copy.quiz.difficultyLabel}
+                    layout="cards"
+                    columns={3}
+                    className={DIFFICULTY_GROUP_CLASS}
+                  />
+                </div>
+
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border-2 border-dashed border-rule/70 bg-background/40 px-3 py-2">
+                  <p id={countLabelId} className={FORM_LABEL_CLASS}>
+                    {copy.quiz.countLabel}
+                  </p>
+                  <div
+                    role="group"
+                    aria-labelledby={countLabelId}
+                    className="flex min-w-0 items-center gap-2"
+                  >
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-lg"
+                      className="size-11 shrink-0"
+                      aria-label={copy.quiz.countDecrease}
+                      disabled={count <= LIMITS.quizCount.min}
+                      onClick={() => setCount((value) => clampQuizCount(value - 1))}
+                    >
+                      <MinusIcon aria-hidden="true" />
+                    </Button>
+                    <output
+                      aria-live="polite"
+                      className="inline-flex h-11 w-14 items-center justify-center rounded-lg border-2 border-foreground/80 bg-paper px-2 font-mono text-sm text-foreground tabular-nums"
+                    >
+                      {count}
+                    </output>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-lg"
+                      className="size-11 shrink-0"
+                      aria-label={copy.quiz.countIncrease}
+                      disabled={count >= LIMITS.quizCount.max}
+                      onClick={() => setCount((value) => clampQuizCount(value + 1))}
+                    >
+                      <PlusIcon aria-hidden="true" />
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <div className="flex min-w-0 items-end justify-between gap-2">
+                    <Label htmlFor={promptId} className={FORM_LABEL_CLASS}>
+                      {copy.quiz.promptLabel}
+                    </Label>
+                    <span
+                      aria-hidden="true"
+                      className="shrink-0 font-mono text-[0.7rem] text-muted-foreground tabular-nums"
+                    >
+                      {copy.quiz.promptCounter
+                        .replace('{count}', String(prompt.length))
+                        .replace('{max}', String(LIMITS.quizPromptChars))}
+                    </span>
+                  </div>
+                  <Textarea
+                    id={promptId}
+                    value={prompt}
+                    onChange={(event) => {
+                      setPrompt(event.target.value.slice(0, LIMITS.quizPromptChars))
+                      setFormError(null)
+                    }}
+                    placeholder={copy.quiz.promptPlaceholder}
+                    maxLength={LIMITS.quizPromptChars}
+                    rows={2}
+                    aria-label={copy.quiz.promptAria}
+                    className="min-h-16 border-2 border-foreground/80 bg-paper text-base"
+                  />
+                  <p className="min-w-0 text-xs leading-snug text-muted-foreground">
+                    {copy.quiz.promptHint.replace('{max}', String(LIMITS.quizPromptChars))}
+                  </p>
+                </div>
+
                 {allowUpload ? (
                   <>
-                    <section className="flex min-w-0 flex-col gap-2">
+                    <section className="flex min-w-0 flex-col gap-2 border-t-2 border-dashed border-rule/70 pt-4">
                       <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
                         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                          <p className="text-sm font-medium text-foreground">
+                          <p className={FORM_LABEL_CLASS}>
                             {copy.quiz.uploadTitle}
                           </p>
                           <p className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
@@ -824,7 +958,7 @@ export function QuizLauncher({
                         <div
                           data-slot="quiz-upload"
                           data-state="idle"
-                          className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border-2 border-dashed border-rule/80 bg-background/60 px-3 py-3"
+                          className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border-2 border-dashed border-rule/80 bg-background/40 px-3 py-3"
                         >
                           <span
                             aria-hidden="true"
@@ -854,7 +988,7 @@ export function QuizLauncher({
                               key={entry.id}
                               data-state={entry.status}
                               className={cn(
-                                'flex min-w-0 items-center gap-2 rounded-lg border border-border bg-background/60 px-2.5 py-2',
+                                'flex min-w-0 items-center gap-2 rounded-lg border-2 border-foreground/80 bg-paper px-2.5 py-2',
                                 entry.status === 'error' && 'border-destructive/60 bg-destructive/5',
                               )}
                             >
@@ -925,10 +1059,10 @@ export function QuizLauncher({
                       </p>
                     </section>
 
-                    <section className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-background/50 p-3">
+                    <section className="flex min-w-0 flex-col gap-2 rounded-lg border-2 border-dashed border-rule/70 bg-background/40 p-3">
                       <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
                         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                          <p className="text-sm font-medium text-foreground">
+                          <p className={FORM_LABEL_CLASS}>
                             {copy.quiz.stashSectionTitle}
                           </p>
                           <p className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
@@ -971,7 +1105,9 @@ export function QuizLauncher({
                                 aria-label={copy.quiz.stashRemoveAria.replace('{name}', doc.name)}
                                 className="inline-flex min-h-11 max-w-full min-w-0 items-center gap-1.5 rounded-full border border-primary/40 bg-accent px-3 text-xs font-medium text-accent-foreground outline-none transition-colors hover:bg-accent/80 focus-visible:ring-3 focus-visible:ring-ring"
                               >
-                                <span className="min-w-0 max-w-52 truncate">{doc.name}</span>
+                                <span className="min-w-0 max-w-52 truncate" title={doc.name}>
+                                  {doc.name}
+                                </span>
                                 <XIcon aria-hidden="true" className="size-3.5 shrink-0" />
                               </button>
                             ))}
@@ -980,7 +1116,7 @@ export function QuizLauncher({
                       ) : null}
 
                       {stashPanelOpen ? (
-                        <div className="flex h-64 min-h-0 min-w-0 flex-col rounded-lg border border-border bg-card p-2 sm:h-72">
+                        <div className="flex h-64 min-h-0 min-w-0 flex-col rounded-lg border-2 border-foreground/80 bg-paper p-2 sm:h-72">
                           {stashLoading ? (
                             <div
                               role="status"
@@ -1032,116 +1168,10 @@ export function QuizLauncher({
                   </>
                 ) : null}
 
-                <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
-                  <div className="flex min-w-0 flex-col gap-1.5">
-                    <p className="text-sm font-medium text-foreground">{copy.quiz.difficultyLabel}</p>
-                    <ChoiceGroup
-                      value={difficulty}
-                      onChange={setDifficulty}
-                      options={difficultyOptions}
-                      ariaLabel={copy.quiz.difficultyLabel}
-                      layout="chips"
-                      className="w-full"
-                    />
-                  </div>
-                  <div className="flex min-w-0 flex-col gap-1.5">
-                    <p id={countLabelId} className="text-sm font-medium text-foreground">
-                      {copy.quiz.countLabel}
-                    </p>
-                    <div
-                      role="group"
-                      aria-labelledby={countLabelId}
-                      className="flex min-w-0 items-center gap-2 sm:w-44"
-                    >
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon-lg"
-                        className="size-11 shrink-0"
-                        aria-label={copy.quiz.countDecrease}
-                        disabled={count <= LIMITS.quizCount.min}
-                        onClick={() => setCount((value) => clampQuizCount(value - 1))}
-                      >
-                        <MinusIcon aria-hidden="true" />
-                      </Button>
-                      <output
-                        aria-live="polite"
-                        className="min-w-0 flex-1 rounded-lg border border-input bg-background px-2 py-2 text-center font-mono text-sm text-foreground tabular-nums"
-                      >
-                        {count}
-                      </output>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon-lg"
-                        className="size-11 shrink-0"
-                        aria-label={copy.quiz.countIncrease}
-                        disabled={count >= LIMITS.quizCount.max}
-                        onClick={() => setCount((value) => clampQuizCount(value + 1))}
-                      >
-                        <PlusIcon aria-hidden="true" />
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <Label htmlFor={topicId} className="text-sm font-medium text-foreground">
-                    {copy.quiz.topicLabel}
-                  </Label>
-                  <Input
-                    id={topicId}
-                    value={topic}
-                    onChange={(event) => {
-                      setTopic(event.target.value.slice(0, LIMITS.quizTopicChars))
-                      setFormError(null)
-                    }}
-                    placeholder={copy.quiz.topicPlaceholder}
-                    maxLength={LIMITS.quizTopicChars}
-                    autoComplete="off"
-                    className="h-11 min-h-11 text-base"
-                  />
-                  <p className="min-w-0 text-xs leading-snug text-muted-foreground">
-                    {copy.quiz.topicHint}
-                  </p>
-                </div>
-
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <div className="flex min-w-0 items-end justify-between gap-2">
-                    <Label htmlFor={promptId} className="text-sm font-medium text-foreground">
-                      {copy.quiz.promptLabel}
-                    </Label>
-                    <span
-                      aria-hidden="true"
-                      className="shrink-0 font-mono text-[0.7rem] text-muted-foreground tabular-nums"
-                    >
-                      {copy.quiz.promptCounter
-                        .replace('{count}', String(prompt.length))
-                        .replace('{max}', String(LIMITS.quizPromptChars))}
-                    </span>
-                  </div>
-                  <Textarea
-                    id={promptId}
-                    value={prompt}
-                    onChange={(event) => {
-                      setPrompt(event.target.value.slice(0, LIMITS.quizPromptChars))
-                      setFormError(null)
-                    }}
-                    placeholder={copy.quiz.promptPlaceholder}
-                    maxLength={LIMITS.quizPromptChars}
-                    rows={2}
-                    aria-label={copy.quiz.promptAria}
-                    className="min-h-16 text-base"
-                  />
-                  <p className="min-w-0 text-xs leading-snug text-muted-foreground">
-                    {copy.quiz.promptHint.replace('{max}', String(LIMITS.quizPromptChars))}
-                  </p>
-                </div>
-
                 <Collapsible
                   open={advancedOpen}
                   onOpenChange={(next) => setAdvancedOpen(Boolean(next))}
-                  className="min-w-0 rounded-lg border border-border bg-background/50"
+                  className="min-w-0 rounded-lg border-2 border-dashed border-rule/70 bg-background/40"
                 >
                   <CollapsibleTrigger
                     render={
@@ -1162,13 +1192,13 @@ export function QuizLauncher({
                     <ChevronDownIcon
                       aria-hidden="true"
                       className={cn(
-                        'size-4 shrink-0 text-muted-foreground transition-transform',
+                        'size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none',
                         advancedOpen && 'rotate-180',
                       )}
                     />
                   </CollapsibleTrigger>
                   <CollapsibleContent>
-                    <div className="flex min-w-0 flex-col gap-4 border-t border-border px-3 py-3">
+                    <div className="flex min-w-0 flex-col gap-4 border-t-2 border-dashed border-rule/70 px-3 py-3">
                       <div className="flex min-w-0 items-start justify-between gap-3">
                         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                           <span className="text-sm font-medium text-foreground">
@@ -1223,7 +1253,7 @@ export function QuizLauncher({
                       </div>
 
                       {variant === 'chat' && focusWeak && focusPreview.length > 0 ? (
-                        <p className="min-w-0 rounded-md border border-dashed border-border bg-muted/40 px-2.5 py-2 font-hand text-xs text-muted-foreground wrap-break-word">
+                        <p className="min-w-0 rounded-lg border-2 border-dashed border-rule/70 bg-paper px-2.5 py-2 font-hand text-xs text-muted-foreground wrap-break-word">
                           {copy.quiz.focusHint.replace('{concepts}', focusPreview.join(', '))}
                         </p>
                       ) : null}
@@ -1234,7 +1264,7 @@ export function QuizLauncher({
                 {formError ? (
                   <p
                     role="alert"
-                    className="min-w-0 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive wrap-break-word"
+                    className="min-w-0 rounded-lg border-2 border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive wrap-break-word"
                   >
                     {formError}
                   </p>
@@ -1242,7 +1272,7 @@ export function QuizLauncher({
               </div>
             </div>
 
-            <div className="flex shrink-0 flex-col gap-2 border-t border-border bg-popover px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:flex-row sm:px-5">
+            <div className="flex shrink-0 flex-col gap-2 border-t-2 border-foreground/80 bg-paper px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:flex-row sm:items-center sm:px-5">
               <Button
                 type="button"
                 variant="ghost"
@@ -1254,7 +1284,7 @@ export function QuizLauncher({
               </Button>
               <Button
                 type="submit"
-                className="min-h-11 flex-1"
+                className="min-h-11 flex-1 gap-1.5"
                 disabled={starting || uploadingParsing}
               >
                 {starting ? (
@@ -1262,7 +1292,9 @@ export function QuizLauncher({
                     aria-hidden="true"
                     className="animate-spin motion-reduce:animate-none"
                   />
-                ) : null}
+                ) : (
+                  <PlayIcon aria-hidden="true" />
+                )}
                 {starting ? copy.quiz.openingTab : copy.quiz.start}
               </Button>
             </div>

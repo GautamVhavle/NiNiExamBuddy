@@ -3,7 +3,7 @@
 // sheet, question card, report card and quiz state machine load on first open.
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { ComponentType, Ref } from 'react'
-import { ListChecksIcon } from 'lucide-react'
+import { ClipboardPenLineIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { copy } from '@/copy'
@@ -76,11 +76,12 @@ export function QuizLauncher(props: QuizLauncherProps) {
         type="button"
         variant="outline"
         size="sm"
-        className="min-h-11 min-w-11 shrink-0 gap-1.5 px-2.5 pointer-fine:min-h-8"
+        className="min-h-11 min-w-11 shrink-0 gap-1.5 border-2 border-foreground/80 bg-paper px-2.5 text-foreground shadow-ink pointer-fine:min-h-8 pointer-fine:hover:translate-x-[2px] pointer-fine:hover:translate-y-[2px] pointer-fine:hover:shadow-none active:translate-x-0.5 active:translate-y-0.5 active:shadow-none motion-reduce:transform-none motion-reduce:transition-none"
+        data-motion-still="true"
         aria-label={copy.quiz.launcherTitle}
         onClick={openConfig}
       >
-        <ListChecksIcon aria-hidden="true" />
+        <ClipboardPenLineIcon aria-hidden="true" />
         <span className="hidden sm:inline">{copy.quiz.launcherTitle}</span>
         <span className="sm:hidden">{copy.quiz.headerCta}</span>
       </Button>

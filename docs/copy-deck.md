@@ -215,6 +215,8 @@ Pools are `readonly string[]` with the plain line first.
 
 ### Quiz
 - Launcher title: Quiz le mera · Difficulty: Aasan · Theek-thaak · Dimaag hila de
+- Launcher exam form: eyebrow `Exam form` · subject field `Subject / Concept (optional)` (same topic input, hint and validation; start stays `Shuru kar`, cancel `Rehne de`) · difficulty cards with one-line Hinglish hints: `Aasan` `Basics ke seedhe sawaal.` · `Theek-thaak` `Exam jaisa mixed level.` · `Dimaag hila de` `Tough sawaal, poora dimaag.`
+- Kitchen sink labels (`copy.kitchen`): `quizLauncherLabel` `Exam form preview, paper header + difficulty cards` · `quizLauncherLiveHint` `Live launcher: trigger tap karke asli exam form kholo. Focus subject field pe jaata hai aur band pe trigger pe wapas aata hai.` · `quizLauncherLongLabel` `Long concept name, 320 px frame` · `quizLauncherLongConcept`.
 - Correct (rotate): Sahi jawab! Topper vibes. · Ekdum sahi. Sharma ji nervous hain. · Bilkul! Ab ise bhoolna mat.
 - Wrong first try (rotate, then `whyWrong` + nudge): Uff, trap mein phas gaya. Ek aur try? · Galat, par confidently galat. Respect. Hint padh. · Close tha. Bahut close. Phir se.
 - Wrong twice: Koi na. Explanation padh, agli baar pakka.

@@ -1756,8 +1756,13 @@ export const copy = {
     settingsConfirmToast: 'Sample confirm ho gaya',
     quizTitle: 'Quiz, launcher, question card, loading & report card',
     quizDescription:
-      'Launcher config (difficulty, count, topic), question card states (default, hint, wrong + retry, correct, wrong twice), loading state aur report card ke saare rank bands.',
-    quizLauncherLabel: 'Quiz launcher, config form',
+      'Exam form launcher (subject, difficulty cards, count, prompt, files), question card states (default, hint, wrong + retry, correct, wrong twice), loading state aur report card ke saare rank bands.',
+    quizLauncherLabel: 'Exam form preview, paper header + difficulty cards',
+    quizLauncherLiveHint:
+      'Live launcher: trigger tap karke asli exam form kholo. Focus subject field pe jaata hai aur band pe trigger pe wapas aata hai.',
+    quizLauncherLongLabel: 'Long concept name, 320 px frame',
+    quizLauncherLongConcept:
+      'Photosynthesis: light reaction, Calvin cycle aur electron transport chain ka poora farak',
     quizCardDefaultLabel: 'Question card, default',
     quizCardHintLabel: 'Question card, hint liya (half points cap)',
     quizCardWrongLabel: 'Question card, wrong first try + whyWrong + nudge',
@@ -2287,6 +2292,8 @@ export const copy = {
     launcherTitle: 'Quiz le mera',
     headerCta: 'Quiz',
     launcherDescription: 'Difficulty chun, sawaalon ki ginti bata, topic optional.',
+    formEyebrow: 'Exam form',
+    subjectLabel: 'Subject / Concept (optional)',
     soon: 'Quiz abhi jald aa raha hai. Tab tak concept clear karke rakh.',
     start: 'Shuru kar',
     cancel: 'Rehne de',
@@ -2295,6 +2302,11 @@ export const copy = {
       aasan: 'Aasan',
       'theek-thaak': 'Theek-thaak',
       'dimaag-hila-de': 'Dimaag hila de',
+    },
+    difficultyHints: {
+      aasan: 'Basics ke seedhe sawaal.',
+      'theek-thaak': 'Exam jaisa mixed level.',
+      'dimaag-hila-de': 'Tough sawaal, poora dimaag.',
     },
     countLabel: 'Kitne sawaal?',
     countValue: '{count} sawaal',

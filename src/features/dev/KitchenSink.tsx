@@ -6,6 +6,7 @@ import { createChat } from '@shadcn/helpers/ai-sdk'
 import {
   ArrowLeftIcon,
   BellIcon,
+  ClipboardPenLineIcon,
   IdCardIcon,
   LibraryIcon,
   LogOutIcon,
@@ -137,6 +138,7 @@ import {
 import { CharacterCard } from '@/features/personas/CharactersRoute'
 import { CharacterPreview } from '@/features/personas/CharacterPreview'
 import { personaToDraft } from '@/features/personas/character-card'
+import { QuizLauncher } from '@/features/quiz/QuizLauncher'
 import { QuizConfigForm } from '@/features/quiz/QuizLauncherImpl'
 import { QuizLoadingView } from '@/features/quiz/QuizSheet'
 import { QuizQuestionCard } from '@/features/quiz/QuizQuestionCard'
@@ -3498,25 +3500,58 @@ function QuizLauncherSample() {
   const [topic, setTopic] = useState('')
 
   return (
-    <div className="flex w-full max-w-sm min-w-0 flex-col gap-3 rounded-lg border border-border bg-popover p-4 shadow-soft">
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="font-display text-base text-foreground">
-          {copy.quiz.launcherTitle}
-        </span>
-        <span className="font-hand text-xs text-muted-foreground">
-          {copy.quiz.launcherDescription}
+    <div data-slot="quiz-launcher-sample" className="flex w-full min-w-0 flex-col gap-4">
+      <div className="flex w-full max-w-lg min-w-0 flex-col overflow-hidden rounded-xl border-2 border-foreground/80 bg-paper text-foreground shadow-ink">
+        <div className="flex min-w-0 items-start gap-3 border-b-2 border-foreground/80 px-4 py-3.5">
+          <span
+            aria-hidden="true"
+            className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 bg-hl-1 text-hl-ink shadow-ink"
+          >
+            <ClipboardPenLineIcon className="size-5" />
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="font-hand text-[0.65rem] leading-none font-bold tracking-wide text-margin uppercase">
+              {copy.quiz.formEyebrow}
+            </span>
+            <span className="min-w-0 font-display text-lg leading-tight wrap-break-word">
+              {copy.quiz.launcherTitle}
+            </span>
+            <span className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+              {copy.quiz.setupDescription}
+            </span>
+          </div>
+        </div>
+        <div className="px-4 py-4">
+          <QuizConfigForm
+            difficulty={difficulty}
+            onDifficultyChange={setDifficulty}
+            count={count}
+            onCountChange={setCount}
+            topic={topic}
+            onTopicChange={setTopic}
+            focusConcepts={['Light reaction', 'Calvin cycle']}
+            onSubmit={() => toast(copy.kitchen.quizSampleToast)}
+          />
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
+        <QuizLauncher threadId="ks-quiz-launcher" variant="general" />
+        <span className="min-w-0 max-w-md font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+          {copy.kitchen.quizLauncherLiveHint}
         </span>
       </div>
-      <QuizConfigForm
-        difficulty={difficulty}
-        onDifficultyChange={setDifficulty}
-        count={count}
-        onCountChange={setCount}
-        topic={topic}
-        onTopicChange={setTopic}
-        focusConcepts={['Light reaction', 'Calvin cycle']}
-        onSubmit={() => toast(copy.kitchen.quizSampleToast)}
-      />
+
+      <div className="flex w-[320px] max-w-full min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.quizLauncherLongLabel}
+        </span>
+        <QuizLauncher
+          threadId="ks-quiz-launcher-long"
+          variant="general"
+          initialTopic={copy.kitchen.quizLauncherLongConcept}
+        />
+      </div>
     </div>
   )
 }
