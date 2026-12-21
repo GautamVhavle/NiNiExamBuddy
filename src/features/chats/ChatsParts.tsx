@@ -19,6 +19,7 @@ import {
   XIcon,
 } from 'lucide-react'
 import { cn } from 'cn'
+import type { PersonaConfig } from '@shared/types'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
@@ -568,11 +569,12 @@ export function ChatsBulkBar({
   )
 }
 
-/** Empty library: NiNi peeking over the empty doodle layer + the existing Naya chat CTA. */
-export function ChatsNoChatsEmpty() {
+/** Empty library: the active character (NiNi fallback) over the doodle layer + the existing Naya chat CTA. */
+export function ChatsNoChatsEmpty({ persona }: { persona?: PersonaConfig | null }) {
   return (
     <EmptyState
       mood="peek"
+      persona={persona}
       doodles
       title={copy.chats.emptyTitle}
       description={copy.chats.emptyDescription}
@@ -589,14 +591,20 @@ export function ChatsNoChatsEmpty() {
 export type ChatsNoResultsEmptyProps = {
   query: string
   onClearFilters: () => void
+  persona?: PersonaConfig | null
 }
 
-/** Empty search or filter result: NiNi peeking + the existing Filters hata de action. */
-export function ChatsNoResultsEmpty({ query, onClearFilters }: ChatsNoResultsEmptyProps) {
+/** Empty search or filter result: the active character (NiNi fallback) + the existing Filters hata de action. */
+export function ChatsNoResultsEmpty({
+  query,
+  onClearFilters,
+  persona,
+}: ChatsNoResultsEmptyProps) {
   const q = query.trim()
   return (
     <EmptyState
       mood="peek"
+      persona={persona}
       doodles
       title={copy.chats.emptySearchTitle}
       description={q ? copy.chats.emptySearch.replace('{q}', q) : copy.chats.emptyFilter}

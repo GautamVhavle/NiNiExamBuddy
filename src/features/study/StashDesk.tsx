@@ -1,12 +1,14 @@
 // src/features/study/StashDesk.tsx, Mera Stash desk pieces
 // (docs/design-system.md §7 Library): the collapsible doc group header
-// (folder icon/tint, name, count) and the NiNi desk empty scene with the
-// existing Stash copy, one upload CTA and the drag/chat hint. Presentation
-// only: grouping, docs and callbacks stay in LibraryRoute.
+// (folder icon/tint, name, count) and the desk empty scene with the existing
+// Stash copy, one upload CTA and the drag/chat hint. The hero character is the
+// active cast persona from settings (NiNi fallback), never both at once.
+// Presentation only: grouping, docs and callbacks stay in LibraryRoute.
 import type { ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { ChevronRightIcon, FolderIcon, UploadIcon } from 'lucide-react'
 import { cn } from 'cn'
+import type { PersonaConfig } from '@shared/types'
 import { Mascot } from '@/components/brand/Mascot'
 import { NotebookIcon } from '@/components/brand/NotebookIcon'
 import { ThemeDoodles } from '@/components/experience/ThemeDoodles'
@@ -27,6 +29,8 @@ import {
 import { copy } from '@/copy'
 import type { Notebook } from '@/lib/db'
 import { duration, ease, useMotionPrefs } from '@/lib/motion'
+import { CastAvatar } from '@/features/personas/CastAvatar'
+import { activeCastPersona } from '@/features/personas/cast-persona'
 
 export type StashDocGroupProps = {
   title: string
@@ -115,8 +119,15 @@ function DeskProp({ reduced, delay, className, children }: DeskPropProps) {
   )
 }
 
-/** NiNi's Stash desk: paper inbox tray, blank sheet, sticky note and highlighter. */
-function StashDeskScene({ reduced }: { reduced: boolean }) {
+/** Stash desk: paper inbox tray, blank sheet, sticky note, highlighter and the active character. */
+function StashDeskScene({
+  reduced,
+  persona,
+}: {
+  reduced: boolean
+  persona?: PersonaConfig | null
+}) {
+  const character = activeCastPersona(persona)
   return (
     <div
       data-slot="stash-desk-scene"
@@ -153,12 +164,19 @@ function StashDeskScene({ reduced }: { reduced: boolean }) {
         />
       </div>
       <DeskProp reduced={reduced} delay={0.09} className="relative -mb-1 -ml-3 sm:-ml-4">
-        <Mascot
-          mood="curious"
-          size="xl"
-          interactive
-          className="size-20 border-2 border-foreground/80 shadow-ink after:border-foreground/80 sm:size-24"
-        />
+        {character ? (
+          <CastAvatar
+            persona={character}
+            className="size-20 border-2 border-foreground/80 shadow-ink after:border-foreground/80 sm:size-24"
+          />
+        ) : (
+          <Mascot
+            mood="curious"
+            size="xl"
+            interactive
+            className="size-20 border-2 border-foreground/80 shadow-ink after:border-foreground/80 sm:size-24"
+          />
+        )}
       </DeskProp>
     </div>
   )
@@ -171,12 +189,15 @@ export type StashDeskEmptyProps = {
   cta: string
   uploading?: boolean
   onUpload: () => void
+  /** Active character from settings; NiNi is used when omitted or default. */
+  persona?: PersonaConfig | null
   className?: string
 }
 
 /**
- * Empty Mera Stash: NiNi desk scene with the existing Stash copy, the
- * drag/chat hint and one upload CTA. Theme doodles sit quietly behind.
+ * Empty Mera Stash: desk scene starring the active character (NiNi by
+ * default) with the existing Stash copy, the drag/chat hint and one upload
+ * CTA. Theme doodles sit quietly behind.
  */
 export function StashDeskEmpty({
   title,
@@ -185,13 +206,16 @@ export function StashDeskEmpty({
   cta,
   uploading = false,
   onUpload,
+  persona,
   className,
 }: StashDeskEmptyProps) {
   const { reduced } = useMotionPrefs()
+  const character = activeCastPersona(persona)
   return (
     <Empty
       data-slot="empty-state"
       data-doodles="true"
+      data-character={character?.id}
       className={cn(
         'relative isolate min-w-0 overflow-hidden border border-dashed border-border/70 bg-card/40 px-4 py-8',
         className,
@@ -203,7 +227,7 @@ export function StashDeskEmpty({
       />
       <EmptyHeader className="relative z-10 max-w-md min-w-0 gap-2">
         <EmptyMedia className="mb-1 w-full">
-          <StashDeskScene reduced={reduced} />
+          <StashDeskScene reduced={reduced} persona={character} />
         </EmptyMedia>
         <EmptyTitle className="min-w-0 font-display text-xl leading-snug wrap-break-word">
           {title}

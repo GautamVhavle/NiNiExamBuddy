@@ -19,6 +19,7 @@ import { buildNotebookTree } from '@/lib/notebook-tree'
 import { useNotebooksState } from '@/lib/repos/notebooks'
 import { useCustomPersonas } from '@/lib/repos/personas'
 import { sortThreads, updateThread } from '@/lib/repos/threads'
+import { useActivePersona } from '@/features/personas/usePersonas'
 import { useMoveToFolder } from '@/features/shell/use-move-to-folder'
 import { LOOSE_BUCKETS, looseBucket, startOfLocalDay } from '@/features/shell/sidebar-sections'
 import type { LooseBucket } from '@/features/shell/sidebar-sections'
@@ -61,6 +62,7 @@ export default function AllChatsRoute() {
   )
   const notebooksState = useNotebooksState()
   const customPersonas = useCustomPersonas()
+  const activePersona = useActivePersona()
   const move = useMoveToFolder()
   const { reduced } = useMotionPrefs()
 
@@ -278,9 +280,13 @@ export default function AllChatsRoute() {
               ))}
             </div>
           ) : allThreads.length === 0 ? (
-            <ChatsNoChatsEmpty />
+            <ChatsNoChatsEmpty persona={activePersona} />
           ) : sorted.length === 0 ? (
-            <ChatsNoResultsEmpty query={debouncedQuery} onClearFilters={clearFilters} />
+            <ChatsNoResultsEmpty
+              query={debouncedQuery}
+              onClearFilters={clearFilters}
+              persona={activePersona}
+            />
           ) : (
             <motion.div
               key={listKey}

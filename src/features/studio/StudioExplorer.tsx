@@ -17,6 +17,7 @@ import { motion } from 'motion/react'
 import type { Variants } from 'motion/react'
 import { toast } from 'sonner'
 import { cn } from 'cn'
+import type { PersonaConfig } from '@shared/types'
 import { NotebookIcon } from '@/components/brand/NotebookIcon'
 import { ConfirmDialog } from '@/features/settings/ConfirmDialog'
 import { Button } from '@/components/ui/button'
@@ -76,6 +77,8 @@ export type StudioExplorerProps<T extends StudioItemBase> = {
   emptyTitle: string
   emptyDescription: string
   emptyCta: string
+  /** Active character for the library empty state (NiNi fallback). */
+  emptyPersona?: PersonaConfig | null
   renderCard: (item: T, helpers: StudioCardHelpers) => ReactNode
   onMoveItem: (item: T, folderId: string | null) => Promise<boolean>
   onDeleteItem: (item: T) => Promise<boolean>
@@ -320,6 +323,7 @@ export function StudioExplorer<T extends StudioItemBase>({
   emptyTitle,
   emptyDescription,
   emptyCta,
+  emptyPersona,
   renderCard,
   onMoveItem,
   onDeleteItem,
@@ -675,6 +679,7 @@ export function StudioExplorer<T extends StudioItemBase>({
               hint={copy.studio.empty.hint[kind]}
               cta={emptyCta}
               onCreate={onCreateItem}
+              persona={emptyPersona}
             />
           ) : currentItems.length > 0 ? (
             <ul className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">

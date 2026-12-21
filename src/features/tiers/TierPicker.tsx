@@ -1,12 +1,13 @@
 // src/features/tiers/TierPicker.tsx, Model Selector menu 2
 // (docs/ai-elements.md §4.5): DropdownMenuRadioGroup of the five levels with
-// size Badge, Hinglish label + blurb, 👁️ for photo support and a text-only
-// hint for the higher levels. Level names/blurbs live in shared/tiers.ts.
+// the highlighter size tile (same grammar as the trigger and the character
+// picker rows), Hinglish label + blurb, EyeIcon for photo support and a
+// text-only hint for the higher levels. Level names/blurbs live in
+// shared/tiers.ts.
 import { ChevronDownIcon, EyeIcon } from 'lucide-react'
 import { cn } from 'cn'
 import type { TierId } from '@shared/types'
 import { DEFAULT_TIER, TIERS } from '@shared/tiers'
-import { Badge } from '@/components/ui/badge'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -59,9 +60,13 @@ export function TierRadioItems({ value, onValueChange, className }: TierRadioIte
             key={tier.id}
             value={tier.id}
             closeOnClick
+            data-slot="tier-option"
             className={cn('min-h-11 items-start gap-2.5 py-2', className)}
           >
-            <span className="mt-0.5 inline-flex h-7 min-w-8 shrink-0 items-center justify-center rounded-md border border-foreground/20 bg-hl-1 px-1.5 font-mono text-xs font-bold text-hl-ink">
+            <span
+              aria-hidden="true"
+              className="mt-0.5 inline-flex h-7 min-w-8 shrink-0 items-center justify-center rounded-md border border-foreground/20 bg-hl-1 px-1.5 font-mono text-xs font-bold text-hl-ink"
+            >
               {tier.size}
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -129,9 +134,12 @@ export function TierPicker({
           />
         }
       >
-        <Badge variant="secondary" className="shrink-0 px-1.5 text-xs font-bold">
+        <span
+          aria-hidden="true"
+          className="inline-flex h-7 min-w-8 shrink-0 items-center justify-center rounded-md border border-foreground/20 bg-hl-1 px-1.5 font-mono text-xs font-bold text-hl-ink"
+        >
           {current.size}
-        </Badge>
+        </span>
         <span aria-hidden="true" className="shrink-0 text-muted-foreground">
           ·
         </span>
@@ -144,6 +152,7 @@ export function TierPicker({
       <DropdownMenuContent
         align={align}
         side={side}
+        aria-label={copy.composer.tier.menuLabel}
         className="max-h-[min(30rem,var(--available-height,30rem))] w-80 max-w-[calc(100vw-1rem)]"
       >
         <DropdownMenuGroup>

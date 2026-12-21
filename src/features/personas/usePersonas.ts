@@ -4,6 +4,7 @@ import { useCallback, useMemo } from 'react'
 import type { PersonaConfig } from '@shared/types'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import { useCustomPersonasState } from '@/lib/repos/personas'
+import { useSettings } from '@/stores/settings'
 
 export type UsePersonasResult = {
   /** Built-ins in deck order, then custom characters oldest first. */
@@ -37,4 +38,34 @@ export function usePersonas(): UsePersonasResult {
   )
 
   return useMemo(() => ({ all, get, loaded }), [all, get, loaded])
+}
+
+/**
+ * Same rule as the cast sheet: an unknown default id stays pending while
+ * custom characters load instead of flashing the mark onto NiNi.
+ */
+function effectiveDefaultId(
+  all: readonly PersonaConfig[],
+  loaded: boolean,
+  defaultPersonaId: string,
+): string {
+  if (all.some((persona) => persona.id === defaultPersonaId)) return defaultPersonaId
+  return loaded ? DEFAULT_PERSONA_ID : defaultPersonaId
+}
+
+/** The learner's default character id from settings, resolved against the live cast. */
+export function useEffectiveDefaultPersonaId(): string {
+  const defaultPersonaId = useSettings((state) => state.defaultPersonaId)
+  const { all, loaded } = usePersonas()
+  return effectiveDefaultId(all, loaded, defaultPersonaId)
+}
+
+/**
+ * The active character from settings (the default persona) resolved against
+ * built-ins + live custom characters, with NiNi as the fallback.
+ */
+export function useActivePersona(): PersonaConfig {
+  const defaultPersonaId = useSettings((state) => state.defaultPersonaId)
+  const { all, get, loaded } = usePersonas()
+  return get(effectiveDefaultId(all, loaded, defaultPersonaId))
 }

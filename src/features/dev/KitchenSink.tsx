@@ -225,6 +225,7 @@ import type {
   EditorSectionId,
   EditorSectionStatus,
 } from '@/features/personas/editor/section-status'
+import { useActivePersona } from '@/features/personas/usePersonas'
 import { ChitSlip, ChitsDialog } from '@/features/quiz/ChitsDialog'
 import type { ChitKind, ChitUsage } from '@/features/quiz/ChitsDialog'
 import {
@@ -1734,6 +1735,9 @@ function StashInboxSamples() {
   const handleRemove = (id: string) => {
     setUploads((current) => current.filter((item) => item.id !== id))
   }
+  const emptyCast =
+    BUILT_IN_PERSONAS.find((persona) => persona.id === 'sharma-ji-ka-beta') ??
+    BUILT_IN_PERSONAS[0]
 
   return (
     <div data-slot="stash-inbox-samples" className="flex min-w-0 flex-col gap-5">
@@ -1847,6 +1851,19 @@ function StashInboxSamples() {
             hint={copy.library.emptyHint}
             cta={copy.library.upload}
             onUpload={() => toast('KS upload picker')}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.stashEmptyCharacterLabel}
+          </span>
+          <StashDeskEmpty
+            title={copy.empty.library}
+            description={copy.library.emptyDescription}
+            hint={copy.library.emptyHint}
+            cta={copy.library.upload}
+            onUpload={() => toast('KS upload picker')}
+            persona={emptyCast}
           />
         </div>
       </div>
@@ -2603,7 +2620,7 @@ function AllChatsSamples() {
 }
 
 function PickerSamples() {
-  const [personaId, setPersonaId] = useState(DEFAULT_PERSONA_ID)
+  const [personaId, setPersonaId] = useState<string>('sharma-ji-ka-beta')
   const [tier, setTier] = useState<TierId>('medium')
   const [menuLog, setMenuLog] = useState('')
 
@@ -4647,6 +4664,21 @@ function CharacterStudioSamples() {
   }
   const noop = () => undefined
   const labelClass = 'min-w-0 font-hand text-xs font-bold text-muted-foreground'
+  const uploadedAvatar = `data:image/svg+xml;utf8,${encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="32" fill="gold"/><circle cx="32" cy="24" r="12" fill="dimgray"/><path d="M14 56c2-12 10-17 18-17s16 5 18 17z" fill="dimgray"/></svg>',
+  )}`
+  const emptyCast =
+    BUILT_IN_PERSONAS.find((persona) => persona.id === 'sharma-ji-ka-beta') ??
+    BUILT_IN_PERSONAS[0]
+  const activePersona = useActivePersona()
+  const uploadedSample: PersonaConfig = {
+    ...customSample,
+    id: 'ks-custom-uploaded-avatar',
+    name: 'Photo Wali Teacher',
+    emoji: '🧑‍🏫',
+    avatar: uploadedAvatar,
+    builtIn: false,
+  }
   const longPreviewDraft: PersonaDraft = {
     ...draft,
     name: 'Raat Ke Do Baje Wala Organic Chemistry Senior',
@@ -4716,6 +4748,35 @@ function CharacterStudioSamples() {
       <div className="flex min-w-0 flex-col gap-2">
         <span className={labelClass}>{copy.characters.kitchenLoadingLabel}</span>
         <CharacterCustomLoadingHint />
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className={labelClass}>{copy.characters.kitchenEmptyStateLabel}</span>
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+          <EmptyState
+            mood="peek"
+            persona={emptyCast}
+            title={copy.chats.emptyTitle}
+            description={copy.chats.emptyDescription}
+            actions={<Button className="min-h-11 px-4">{copy.sidebar.newChat}</Button>}
+          />
+          <EmptyState
+            mood="peek"
+            persona={uploadedSample}
+            title={copy.empty.library}
+            description={copy.library.emptyDescription}
+            actions={<Button className="min-h-11 px-4">{copy.library.upload}</Button>}
+          />
+        </div>
+        <span className={labelClass}>{copy.characters.kitchenActiveEmptyLabel}</span>
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+          <EmptyState
+            mood="peek"
+            persona={activePersona}
+            title={copy.empty.library}
+            description={copy.library.emptyDescription}
+            actions={<Button className="min-h-11 px-4">{copy.library.upload}</Button>}
+          />
+        </div>
       </div>
       <div className="flex min-w-0 flex-col gap-2">
         <span className={labelClass}>{copy.characters.kitchenImportLabel}</span>
@@ -6688,6 +6749,9 @@ const STUDIO_EMPTY_PREVIEWS: readonly {
 function StudioLibrarySamples() {
   const noop = () => undefined
   const [flashcardCreateOpen, setFlashcardCreateOpen] = useState(false)
+  const emptyCast =
+    BUILT_IN_PERSONAS.find((persona) => persona.id === 'sharma-ji-ka-beta') ??
+    BUILT_IN_PERSONAS[0]
   return (
     <div data-slot="studio-library-samples" className="flex min-w-0 flex-col gap-5">
       <div className="flex min-w-0 flex-col gap-2">
@@ -6874,6 +6938,20 @@ function StudioLibrarySamples() {
               onCreate={item.kind === 'flashcard' ? () => setFlashcardCreateOpen(true) : noop}
             />
           ))}
+        </div>
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.studioEmptyCharacterLabel}
+        </span>
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+          <StudioShelfEmpty
+            kind="game"
+            title={copy.studio.games.emptyTitle}
+            description={copy.studio.games.emptyDescription}
+            hint={copy.studio.empty.hint.game}
+            cta={copy.studio.games.emptyCta}
+            onCreate={noop}
+            persona={emptyCast}
+          />
         </div>
       </div>
 

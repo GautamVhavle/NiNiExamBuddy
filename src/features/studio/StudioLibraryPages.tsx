@@ -36,6 +36,7 @@ import { PageSection } from '@/components/layout/PageSection'
 import { PageShell } from '@/components/layout/PageShell'
 import { SidebarTrigger } from '@/components/ui/sidebar-core'
 import { copy } from '@/copy'
+import { useActivePersona } from '@/features/personas/usePersonas'
 import type {
   CheatSheetRecord,
   FlashcardDeckRecord,
@@ -740,6 +741,7 @@ export function GamesRoute() {
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const openGame = useStudioViewer((state) => state.openGame)
+  const activePersona = useActivePersona()
 
   const handleMove = useCallback(async (game: GameRecord, folderId: string | null) => {
     return updateGame(game.id, { folderId })
@@ -778,6 +780,7 @@ export function GamesRoute() {
             emptyTitle={copyGames.emptyTitle}
             emptyDescription={copyGames.emptyDescription}
             emptyCta={copyGames.emptyCta}
+            emptyPersona={activePersona}
             onMoveItem={handleMove}
             onDeleteItem={handleDelete}
             renderCard={(game, helpers: StudioCardHelpers) => (
@@ -809,6 +812,7 @@ export function CheatSheetsRoute() {
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const openCheatSheet = useStudioViewer((state) => state.openCheatSheet)
+  const activePersona = useActivePersona()
 
   const handleMove = useCallback(
     async (sheet: CheatSheetRecord, folderId: string | null) =>
@@ -849,6 +853,7 @@ export function CheatSheetsRoute() {
             emptyTitle={copySheets.emptyTitle}
             emptyDescription={copySheets.emptyDescription}
             emptyCta={copySheets.emptyCta}
+            emptyPersona={activePersona}
             onMoveItem={handleMove}
             onDeleteItem={handleDelete}
             renderCard={(sheet, helpers: StudioCardHelpers) => (
@@ -884,6 +889,7 @@ export function VisualisationsRoute() {
     mode?: VisualMode
   }>({ open: false })
   const openVisual = useStudioViewer((state) => state.openVisual)
+  const activePersona = useActivePersona()
 
   const handleMove = useCallback(
     async (visual: VisualRecord, folderId: string | null) =>
@@ -945,6 +951,7 @@ export function VisualisationsRoute() {
             emptyTitle={copyVisuals.emptyTitle}
             emptyDescription={copyVisuals.emptyDescription}
             emptyCta={copyVisuals.emptyCta}
+            emptyPersona={activePersona}
             onMoveItem={handleMove}
             onDeleteItem={handleDelete}
             renderCard={cardRenderer}
@@ -970,6 +977,7 @@ export function FlashcardsRoute() {
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const openFlashcard = useStudioViewer((state) => state.openFlashcard)
+  const activePersona = useActivePersona()
 
   const handleMove = useCallback(
     async (deck: FlashcardDeckRecord, folderId: string | null) =>
@@ -1010,6 +1018,7 @@ export function FlashcardsRoute() {
             emptyTitle={copyCards.emptyTitle}
             emptyDescription={copyCards.emptyDescription}
             emptyCta={copyCards.emptyCta}
+            emptyPersona={activePersona}
             onMoveItem={handleMove}
             onDeleteItem={handleDelete}
             renderCard={(deck, helpers: StudioCardHelpers) => (

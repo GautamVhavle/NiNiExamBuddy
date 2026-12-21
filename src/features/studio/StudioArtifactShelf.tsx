@@ -11,6 +11,7 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { motion } from 'motion/react'
 import { cn } from 'cn'
+import type { PersonaConfig } from '@shared/types'
 import { Mascot } from '@/components/brand/Mascot'
 import { copy } from '@/copy'
 import { Button } from '@/components/ui/button'
@@ -25,6 +26,8 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import type { StudioKind } from '@/lib/db'
 import { duration, ease, useMotionPrefs } from '@/lib/motion'
+import { CastAvatar } from '@/features/personas/CastAvatar'
+import { activeCastPersona } from '@/features/personas/cast-persona'
 import {
   STUDIO_COVER_INK_CLASS,
   STUDIO_COVER_PALETTE_CLASS,
@@ -178,8 +181,15 @@ const DECK_SHELF_LAYERS = [
   { transform: 'translate(0px, 0px) rotate(1deg)', toneOffset: 0, front: true },
 ] as const
 
-function FlashcardShelfScene({ reduced }: { reduced: boolean }) {
+function FlashcardShelfScene({
+  reduced,
+  persona,
+}: {
+  reduced: boolean
+  persona?: PersonaConfig | null
+}) {
   const t = copy.studio.flashcards
+  const character = activeCastPersona(persona)
   return (
     <div
       data-slot="studio-shelf-scene"
@@ -244,21 +254,37 @@ function FlashcardShelfScene({ reduced }: { reduced: boolean }) {
           }}
           className="relative -mb-1 -ml-3 sm:-ml-4"
         >
-          <Mascot
-            mood="curious"
-            size="xl"
-            interactive
-            className="size-20 border-2 border-foreground/80 shadow-ink after:border-foreground/80 sm:size-24"
-          />
+          {character ? (
+            <CastAvatar
+              persona={character}
+              className="size-20 border-2 border-foreground/80 shadow-ink after:border-foreground/80 sm:size-24"
+            />
+          ) : (
+            <Mascot
+              mood="curious"
+              size="xl"
+              interactive
+              className="size-20 border-2 border-foreground/80 shadow-ink after:border-foreground/80 sm:size-24"
+            />
+          )}
         </motion.div>
       </div>
     </div>
   )
 }
 
-function StudioShelfScene({ kind, reduced }: { kind: StudioKind; reduced: boolean }) {
-  if (kind === 'flashcard') return <FlashcardShelfScene reduced={reduced} />
+function StudioShelfScene({
+  kind,
+  reduced,
+  persona,
+}: {
+  kind: StudioKind
+  reduced: boolean
+  persona?: PersonaConfig | null
+}) {
+  if (kind === 'flashcard') return <FlashcardShelfScene reduced={reduced} persona={persona} />
   const seeds = shelfSeeds(kind)
+  const character = activeCastPersona(persona)
   return (
     <div
       data-slot="studio-shelf-scene"
@@ -313,12 +339,19 @@ function StudioShelfScene({ kind, reduced }: { kind: StudioKind; reduced: boolea
         }}
         className="relative -mb-1 -ml-3 sm:-ml-4"
       >
-        <Mascot
-          mood="curious"
-          size="xl"
-          interactive
-          className="size-20 border-2 border-foreground/80 shadow-ink after:border-foreground/80 sm:size-24"
-        />
+        {character ? (
+          <CastAvatar
+            persona={character}
+            className="size-20 border-2 border-foreground/80 shadow-ink after:border-foreground/80 sm:size-24"
+          />
+        ) : (
+          <Mascot
+            mood="curious"
+            size="xl"
+            interactive
+            className="size-20 border-2 border-foreground/80 shadow-ink after:border-foreground/80 sm:size-24"
+          />
+        )}
       </motion.div>
     </div>
   )
@@ -332,12 +365,15 @@ export type StudioShelfEmptyProps = {
   hint: string
   cta: string
   onCreate: () => void
+  /** Active character from settings; NiNi is used when omitted or default. */
+  persona?: PersonaConfig | null
   className?: string
 }
 
 /**
- * Library empty state: an empty art shelf with blank covers, live NiNi, the
- * existing empty copy, a plain hint and one create action.
+ * Library empty state: an empty art shelf with blank covers, the active
+ * character (NiNi by default), the existing empty copy, a plain hint and one
+ * create action.
  */
 export function StudioShelfEmpty({
   kind,
@@ -346,13 +382,16 @@ export function StudioShelfEmpty({
   hint,
   cta,
   onCreate,
+  persona,
   className,
 }: StudioShelfEmptyProps) {
   const { reduced } = useMotionPrefs()
+  const character = activeCastPersona(persona)
   return (
     <Empty
       data-slot="empty-state"
       data-studio-empty={kind}
+      data-character={character?.id}
       className={cn(
         'min-w-0 border border-dashed border-border/70 bg-card/40 px-4 py-8',
         className,
@@ -360,7 +399,7 @@ export function StudioShelfEmpty({
     >
       <EmptyHeader className="max-w-md min-w-0 gap-2">
         <EmptyMedia className="mb-1 w-full">
-          <StudioShelfScene kind={kind} reduced={reduced} />
+          <StudioShelfScene kind={kind} reduced={reduced} persona={character} />
         </EmptyMedia>
         <EmptyTitle className="min-w-0 font-display text-xl leading-snug wrap-break-word">
           {title}

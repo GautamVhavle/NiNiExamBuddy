@@ -67,6 +67,7 @@ import {
 } from '@/lib/notebook-tree'
 import type { NotebookNode } from '@/lib/notebook-tree'
 import { DeleteNotebookDialog, NotebookDialog } from '@/features/shell/NotebookDialog'
+import { useActivePersona } from '@/features/personas/usePersonas'
 import { createThread, getThread, updateThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
 import { DocCard, DocCardSkeleton } from './DocCard'
@@ -293,6 +294,7 @@ export default function LibraryRoute() {
   const docs = useDocs()
   const notebooks = useNotebooks()
   const health = useStorageHealth()
+  const activePersona = useActivePersona()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [loaded, setLoaded] = useState(false)
@@ -755,6 +757,7 @@ export default function LibraryRoute() {
           cta={copy.library.upload}
           uploading={uploading}
           onUpload={openPicker}
+          persona={activePersona}
         />
       ) : (
         <div

@@ -1001,6 +1001,8 @@ export const copy = {
       newCharacter: 'Naya character bana',
       newCharacterAria: 'Naya character bana, Characters studio khol',
       customTag: 'Custom',
+      defaultTag: 'Default',
+      defaultHint: 'Chat mein pehle yahi character aata hai.',
       roastAria: 'Roast level {level} / 5',
     },
     tier: {
@@ -1333,6 +1335,10 @@ export const copy = {
     kitchenCreateLabel:
       'Apna character bana invitation: dashed paper, live NiNi + pixel plus, one CTA',
     kitchenEmptyLabel: 'No custom characters: inline hint card below built-ins',
+    kitchenEmptyStateLabel:
+      'EmptyState with the active cast: built-in pixel character and a custom uploaded avatar replace NiNi',
+    kitchenActiveEmptyLabel:
+      'EmptyState with the live settings default character (useActivePersona, NiNi fallback)',
     kitchenLoadingLabel: 'Custom characters loading: skeleton hint with role=status',
     kitchenLongLabel:
       '320 px long-copy stress: long name, role, tagline and actions wrap without overflow',
@@ -1598,8 +1604,9 @@ export const copy = {
     composerFolderReset: 'Chip wapas la',
     pickersTitle: 'Character & level pickers, Model Selector menus',
     pickersDescription:
-      'Character menu: Built-in aur Mere characters groups, live 44 px avatar, naam, role/vibe, Custom badge, roast meter, selected tick aur "Naya character bana". Level menu: size letter, Hinglish naam, concrete one-line hint (no model names) aur EyeIcon/text-only hint. Tools menu: Practice + Aane wala hai. Attach menu: same tile row grammar. Phone pe ek collapsed chip with both radio groups.',
-    pickerPersonaLabel: 'Character picker, grouped Built-in + Mere characters, live avatars',
+      'Character menu: Built-in aur Mere characters groups, live 44 px avatar, naam, role/vibe, Custom badge, Default tag (settings ka active character), roast meter, selected tick aur "Naya character bana". Level menu: size letter tile, Hinglish naam, concrete one-line hint (no model names) aur EyeIcon/text-only hint. Tools menu: Practice + Aane wala hai. Attach menu: same tile row grammar. Phone pe ek collapsed chip with both radio groups.',
+    pickerPersonaLabel:
+      'Character picker: grouped Built-in + Mere characters, live avatars, selected tick and Default tag',
     pickerTierLabel: 'Level picker, size letter + Hinglish name + concrete hint',
     menuToolsLabel: 'Tools menu, Practice + Aane wala hai',
     menuAttachLabel: 'Attach menu, same row grammar',
@@ -1738,6 +1745,10 @@ export const copy = {
       'Paper doc cards (kind tile, meta, notebook tint, status badges, 44 px actions, long 320 px title), live preview Drawer/Dialog with ruled readable text, scanned callout and sticky 44 px footer, plus the paper delete confirm with cancel as the safe default. Reduced motion keeps cards still.',
     docCardsLabel:
       'Paper doc cards: PDF notebook tint, DOCX, scanned (needsOcr), linked badge, 44 px actions',
+    stashEmptyCharacterLabel:
+      'Empty state with active character: the desk scene swaps NiNi for the default persona',
+    studioEmptyCharacterLabel:
+      'Studio empty state with active character: the shelf scene swaps NiNi for the default persona',
     docCardsLongLabel: 'Paper doc card, long title + many pages, 320 px frame',
     docCardsSkeletonLabel: 'Doc card skeleton, same paper shape',
     docUploadStatusLabel: 'Folder Files upload status chit, extraction line + Progress strip',

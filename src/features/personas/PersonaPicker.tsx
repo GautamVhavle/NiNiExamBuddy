@@ -1,8 +1,9 @@
 // src/features/personas/PersonaPicker.tsx, Model Selector menu 1
 // (docs/ai-elements.md §4.5): trigger with avatar + name; menu lists built-in +
-// custom characters with avatar, name, tagline, roast meter, selected radio and
-// a "Naya character bana" link to the studio. Also exports the phone combined
-// chip ("🦉 NiNi · M") with both radio groups.
+// custom characters with avatar, name, tagline, roast meter, selected radio,
+// a "Default" tag on the settings default persona and a "Naya character bana"
+// link to the studio. Also exports the phone combined chip ("🦉 NiNi · M")
+// with both radio groups.
 import { Link } from 'react-router'
 import { ChevronDownIcon, PlusIcon } from 'lucide-react'
 import { cn } from 'cn'
@@ -25,7 +26,7 @@ import { InputGroupButton } from '@/components/ui/input-group'
 import { copy } from '@/copy'
 import { TierRadioItems } from '@/features/tiers/TierPicker'
 import { PersonaAvatar } from './PersonaAvatar'
-import { usePersonas } from './usePersonas'
+import { useEffectiveDefaultPersonaId, usePersonas } from './usePersonas'
 
 export { PersonaAvatar } from './PersonaAvatar'
 export type { PersonaAvatarProps } from './PersonaAvatar'
@@ -58,15 +59,19 @@ const GROUP_LABEL =
 
 function PersonaRow({
   persona,
+  isDefault,
   className,
 }: {
   persona: PersonaConfig
+  isDefault?: boolean
   className?: string
 }) {
   return (
     <DropdownMenuRadioItem
       value={persona.id}
       closeOnClick
+      data-slot="persona-option"
+      data-default={isDefault ? 'true' : undefined}
       className={cn('min-h-14 items-center gap-3 py-2.5', className)}
     >
       <PersonaAvatar persona={persona} size="default" className="size-11" />
@@ -78,6 +83,15 @@ function PersonaRow({
           {!persona.builtIn ? (
             <Badge variant="secondary" className="shrink-0 px-1.5 text-xs">
               {copy.composer.persona.customTag}
+            </Badge>
+          ) : null}
+          {isDefault ? (
+            <Badge
+              variant="hand"
+              title={copy.composer.persona.defaultHint}
+              className="shrink-0 px-1.5"
+            >
+              {copy.composer.persona.defaultTag}
             </Badge>
           ) : null}
           <RoastMeter level={persona.sarcasm} />
@@ -106,6 +120,7 @@ export function PersonaRadioItems({
   className,
 }: PersonaRadioItemsProps) {
   const { all } = usePersonas()
+  const defaultPersonaId = useEffectiveDefaultPersonaId()
   const builtIns = all.filter((persona) => persona.builtIn)
   const customs = all.filter((persona) => !persona.builtIn)
   const selected = all.some((persona) => persona.id === value)
@@ -124,7 +139,12 @@ export function PersonaRadioItems({
           {copy.composer.persona.builtInGroup}
         </DropdownMenuLabel>
         {builtIns.map((persona) => (
-          <PersonaRow key={persona.id} persona={persona} className={className} />
+          <PersonaRow
+            key={persona.id}
+            persona={persona}
+            isDefault={persona.id === defaultPersonaId}
+            className={className}
+          />
         ))}
       </DropdownMenuGroup>
       <DropdownMenuGroup>
@@ -133,7 +153,12 @@ export function PersonaRadioItems({
         </DropdownMenuLabel>
         {customs.length > 0 ? (
           customs.map((persona) => (
-            <PersonaRow key={persona.id} persona={persona} className={className} />
+            <PersonaRow
+              key={persona.id}
+              persona={persona}
+              isDefault={persona.id === defaultPersonaId}
+              className={className}
+            />
           ))
         ) : (
           <p
