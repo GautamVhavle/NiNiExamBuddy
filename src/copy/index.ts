@@ -2038,7 +2038,19 @@ export const copy = {
       'Har sawaal ko desi analogy mein todta hai, aur exam se pehle ek chhota trap bhi batata hai.',
     profileIntroSampleToast: 'Sample intro card: asli overlay /settings se khulta hai.',
     settingsThemeLabel: 'Theme preview cards, sabhi 6 themes',
-    settingsMemoryLabel: 'MemoryManager, Dexie memories pe live',
+    settingsMemoryLabel: 'MemoryManager live, Dexie memories pe',
+    memoryBoardTitle: 'Memory manager, sticky-note board',
+    memoryBoardDescription:
+      'Yaadein ka paper board: kind-wise sticky notes (pin, edit, delete), Naya note paper form, empty desk note, paused slip aur 320 px long-copy frame. Local preview mein add/edit/pin/delete chalta hai, kuch save nahi hota.',
+    memoryBoardSampleLabel: 'Sticky-note board preview, local state (kuch save nahi hota)',
+    memoryBoardEmptyLabel: 'Empty desk note, existing copy + chat hint',
+    memoryBoardPausedLabel: 'Paused note, calm paper slip',
+    memoryBoardLongLabel: '320 px frame: lamba note, edit aur add form wrap',
+    memoryBoardFormsLabel: 'Form states, 320 px: Naya note aur edit mode',
+    memoryBoardLongNote:
+      'Physics ke numericals mein pehle graph se samajhna, phir formula likhna, aur exam se pehle units check karna',
+    memoryBoardLongPinned: 'Exam se pehle short answers chahiye, long derivations nahi',
+    memoryBoardSampleToast: 'Sample board: {action} (kuch save nahi hua).',
     settingsSavedLabel: 'Saved indicator',
     settingsSavedSample: 'Saved ✓ dikhao',
     settingsConfirmLabel: 'Danger confirm demo',
@@ -3883,6 +3895,7 @@ export const copy = {
       listTitle: 'Yaadein ki list',
       listDescription: 'Pinned yaadein sabse pehle jaati hain, baaki recent use ke hisaab se.',
       manager: {
+        boardAria: 'Yaadein ka sticky-note board',
         countLabel: '{count} / {max} yaadein',
         countAria: '{max} mein se {count} yaadein',
         groupAria: '{kind} ki yaadein',
@@ -3913,6 +3926,7 @@ export const copy = {
         deleteAria: 'Bhool ja: {text}',
         deleted: 'Yaad bhool gaye',
         addButton: 'Naya add kar',
+        addPaperTitle: 'Naya note',
         addTitle: 'Nayi yaad jod',
         addDescription: 'Chhoti si baat jo NiNi ko yaad rakhni chahiye, 120 akshar tak.',
         addTextLabel: 'Kya yaad rakhna hai?',
@@ -3939,6 +3953,8 @@ export const copy = {
         wipeFailed: 'Yaadein delete nahi hui. Phir se try kar.',
         emptyTitle: 'Abhi kuch yaad nahi',
         emptyDescription: 'Thoda baat kar, dost ban jayenge. Ya khud koi yaad jod de.',
+        emptyHint:
+          'Chat mein jo important lage, NiNi khud yaad rakh leti hai. Yahan se badal ya uda sakta hai.',
       },
     },
     characters: {

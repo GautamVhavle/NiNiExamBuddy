@@ -42,6 +42,7 @@ import type {
   AppliedMemoryOps,
   Feedback,
   MemoryItem,
+  MemoryKind,
   NiniUIMessage,
   PersonaConfig,
   Quiz,
@@ -141,6 +142,12 @@ import { Markdown } from '@/features/chat/Markdown'
 import { MasteryCue } from '@/features/chat/MasteryCue'
 import { MemoryChip } from '@/features/chat/MemoryChip'
 import { MemoryManager } from '@/features/memory/MemoryManager'
+import {
+  MemoryAddNoteForm,
+  MemoryBoard,
+  MemoryNoteCard,
+  MemoryPausedNote,
+} from '@/features/memory/memory-board'
 import { MessageList } from '@/features/chat/MessageList'
 import { NoticeBadge } from '@/features/chat/NoticeBadge'
 import { pickNudge } from '@/features/chat/nudges'
@@ -3962,6 +3969,58 @@ const KS_TRACE_MEMORIES: readonly Pick<MemoryItem, 'id' | 'text' | 'kind'>[] = [
   },
 ]
 
+const sortPreviewMemories = (items: readonly MemoryItem[]): MemoryItem[] =>
+  [...items].sort(
+    (a, b) =>
+      Number(b.pinned) - Number(a.pinned) ||
+      (b.lastUsedAt ?? b.updatedAt) - (a.lastUsedAt ?? a.updatedAt),
+  )
+
+const KS_MEMORY_BOARD_NOTES: readonly MemoryItem[] = sortPreviewMemories([
+  { ...KS_MEMORY_SAVED, id: 'ks-board-1', pinned: true, source: 'chat' },
+  { ...KS_MEMORY_UPDATED, id: 'ks-board-2', pinned: true, source: 'onboarding' },
+  {
+    id: 'ks-board-3',
+    text: 'Mitosis vs meiosis mein confusion',
+    kind: 'struggle',
+    source: 'quiz',
+    pinned: false,
+    createdAt: KS_TIME,
+    updatedAt: KS_TIME,
+  },
+  { ...KS_MEMORY_SAVED_2, id: 'ks-board-4', pinned: false, source: 'user' },
+  {
+    id: 'ks-board-5',
+    text: copy.kitchen.memoryLongNote,
+    kind: 'fact',
+    source: 'user',
+    pinned: false,
+    createdAt: KS_TIME,
+    updatedAt: KS_TIME,
+  },
+])
+
+const KS_MEMORY_BOARD_LONG_NOTES: readonly MemoryItem[] = sortPreviewMemories([
+  {
+    id: 'ks-board-long-1',
+    text: copy.kitchen.memoryBoardLongNote,
+    kind: 'struggle',
+    source: 'chat',
+    pinned: true,
+    createdAt: KS_TIME,
+    updatedAt: KS_TIME,
+  },
+  {
+    id: 'ks-board-long-2',
+    text: copy.kitchen.memoryBoardLongPinned,
+    kind: 'preference',
+    source: 'user',
+    pinned: false,
+    createdAt: KS_TIME,
+    updatedAt: KS_TIME,
+  },
+])
+
 const KS_MEMORY_TRACE_MESSAGE: NiniUIMessage = {
   id: 'ks-memory-trace',
   role: 'assistant',
@@ -5563,14 +5622,181 @@ function SettingsSamples() {
             }}
           />
         </div>
-        <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="font-hand text-sm font-bold text-muted-foreground">
-            {copy.kitchen.settingsMemoryLabel}
-          </h3>
+        <MemoryBoardSamples />
+      </div>
+    </SavedNoticeProvider>
+  )
+}
+
+function useMemoryBoardPreview(initial: readonly MemoryItem[], withToast: boolean) {
+  const [notes, setNotes] = useState<MemoryItem[]>(() => sortPreviewMemories(initial))
+  const nextIdRef = useRef(1)
+  const manager = copy.settings.memory.manager
+  const sampleToast = (action: string) => {
+    if (!withToast) return
+    toast(copy.kitchen.memoryBoardSampleToast.replace('{action}', action))
+  }
+
+  return {
+    memories: notes,
+    onAdd: async (input: { text: string; kind: MemoryKind }): Promise<MemoryItem | null> => {
+      const now = Date.now()
+      const item: MemoryItem = {
+        id: `ks-board-new-${nextIdRef.current++}`,
+        text: input.text,
+        kind: input.kind,
+        source: 'user',
+        pinned: false,
+        createdAt: now,
+        updatedAt: now,
+      }
+      setNotes((previous) => sortPreviewMemories([...previous, item]))
+      sampleToast(manager.addDone)
+      return item
+    },
+    onUpdateText: async (id: string, text: string): Promise<MemoryItem | null> => {
+      const existing = notes.find((item) => item.id === id)
+      if (!existing) return null
+      const updated: MemoryItem = { ...existing, text, updatedAt: Date.now() }
+      setNotes((previous) =>
+        sortPreviewMemories(previous.map((item) => (item.id === id ? updated : item))),
+      )
+      return updated
+    },
+    onTogglePin: async (item: MemoryItem): Promise<MemoryItem | null> => {
+      const existing = notes.find((entry) => entry.id === item.id)
+      if (!existing) return null
+      const updated: MemoryItem = {
+        ...existing,
+        pinned: !existing.pinned,
+        updatedAt: Date.now(),
+      }
+      setNotes((previous) =>
+        sortPreviewMemories(previous.map((entry) => (entry.id === item.id ? updated : entry))),
+      )
+      return updated
+    },
+    onDelete: async (item: MemoryItem): Promise<boolean> => {
+      setNotes((previous) => previous.filter((entry) => entry.id !== item.id))
+      sampleToast(manager.deleted)
+      return true
+    },
+    onWipe: async (): Promise<number | null> => {
+      const count = notes.length
+      setNotes([])
+      sampleToast(manager.wiped)
+      return count
+    },
+  }
+}
+
+function MemoryBoardSamples() {
+  const sample = useMemoryBoardPreview(KS_MEMORY_BOARD_NOTES, true)
+  const empty = useMemoryBoardPreview([], true)
+  const long = useMemoryBoardPreview(KS_MEMORY_BOARD_LONG_NOTES, false)
+  const [formText, setFormText] = useState<string>(copy.kitchen.memoryBoardLongNote)
+  const [formKind, setFormKind] = useState<MemoryKind>('fact')
+  const [editDraft, setEditDraft] = useState<string>(copy.kitchen.memoryBoardLongNote)
+  const editNote = KS_MEMORY_BOARD_LONG_NOTES[0]
+  const manager = copy.settings.memory.manager
+  if (!editNote) return null
+
+  return (
+    <div data-slot="memory-board-samples" className="flex min-w-0 flex-col gap-5">
+      <div className="flex min-w-0 flex-col gap-1">
+        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+          {copy.kitchen.memoryBoardTitle}
+        </h3>
+        <p className="min-w-0 text-xs leading-relaxed text-muted-foreground wrap-break-word">
+          {copy.kitchen.memoryBoardDescription}
+        </p>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <h4 className="font-hand text-sm font-bold text-muted-foreground">
+          {copy.kitchen.settingsMemoryLabel}
+        </h4>
+        <div className="w-full max-w-[760px] min-w-0">
           <MemoryManager />
         </div>
       </div>
-    </SavedNoticeProvider>
+      <div className="flex min-w-0 flex-col gap-2">
+        <h4 className="font-hand text-sm font-bold text-muted-foreground">
+          {copy.kitchen.memoryBoardSampleLabel}
+        </h4>
+        <div className="w-full max-w-[760px] min-w-0">
+          <MemoryBoard {...sample} />
+        </div>
+      </div>
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2">
+          <h4 className="font-hand text-sm font-bold text-muted-foreground">
+            {copy.kitchen.memoryBoardEmptyLabel}
+          </h4>
+          <div className="w-full max-w-md min-w-0">
+            <MemoryBoard {...empty} />
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <h4 className="font-hand text-sm font-bold text-muted-foreground">
+            {copy.kitchen.memoryBoardPausedLabel}
+          </h4>
+          <div className="w-full max-w-md min-w-0">
+            <MemoryPausedNote />
+          </div>
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <h4 className="font-hand text-sm font-bold text-muted-foreground">
+          {copy.kitchen.memoryBoardLongLabel}
+        </h4>
+        <div className="w-[320px] max-w-full min-w-0 rounded-xl border border-border bg-background p-3">
+          <MemoryBoard {...long} />
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <h4 className="font-hand text-sm font-bold text-muted-foreground">
+          {copy.kitchen.memoryBoardFormsLabel}
+        </h4>
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+          <div className="w-[320px] max-w-full min-w-0 rounded-xl border border-border bg-background p-3">
+            <MemoryAddNoteForm
+              text={formText}
+              kind={formKind}
+              error={null}
+              autoFocus={false}
+              onTextChange={setFormText}
+              onKindChange={setFormKind}
+              onSubmit={() =>
+                toast(
+                  copy.kitchen.memoryBoardSampleToast.replace('{action}', manager.addDone),
+                )
+              }
+              onCancel={() => setFormText('')}
+            />
+          </div>
+          <ul className="w-[320px] max-w-full min-w-0 rounded-xl border border-border bg-background p-3">
+            <MemoryNoteCard
+              item={editNote}
+              kindLabel={manager.kindLabels[editNote.kind]}
+              tapeSide="left"
+              editing
+              editText={editDraft}
+              editError={null}
+              onEditTextChange={setEditDraft}
+              onStartEdit={() => undefined}
+              onCancelEdit={() => setEditDraft(editNote.text)}
+              onSaveEdit={() =>
+                toast(
+                  copy.kitchen.memoryBoardSampleToast.replace('{action}', manager.save),
+                )
+              }
+              onTogglePin={() => undefined}
+              onDelete={() => undefined}
+            />
+          </ul>
+        </div>
+      </div>
+    </div>
   )
 }
 

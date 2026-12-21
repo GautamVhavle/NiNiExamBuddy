@@ -1,11 +1,12 @@
-// Memory.tsx, Settings › Yaadein (Task 8.3): memoryEnabled switch plus the
-// MemoryManager (grouped memories with edit/pin/delete/add/wipe).
+// Memory.tsx, Settings › Yaadein (Task 8.3, sticky-note board in Task 10.3):
+// memoryEnabled switch, the calm paused slip and the MemoryManager board.
 import { BrainIcon } from 'lucide-react'
 import { PageSection } from '@/components/layout/PageSection'
 import { SettingRow } from '@/components/layout/SettingRow'
 import { ItemGroup } from '@/components/ui/item'
 import { Switch } from '@/components/ui/switch'
 import { copy } from '@/copy'
+import { MemoryPausedNote } from '@/features/memory/memory-board'
 import { MemoryManager } from '@/features/memory/MemoryManager'
 import { useSettings } from '@/stores/settings'
 import { useSavedFlash } from '../SavedNotice'
@@ -46,11 +47,7 @@ export default function MemorySection() {
             }
           />
         </ItemGroup>
-        {!memoryEnabled ? (
-          <p className="min-w-0 rounded-lg border border-warning/60 bg-warning/10 px-3 py-2 font-hand text-sm font-bold text-foreground wrap-break-word">
-            {section.pausedNote}
-          </p>
-        ) : null}
+        {!memoryEnabled ? <MemoryPausedNote /> : null}
       </PageSection>
 
       <PageSection title={section.listTitle} description={section.listDescription}>
