@@ -120,6 +120,7 @@ Pools are `readonly string[]` with the plain line first.
 - Platform badge and lead: Mac (`⌘ = Command key.`) · Windows / Linux (`Ctrl = Control key.`) · Tablet / Phone (`Keyboard ki zaroorat nahi, sirf tap aur swipe.`).
 - Desktop groups: Kahin bhi (Search aur command palette, Sidebar khol ya band kar, Settings khol, Shortcuts panel khol ya band kar) · Palette aur menu (Results mein upar-neeche ghoom, Result khol, Menu, dialog ya sheet band kar) · Chat (Message bhej, Nayi line) · Quiz (Option chuno, Hint lo, Agla sawaal, Cheater Buddy chhupa (teacher aane pe)).
 - Touch groups: Tap aur swipe (Sidebar kholne ke liye upar wala sidebar button, Menu/dialog/sheet band karne ke liye bahar tap, Neeche wali sheet band karne ke liye handle se neeche swipe, NiNi ke logo ya avatar pe tap) · Chat aur quiz (send button dabao, Nayi line ke liye Enter, option card pe tap, Teacher aaye toh “Chhupa le” dabao).
+- Footer: desktop hint `Esc se band kar` (`copy.shortcuts.keys.escape` + `copy.shortcuts.footer.closeHint`) · touch note `Phone aur tablet ke apne shortcuts hote hain.` (`copy.shortcuts.footer.touchNote`).
 
 ### Empty states
 - New chat welcome (personalised from the soul, never random): {name}, aaj kya clear karte hain? · {name}, {goal} ka scene kya hai? · {name}, aaj kya explore karein? · {name}, kaam ke beech 5 minute nikale?

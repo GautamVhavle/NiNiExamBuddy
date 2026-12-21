@@ -1949,10 +1949,15 @@ export const copy = {
       tablet: 'Keyboard ki zaroorat nahi, sirf tap aur swipe.',
       phone: 'Keyboard ki zaroorat nahi, sirf tap aur swipe.',
     },
+    footer: {
+      closeHint: 'se band kar',
+      touchNote: 'Phone aur tablet ke apne shortcuts hote hain.',
+    },
     keys: {
       palette: { mac: '⌘K', other: 'Ctrl K' },
       settings: { mac: '⌘,', other: 'Ctrl ,' },
       shortcuts: '?',
+      escape: 'Esc',
     },
     groups: [
       {

@@ -18,6 +18,7 @@ export function ShortcutsButton({ className }: { className?: string }) {
       aria-haspopup="dialog"
       aria-keyshortcuts={platform.desktop ? copy.shortcuts.keys.shortcuts : undefined}
       title={copy.shortcuts.triggerAria}
+      data-slot="shortcuts-trigger"
       onClick={openShortcuts}
       className={cn(
         'hidden h-11 min-h-11 shrink-0 gap-1.5 rounded-full px-2.5 sm:inline-flex',

@@ -87,6 +87,7 @@ import { PersonaPixelShowcase } from '@/features/dev/PersonaPixelShowcase'
 import { PixelBuddyShowcase } from '@/features/dev/PixelBuddyShowcase'
 import { AppHeader } from '@/features/shell/AppHeader'
 import { ShortcutsDialog } from '@/features/shell/ShortcutsDialog'
+import { ShortcutsListPreview } from '@/features/shell/ShortcutsList'
 import { openShortcuts } from '@/stores/shortcuts'
 import { AssistantTurn } from '@/features/chat/AssistantTurn'
 import { AttachmentChips, DropOverlay } from '@/features/chat/AttachmentChips'
@@ -3652,6 +3653,33 @@ export function KitchenSink() {
                   {copy.shortcuts.trigger}
                 </Button>
                 <ShortcutsDialog />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Shell"
+                title="Shortcuts cheat sheet"
+                description="Static list previews: grouped paper cards with Kalam headings and Kbd chips, a platform badge, two columns when the sheet has room, touch gesture cards with inline diagrams, the desktop Esc hint and the touch note."
+              >
+                <div className="flex min-w-0 flex-col gap-4 xl:flex-row xl:items-start">
+                  <div className="flex min-w-0 flex-col gap-2 xl:flex-1">
+                    <ShortcutsListPreview
+                      platformId="mac"
+                      columns
+                      className="w-full max-w-3xl"
+                    />
+                    <p className="font-hand text-xs leading-relaxed text-muted-foreground">
+                      Desktop (Mac): platform badge, two-column paper cards, Kbd chips and the
+                      Esc se band kar footer.
+                    </p>
+                  </div>
+                  <div className="flex w-[340px] max-w-full min-w-0 flex-col gap-2">
+                    <ShortcutsListPreview platformId="phone" className="w-full" />
+                    <p className="font-hand text-xs leading-relaxed text-muted-foreground">
+                      Phone/tablet: gesture cards with inline diagrams, Tap and Swipe tags and the
+                      touch note.
+                    </p>
+                  </div>
+                </div>
               </PageSection>
 
               <PageSection
