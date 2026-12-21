@@ -3984,6 +3984,7 @@ export const copy = {
       visualDescription: 'Poore concept ka ek responsive one-page poster.',
       flashcardTitle: 'Flashcards banao',
       flashcardDescription: 'Colorful flip cards: ek taraf sawaal, doosri taraf jawaab.',
+      workshopEyebrow: 'NiNi ka workshop',
       promptLabel: 'Kya banana hai?',
       promptPlaceholder: {
         game: 'Jaise: Newton ke laws pe cricket wala game banao jisme ball se force choose kare…',
@@ -4033,6 +4034,16 @@ export const copy = {
       stageVerifying: 'Verify kar rahi hoon, sab kuch sahi hai ya nahi…',
       stageFixing: 'Jo galat tha, woh theek kar rahi hoon…',
       stageChecking: 'Check kar rahi hoon…',
+      stageDone: 'Ho gaya!',
+      stagesAria: 'Banane ke stages',
+      stages: {
+        idea: 'Idea',
+        building: 'Bana rahi hoon',
+        verifying: 'Verify',
+        fixing: 'Theek kar rahi hoon',
+        checking: 'Check',
+        ready: 'Ready',
+      },
       progressAria: 'Banane ka progress',
       charsWritten: '{count} characters likhe ja chuke hain',
       cancel: 'Cancel kar',
@@ -4047,6 +4058,29 @@ export const copy = {
       openVisuals: 'Visualisations khol',
       openFlashcards: 'Flashcards khol',
       savedLocal: 'Sab tere device pe save hota hai.',
+    },
+    inspiration: {
+      label: 'Ek idea chahiye?',
+      game: [
+        'Newton ke laws pe cricket wala game banao',
+        'Photosynthesis ko penalty shootout banao',
+        'Fractions ko pizza delivery game bana de',
+      ],
+      cheatsheet: [
+        'Photosynthesis ke formulas aur traps ek chit pe',
+        'Integration ke methods aur shortcuts ek sheet mein',
+        'Mughal empire ki dates ek cheat sheet mein',
+      ],
+      visual: [
+        'Newton ke teen laws ek one-page poster mein',
+        'Integration ke saare methods ek visual poster mein',
+        'Human heart ka flow ek simple poster banao',
+      ],
+      flashcard: [
+        'Thermodynamics ke 8 flashcards banao',
+        'Photosynthesis ke 6 flashcards hints ke saath',
+        'Integration formulas ke flip cards banao',
+      ],
     },
     games: {
       eyebrow: 'Khel ke padho',

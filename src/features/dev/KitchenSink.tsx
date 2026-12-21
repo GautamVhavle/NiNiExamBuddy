@@ -131,7 +131,17 @@ import { ArtifactFrame } from '@/features/studio/ArtifactFrame'
 import { FlashcardPreview } from '@/features/studio/FlashcardPreview'
 import { FlashcardViewer } from '@/features/studio/FlashcardViewer'
 import { VisualSheet } from '@/features/studio/VisualSheet'
-import type { CheatSheetRecord, FlashcardDeckRecord, VisualRecord } from '@/lib/db'
+import {
+  StudioCreateDialog,
+  StudioWorkshopFailureCard,
+  StudioWorkshopProgress,
+} from '@/features/studio/StudioCreateDialog'
+import type {
+  CheatSheetRecord,
+  FlashcardDeckRecord,
+  StudioKind,
+  VisualRecord,
+} from '@/lib/db'
 import type { SourceDocumentPart } from '@/features/chat/SourcesLine'
 import { SuggestionChips } from '@/features/chat/SuggestionChips'
 import { ThreadMarker } from '@/features/chat/ThreadMarker'
@@ -4410,6 +4420,123 @@ function FlashcardsSinkSample() {
   )
 }
 
+const STUDIO_WORKSHOP_KINDS: readonly StudioKind[] = [
+  'game',
+  'cheatsheet',
+  'visual',
+  'flashcard',
+]
+
+function StudioWorkshopSamples() {
+  const [kind, setKind] = useState<StudioKind>('game')
+  const [open, setOpen] = useState(false)
+  const create = copy.studio.create
+  const kindLabels: Record<StudioKind, string> = {
+    game: create.gameTitle,
+    cheatsheet: create.cheatSheetTitle,
+    visual: create.visualTitle,
+    flashcard: create.flashcardTitle,
+  }
+  return (
+    <div data-slot="studio-workshop-sample" className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          Live create dialog · phone full-height Drawer, desktop Dialog
+        </span>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {STUDIO_WORKSHOP_KINDS.map((item) => (
+            <Button
+              key={item}
+              type="button"
+              variant={kind === item ? 'tab' : 'outline'}
+              className="min-h-11"
+              aria-pressed={kind === item}
+              onClick={() => setKind(item)}
+            >
+              {kindLabels[item]}
+            </Button>
+          ))}
+          <Button type="button" className="min-h-11" onClick={() => setOpen(true)}>
+            {create.workshopEyebrow} kholo
+          </Button>
+        </div>
+        <p className="min-w-0 font-hand text-xs leading-relaxed text-muted-foreground wrap-break-word">
+          Prompt page, {copy.studio.inspiration.label} chips fill only, stage checklist, cancel and
+          failure retry card.
+        </p>
+      </div>
+
+      <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card/50 p-4">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            game · building (streaming chars)
+          </span>
+          <StudioWorkshopProgress kind="game" stage="building" chars={8420} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card/50 p-4">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            cheatsheet · verifying
+          </span>
+          <StudioWorkshopProgress kind="cheatsheet" stage="verifying" />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card/50 p-4">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            visual · fixing after verify
+          </span>
+          <StudioWorkshopProgress
+            kind="visual"
+            stage="fixing"
+            chars={5210}
+            fixingSeen
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card/50 p-4">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            flashcard · ready (ho gaya tick)
+          </span>
+          <StudioWorkshopProgress kind="flashcard" stage="ready" />
+        </div>
+      </div>
+
+      <div className="grid min-w-0 gap-4 md:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            failure · retry card with long Hinglish error
+          </span>
+          <StudioWorkshopFailureCard
+            message={copy.errors.timeout}
+            action={
+              <Button type="button" variant="outline" className="min-h-11">
+                <RefreshCwIcon aria-hidden="true" />
+                {copy.studio.common.retry}
+              </Button>
+            }
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            inspiration examples (fill textarea only)
+          </span>
+          <ul className="flex min-w-0 flex-col gap-1.5">
+            {copy.studio.inspiration.game.map((idea) => (
+              <li
+                key={idea}
+                className="min-w-0 rounded-md border border-dashed border-rule/70 bg-paper px-3 py-2 font-hand text-sm leading-snug wrap-break-word"
+              >
+                {idea}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      {open ? (
+        <StudioCreateDialog open={open} kind={kind} onOpenChange={setOpen} />
+      ) : null}
+    </div>
+  )
+}
+
 const KS_REPORT_PAYLOAD: Extract<ShareCardPayload, { kind: 'report' }> = {
   kind: 'report',
   quizTitle: KS_REPORT_QUIZ.title,
@@ -6064,6 +6191,14 @@ export function KitchenSink() {
                   </div>
                   <FlashcardsSinkSample />
                 </div>
+              </PageSection>
+
+              <PageSection
+                eyebrow="Studio"
+                title="NiNi ka workshop"
+                description="Create dialog workshop: paper prompt page, inspiration chips that only fill the prompt, stage checklist mapped to real pipeline events, ready tick and failure retry card. Phone full-height Drawer, desktop Dialog."
+              >
+                <StudioWorkshopSamples />
               </PageSection>
 
               <PageSection
