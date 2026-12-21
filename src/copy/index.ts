@@ -3,6 +3,8 @@
  * (docs/copy-deck.md). Pools are `readonly string[]` with the plain,
  * joke-free line first so Seedha mode can always fall back to `pool[0]`.
  */
+import { DEFAULT_PERSONA_ID } from '@shared/personas'
+
 const STORAGE_WARN =
   'Browser storage full/blocked hai, chats save nahi ho rahe. Export kar le.'
 
@@ -1033,28 +1035,54 @@ export const copy = {
         'Jawab draft kar rahi hoon…',
         'Tere liye jawab taiyaar kar rahi hoon…',
         'Chai ghol ke jawab likh rahi hoon…',
+        'Highlighter ready kar rahi hoon…',
+        'Desi analogy soch rahi hoon…',
       ],
       'sharma-ji-ka-beta': [
         'Soch raha hoon…',
         'Calculating… obviously correctly',
         'Rank 1 wala dimaag load ho raha hai…',
+        'Steps arrange kar raha hoon…',
+        'Topper checklist khol raha hoon…',
+        'Crisp answer bana raha hoon…',
+        'Formula verify kar raha hoon…',
       ],
       'kota-bhaiya': [
         'Soch raha hoon…',
         'Board pe likh raha hoon…',
         'PYQ yaad kar raha hoon…',
+        'Beta, concept clear kar raha hoon…',
+        'Exam angle set kar raha hoon…',
+        'Trap pe nazar rakhi hai, beta…',
+        'Marker utha ke samjha raha hoon…',
       ],
       dadi: [
         'Soch rahi hoon…',
         'Chashma dhoondh rahi hoon…',
         'Kahani yaad aa rahi hai…',
+        'Rasoi se example la rahi hoon…',
+        'Beta, jawab taiyaar hai…',
+        'Purani kahavat soch rahi hoon…',
+        'Dheere dheere samjha rahi hoon…',
       ],
       'jugaadu-senior': [
         'Soch raha hoon…',
         'Shortcut dhoondh raha hoon…',
         'Seniors ka secret khol raha hoon…',
+        'Priority set kar raha hoon…',
+        'Mnemonic bana raha hoon…',
+        'Ek jugaad soch raha hoon…',
+        'Scene clear kar raha hoon…',
       ],
-      'filmy-bhai': ['Soch raha hoon…', 'Scene set ho raha hai…', 'Lights… camera…'],
+      'filmy-bhai': [
+        'Soch raha hoon…',
+        'Scene set ho raha hai…',
+        'Lights… camera…',
+        'Script likh raha hoon…',
+        'Hero aur villain decide kiye…',
+        'Interval twist ready hai…',
+        'Climax ka shot ready hai…',
+      ],
     },
     done: ['Soch liya ({s}s)', '{s} second ka gyaan'],
   },
@@ -1327,6 +1355,52 @@ export const copy = {
     unknownDescription:
       'Shayad delete ho gaya. Wapas characters list pe ja aur koi aur chun le.',
     loading: 'Characters load ho rahe hain…',
+    voice: {
+      /**
+       * Short plain-first aside for the 12 s waiting reassurance in the thinking
+       * row (empty-chat first reply and loading threads). Custom characters
+       * fall back to NiNi, then `copy.chat.thinkingReassurance`.
+       */
+      asides: {
+        nini: [
+          'Ek second, dhyaan se soch rahi hoon…',
+          'Chai ghol ke jawab taiyaar kar rahi hoon…',
+        ],
+        'sharma-ji-ka-beta': [
+          'Ek second, dhyaan se soch raha hoon…',
+          'Crisp steps ke saath jawab banta hai…',
+        ],
+        'kota-bhaiya': [
+          'Ek second, dhyaan se soch raha hoon…',
+          'Beta, board pe jawab likh raha hoon…',
+        ],
+        dadi: [
+          'Ek second, dhyaan se soch rahi hoon…',
+          'Beta, dheere dheere samjha rahi hoon…',
+        ],
+        'jugaadu-senior': [
+          'Ek second, dhyaan se soch raha hoon…',
+          'Chill kar, jugaad se jawab aa raha hai…',
+        ],
+        'filmy-bhai': [
+          'Ek second, dhyaan se soch raha hoon…',
+          'Interval ke baad twist, jawab aa raha hai…',
+        ],
+      },
+      /**
+       * Plain-first done lines for pools that read `copy.thinking.done`
+       * (`{s}` seconds). Custom characters fall back to NiNi, then
+       * `copy.thinking.done`.
+       */
+      thinkingDone: {
+        nini: ['Soch liya ({s}s)', 'Ullu ne soch liya ({s}s)'],
+        'sharma-ji-ka-beta': ['Soch liya ({s}s)', 'Topper ne soch liya ({s}s)'],
+        'kota-bhaiya': ['Soch liya ({s}s)', 'Beta, soch liya ({s}s)'],
+        dadi: ['Soch liya ({s}s)', 'Dadi ne soch liya, beta ({s}s)'],
+        'jugaadu-senior': ['Soch liya ({s}s)', 'Jugaad ke saath soch liya ({s}s)'],
+        'filmy-bhai': ['Soch liya ({s}s)', 'Scene ready, soch liya ({s}s)'],
+      },
+    },
     kitchenTitle: 'Characters studio, cast sheet & preview',
     kitchenDescription:
       'Cast-sheet profile cards (accent band, live pixel avatar, role, built-in/custom tag, default stamp, roast meter, tagline, 44 px actions), dashed Apna character bana invitation, inline empty/loading hint cards, import paper form, 320 px long copy aur Test kar chat preview (character header, sample chips, typing row, clear aur phone back button).',
@@ -1645,6 +1719,14 @@ export const copy = {
     waitingReasoningDoneLabel: 'Reasoning line, done with timing',
     waitingChecklistRunningLabel: 'WorkTrace checklist, running and open',
     waitingChecklistDoneLabel: 'WorkTrace checklist, done with count',
+    castVoiceLabel: 'Cast voice: built-in thinking labels, 12s asides & done lines',
+    castVoiceThinking: 'Thinking',
+    castVoiceAside: '12s aside',
+    castVoiceDone: 'Done',
+    castVoiceFallbackLabel: 'Custom character (NiNi fallback)',
+    castVoiceNarrowLabel: '320 px frame: longest thinking label & 12s aside',
+    castVoiceNote:
+      'Custom characters fall back to NiNi, then the generic copy. Seedha holds pool[0].',
     scrollTitle: 'Chat scroll, edge fades & turn entrance',
     scrollDescription:
       '60-message thread in a short frame: top and bottom fades show only in the scrollable direction, the jump-to-latest paper tab appears when scrolled up, and a new turn gets the sticky-note slap + sheet settle once while history stays still.',
@@ -4573,5 +4655,50 @@ export const copy = {
 } as const
 
 export type Copy = typeof copy
+
+const VOICE_LABEL_POOLS: Readonly<Record<string, readonly string[]>> =
+  copy.thinking.labels
+const VOICE_ASIDE_POOLS: Readonly<Record<string, readonly string[]>> =
+  copy.characters.voice.asides
+const VOICE_DONE_POOLS: Readonly<Record<string, readonly string[]>> =
+  copy.characters.voice.thinkingDone
+
+/**
+ * Rotating thinking/waiting labels for a character. Built-ins use their own
+ * plain-first pool; custom or unknown ids fall back to NiNi, then the generic
+ * line.
+ */
+export function thinkingLabelsFor(personaId: string): readonly string[] {
+  return (
+    VOICE_LABEL_POOLS[personaId] ??
+    VOICE_LABEL_POOLS[DEFAULT_PERSONA_ID] ??
+    [copy.chat.thinking]
+  )
+}
+
+/**
+ * Short plain-first aside shown after 12 s in the thinking row. Built-ins use
+ * their own pool; custom or unknown ids fall back to NiNi, then the shared
+ * `copy.chat.thinkingReassurance` pool.
+ */
+export function thinkingAsideFor(personaId: string): readonly string[] {
+  return (
+    VOICE_ASIDE_POOLS[personaId] ??
+    VOICE_ASIDE_POOLS[DEFAULT_PERSONA_ID] ??
+    copy.chat.thinkingReassurance
+  )
+}
+
+/**
+ * Done lines for pools that read `copy.thinking.done` (`{s}` seconds). Custom
+ * or unknown ids fall back to NiNi, then the shared done pool.
+ */
+export function thinkingDoneFor(personaId: string): readonly string[] {
+  return (
+    VOICE_DONE_POOLS[personaId] ??
+    VOICE_DONE_POOLS[DEFAULT_PERSONA_ID] ??
+    copy.thinking.done
+  )
+}
 
 export { g, pickLine } from './pick'

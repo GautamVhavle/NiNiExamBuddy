@@ -19,7 +19,7 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from '@/components/ui/message-scroller'
-import { copy, pickLine } from '@/copy'
+import { copy, pickLine, thinkingAsideFor, thinkingLabelsFor } from '@/copy'
 import { usePersonas } from '@/features/personas/usePersonas'
 import { duration, ease, haptic, presets, useMotionPrefs } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
@@ -57,12 +57,6 @@ function AssistantTurnFallback() {
       className="min-h-24 w-full rounded-lg border border-border bg-paper/60"
     />
   )
-}
-
-const THINKING_LABELS: Record<string, readonly string[]> = copy.thinking.labels
-
-function thinkingLabelsFor(personaId: string): readonly string[] {
-  return THINKING_LABELS[personaId] ?? THINKING_LABELS[DEFAULT_PERSONA_ID] ?? [copy.chat.thinking]
 }
 
 function hasVisibleAssistantContent(message: NiniUIMessage): boolean {
@@ -146,7 +140,7 @@ function PendingTurn({ persona }: { persona: PersonaConfig }) {
       : (labels[index % labels.length] ?? copy.chat.thinking)
   const showElapsed = elapsed >= 4
   const showReassurance = elapsed >= 12
-  const reassurance = pickLine(copy.chat.thinkingReassurance, `${persona.id}:reassurance`)
+  const reassurance = pickLine(thinkingAsideFor(persona.id), `${persona.id}:reassurance`)
 
   return (
     <Message

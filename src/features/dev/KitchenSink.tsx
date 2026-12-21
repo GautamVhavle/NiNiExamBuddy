@@ -105,7 +105,13 @@ import {
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
-import { copy, pickLine } from '@/copy'
+import {
+  copy,
+  pickLine,
+  thinkingAsideFor,
+  thinkingDoneFor,
+  thinkingLabelsFor,
+} from '@/copy'
 import { NiniCatShowcase } from '@/features/dev/NiniCatShowcase'
 import { PersonaPixelShowcase } from '@/features/dev/PersonaPixelShowcase'
 import { PixelBuddyShowcase } from '@/features/dev/PixelBuddyShowcase'
@@ -3879,6 +3885,99 @@ function WaitingTheatreSamples() {
             personaId="nini"
             memories={KS_TRACE_MEMORIES}
           />
+        </div>
+      </div>
+      <CastVoiceSamples />
+    </div>
+  )
+}
+
+function CastVoiceSamples() {
+  const copyTone = useSettings((state) => state.copyTone)
+  const labelClass = 'min-w-0 font-hand text-xs font-bold text-muted-foreground'
+  const metaClass = 'min-w-0 font-hand text-xs leading-snug text-muted-foreground'
+  const lineClass =
+    'min-w-0 text-sm leading-snug text-foreground wrap-break-word [overflow-wrap:anywhere]'
+  const rows = [
+    ...BUILT_IN_PERSONAS.map((persona) => ({ id: persona.id, name: persona.name })),
+    { id: 'ks-custom-cast-voice', name: copy.kitchen.castVoiceFallbackLabel },
+  ]
+  const longestLabel = BUILT_IN_PERSONAS.flatMap((persona) => [
+    ...thinkingLabelsFor(persona.id),
+  ]).reduce((longest, line) => (line.length > longest.length ? line : longest), '')
+  const longestAside = BUILT_IN_PERSONAS.flatMap((persona) => [
+    ...thinkingAsideFor(persona.id),
+  ]).reduce((longest, line) => (line.length > longest.length ? line : longest), '')
+
+  return (
+    <div
+      data-slot="cast-voice-samples"
+      data-copy-tone={copyTone}
+      className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-background p-3"
+    >
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className={labelClass}>{copy.kitchen.castVoiceLabel}</span>
+        <p className="min-w-0 text-xs leading-snug text-muted-foreground wrap-break-word">
+          {copy.kitchen.castVoiceNote}
+        </p>
+      </div>
+      <ul data-slot="cast-voice-grid" className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {rows.map((row) => {
+          const thinking = pickLine(
+            thinkingLabelsFor(row.id),
+            `${row.id}:ks-voice-thinking`,
+          )
+          const aside = pickLine(thinkingAsideFor(row.id), `${row.id}:reassurance`)
+          const done = pickLine(thinkingDoneFor(row.id), `${row.id}:ks-voice-done`, {
+            s: '4',
+          })
+          return (
+            <li
+              key={row.id}
+              data-slot="cast-voice-card"
+              data-persona-id={row.id}
+              className="flex min-w-0 flex-col gap-0.5 rounded-lg border border-border bg-card px-3 py-2"
+            >
+              <span className="min-w-0 font-display text-sm font-semibold text-foreground wrap-break-word">
+                {row.name}
+              </span>
+              <span className={metaClass}>{copy.kitchen.castVoiceThinking}</span>
+              <span className={lineClass} title={thinking}>
+                {thinking}
+              </span>
+              <span className={metaClass}>{copy.kitchen.castVoiceAside}</span>
+              <span className={lineClass} title={aside}>
+                {aside}
+              </span>
+              <span className={metaClass}>{copy.kitchen.castVoiceDone}</span>
+              <span className={lineClass}>{done}</span>
+            </li>
+          )
+        })}
+      </ul>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <span className={labelClass}>{copy.kitchen.castVoiceNarrowLabel}</span>
+        <div
+          data-slot="cast-voice-narrow"
+          className="flex w-[320px] max-w-full min-w-0 flex-col gap-2 rounded-lg border border-border bg-background p-3"
+        >
+          <RuledSheet className="min-w-0 py-3">
+            <div className="flex min-w-0 flex-col gap-1 font-hand text-base text-muted-foreground">
+              <span
+                data-slot="cast-voice-longest-label"
+                className="min-w-0 truncate"
+                title={longestLabel}
+              >
+                {longestLabel}
+              </span>
+              <span
+                data-slot="cast-voice-longest-aside"
+                className="min-w-0 font-hand text-sm leading-snug text-muted-foreground/90 wrap-break-word [overflow-wrap:anywhere]"
+              >
+                {longestAside}
+              </span>
+            </div>
+          </RuledSheet>
         </div>
       </div>
     </div>

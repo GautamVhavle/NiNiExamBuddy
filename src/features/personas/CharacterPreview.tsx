@@ -27,7 +27,6 @@ import {
 import { cn } from 'cn'
 import { authFetch } from '@/features/auth/token'
 import { apiUrl } from '@/lib/api-base'
-import { DEFAULT_PERSONA_ID } from '@shared/personas'
 import { DEFAULT_TIER, TIERS } from '@shared/tiers'
 import type {
   ChatRequestBody,
@@ -50,7 +49,7 @@ import {
 } from '@/components/ui/message-scroller'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
-import { copy, pickLine } from '@/copy'
+import { copy, pickLine, thinkingLabelsFor } from '@/copy'
 import { ErrorTurn } from '@/features/chat/ErrorTurn'
 import { Markdown } from '@/features/chat/Markdown'
 import { WorkTrace } from '@/features/chat/WorkTrace'
@@ -90,16 +89,7 @@ class PreviewHttpError extends Error {
 }
 
 const EMPTY_SOUL: SoulPayload = { profile: null, memories: [], struggles: [] }
-const THINKING_LABELS: Record<string, readonly string[]> = copy.thinking.labels
 const TRANSCRIPT_HEIGHT = 'h-[min(15rem,38dvh)] lg:h-[min(17rem,42dvh)]'
-
-function thinkingLabelsFor(personaId: string): readonly string[] {
-  return (
-    THINKING_LABELS[personaId] ??
-    THINKING_LABELS[DEFAULT_PERSONA_ID] ??
-    [copy.chat.thinking]
-  )
-}
 
 export function CharacterPreview({
   draft,

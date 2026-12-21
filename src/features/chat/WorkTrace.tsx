@@ -18,7 +18,7 @@ import {
   TraceLine,
   TraceTitle,
 } from '@/components/ui/trace'
-import { copy, pickLine } from '@/copy'
+import { copy, pickLine, thinkingLabelsFor } from '@/copy'
 import { useMemories } from '@/lib/repos/memories'
 import { useSettings } from '@/stores/settings'
 import { ChecklistMark } from './ChecklistMark'
@@ -41,12 +41,6 @@ export type WorkTraceProps = {
   /** Kitchen sink/demo override for the MemoryLine lookup (defaults to live memories). */
   memories?: readonly Pick<MemoryItem, 'id' | 'text' | 'kind'>[]
   className?: string
-}
-
-const THINKING_LABELS: Record<string, readonly string[]> = copy.thinking.labels
-
-function labelsFor(personaId: string): readonly string[] {
-  return THINKING_LABELS[personaId] ?? THINKING_LABELS[DEFAULT_PERSONA_ID] ?? copy.thinking.done
 }
 
 function MemoryLine({
@@ -139,7 +133,7 @@ export function WorkTrace({
   )
 
   const activePersona = personaId ?? message.metadata?.personaId ?? DEFAULT_PERSONA_ID
-  const labels = labelsFor(activePersona)
+  const labels = thinkingLabelsFor(activePersona)
   const reasoningMs = message.metadata?.reasoningMs
   const seconds =
     typeof reasoningMs === 'number' && reasoningMs > 0
