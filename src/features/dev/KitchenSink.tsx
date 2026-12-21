@@ -154,9 +154,23 @@ import {
   StudioWorkshopFailureCard,
   StudioWorkshopProgress,
 } from '@/features/studio/StudioCreateDialog'
+import {
+  CheatSheetCard,
+  GameCard,
+  VisualCard,
+} from '@/features/studio/StudioLibraryPages'
+import {
+  StudioArtifactCover,
+  StudioCardSkeleton,
+  StudioShelfEmpty,
+} from '@/features/studio/StudioArtifactShelf'
+import { studioCoverSeed } from '@/features/studio/artifact-meta'
+import type { StudioCoverSource } from '@/features/studio/artifact-meta'
 import type {
   CheatSheetRecord,
   FlashcardDeckRecord,
+  GameRecord,
+  StudioFolder,
   StudioKind,
   VisualRecord,
 } from '@/lib/db'
@@ -776,6 +790,124 @@ const KS_FLASHCARD: FlashcardDeckRecord = {
     { question: 'Third law ka classic example?', answer: 'Har action ka equal aur opposite reaction hota hai. Rocket gases ko neeche phenkta hai, gases rocket ko upar dhakelte hain.', tag: 'Example', hint: 'Dono forces alag bodies par lagti hain.' },
     { question: 'Mass aur weight mein farq?', answer: 'Mass matter ki quantity hai (kg), weight gravitational force hai (`W = m g`, newton mein).', tag: 'Trap' },
   ],
+}
+
+const KS_STUDIO_FOLDER: StudioFolder = {
+  id: 'ks-folder-force',
+  kind: 'game',
+  parentId: null,
+  name: 'Class 10 Physics: Force aur Motion',
+  emoji: '🧲',
+  icon: 'bolt',
+  colorIndex: 1,
+  createdAt: Date.parse('2026-12-09T10:00:00+05:30'),
+  updatedAt: Date.parse('2026-12-09T10:00:00+05:30'),
+}
+
+const KS_STUDIO_GAME: GameRecord = {
+  id: 'ks-game-newton',
+  folderId: 'ks-folder-force',
+  title: 'Newton ke Laws: Cricket Blaster',
+  topic: 'Newton Laws',
+  description: 'Ball se force choose karo aur wickets girao: teen laws ek over mein.',
+  howToPlay: ['Force choose karo', 'Ball launch karo', 'Wicket girao'],
+  explanation: 'Force, mass aur acceleration ka rishta khel ke samjho.',
+  html: '<!doctype html><html><body>kitchen sink preview</body></html>',
+  meta: {
+    title: 'Newton ke Laws: Cricket Blaster',
+    topic: 'Newton Laws',
+    description: 'Ball se force choose karo aur wickets girao: teen laws ek over mein.',
+    mechanic: 'aim & launch',
+    artStyle: 'neon arcade',
+  },
+  prompt: 'Newton laws pe cricket wala game banao',
+  personaId: 'nini',
+  personaName: 'NiNi',
+  personaEmoji: '🐱',
+  model: 'auto',
+  device: 'mobile',
+  revisions: 2,
+  createdAt: Date.parse('2026-12-10T10:00:00+05:30'),
+  updatedAt: Date.parse('2026-12-15T10:00:00+05:30'),
+}
+
+const KS_STUDIO_CHEAT_HTML: CheatSheetRecord = {
+  id: 'ks-cheat-html',
+  folderId: 'ks-folder-force',
+  title: 'Photosynthesis: Light Reaction ka Chit Pack',
+  topic: 'Photosynthesis',
+  html: '<!doctype html><html><body>kitchen sink preview</body></html>',
+  meta: {
+    title: 'Photosynthesis: Light Reaction ka Chit Pack',
+    topic: 'Photosynthesis',
+    description: 'Thylakoid, stroma aur electron chain ka ek page revision.',
+    artStyle: 'clean chalk diagrams',
+  },
+  prompt: 'Photosynthesis ke chit notes banao',
+  personaId: 'nini',
+  model: 'auto',
+  device: 'desktop',
+  createdAt: Date.parse('2026-12-11T10:00:00+05:30'),
+  updatedAt: Date.parse('2026-12-16T10:00:00+05:30'),
+}
+
+const KS_STUDIO_VISUAL_HTML: VisualRecord = {
+  id: 'ks-visual-html',
+  folderId: null,
+  title: 'Human Heart: Blood Flow Poster',
+  topic: 'Circulatory System',
+  mode: 'nini',
+  html: '<!doctype html><html><body>kitchen sink preview</body></html>',
+  meta: {
+    title: 'Human Heart: Blood Flow Poster',
+    topic: 'Circulatory System',
+    description: 'Arteries, veins aur valves ka one-page flow.',
+    artStyle: 'neon poster',
+  },
+  prompt: 'Human heart ka flow poster banao',
+  personaId: 'nini',
+  model: 'auto',
+  device: 'desktop',
+  createdAt: Date.parse('2026-12-12T10:00:00+05:30'),
+  updatedAt: Date.parse('2026-12-17T10:00:00+05:30'),
+}
+
+const KS_STUDIO_GAME_LONG: GameRecord = {
+  ...KS_STUDIO_GAME,
+  id: 'ks-game-electricity-long',
+  title:
+    'Electricity ke saare formulas, circuits aur Ohm ke laws ka full revision game poora concept ek hi baar mein',
+  topic:
+    'Class 10 Science · Electricity · Current, potential difference, resistance aur power ka mixed practice set',
+  description:
+    'Is game mein bulb, resistor aur switch ko jodkar current nikalo. Har level pe naya circuit, aur galat answer pe asli formula se hint milta hai.',
+  meta: {
+    title: 'Electricity full revision game',
+    topic: 'Electricity',
+    description: 'Circuits, Ohm law aur power ka timed practice.',
+    mechanic: 'drag aur drop circuit builder with timed rounds',
+    artStyle: 'retro chalkboard lab notebook',
+  },
+  revisions: 4,
+  updatedAt: Date.parse('2026-12-18T10:00:00+05:30'),
+}
+
+const KS_STUDIO_VISUAL_LONG: VisualRecord = {
+  ...KS_STUDIO_VISUAL_HTML,
+  id: 'ks-visual-electrolysis-long',
+  folderId: 'ks-folder-force',
+  title:
+    'Electrolysis aur Faraday ke laws: poora chapter ek single one-page revision poster mein',
+  topic:
+    'Class 12 Chemistry · Electrochemistry · Electrolysis, products aur applications',
+  meta: {
+    title: 'Electrolysis aur Faraday ke laws',
+    topic: 'Electrochemistry',
+    description:
+      'Anode, cathode, products aur Faraday ke dono laws ka flow diagram ek hi page pe.',
+    artStyle: 'vintage lab chart',
+  },
+  updatedAt: Date.parse('2026-12-19T10:00:00+05:30'),
 }
 
 const KS_GAME_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui;background:#fff3c4;color:#1f2937}button{min-height:48px;padding:0 18px;border:2px solid #1f2937;border-radius:12px;background:#a5f3fc;font-weight:700;font-size:16px;box-shadow:3px 3px 0 #1f2937}button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #1f2937}</style></head><body><main style="text-align:center"><p id="s" style="font-family:monospace;font-weight:700">Runs: 0</p><button id="b">Hit</button></main><script>let n=0;document.getElementById('b').addEventListener('click',()=>{n+=1;document.getElementById('s').textContent='Runs: '+n;});</script></body></html>`
@@ -4716,6 +4848,271 @@ function StudioWorkshopSamples() {
   )
 }
 
+const STUDIO_COVER_PREVIEWS: readonly { label: string; source: StudioCoverSource }[] = [
+  {
+    label: 'game · neon arcade · aim & launch',
+    source: {
+      id: 'cover-game-1',
+      kind: 'game',
+      title: 'Cricket blaster',
+      topic: 'Newton Laws',
+      artStyle: 'neon arcade',
+      mechanic: 'aim & launch',
+    },
+  },
+  {
+    label: 'game · paper maze · quiz chase',
+    source: {
+      id: 'cover-game-2',
+      kind: 'game',
+      title: 'Photosynthesis maze',
+      topic: 'Biology',
+      artStyle: 'paper maze',
+      mechanic: 'quiz chase',
+    },
+  },
+  {
+    label: 'cheatsheet · clean chalk diagrams',
+    source: {
+      id: 'cover-cheat-1',
+      kind: 'cheatsheet',
+      title: 'Light reaction chit pack',
+      topic: 'Photosynthesis',
+      artStyle: 'clean chalk diagrams',
+    },
+  },
+  {
+    label: 'cheatsheet · highlighter scrapbook',
+    source: {
+      id: 'cover-cheat-2',
+      kind: 'cheatsheet',
+      title: 'Integration formulas',
+      topic: 'Calculus',
+      artStyle: 'highlighter scrapbook',
+    },
+  },
+  {
+    label: 'visual · nini neon poster',
+    source: {
+      id: 'cover-visual-1',
+      kind: 'visual',
+      title: 'Heart flow poster',
+      topic: 'Circulatory System',
+      artStyle: 'neon poster',
+      theme: 'nini',
+    },
+  },
+  {
+    label: 'visual · professional blueprint',
+    source: {
+      id: 'cover-visual-2',
+      kind: 'visual',
+      title: 'Electrolysis chart',
+      topic: 'Electrochemistry',
+      artStyle: 'clean blueprint',
+      theme: 'professional',
+    },
+  },
+  {
+    label: 'flashcard · biology tones',
+    source: {
+      id: 'cover-deck-1',
+      kind: 'flashcard',
+      title: 'Thermodynamics flip deck',
+      topic: 'Thermodynamics',
+      theme: 'hl-2',
+    },
+  },
+  {
+    label: 'flashcard · chemistry tones',
+    source: {
+      id: 'cover-deck-2',
+      kind: 'flashcard',
+      title: 'Mughal empire dates',
+      topic: 'History',
+      theme: 'sticky',
+    },
+  },
+]
+
+const STUDIO_EMPTY_PREVIEWS: readonly {
+  kind: StudioKind
+  title: string
+  description: string
+  hint: string
+  cta: string
+}[] = [
+  {
+    kind: 'game',
+    title: copy.studio.games.emptyTitle,
+    description: copy.studio.games.emptyDescription,
+    hint: copy.studio.empty.hint.game,
+    cta: copy.studio.games.emptyCta,
+  },
+  {
+    kind: 'cheatsheet',
+    title: copy.studio.cheatSheets.emptyTitle,
+    description: copy.studio.cheatSheets.emptyDescription,
+    hint: copy.studio.empty.hint.cheatsheet,
+    cta: copy.studio.cheatSheets.emptyCta,
+  },
+  {
+    kind: 'visual',
+    title: copy.studio.visuals.emptyTitle,
+    description: copy.studio.visuals.emptyDescription,
+    hint: copy.studio.empty.hint.visual,
+    cta: copy.studio.visuals.emptyCta,
+  },
+  {
+    kind: 'flashcard',
+    title: copy.studio.flashcards.emptyTitle,
+    description: copy.studio.flashcards.emptyDescription,
+    hint: copy.studio.empty.hint.flashcard,
+    cta: copy.studio.flashcards.emptyCta,
+  },
+]
+
+function StudioLibrarySamples() {
+  const noop = () => undefined
+  return (
+    <div data-slot="studio-library-samples" className="flex min-w-0 flex-col gap-5">
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          Deterministic covers: same kind, metadata and id always hash to the same token palette,
+          pattern and motif (no images, no storage)
+        </span>
+        <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-4">
+          {STUDIO_COVER_PREVIEWS.map((sample) => (
+            <div key={sample.source.id} className="flex min-w-0 flex-col gap-1.5">
+              <StudioArtifactCover
+                kind={sample.source.kind}
+                seed={studioCoverSeed(sample.source)}
+              />
+              <span className="min-w-0 font-hand text-[0.68rem] leading-snug text-muted-foreground wrap-break-word">
+                {sample.label}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          Collectible project cards: kind chip, title, topic, folder chip, updated date, touch
+          menu, equal heights, 44 px open target, fine-pointer hover lift only
+        </span>
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <GameCard
+            game={KS_STUDIO_GAME}
+            folder={KS_STUDIO_FOLDER}
+            onOpen={noop}
+            onMove={noop}
+            onDelete={noop}
+          />
+          <CheatSheetCard
+            sheet={KS_STUDIO_CHEAT_HTML}
+            folder={KS_STUDIO_FOLDER}
+            onOpen={noop}
+            onMove={noop}
+            onDelete={noop}
+          />
+          <VisualCard
+            visual={KS_STUDIO_VISUAL_HTML}
+            folder={null}
+            onOpen={noop}
+            onMove={noop}
+            onDelete={noop}
+            onRequestProfessional={noop}
+          />
+          <GameCard
+            game={{ ...KS_STUDIO_GAME, id: 'ks-game-no-folder', folderId: null }}
+            folder={null}
+            onOpen={noop}
+            onMove={noop}
+            onDelete={noop}
+          />
+          <CheatSheetCard
+            sheet={KS_STUDIO_CHEAT}
+            folder={null}
+            onOpen={noop}
+            onMove={noop}
+            onDelete={noop}
+          />
+          <VisualCard
+            visual={KS_STUDIO_VISUAL}
+            folder={KS_STUDIO_FOLDER}
+            onOpen={noop}
+            onMove={noop}
+            onDelete={noop}
+          />
+        </div>
+        <p className="min-w-0 font-hand text-xs leading-relaxed text-muted-foreground wrap-break-word">
+          Legacy React visuals keep their poster thumbnail; HTML visuals and all other artifacts
+          use the generated cover. Menus hold open, export/move and delete.
+        </p>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          320 px long-copy stress: long title, topic, folder chip and metadata badges wrap
+        </span>
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+          <div className="w-full max-w-[320px] min-w-0">
+            <GameCard
+              game={KS_STUDIO_GAME_LONG}
+              folder={KS_STUDIO_FOLDER}
+              onOpen={noop}
+              onMove={noop}
+              onDelete={noop}
+            />
+          </div>
+          <div className="w-full max-w-[320px] min-w-0">
+            <VisualCard
+              visual={KS_STUDIO_VISUAL_LONG}
+              folder={KS_STUDIO_FOLDER}
+              onOpen={noop}
+              onMove={noop}
+              onDelete={noop}
+              onRequestProfessional={noop}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          Art shelf empty states for all four kinds: blank covers, live NiNi, plain hint and one
+          create CTA (folder creation stays in the explorer toolbar)
+        </span>
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+          {STUDIO_EMPTY_PREVIEWS.map((item) => (
+            <StudioShelfEmpty
+              key={item.kind}
+              kind={item.kind}
+              title={item.title}
+              description={item.description}
+              hint={item.hint}
+              cta={item.cta}
+              onCreate={noop}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          Card-shaped loading skeletons matching the cover, chip row, title lines and 44 px action
+        </span>
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <StudioCardSkeleton />
+          <StudioCardSkeleton />
+          <StudioCardSkeleton />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 const KS_REPORT_PAYLOAD: Extract<ShareCardPayload, { kind: 'report' }> = {
   kind: 'report',
   quizTitle: KS_REPORT_QUIZ.title,
@@ -6386,6 +6783,14 @@ export function KitchenSink() {
                 description="Create dialog workshop: paper prompt page, inspiration chips that only fill the prompt, stage checklist mapped to real pipeline events, ready tick and failure retry card. Phone full-height Drawer, desktop Dialog."
               >
                 <StudioWorkshopSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Studio"
+                title="Artifact shelf: library cards, covers & empty states"
+                description="Collectible project cards for games, cheat sheets and visuals: deterministic generated covers hashed from kind and existing metadata, kind chip, title, topic, folder chip, updated date, touch-visible shared menu, equal heights, 44 px open target, fine-pointer hover lift and a 30 ms first-screen stagger (static under reduced motion). HTML visuals get the generated cover, legacy React visuals keep their poster thumbnail; the art-shelf empty state shows blank covers, live NiNi, a plain hint and one create CTA. 320 px long-copy stress and card-shaped skeletons included."
+              >
+                <StudioLibrarySamples />
               </PageSection>
 
               <PageSection

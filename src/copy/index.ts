@@ -3919,6 +3919,14 @@ export const copy = {
       folderBadge: 'Folder: {name}',
       createSubLabel: 'Is folder ke andar naya folder',
     },
+    empty: {
+      hint: {
+        game: 'Ek prompt kaafi hai, game baaki NiNi bana degi.',
+        cheatsheet: 'Ek prompt kaafi hai, chit notes baaki NiNi bana degi.',
+        visual: 'Ek prompt kaafi hai, poster baaki NiNi bana degi.',
+        flashcard: 'Ek prompt kaafi hai, deck baaki NiNi bana degi.',
+      },
+    },
     viewer: {
       kickers: {
         game: 'Mini game',

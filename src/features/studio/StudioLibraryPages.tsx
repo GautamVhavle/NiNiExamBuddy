@@ -1,12 +1,13 @@
 // Sidebar destinations for the studio tools: Games, Cheat sheets,
 // Visualisations and Flashcards. Each page shares StudioExplorer for folder
 // organisation and opens items in the global full-screen StudioViewerHost.
+// Artifact cards are collectible paper project cards: deterministic generated
+// cover, kind chip, title, topic, folder chip, updated date and shared menu.
 import { useCallback, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   DownloadIcon,
   FolderIcon,
-  Gamepad2Icon,
   MoreHorizontalIcon,
   NotebookPenIcon,
   PlayIcon,
@@ -17,7 +18,9 @@ import {
   Trash2Icon,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { cn } from 'cn'
 import type { VisualMode } from '@shared/types'
+import { NotebookIcon } from '@/components/brand/NotebookIcon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -55,6 +58,11 @@ import {
   useVisualsState,
 } from '@/lib/repos/studio'
 import { useStudioViewer } from '@/stores/studio-viewer'
+import { studioCoverSeed } from './artifact-meta'
+import {
+  StudioArtifactCover,
+  StudioKindGlyph,
+} from './StudioArtifactShelf'
 import { FlashcardPreview } from './FlashcardPreview'
 import { downloadArtifactHtml } from './game-export'
 import { StudioCreateDialog } from './StudioCreateDialog'
@@ -84,7 +92,7 @@ function StudioCardMenu({ title, items }: { title: string; items: MenuItem[] }) 
             type="button"
             variant="ghost"
             size="icon-lg"
-            className="size-11 shrink-0"
+            className="size-11 shrink-0 rounded-lg border-2 border-foreground/80 bg-paper text-foreground shadow-ink hover:bg-paper/90"
             aria-label={copy.studio.common.itemOptionsAria.replace('{name}', title)}
           />
         }
@@ -110,6 +118,56 @@ function StudioCardMenu({ title, items }: { title: string; items: MenuItem[] }) 
   )
 }
 
+function StudioKindChip({ kind }: { kind: StudioKind }) {
+  return (
+    <span
+      data-slot="studio-kind-chip"
+      className="inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full border border-foreground/25 bg-card px-2 py-0.5 font-hand text-[0.68rem] leading-none font-bold text-foreground"
+    >
+      <StudioKindGlyph kind={kind} className="size-3" />
+      {copy.studio.viewer.kickers[kind]}
+    </span>
+  )
+}
+
+function StudioFolderChip({ folder }: { folder: StudioFolder | null }) {
+  if (!folder) return null
+  const label = copy.studio.common.folderBadge.replace('{name}', folder.name)
+  return (
+    <span
+      data-slot="studio-folder-chip"
+      title={label}
+      className="inline-flex min-h-6 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-foreground/25 bg-card py-0.5 pr-2 pl-1 font-hand text-xs leading-none font-bold text-foreground"
+    >
+      <NotebookIcon
+        icon={folder.icon}
+        emoji={folder.emoji}
+        colorIndex={folder.colorIndex}
+        size="sm"
+        className="size-5 rounded-md text-[0.72rem]"
+      />
+      <span className="min-w-0 truncate">{folder.name}</span>
+    </span>
+  )
+}
+
+function StudioCardMetaRow({
+  kind,
+  updatedAt,
+}: {
+  kind: StudioKind
+  updatedAt: number
+}) {
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <StudioKindChip kind={kind} />
+      <span className="ml-auto shrink-0 font-hand text-[0.68rem] leading-none text-muted-foreground">
+        {updatedLabel(updatedAt)}
+      </span>
+    </span>
+  )
+}
+
 function CardShell({
   kind,
   children,
@@ -121,14 +179,35 @@ function CardShell({
     <article
       data-slot="studio-card"
       data-studio-card={kind}
-      className="flex h-full min-w-0 w-full flex-col gap-2.5 rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/45"
+      data-motion-still="true"
+      className="flex h-full w-full min-w-0 flex-col gap-2.5 rounded-xl border-2 border-foreground/80 bg-paper p-2.5 text-foreground shadow-ink transition-[translate,border-color] duration-150 ease-out motion-reduce:transition-none motion-safe:pointer-fine:hover:-translate-y-0.5"
     >
       {children}
     </article>
   )
 }
 
-function GameCard({
+function CardTitle({
+  title,
+  className,
+}: {
+  title: string
+  className?: string
+}) {
+  return (
+    <span
+      title={title}
+      className={cn(
+        'min-w-0 line-clamp-2 font-display text-base leading-tight text-foreground wrap-break-word',
+        className,
+      )}
+    >
+      {title}
+    </span>
+  )
+}
+
+export function GameCard({
   game,
   folder,
   onOpen,
@@ -143,6 +222,15 @@ function GameCard({
 }) {
   const t = copy.studio.games
   const playAria = t.playAria.replace('{name}', game.title)
+  const topic = game.topic && game.topic !== game.title ? game.topic : ''
+  const seed = studioCoverSeed({
+    id: game.id,
+    kind: 'game',
+    title: game.title,
+    topic: game.topic,
+    artStyle: game.meta?.artStyle,
+    mechanic: game.meta?.mechanic,
+  })
   const menuItems: MenuItem[] = [
     { label: t.play, icon: <PlayIcon aria-hidden="true" />, onClick: onOpen },
     {
@@ -171,40 +259,40 @@ function GameCard({
   ]
   return (
     <CardShell kind="game">
-      <div className="flex min-w-0 items-start gap-1">
+      <div className="relative min-w-0">
         <button
           type="button"
           onClick={onOpen}
           aria-label={playAria}
-          className="flex min-w-0 flex-1 items-start gap-2.5 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
+          className="flex w-full min-w-0 flex-col gap-2 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
         >
-          <span
-            aria-hidden="true"
-            className="flex size-11 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 bg-hl-1 text-hl-ink shadow-ink"
-          >
-            <Gamepad2Icon className="size-5" />
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="min-w-0 line-clamp-2 font-display text-base leading-tight text-foreground wrap-break-word">
-              {game.title}
-            </span>
-            <span className="min-w-0 truncate font-hand text-xs text-muted-foreground">
-              {[
-                game.topic && game.topic !== game.title ? game.topic : '',
-                folder ? folder.name : (game.meta?.artStyle ?? ''),
-              ]
-                .filter((part) => part.length > 0)
-                .join(' · ')}
-            </span>
+          <StudioArtifactCover kind="game" seed={seed} />
+          <span className="flex min-w-0 flex-col gap-1 px-0.5">
+            <StudioCardMetaRow kind="game" updatedAt={game.updatedAt} />
+            <CardTitle title={game.title} />
+            {topic ? (
+              <span
+                title={topic}
+                className="min-w-0 truncate font-hand text-xs leading-snug text-muted-foreground"
+              >
+                {topic}
+              </span>
+            ) : null}
           </span>
         </button>
-        <StudioCardMenu title={game.title} items={menuItems} />
+        <div className="absolute top-1.5 right-1.5">
+          <StudioCardMenu title={game.title} items={menuItems} />
+        </div>
       </div>
-      <p className="min-w-0 line-clamp-2 text-sm leading-snug text-muted-foreground wrap-break-word">
+      <p
+        title={game.description || t.noDescription}
+        className="min-w-0 line-clamp-2 px-0.5 text-sm leading-snug text-muted-foreground wrap-break-word"
+      >
         {game.description || t.noDescription}
       </p>
       <div className="mt-auto flex min-w-0 flex-col gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 px-0.5">
+          <StudioFolderChip folder={folder} />
           <Badge variant="secondary" className="shrink-0 font-hand">
             {copy.studio.device.badge[game.device]}
           </Badge>
@@ -223,9 +311,6 @@ function GameCard({
               {t.revisionsBadge.replace('{n}', String(game.revisions))}
             </Badge>
           ) : null}
-          <span className="ml-auto shrink-0 font-hand text-[0.68rem] text-muted-foreground">
-            {updatedLabel(game.updatedAt)}
-          </span>
         </div>
         <Button
           type="button"
@@ -241,7 +326,7 @@ function GameCard({
   )
 }
 
-function CheatSheetCard({
+export function CheatSheetCard({
   sheet,
   folder,
   onOpen,
@@ -257,6 +342,14 @@ function CheatSheetCard({
   const t = copy.studio.cheatSheets
   const openAria = t.openAria.replace('{name}', sheet.title)
   const hook = sheet.data?.hook ?? sheet.meta?.description ?? ''
+  const topic = sheet.topic && sheet.topic !== sheet.title ? sheet.topic : ''
+  const seed = studioCoverSeed({
+    id: sheet.id,
+    kind: 'cheatsheet',
+    title: sheet.title,
+    topic: sheet.topic,
+    artStyle: sheet.meta?.artStyle,
+  })
   const menuItems: MenuItem[] = [
     { label: t.open, icon: <NotebookPenIcon aria-hidden="true" />, onClick: onOpen },
     ...(sheet.html
@@ -289,34 +382,30 @@ function CheatSheetCard({
   ]
   return (
     <CardShell kind="cheatsheet">
-      <div className="flex min-w-0 items-start gap-1">
+      <div className="relative min-w-0">
         <button
           type="button"
           onClick={onOpen}
           aria-label={openAria}
-          className="flex min-w-0 flex-1 items-start gap-2.5 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
+          className="flex w-full min-w-0 flex-col gap-2 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
         >
-          <span
-            aria-hidden="true"
-            className="flex size-11 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 bg-sticky text-foreground shadow-ink"
-          >
-            <NotebookPenIcon className="size-5" />
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="min-w-0 line-clamp-2 font-display text-base leading-tight text-foreground wrap-break-word">
-              {sheet.title}
-            </span>
-            <span className="min-w-0 truncate font-hand text-xs text-muted-foreground">
-              {[
-                sheet.topic && sheet.topic !== sheet.title ? sheet.topic : '',
-                folder ? folder.name : (sheet.meta?.artStyle ?? ''),
-              ]
-                .filter((part) => part.length > 0)
-                .join(' · ')}
-            </span>
+          <StudioArtifactCover kind="cheatsheet" seed={seed} />
+          <span className="flex min-w-0 flex-col gap-1 px-0.5">
+            <StudioCardMetaRow kind="cheatsheet" updatedAt={sheet.updatedAt} />
+            <CardTitle title={sheet.title} />
+            {topic ? (
+              <span
+                title={topic}
+                className="min-w-0 truncate font-hand text-xs leading-snug text-muted-foreground"
+              >
+                {topic}
+              </span>
+            ) : null}
           </span>
         </button>
-        <StudioCardMenu title={sheet.title} items={menuItems} />
+        <div className="absolute top-1.5 right-1.5">
+          <StudioCardMenu title={sheet.title} items={menuItems} />
+        </div>
       </div>
       {hook ? (
         <p className="min-w-0 line-clamp-3 rounded-md border-l-4 border-margin bg-hl-1/35 px-2 py-1.5 text-xs leading-snug font-medium text-foreground wrap-break-word">
@@ -324,7 +413,8 @@ function CheatSheetCard({
         </p>
       ) : null}
       <div className="mt-auto flex min-w-0 flex-col gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 px-0.5">
+          <StudioFolderChip folder={folder} />
           {sheet.data ? (
             <>
               <Badge variant="secondary" className="shrink-0 font-hand">
@@ -342,9 +432,6 @@ function CheatSheetCard({
               {sheet.meta.artStyle}
             </Badge>
           ) : null}
-          <span className="ml-auto shrink-0 font-hand text-[0.68rem] text-muted-foreground">
-            {updatedLabel(sheet.updatedAt)}
-          </span>
         </div>
         <Button
           type="button"
@@ -360,7 +447,7 @@ function CheatSheetCard({
   )
 }
 
-function VisualCard({
+export function VisualCard({
   visual,
   folder,
   onOpen,
@@ -378,7 +465,16 @@ function VisualCard({
   const t = copy.studio.visuals
   const v = copy.studio.visualViewer
   const openAria = t.openAria.replace('{name}', visual.title)
+  const topic = visual.topic && visual.topic !== visual.title ? visual.topic : ''
   const subtitle = visual.data?.subtitle ?? visual.meta?.description ?? ''
+  const seed = studioCoverSeed({
+    id: visual.id,
+    kind: 'visual',
+    title: visual.title,
+    topic: visual.topic,
+    artStyle: visual.meta?.artStyle,
+    theme: visual.mode,
+  })
   const menuItems: MenuItem[] = [
     { label: t.open, icon: <PresentationIcon aria-hidden="true" />, onClick: onOpen },
     ...(visual.html
@@ -420,49 +516,53 @@ function VisualCard({
   ]
   return (
     <CardShell kind="visual">
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-label={openAria}
-        className="flex min-w-0 flex-col gap-2 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
-      >
-        {visual.html ? (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none flex aspect-video w-full min-w-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-hl-2/25 p-2"
-          >
-            <div className="flex min-w-0 flex-col items-center gap-1 text-center">
-              <PresentationIcon className="size-7 text-hl-ink" />
-              {visual.meta?.artStyle ? (
-                <span className="max-w-full truncate font-hand text-[0.68rem] font-bold text-foreground">
-                  {visual.meta.artStyle}
-                </span>
-              ) : null}
+      <div className="relative min-w-0">
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={openAria}
+          className="flex w-full min-w-0 flex-col gap-2 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
+        >
+          {visual.html ? (
+            <StudioArtifactCover kind="visual" seed={seed} />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none w-full min-w-0 select-none overflow-hidden rounded-lg border-2 border-foreground/80 bg-paper p-1 shadow-ink"
+            >
+              <div className="overflow-hidden rounded-md [&_.visual-sheet]:rounded-md [&_.visual-sheet]:border [&_.visual-sheet]:border-border [&_.visual-sheet]:shadow-none">
+                <VisualSheet visual={visual} />
+              </div>
             </div>
-          </div>
-        ) : (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none w-full min-w-0 select-none overflow-hidden rounded-lg border border-border bg-muted/30 p-1"
-          >
-            <div className="overflow-hidden rounded-md [&_.visual-sheet]:rounded-md [&_.visual-sheet]:border [&_.visual-sheet]:border-border [&_.visual-sheet]:shadow-none">
-              <VisualSheet visual={visual} />
-            </div>
-          </div>
-        )}
-        <span className="flex min-w-0 flex-col gap-0.5 px-0.5">
-          <span className="min-w-0 line-clamp-2 font-display text-base leading-tight text-foreground wrap-break-word">
-            {visual.title}
+          )}
+          <span className="flex min-w-0 flex-col gap-1 px-0.5">
+            <StudioCardMetaRow kind="visual" updatedAt={visual.updatedAt} />
+            <CardTitle title={visual.title} />
+            {topic ? (
+              <span
+                title={topic}
+                className="min-w-0 truncate font-hand text-xs leading-snug text-muted-foreground"
+              >
+                {topic}
+              </span>
+            ) : null}
+            {subtitle && subtitle !== topic ? (
+              <span
+                title={subtitle}
+                className="min-w-0 line-clamp-2 font-hand text-xs leading-snug text-muted-foreground wrap-break-word"
+              >
+                {subtitle}
+              </span>
+            ) : null}
           </span>
-          {subtitle ? (
-            <span className="min-w-0 line-clamp-2 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
-              {subtitle}
-            </span>
-          ) : null}
-        </span>
-      </button>
-      <div className="flex min-w-0 items-start gap-1">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+        </button>
+        <div className="absolute top-1.5 right-1.5">
+          <StudioCardMenu title={visual.title} items={menuItems} />
+        </div>
+      </div>
+      <div className="mt-auto flex min-w-0 flex-col gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 px-0.5">
+          <StudioFolderChip folder={folder} />
           <Badge
             variant={visual.mode === 'professional' ? 'secondary' : 'hand'}
             className="shrink-0 font-hand"
@@ -478,18 +578,7 @@ function VisualCard({
               {t.landscapeBadge}
             </Badge>
           )}
-          {folder ? (
-            <span className="min-w-0 truncate font-hand text-[0.68rem] text-muted-foreground">
-              {folder.name}
-            </span>
-          ) : null}
         </div>
-        <StudioCardMenu title={visual.title} items={menuItems} />
-      </div>
-      <div className="mt-auto flex min-w-0 flex-col gap-2">
-        <span className="font-hand text-[0.68rem] text-muted-foreground">
-          {updatedLabel(visual.updatedAt)}
-        </span>
         <Button
           type="button"
           className="min-h-11 w-full gap-1.5"

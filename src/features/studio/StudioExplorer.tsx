@@ -13,10 +13,11 @@ import {
   PencilIcon,
   Trash2Icon,
 } from 'lucide-react'
+import { motion } from 'motion/react'
+import type { Variants } from 'motion/react'
 import { toast } from 'sonner'
 import { cn } from 'cn'
 import { NotebookIcon } from '@/components/brand/NotebookIcon'
-import { EmptyState } from '@/components/layout/EmptyState'
 import { ConfirmDialog } from '@/features/settings/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import {
@@ -37,6 +38,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { copy } from '@/copy'
 import type { StudioFolder, StudioKind } from '@/lib/db'
+import { duration, ease, useMotionPrefs } from '@/lib/motion'
 import { deleteStudioFolder } from '@/lib/repos/studio'
 import {
   buildStudioTree,
@@ -45,6 +47,7 @@ import {
   studioPath,
 } from '@/lib/studio-tree'
 import type { StudioNode } from '@/lib/studio-tree'
+import { StudioCardSkeleton, StudioShelfEmpty } from './StudioArtifactShelf'
 import { StudioFolderDialog } from './StudioFolderDialog'
 
 export type StudioItemBase = {
@@ -279,6 +282,33 @@ export function StudioMoveDialog({
 const EMPTY_FOLDERS: StudioFolder[] = []
 const EMPTY_ITEMS: StudioItemBase[] = []
 
+// Signature moment 40 (artifact shelf): first-screen cards rise in with a
+// 30 ms stagger (max 6 items, rest appear together). Reduced motion mounts
+// every card static: no lift, no stagger.
+const CARD_STAGGER_S = 0.03
+const CARD_STAGGER_MAX = 6
+
+function cardEntranceVariants(index: number, reduced: boolean): Variants {
+  if (reduced) {
+    return {
+      hidden: { opacity: 1 },
+      visible: { opacity: 1, transition: { duration: 0 } },
+    }
+  }
+  return {
+    hidden: { opacity: 0, y: 8 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: {
+        duration: duration.base,
+        ease: ease.out,
+        delay: Math.min(index, CARD_STAGGER_MAX - 1) * CARD_STAGGER_S,
+      },
+    },
+  }
+}
+
 export function StudioExplorer<T extends StudioItemBase>({
   kind,
   items,
@@ -295,6 +325,7 @@ export function StudioExplorer<T extends StudioItemBase>({
   onDeleteItem,
 }: StudioExplorerProps<T>) {
   const common = copy.studio.common
+  const { reduced } = useMotionPrefs()
   const [folderDialog, setFolderDialog] = useState<{
     folder: StudioFolder | null
     parentId: string | null
@@ -432,64 +463,31 @@ export function StudioExplorer<T extends StudioItemBase>({
 
   if (!loaded) {
     return (
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-6">
+      <div
+        data-slot="studio-explorer-skeleton"
+        aria-busy="true"
+        className="grid min-w-0 gap-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-6"
+      >
         <div className="hidden min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-2 lg:flex">
           <Skeleton className="h-9 w-full rounded-lg" />
           <Skeleton className="h-9 w-full rounded-lg" />
           <Skeleton className="h-9 w-full rounded-lg" />
         </div>
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <Skeleton className="h-40 w-full rounded-xl" />
-          <Skeleton className="h-40 w-full rounded-xl" />
-          <Skeleton className="h-40 w-full rounded-xl" />
+        <div className="flex min-w-0 flex-col gap-3">
+          <p role="status" className="min-w-0 font-hand text-sm text-muted-foreground">
+            {common.loading}
+          </p>
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <StudioCardSkeleton />
+            <StudioCardSkeleton />
+            <StudioCardSkeleton />
+          </div>
         </div>
       </div>
     )
   }
 
-  if (safeItems.length === 0 && safeFolders.length === 0) {
-    return (
-      <>
-        <EmptyState
-          mood="thinking"
-          title={emptyTitle}
-          description={emptyDescription}
-          actions={
-            <>
-              <Button type="button" className="min-h-11 px-4" onClick={onCreateItem}>
-                {emptyCta}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 px-4"
-                onClick={() => openCreateFolder(null)}
-              >
-                <FolderPlusIcon data-icon="inline-start" aria-hidden="true" />
-                {common.newFolder}
-              </Button>
-            </>
-          }
-        />
-        <StudioFolderDialog
-          open={folderDialog !== null}
-          kind={kind}
-          folder={folderDialog?.folder ?? null}
-          parentId={folderDialog?.parentId ?? null}
-          parentName={
-            folderDialog?.parentId
-              ? (safeFolders.find((folder) => folder.id === folderDialog.parentId)?.name ??
-                null)
-              : null
-          }
-          onOpenChange={(open) => {
-            if (!open) setFolderDialog(null)
-          }}
-        />
-      </>
-    )
-  }
-
+  const rootEmpty = safeItems.length === 0 && safeFolders.length === 0
   const parentFolderId =
     path.length > 1 ? (path[path.length - 2]?.id ?? null) : null
 
@@ -669,21 +667,37 @@ export function StudioExplorer<T extends StudioItemBase>({
             </section>
           ) : null}
 
-          {currentItems.length > 0 ? (
+          {rootEmpty ? (
+            <StudioShelfEmpty
+              kind={kind}
+              title={emptyTitle}
+              description={emptyDescription}
+              hint={copy.studio.empty.hint[kind]}
+              cta={emptyCta}
+              onCreate={onCreateItem}
+            />
+          ) : currentItems.length > 0 ? (
             <ul className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {currentItems.map((item) => (
-                <li key={item.id} className="flex min-w-0">
+              {currentItems.map((item, index) => (
+                <motion.li
+                  key={item.id}
+                  data-slot="studio-card-item"
+                  variants={cardEntranceVariants(index, reduced)}
+                  initial={reduced ? false : 'hidden'}
+                  animate="visible"
+                  className="flex min-w-0"
+                >
                   {renderCard(item, {
                     folder: item.folderId ? (folderById.get(item.folderId) ?? null) : null,
                     onMove: () => setMoveTarget(item),
                     onDelete: () => setDeleteTarget(item),
                   })}
-                </li>
+                </motion.li>
               ))}
             </ul>
           ) : null}
 
-          {childFolders.length === 0 && currentItems.length === 0 ? (
+          {!rootEmpty && childFolders.length === 0 && currentItems.length === 0 ? (
             <div
               data-slot="studio-folder-empty"
               className="flex min-w-0 flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-card/40 px-4 py-8 text-center"
