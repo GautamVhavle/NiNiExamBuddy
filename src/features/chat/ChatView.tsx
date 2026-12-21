@@ -1215,6 +1215,7 @@ export function ChatView({
     if (files.length === 0) return
     event.preventDefault()
     composerRef.current?.addFiles(files)
+    showToast(copy.attachments.pasteToast)
   }, [])
 
   const handleRegenerate = useCallback(
@@ -1489,39 +1490,45 @@ export function ChatView({
         }}
         context={studioContext}
       />
-      <MessageList
-        messages={messages}
-        busy={streaming}
-        pendingPersonaId={personaId}
-        error={error}
-        onRegenerate={handleRegenerate}
-        onFeedback={handleFeedback}
-        onEditMessage={handleEditMessage}
-        onRewind={handleRewind}
-        onMemoryForgotten={handleMemoryForgotten}
-        suggestionsSlot={
-          canShowSuggestions ? (
-            <SuggestionChips
-              suggestions={suggestions}
-              onSelect={(text) => {
-                void handleSend(text).catch(() => undefined)
-              }}
-              onQuiz={handleQuiz}
-              quizHighlight={quizHighlight}
-              disabled={busy}
-              headerKey={`${threadId}:${lastConversation?.id ?? 'suggestions'}`}
+      <div
+        data-slot="chat-stage"
+        className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+      >
+        <MessageList
+          messages={messages}
+          busy={streaming}
+          pendingPersonaId={personaId}
+          error={error}
+          onRegenerate={handleRegenerate}
+          onFeedback={handleFeedback}
+          onEditMessage={handleEditMessage}
+          onRewind={handleRewind}
+          onMemoryForgotten={handleMemoryForgotten}
+          suggestionsSlot={
+            canShowSuggestions ? (
+              <SuggestionChips
+                suggestions={suggestions}
+                onSelect={(text) => {
+                  void handleSend(text).catch(() => undefined)
+                }}
+                onQuiz={handleQuiz}
+                quizHighlight={quizHighlight}
+                disabled={busy}
+                headerKey={`${threadId}:${lastConversation?.id ?? 'suggestions'}`}
+              />
+            ) : null
+          }
+          empty={
+            <ChatEmptyState
+              className="flex-1 justify-center-safe"
+              currentThreadId={threadId}
             />
-          ) : null
-        }
-        empty={
-          <ChatEmptyState
-            className="flex-1 justify-center-safe"
-            currentThreadId={threadId}
-          />
-        }
-        trailing={trailingError}
-        className="min-h-0 flex-1"
-      />
+          }
+          trailing={trailingError}
+          className="min-h-0 flex-1"
+        />
+        <DropOverlay open={dragActive} />
+      </div>
 
       <div
         ref={composerBarRef}
@@ -1626,8 +1633,6 @@ export function ChatView({
           prefillKey={editPrefill?.nonce}
         />
       </div>
-
-      <DropOverlay open={dragActive} />
     </div>
   )
 }

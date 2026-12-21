@@ -6,7 +6,16 @@
 // design-system §3. Task 6.2 adds document drafts.
 import type { FileUIPart } from 'ai'
 import { AnimatePresence, motion } from 'motion/react'
-import { CameraIcon, FileTextIcon, ImageIcon, ImageOffIcon, XIcon } from 'lucide-react'
+import {
+  CameraIcon,
+  CheckIcon,
+  FileDownIcon,
+  FileTextIcon,
+  FileTypeIcon,
+  ImageIcon,
+  ImageOffIcon,
+  XIcon,
+} from 'lucide-react'
 import { cn } from 'cn'
 import { LIMITS } from '@shared/limits'
 import type { AttachmentRef } from '@shared/types'
@@ -20,10 +29,12 @@ import {
   AttachmentTitle,
 } from '@/components/ui/attachment'
 import { Button } from '@/components/ui/button'
+import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
-import { copy } from '@/copy'
+import { copy, pickLine } from '@/copy'
 import type { ExtractPageProgress, StudyDocKind } from '@/features/study/extract'
 import { presets, useMotionPrefs } from '@/lib/motion'
+import { useSettings } from '@/stores/settings'
 
 export type ImageAttachmentDraft = {
   id: string
@@ -146,7 +157,34 @@ function imageDescription(attachment: ImageAttachmentDraft): string {
       ? copy.attachments.compressing
       : copy.attachments.compressingProgress.replace('{percent}', String(percent))
   }
-  return copy.attachments.readyMeta.replace('{size}', formatBytes(attachment.bytes))
+  const size = formatBytes(attachment.bytes)
+  return size
+    ? copy.attachments.readyMeta.replace('{size}', size)
+    : copy.attachments.readyState
+}
+
+function progressPercent(attachment: AttachmentDraft): number | null {
+  if (attachment.status !== 'processing') return null
+  if (attachment.kind === 'image') {
+    if (typeof attachment.progress !== 'number' || !Number.isFinite(attachment.progress)) {
+      return null
+    }
+    return Math.max(0, Math.min(100, Math.round(attachment.progress)))
+  }
+  const progress = attachment.progress
+  if (!progress || !Number.isFinite(progress.total) || progress.total <= 0) return null
+  if (!Number.isFinite(progress.page)) return null
+  return Math.max(0, Math.min(100, Math.round((progress.page / progress.total) * 100)))
+}
+
+function documentExtension(attachment: DocumentAttachmentDraft): string | null {
+  if (attachment.docKind) return copy.attachments.extension[attachment.docKind]
+  const match = /\.([a-z0-9]{2,4})$/i.exec(attachment.name.trim())
+  return match?.[1] ? match[1].toUpperCase() : null
+}
+
+function isDocxAttachment(attachment: DocumentAttachmentDraft): boolean {
+  return attachment.docKind === 'docx' || /\.docx$/i.test(attachment.name.trim())
 }
 
 function documentMeta(attachment: DocumentAttachmentDraft): string {
@@ -202,11 +240,15 @@ function AttachmentChip({
   const thumbnail =
     attachment.kind === 'image' ? (attachment.dataUrl ?? attachment.previewUrl) : undefined
   const state = failed ? 'error' : processing || converting ? 'processing' : needsOcr ? 'idle' : 'done'
+  const ready = state === 'done'
   const name = attachment.name.trim() || copy.attachments.fileFallback
   const removeLabel = isDoc
     ? copy.attachments.removeDocLabel.replace('{name}', name)
     : copy.attachments.removeLabel.replace('{name}', name)
   const description = isDoc ? documentDescription(attachment) : imageDescription(attachment)
+  const extension = isDoc ? documentExtension(attachment) : null
+  const docx = isDoc && isDocxAttachment(attachment)
+  const progress = progressPercent(attachment)
   const truncatedNote =
     isDoc && attachment.status === 'ready' && attachment.truncated
       ? copy.attachments.docTruncated.replace('{n}', CHAR_FORMAT.format(LIMITS.docMaxChars))
@@ -227,13 +269,20 @@ function AttachmentChip({
       data-attachment-kind={attachment.kind}
       className={cn('max-w-full', failed && 'items-start')}
     >
-      <AttachmentMedia variant={thumbnail ? 'image' : 'icon'}>
+      <AttachmentMedia
+        variant={thumbnail ? 'image' : 'icon'}
+        className="rounded-lg border border-border"
+      >
         {thumbnail ? (
-          <img src={thumbnail} alt="" />
+          <img src={thumbnail} alt="" draggable={false} decoding="async" />
         ) : failed && !isDoc ? (
           <ImageOffIcon aria-hidden="true" />
         ) : isDoc ? (
-          <FileTextIcon aria-hidden="true" />
+          docx ? (
+            <FileTypeIcon aria-hidden="true" />
+          ) : (
+            <FileTextIcon aria-hidden="true" />
+          )
         ) : (
           <ImageIcon aria-hidden="true" />
         )}
@@ -243,8 +292,33 @@ function AttachmentChip({
           </span>
         ) : null}
       </AttachmentMedia>
-      <AttachmentContent className={isDoc ? 'max-w-full sm:max-w-72' : undefined}>
-        <AttachmentTitle title={name}>{name}</AttachmentTitle>
+      <AttachmentContent className="max-w-full sm:max-w-72">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <AttachmentTitle
+            title={name}
+            className="min-w-0 flex-1 overflow-hidden text-clip whitespace-normal wrap-break-word [overflow-wrap:anywhere] line-clamp-2 sm:line-clamp-1 sm:whitespace-nowrap sm:text-ellipsis"
+          >
+            {name}
+          </AttachmentTitle>
+          {extension ? (
+            <span
+              data-slot="attachment-extension"
+              aria-hidden="true"
+              className="shrink-0 rounded-sm border border-border bg-card px-1.5 py-0.5 font-mono text-xs leading-none font-bold tracking-wide text-muted-foreground"
+            >
+              {extension}
+            </span>
+          ) : null}
+          {ready ? (
+            <span
+              data-slot="attachment-ready"
+              className="inline-flex shrink-0 items-center text-success"
+            >
+              <CheckIcon aria-hidden="true" className="size-3.5" strokeWidth={2.5} />
+              <span className="sr-only">{copy.attachments.readyState}</span>
+            </span>
+          ) : null}
+        </div>
         <AttachmentDescription
           className={cn(
             (failed || isDoc) && 'min-w-0 whitespace-normal [overflow-wrap:anywhere]',
@@ -252,6 +326,11 @@ function AttachmentChip({
         >
           {description}
         </AttachmentDescription>
+        {progress !== null && progress > 0 ? (
+          <div data-slot="attachment-progress" aria-hidden="true" className="mt-1.5 w-full">
+            <Progress value={progress} className="w-full gap-0" />
+          </div>
+        ) : null}
         {truncatedNote ? (
           <span
             data-slot="attachment-note"
@@ -284,10 +363,11 @@ function AttachmentChip({
       <AttachmentActions>
         <AttachmentAction
           aria-label={removeLabel}
-          className="relative size-11 sm:size-8 sm:after:absolute sm:after:-inset-1.5 sm:after:content-['']"
+          title={removeLabel}
+          className="relative size-11 shrink-0 pointer-fine:size-8 pointer-fine:after:absolute pointer-fine:after:-inset-1.5 pointer-fine:after:content-['']"
           onClick={() => onRemove(attachment.id)}
         >
-          <XIcon aria-hidden="true" />
+          <XIcon aria-hidden="true" className="size-4" />
         </AttachmentAction>
       </AttachmentActions>
     </Attachment>
@@ -335,9 +415,10 @@ export function AttachmentChips({
   )
 }
 
-/** Chat-region drop overlay ("Phenk de yahan 📄"), shown while dragging files over chat. */
+/** Chat-stage drop overlay: a dashed paper sheet shown while dragging files over chat. */
 export function DropOverlay({ open, className }: DropOverlayProps) {
-  const { reduced } = useMotionPrefs()
+  const copyTone = useSettings((state) => state.copyTone)
+  const headline = pickLine(copy.composer.dropOverlay.headlines, `drop-overlay:${copyTone}`)
 
   return (
     <AnimatePresence>
@@ -347,18 +428,28 @@ export function DropOverlay({ open, className }: DropOverlayProps) {
           data-slot="drop-overlay"
           role="status"
           aria-live="polite"
+          aria-atomic="true"
           variants={presets.fadeSwap}
-          initial={reduced ? false : 'initial'}
+          initial="initial"
           animate="animate"
           exit="exit"
           className={cn(
-            'pointer-events-none absolute inset-0 z-overlay flex items-center justify-center bg-paper/85 p-4',
+            'pointer-events-none absolute inset-0 z-overlay flex items-center justify-center bg-paper/70 p-4',
             className,
           )}
         >
-          <div className="flex min-w-0 max-w-sm flex-col items-center justify-center rounded-2xl border-2 border-dashed border-primary bg-card px-6 py-8 text-center shadow-soft">
+          <div className="flex min-w-0 max-w-sm flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary bg-card px-6 py-7 text-center shadow-ink">
+            <span
+              aria-hidden="true"
+              className="flex size-12 items-center justify-center rounded-xl border-2 border-foreground/80 bg-hl-1 text-hl-ink"
+            >
+              <FileDownIcon aria-hidden="true" className="size-6" />
+            </span>
             <p className="min-w-0 font-display text-2xl leading-tight text-foreground wrap-break-word [overflow-wrap:anywhere]">
-              {copy.composer.dropOverlay}
+              {headline}
+            </p>
+            <p className="min-w-0 font-hand text-sm font-bold text-muted-foreground wrap-break-word [overflow-wrap:anywhere]">
+              {copy.composer.dropOverlay.hint}
             </p>
           </div>
         </motion.div>

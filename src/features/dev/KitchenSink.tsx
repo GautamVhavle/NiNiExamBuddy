@@ -1292,6 +1292,16 @@ const SAMPLE_ATTACHMENTS: readonly AttachmentDraft[] = [
     error: copy.attachments.errors.heic,
   },
   {
+    id: 'ks-att-long-image',
+    kind: 'image',
+    name: 'IMG_20261221_physics-chapter-4-work-energy-and-power-handwritten-notes-final-final-v2.jpg',
+    status: 'ready',
+    dataUrl: SAMPLE_PHOTO,
+    mediaType: 'image/jpeg',
+    bytes: 3_450_000,
+    progress: 100,
+  },
+  {
     id: 'ks-doc-processing',
     kind: 'document',
     name: 'physics-notes.pdf',
@@ -1308,6 +1318,35 @@ const SAMPLE_ATTACHMENTS: readonly AttachmentDraft[] = [
     bytes: 2_400_000,
     pages: 12,
     docId: 'ks-doc-ready-id',
+  },
+  {
+    id: 'ks-doc-long',
+    kind: 'document',
+    name: 'physics-chapter-4-work-energy-and-power-important-numericals-2026-board-special.pdf',
+    docKind: 'pdf',
+    status: 'ready',
+    bytes: 4_600_000,
+    pages: 48,
+    docId: 'ks-doc-long-id',
+  },
+  {
+    id: 'ks-doc-docx',
+    kind: 'document',
+    name: 'history-revision-notes.docx',
+    docKind: 'docx',
+    status: 'ready',
+    bytes: 860_000,
+    pages: 18,
+    docId: 'ks-doc-docx-id',
+  },
+  {
+    id: 'ks-doc-text',
+    kind: 'document',
+    name: 'chapter-summary.txt',
+    docKind: 'text',
+    status: 'ready',
+    bytes: 4_200,
+    docId: 'ks-doc-text-id',
   },
   {
     id: 'ks-doc-truncated',
@@ -1360,15 +1399,26 @@ function AttachmentSamples() {
           <span className="font-hand text-xs font-bold text-muted-foreground">
             {copy.kitchen.attachmentsChipsLabel}
           </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="min-h-11"
-            onClick={() => setItems([...SAMPLE_ATTACHMENTS])}
-          >
-            {copy.kitchen.attachmentReset}
-          </Button>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              onClick={() => toast(copy.attachments.pasteToast)}
+            >
+              {copy.kitchen.attachmentPasteToast}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              onClick={() => setItems([...SAMPLE_ATTACHMENTS])}
+            >
+              {copy.kitchen.attachmentReset}
+            </Button>
+          </div>
         </div>
         {items.length > 0 ? (
           <AttachmentChips

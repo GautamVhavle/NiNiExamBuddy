@@ -59,6 +59,10 @@ Pools are `readonly string[]` with the plain line first.
 - Desktop-only hint row (composer empty + focused, fine pointer, hidden on touch via `useTouchPrimary`, where Enter stays a newline): `Enter bhejo` · `Shift+Enter nayi line` (`copy.composer.hints.enterSend` / `shiftEnter`). When Enter-to-send is off on desktop: `Enter nayi line` · `Bhejne ke liye Bhej de dabao` (`copy.composer.hints.enterNewline` / `buttonSend`).
 - Send button states: idle `Bhej de` (`copy.chat.send`), pending spinner (`aria-busy`), streaming `Bas kar` (`copy.chat.stop`); the label swaps with the state and the button stays 44 px. Press scale is visual only; `haptic('tap')` fires once in `MessageList` when the new user turn mounts.
 
+### Composer attachments & drop overlay
+- Drop overlay (`copy.composer.dropOverlay`): headline pool plain first, read via `pickLine(..., 'drop-overlay:{tone}')`: `File yahan chhod de.` (plain / Seedha) · `Chhod de, main utha lungi.` (Masti). Secondary hint `Photo, PDF ya document yahan chhod de` (`copy.composer.dropOverlay.hint`). Paper sheet with dashed border and lucide `FileDownIcon`, no raw emoji.
+- Attachment chips reuse `copy.attachments.*`: ready check screen-reader label `Taiyaar` (`readyState`), kind extensions `PDF` / `DOCX` / `TXT` (`extension`), existing compress/extract/pages/size/truncation/error copy, and the scan CTA. Paste toast (`copy.attachments.pasteToast`): `Paste ho gaya, bhej de`.
+
 ### Thinking labels (per character; while reasoning streams)
 - NiNi 🦉: Dimaag chal raha hai… · Ullu mode on… · Notes palat rahi hoon… · Jawab draft kar rahi hoon… · Tere liye jawab taiyaar kar rahi hoon… · Chai ghol ke jawab likh rahi hoon…
 - Sharma Ji Ka Beta 🤓: Calculating… obviously correctly · Rank 1 wala dimaag load ho raha hai…
