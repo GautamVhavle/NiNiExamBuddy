@@ -1,13 +1,13 @@
 // src/features/study/FolderFiles.tsx, Files tab of a folder workspace
-// (`/f/:id`): that folder's Stash docs with upload, preview, chat-about-it,
-// quiz-from-it and delete. Reuses DocCard, DocSheets and useDocUpload.
+// (`/f/:id`): that folder's Stash docs with the shared Stash paper inbox,
+// upload chits, preview, chat-about-it, quiz-from-it and delete. Reuses
+// StashInbox, DocCard, DocSheets and useDocUpload.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ChangeEvent } from 'react'
+import type { ChangeEvent, DragEvent } from 'react'
 import { nanoid } from 'nanoid'
-import { FolderOpenIcon, TriangleAlertIcon, UploadIcon } from 'lucide-react'
+import { FolderOpenIcon, TriangleAlertIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import type { AttachmentRef, NiniUIMessage } from '@shared/types'
-import { Button } from '@/components/ui/button'
 import {
   Empty,
   EmptyDescription,
@@ -26,7 +26,8 @@ import { QuizLauncher } from '@/features/quiz/QuizLauncher'
 import type { QuizLauncherHandle } from '@/features/quiz/QuizLauncher'
 import { useSettings } from '@/stores/settings'
 import { DocCard, DocCardSkeleton } from './DocCard'
-import { DeleteDocConfirm, DocPreviewSheet, DocUploadStatus } from './DocSheets'
+import { DeleteDocConfirm, DocPreviewSheet } from './DocSheets'
+import { StashPaperInbox, StashUploadList } from './StashInbox'
 import { useDocUpload } from './use-doc-upload'
 
 const DOC_ACCEPT =
@@ -47,12 +48,14 @@ export function FolderFiles({ notebookId }: FolderFilesProps) {
     undefined,
   )
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [dragActive, setDragActive] = useState(false)
   const [previewId, setPreviewId] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<StudyDoc | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [quizDocId, setQuizDocId] = useState<string | null>(null)
   const quizLauncherRef = useRef<QuizLauncherHandle>(null)
-  const { uploadProgress, uploadError, uploading, importDocs } = useDocUpload(notebookId)
+  const { uploadError, uploading, importDocs, uploads, retryUpload, dismissUpload } =
+    useDocUpload(notebookId)
 
   const loading = docs === undefined
   const currentDocs = docs ?? []
@@ -75,6 +78,24 @@ export function FolderFiles({ notebookId }: FolderFilesProps) {
     const selected = event.target.files
     if (selected && selected.length > 0) void importDocs(Array.from(selected))
     event.target.value = ''
+  }
+
+  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (!event.dataTransfer?.types?.includes('Files')) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'copy'
+    setDragActive(true)
+  }
+
+  const handleDragLeave = () => {
+    setDragActive(false)
+  }
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    setDragActive(false)
+    const files = event.dataTransfer?.files ? Array.from(event.dataTransfer.files) : []
+    if (files.length > 0) void importDocs(files)
   }
 
   const ensureDocThread = useCallback(async (docId: string): Promise<string | null> => {
@@ -192,24 +213,30 @@ export function FolderFiles({ notebookId }: FolderFilesProps) {
         type="file"
         accept={DOC_ACCEPT}
         multiple
+        data-slot="folder-files-input"
         className="sr-only"
         tabIndex={-1}
         aria-hidden="true"
         onChange={handleFileInput}
       />
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          className="min-h-11 px-3"
-          disabled={uploading}
-          onClick={openPicker}
-        >
-          <UploadIcon data-icon="inline-start" aria-hidden="true" />
-          {copy.library.upload}
-        </Button>
-      </div>
-      {uploadProgress !== null ? <DocUploadStatus progress={uploadProgress} /> : null}
-      {uploadError ? (
+      <StashPaperInbox
+        dragging={dragActive}
+        uploading={uploading}
+        onPick={openPicker}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      />
+      <p className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+        {copy.folders.filesHint}
+      </p>
+      <StashUploadList
+        items={uploads}
+        uploading={uploading}
+        onRetry={retryUpload}
+        onRemove={dismissUpload}
+      />
+      {uploadError && uploads.length === 0 ? (
         <p
           role="alert"
           className="flex min-w-0 items-start gap-2 rounded-lg border-2 border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive wrap-break-word [overflow-wrap:anywhere]"
@@ -231,12 +258,12 @@ export function FolderFiles({ notebookId }: FolderFilesProps) {
       ) : currentDocs.length === 0 ? (
         <Empty
           data-slot="folder-files-empty"
-          className="border border-dashed border-border/70 bg-card/40 px-4 py-8"
+          className="border-2 border-dashed border-foreground/25 bg-paper/60 px-4 py-8"
         >
           <EmptyHeader className="max-w-sm min-w-0 gap-2">
             <EmptyMedia
               variant="icon"
-              className="size-11 rounded-xl border border-border bg-muted text-muted-foreground [&_svg:not([class*='size-'])]:size-5"
+              className="size-11 rounded-xl border-2 border-foreground/70 bg-paper text-muted-foreground shadow-ink [&_svg:not([class*='size-'])]:size-5"
             >
               <FolderOpenIcon aria-hidden="true" />
             </EmptyMedia>
@@ -246,22 +273,35 @@ export function FolderFiles({ notebookId }: FolderFilesProps) {
           </EmptyHeader>
         </Empty>
       ) : (
-        <ItemGroup className="min-w-0 gap-2.5">
-          {currentDocs.map((doc) => {
-            const unreadable = doc.needsOcr || doc.text.trim().length === 0
-            return (
-              <DocCard
-                key={doc.id}
-                doc={doc}
-                linkedToChat={doc.threadId !== null}
-                onOpen={(item) => setPreviewId(item.id)}
-                onChat={unreadable ? undefined : (item) => void handleChat(item)}
-                onStartQuiz={unreadable ? undefined : handleQuiz}
-                onDelete={setDeleteTarget}
-              />
-            )
-          })}
-        </ItemGroup>
+        <section data-slot="folder-files-group" className="flex min-w-0 flex-col gap-2">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <h2 className="min-w-0 font-hand text-sm font-bold text-muted-foreground">
+              {copy.folders.filesGroupTitle}
+            </h2>
+            <span
+              data-slot="folder-files-count"
+              className="shrink-0 rounded-full border border-foreground/20 bg-background px-2 py-0.5 font-hand text-xs leading-none font-bold text-muted-foreground tabular-nums"
+            >
+              {copy.library.docCount.replace('{n}', String(currentDocs.length))}
+            </span>
+          </div>
+          <ItemGroup className="min-w-0 gap-2.5">
+            {currentDocs.map((doc) => {
+              const unreadable = doc.needsOcr || doc.text.trim().length === 0
+              return (
+                <DocCard
+                  key={doc.id}
+                  doc={doc}
+                  linkedToChat={doc.threadId !== null}
+                  onOpen={(item) => setPreviewId(item.id)}
+                  onChat={unreadable ? undefined : (item) => void handleChat(item)}
+                  onStartQuiz={unreadable ? undefined : handleQuiz}
+                  onDelete={setDeleteTarget}
+                />
+              )
+            })}
+          </ItemGroup>
+        </section>
       )}
 
       <DocPreviewSheet

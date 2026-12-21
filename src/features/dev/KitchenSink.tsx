@@ -82,6 +82,7 @@ import {
   MessageHeader,
 } from '@/components/ui/message'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsContent } from '@/components/ui/tabs'
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -232,8 +233,17 @@ import { OnboardingFinale } from '@/features/soul/onboarding/Finale'
 import { ResumeHint } from '@/features/soul/onboarding/ResumeHint'
 import { createOnboardingDraft } from '@/features/soul/onboarding-steps'
 import type { OnboardingDraft, OnboardingStepId } from '@/features/soul/onboarding-steps'
+import {
+  FolderBriefEditor,
+  FolderCover,
+  FolderEmptyNote,
+  FolderSubfolderCard,
+  FolderTabPanel,
+  FolderTabsBar,
+} from '@/features/folders/FolderWorkspace'
 import { DocCard, DocCardSkeleton } from '@/features/study/DocCard'
 import { DeleteDocConfirm, DocPreviewSheet, DocUploadStatus } from '@/features/study/DocSheets'
+import { FolderBrowser } from '@/features/study/FolderBrowser'
 import { StashPicker } from '@/features/study/StashPicker'
 import { StashPaperInbox, StashUploadList } from '@/features/study/StashInbox'
 import { StashDeskEmpty, StashDocGroup } from '@/features/study/StashDesk'
@@ -1824,6 +1834,198 @@ function StashDocsSamples() {
         }}
         deleting={false}
       />
+    </div>
+  )
+}
+
+function FolderWorkspaceSamples() {
+  const folder = DEMO_NOTEBOOKS[0] as Notebook
+  const parentFolder: Notebook = {
+    ...folder,
+    id: 'ks-folder-parent',
+    name: 'Class 12 Biology',
+    icon: 'book',
+    colorIndex: 0,
+  }
+  const longFolder: Notebook = {
+    ...folder,
+    id: 'ks-folder-long',
+    name: 'Class 12 Biology ke poore rough notes aur bahut lamba folder naam',
+    colorIndex: 4,
+  }
+  const childFolders: readonly Notebook[] = [
+    {
+      ...folder,
+      id: 'ks-child-photosynthesis',
+      name: 'Photosynthesis',
+      icon: 'leaf',
+      emoji: '🌿',
+      colorIndex: 2,
+    },
+    {
+      ...folder,
+      id: 'ks-child-cell',
+      name: 'Cell division, mitosis aur meiosis ke saare traps poore chapter ke liye',
+      icon: 'dna',
+      colorIndex: 5,
+    },
+    {
+      ...folder,
+      id: 'ks-child-heart',
+      name: 'Human physiology',
+      icon: undefined,
+      emoji: '🫀',
+      colorIndex: 1,
+    },
+  ]
+  const [tab, setTab] = useState<'chats' | 'files' | 'brief'>('chats')
+  const [brief, setBrief] = useState(
+    'JEE Physics. PYQ style sawaal, SI units, har jawab mein ek diagram idea.',
+  )
+  const [savedBrief, setSavedBrief] = useState(brief)
+  const [selectedDocs, setSelectedDocs] = useState<ReadonlySet<string>>(() => new Set())
+  const dirty = brief.trim() !== savedBrief.trim()
+
+  const toggleDoc = (doc: StudyDoc) => {
+    setSelectedDocs((current) => {
+      const next = new Set(current)
+      if (next.has(doc.id)) next.delete(doc.id)
+      else next.add(doc.id)
+      return next
+    })
+  }
+
+  const saveBrief = () => {
+    setSavedBrief(brief)
+    toast('KS brief saved')
+  }
+
+  return (
+    <div data-slot="folder-workspace-samples" className="flex min-w-0 flex-col gap-5">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            Folder cover strip: folder tint, big icon, chat count, parent link, new chat CTA
+          </span>
+          <FolderCover
+            folder={folder}
+            chatCount={3}
+            parent={parentFolder}
+            newChatTo={`/chat?folder=${folder.id}`}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            Paper section tabs (live): count badges, highlighter indicator, arrow-key nav, 6 px
+            content fade
+          </span>
+          <Tabs
+            value={tab}
+            onValueChange={(value) => {
+              if (value === 'chats' || value === 'files' || value === 'brief') setTab(value)
+            }}
+            className="min-w-0 gap-3"
+          >
+            <FolderTabsBar chatCount={3} fileCount={2} />
+            <TabsContent value="chats" className="min-w-0">
+              <FolderTabPanel className="flex min-w-0 flex-col gap-3">
+                <section className="flex min-w-0 flex-col gap-2">
+                  <h3 className="min-w-0 font-hand text-sm font-bold text-muted-foreground">
+                    {copy.folders.subfolders}
+                  </h3>
+                  <ul className="grid min-w-0 list-none gap-2.5 p-0 sm:grid-cols-2">
+                    {childFolders.map((child) => (
+                      <FolderSubfolderCard key={child.id} folder={child} chatCount={2} />
+                    ))}
+                  </ul>
+                </section>
+              </FolderTabPanel>
+            </TabsContent>
+            <TabsContent value="files" className="min-w-0">
+              <FolderTabPanel>
+                <p className="min-w-0 rounded-xl border-2 border-dashed border-foreground/25 bg-paper px-4 py-5 font-hand text-sm leading-relaxed font-bold text-muted-foreground wrap-break-word">
+                  Files tab reuses StashPaperInbox, StashUploadList and DocCard, previewed above.
+                </p>
+              </FolderTabPanel>
+            </TabsContent>
+            <TabsContent value="brief" className="min-w-0">
+              <FolderTabPanel>
+                <FolderBriefEditor
+                  value={brief}
+                  onChange={setBrief}
+                  dirty={dirty}
+                  saving={false}
+                  onSave={saveBrief}
+                />
+              </FolderTabPanel>
+            </TabsContent>
+          </Tabs>
+        </div>
+      </div>
+      <div className="grid min-w-0 gap-4 lg:grid-cols-3">
+        <div className="flex w-full max-w-[320px] min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            320 px: long folder name, cover wraps without overflow
+          </span>
+          <FolderCover
+            folder={longFolder}
+            chatCount={12}
+            parent={parentFolder}
+            newChatTo={`/chat?folder=${longFolder.id}`}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            Empty folder: sticky note with both existing actions
+          </span>
+          <FolderEmptyNote
+            folder={folder}
+            newChatTo={`/chat?folder=${folder.id}`}
+            onAddFiles={() => toast('KS Files tab')}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            Brief paper note: helper title, counter, save states (live)
+          </span>
+          <FolderBriefEditor
+            value={brief}
+            onChange={setBrief}
+            dirty={dirty}
+            saving={false}
+            onSave={saveBrief}
+          />
+        </div>
+      </div>
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="flex w-full max-w-[320px] min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            Shared FolderBrowser (320 px frame): breadcrumb, tinted folder cards, selectable doc
+            cards
+          </span>
+          <div className="flex h-80 min-w-0 flex-col rounded-xl border-2 border-foreground/80 bg-paper p-2 shadow-ink">
+            <FolderBrowser
+              notebooks={DEMO_NOTEBOOKS}
+              docs={SAMPLE_STUDY_DOCS}
+              selectedDocIds={selectedDocs}
+              onToggleDoc={toggleDoc}
+              className="min-h-0 flex-1"
+            />
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            Brief saving state: spinner label, disabled Save button
+          </span>
+          <FolderBriefEditor
+            value={brief}
+            onChange={setBrief}
+            dirty
+            saving
+            onSave={() => undefined}
+          />
+        </div>
+      </div>
     </div>
   )
 }
@@ -7419,6 +7621,14 @@ export function KitchenSink() {
                 description={copy.kitchen.stashDocsDescription}
               >
                 <StashDocsSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Study"
+                title="Folder workspace: cover, tabs, subfolders & brief"
+                description="Paper folder workspace: tinted cover strip with folder icon, chat count, parent breadcrumb and new chat CTA; section tabs with count badges and a highlighter indicator (tab panels rise 6 px and fade, fade only under reduced motion); subfolder cards; sticky-note empty folder with both actions; Brief paper note editor with helper title, live counter and save states; and the shared FolderBrowser in a 320 px frame. Folder Files reuses StashPaperInbox, StashUploadList and DocCard from the Stash previews above."
+              >
+                <FolderWorkspaceSamples />
               </PageSection>
 
               <PageSection

@@ -1,6 +1,7 @@
 // src/features/study/FolderBrowser.tsx, shared desktop-style folder browser
 // used by the chat StashPicker and the quiz setup dialog. Shows a breadcrumb,
-// nested folders to drill into, and selectable docs with clear checkboxes.
+// nested paper folder cards to drill into, and selectable docs with clear
+// checkboxes.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeftIcon, ChevronRightIcon, FolderOpenIcon } from 'lucide-react'
 import { cn } from 'cn'
@@ -9,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { ItemGroup } from '@/components/ui/item'
 import { copy } from '@/copy'
 import type { Notebook, StudyDoc } from '@/lib/db'
+import { notebookTint } from '@/lib/notebook-style'
 import {
   folderDocCount,
   notebookChildren,
@@ -84,10 +86,13 @@ export function FolderBrowser({
   const label = listLabel ?? copy.stash.filesAria
   const empty =
     childFolders.length === 0 && currentDocs.length === 0 ? (
-      <div className="flex min-w-0 flex-col items-center gap-1.5 rounded-xl border border-dashed border-border px-4 py-6 text-center">
+      <div
+        data-slot="folder-browser-empty"
+        className="flex min-w-0 flex-col items-center gap-1.5 rounded-xl border border-dashed border-foreground/25 bg-paper/60 px-4 py-6 text-center"
+      >
         <span
           aria-hidden="true"
-          className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground"
+          className="flex size-10 items-center justify-center rounded-xl border-2 border-foreground/70 bg-paper text-muted-foreground shadow-ink"
         >
           <FolderOpenIcon className="size-5" />
         </span>
@@ -103,6 +108,7 @@ export function FolderBrowser({
   return (
     <div className={cn('flex min-h-0 min-w-0 flex-col gap-2', className)}>
       <div
+        data-slot="folder-browser-breadcrumb"
         aria-label={copy.library.folderBreadcrumbAria}
         className="flex min-w-0 flex-wrap items-center gap-1"
       >
@@ -177,8 +183,15 @@ export function FolderBrowser({
                       type="button"
                       onClick={() => enterFolder(folder.id)}
                       aria-label={copy.library.openFolderAria.replace('{name}', folder.name)}
-                      className="flex min-h-12 w-full min-w-0 items-center gap-2.5 rounded-lg border border-border bg-card px-2.5 py-2 text-left outline-none transition-colors hover:border-primary/50 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring"
+                      data-slot="folder-browser-folder"
+                      data-motion-still="true"
+                      className="relative flex min-h-12 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-xl border-2 border-foreground/70 bg-paper py-2 pr-2.5 pl-4 text-left text-foreground shadow-ink outline-none transition-[translate,border-color,background-color] duration-150 ease-out hover:border-primary/70 hover:bg-card focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring motion-safe:active:translate-y-px motion-safe:active:shadow-none motion-safe:pointer-fine:hover:-translate-y-0.5 motion-reduce:transition-none"
                     >
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 left-0 w-1.5"
+                        style={{ backgroundColor: notebookTint(folder.colorIndex, 38) }}
+                      />
                       <NotebookIcon
                         icon={folder.icon}
                         emoji={folder.emoji}
@@ -186,10 +199,13 @@ export function FolderBrowser({
                         size="sm"
                       />
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="min-w-0 line-clamp-2 text-sm font-medium leading-snug text-foreground wrap-break-word">
+                        <span
+                          title={folder.name}
+                          className="min-w-0 line-clamp-2 text-sm leading-snug font-semibold text-foreground wrap-break-word [overflow-wrap:anywhere]"
+                        >
                           {folder.name}
                         </span>
-                        <span className="min-w-0 truncate font-hand text-xs text-muted-foreground">
+                        <span className="min-w-0 truncate font-hand text-xs font-bold text-muted-foreground">
                           {copy.library.folderFiles.replace('{n}', String(count))}
                           {subfolders > 0
                             ? ` · ${copy.library.subfolders.replace('{n}', String(subfolders))}`

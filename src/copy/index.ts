@@ -2127,11 +2127,15 @@ export const copy = {
     tabChats: 'Chats',
     tabFiles: 'Files',
     tabBrief: 'Brief',
+    tabChatsAria: 'Chats tab, {count} chats',
+    tabFilesAria: 'Files tab, {count} file',
     tabsLabel: 'Folder ke sections',
     subfolders: 'Subfolders',
     noChats: 'Is folder mein abhi koi chat nahi.',
     empty: 'Is folder mein abhi kuch nahi. Ek chat shuru kar ya notes daal.',
     addFiles: 'Files daal de',
+    filesHint: 'File yahan chhod de, seedha is folder mein save hogi.',
+    filesGroupTitle: 'Is folder ki files',
     noFiles:
       'Is folder mein abhi koi file nahi. Notes daal de, phir chat ya quiz mein use kar.',
     composerChip: '{folder} mein save hoga',
@@ -2142,7 +2146,9 @@ export const copy = {
       'Jaise: JEE Physics. PYQ style sawaal, SI units, har jawab mein ek diagram idea.',
     briefHelp:
       'Is folder ki har chat mein NiNi yeh yaad rakhega. Khaali chhod de toh koi brief nahi.',
+    briefHelpTitle: 'Brief kya karta hai?',
     briefSaved: 'Brief save ho gaya.',
+    briefSaving: 'Save ho raha hai…',
     notFound: 'Yeh folder nahi mila. Shayad uda diya?',
   },
   notebooks: {
