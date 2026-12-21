@@ -478,9 +478,9 @@ export function StudioExplorer<T extends StudioItemBase>({
             {common.loading}
           </p>
           <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <StudioCardSkeleton />
-            <StudioCardSkeleton />
-            <StudioCardSkeleton />
+            <StudioCardSkeleton kind={kind} />
+            <StudioCardSkeleton kind={kind} />
+            <StudioCardSkeleton kind={kind} />
           </div>
         </div>
       </div>

@@ -140,7 +140,7 @@ import {
   ArtifactRepairFailedNote,
   ArtifactRepairProgressNote,
 } from '@/features/studio/ArtifactSurface'
-import { FlashcardPreview } from '@/features/studio/FlashcardPreview'
+import { FlashcardPreview, FlashcardToneStrip } from '@/features/studio/FlashcardPreview'
 import { FlashcardViewer } from '@/features/studio/FlashcardViewer'
 import {
   StudioViewerActionButton,
@@ -157,6 +157,7 @@ import {
 import { StudioFolderDialog } from '@/features/studio/StudioFolderDialog'
 import {
   CheatSheetCard,
+  FlashcardDeckCard,
   GameCard,
   VisualCard,
 } from '@/features/studio/StudioLibraryPages'
@@ -791,6 +792,48 @@ const KS_FLASHCARD: FlashcardDeckRecord = {
     { question: 'Third law ka classic example?', answer: 'Har action ka equal aur opposite reaction hota hai. Rocket gases ko neeche phenkta hai, gases rocket ko upar dhakelte hain.', tag: 'Example', hint: 'Dono forces alag bodies par lagti hain.' },
     { question: 'Mass aur weight mein farq?', answer: 'Mass matter ki quantity hai (kg), weight gravitational force hai (`W = m g`, newton mein).', tag: 'Trap' },
   ],
+}
+
+const KS_FLASHCARD_FOLDER: StudioFolder = {
+  id: 'ks-folder-newton-deck',
+  kind: 'flashcard',
+  parentId: null,
+  name: 'Physics: Newton Laws aur Motion',
+  emoji: '🚀',
+  icon: 'rocket',
+  colorIndex: 1,
+  createdAt: Date.parse('2026-12-09T10:00:00+05:30'),
+  updatedAt: Date.parse('2026-12-09T10:00:00+05:30'),
+}
+
+const KS_FLASHCARD_LONG: FlashcardDeckRecord = {
+  ...KS_FLASHCARD,
+  id: 'ks-flashcard-electrochemistry-long',
+  folderId: 'ks-folder-newton-deck',
+  title:
+    'Electrochemistry ke saare formulas, cells aur Faraday ke laws ka full revision flip deck poora concept ek hi baar mein',
+  topic:
+    'Class 12 Chemistry · Electrochemistry · Electrolysis, products aur applications',
+  updatedAt: Date.parse('2026-12-19T10:00:00+05:30'),
+  cards: [
+    {
+      question:
+        'Electrolysis mein anode aur cathode pe kya hota hai, aur oxidation reduction ka rishta kya hai?',
+      answer: 'Anode pe oxidation, cathode pe reduction.',
+      tag: 'Concept',
+      hint: 'AN OX aur RED CAT yaad rakh.',
+    },
+    ...KS_FLASHCARD.cards.slice(1),
+  ],
+}
+
+const KS_FLASHCARD_EMPTY: FlashcardDeckRecord = {
+  ...KS_FLASHCARD,
+  id: 'ks-flashcard-empty',
+  folderId: null,
+  title: 'Chemistry Quickies',
+  topic: 'Chemistry',
+  cards: [],
 }
 
 const KS_STUDIO_FOLDER: StudioFolder = {
@@ -4557,6 +4600,7 @@ function FlashcardsSinkSample() {
           </Badge>
         </div>
         <FlashcardPreview cards={KS_FLASHCARD.cards} />
+        <FlashcardToneStrip />
       </div>
       <Button
         type="button"
@@ -5039,6 +5083,7 @@ const STUDIO_EMPTY_PREVIEWS: readonly {
 
 function StudioLibrarySamples() {
   const noop = () => undefined
+  const [flashcardCreateOpen, setFlashcardCreateOpen] = useState(false)
   return (
     <div data-slot="studio-library-samples" className="flex min-w-0 flex-col gap-5">
       <div className="flex min-w-0 flex-col gap-2">
@@ -5146,8 +5191,72 @@ function StudioLibrarySamples() {
 
       <div className="flex min-w-0 flex-col gap-2">
         <span className="font-hand text-xs font-bold text-muted-foreground">
-          Art shelf empty states for all four kinds: blank covers, live NiNi, plain hint and one
-          create CTA (folder creation stays in the explorer toolbar)
+          Flashcard deck cards: fanned preview with tone strip, legible first-question slip, card
+          count badge, folder chip, updated date, touch menu, equal heights and 44 px open target
+        </span>
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <FlashcardDeckCard
+            deck={KS_FLASHCARD}
+            folder={KS_FLASHCARD_FOLDER}
+            onOpen={noop}
+            onMove={noop}
+            onDelete={noop}
+          />
+          <FlashcardDeckCard
+            deck={{
+              ...KS_FLASHCARD,
+              id: 'ks-flashcard-no-folder',
+              folderId: null,
+              title: 'Mughal Empire: Dates Flip Deck',
+              topic: 'History',
+            }}
+            folder={null}
+            onOpen={noop}
+            onMove={noop}
+            onDelete={noop}
+          />
+          <FlashcardDeckCard
+            deck={KS_FLASHCARD_EMPTY}
+            folder={null}
+            onOpen={noop}
+            onMove={noop}
+            onDelete={noop}
+          />
+        </div>
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          320 px long-copy stress: flashcard title, topic, folder chip and first question wrap
+        </span>
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+          <div className="w-full max-w-[320px] min-w-0">
+            <FlashcardDeckCard
+              deck={KS_FLASHCARD_LONG}
+              folder={KS_FLASHCARD_FOLDER}
+              onOpen={noop}
+              onMove={noop}
+              onDelete={noop}
+            />
+          </div>
+          <div className="w-full max-w-[320px] min-w-0">
+            <FlashcardDeckCard
+              deck={{
+                ...KS_FLASHCARD_LONG,
+                id: 'ks-flashcard-long-no-folder',
+                folderId: null,
+              }}
+              folder={null}
+              onOpen={noop}
+              onMove={noop}
+              onDelete={noop}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          Art shelf empty states for all four kinds: games, cheat sheets and visuals use blank
+          covers; flashcards get fanned blank deck cards with live NiNi, plain hint and one create
+          CTA (folder creation stays in the explorer toolbar)
         </span>
         <div className="grid min-w-0 gap-4 lg:grid-cols-2">
           {STUDIO_EMPTY_PREVIEWS.map((item) => (
@@ -5158,7 +5267,7 @@ function StudioLibrarySamples() {
               description={item.description}
               hint={item.hint}
               cta={item.cta}
-              onCreate={noop}
+              onCreate={item.kind === 'flashcard' ? () => setFlashcardCreateOpen(true) : noop}
             />
           ))}
         </div>
@@ -5173,7 +5282,21 @@ function StudioLibrarySamples() {
           <StudioCardSkeleton />
           <StudioCardSkeleton />
         </div>
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          Flashcard deck skeleton mirrors the fanned preview, tone strip, first-question slip,
+          chip row and 44 px open action
+        </span>
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <StudioCardSkeleton kind="flashcard" />
+          <StudioCardSkeleton kind="flashcard" />
+          <StudioCardSkeleton kind="flashcard" />
+        </div>
       </div>
+      <StudioCreateDialog
+        open={flashcardCreateOpen}
+        kind="flashcard"
+        onOpenChange={setFlashcardCreateOpen}
+      />
     </div>
   )
 }
@@ -6861,7 +6984,7 @@ export function KitchenSink() {
               <PageSection
                 eyebrow="Studio"
                 title="Artifact shelf: library cards, covers & empty states"
-                description="Collectible project cards for games, cheat sheets and visuals: deterministic generated covers hashed from kind and existing metadata, kind chip, title, topic, folder chip, updated date, touch-visible shared menu, equal heights, 44 px open target, fine-pointer hover lift and a 30 ms first-screen stagger (static under reduced motion). HTML visuals get the generated cover, legacy React visuals keep their poster thumbnail; the art-shelf empty state shows blank covers, live NiNi, a plain hint and one create CTA. 320 px long-copy stress and card-shaped skeletons included."
+                description="Collectible project cards for games, cheat sheets and visuals: deterministic generated covers hashed from kind and existing metadata, kind chip, title, topic, folder chip, updated date, touch-visible shared menu, equal heights, 44 px open target, fine-pointer hover lift and a 30 ms first-screen stagger (static under reduced motion). Flashcard deck cards keep their fanned preview with a tone strip, legible first-question slip, card count badge, folder chip, updated date and shared touch menu. HTML visuals get the generated cover, legacy React visuals keep their poster thumbnail; the empty states show blank covers (or fanned blank deck cards for flashcards), live NiNi, a plain hint and one create CTA. 320 px long-copy stress and matching card-shaped skeletons included."
               >
                 <StudioLibrarySamples />
               </PageSection>

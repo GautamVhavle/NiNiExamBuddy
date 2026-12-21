@@ -3,6 +3,8 @@
 // organisation and opens items in the global full-screen StudioViewerHost.
 // Artifact cards are collectible paper project cards: deterministic generated
 // cover, kind chip, title, topic, folder chip, updated date and shared menu.
+// Flashcard deck cards keep their fanned preview with a tone strip, legible
+// first-question slip, card count badge, folder chip and the same shared menu.
 import { useCallback, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
@@ -63,7 +65,7 @@ import {
   StudioArtifactCover,
   StudioKindGlyph,
 } from './StudioArtifactShelf'
-import { FlashcardPreview } from './FlashcardPreview'
+import { FlashcardPreview, FlashcardToneStrip } from './FlashcardPreview'
 import { downloadArtifactHtml } from './game-export'
 import { StudioCreateDialog } from './StudioCreateDialog'
 import { StudioExplorer } from './StudioExplorer'
@@ -105,7 +107,7 @@ function StudioCardMenu({ title, items }: { title: string; items: MenuItem[] }) 
             <DropdownMenuItem
               key={item.label}
               variant={item.destructive ? 'destructive' : undefined}
-              className="min-h-11 gap-2"
+              className="min-h-11 gap-2 sm:min-h-11"
               onClick={item.onClick}
             >
               {item.icon}
@@ -593,7 +595,7 @@ export function VisualCard({
   )
 }
 
-function FlashcardDeckCard({
+export function FlashcardDeckCard({
   deck,
   folder,
   onOpen,
@@ -608,6 +610,11 @@ function FlashcardDeckCard({
 }) {
   const t = copy.studio.flashcards
   const openAria = t.openAria.replace('{name}', deck.title)
+  const topic = deck.topic && deck.topic !== deck.title ? deck.topic : ''
+  const firstQuestion = deck.cards[0]?.question.trim() ?? ''
+  const firstQuestionLabel = firstQuestion
+    ? t.firstQuestion.replace('{question}', firstQuestion)
+    : t.noCardsPreview
   const menuItems: MenuItem[] = [
     { label: t.open, icon: <SquareStackIcon aria-hidden="true" />, onClick: onOpen },
     {
@@ -629,7 +636,7 @@ function FlashcardDeckCard({
           type="button"
           onClick={onOpen}
           aria-label={openAria}
-          className="flex min-w-0 flex-1 items-start gap-2.5 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
+          className="flex min-h-11 min-w-0 flex-1 items-start gap-2.5 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
         >
           <span
             aria-hidden="true"
@@ -637,29 +644,55 @@ function FlashcardDeckCard({
           >
             <SquareStackIcon className="size-5" />
           </span>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="min-w-0 line-clamp-2 font-display text-base leading-tight text-foreground wrap-break-word">
-              {deck.title}
-            </span>
-            <span className="min-w-0 truncate font-hand text-xs text-muted-foreground">
-              {[
-                deck.topic && deck.topic !== deck.title ? deck.topic : '',
-                folder ? folder.name : '',
-              ]
-                .filter((part) => part.length > 0)
-                .join(' · ')}
-            </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <CardTitle title={deck.title} className="text-lg" />
+            {topic ? (
+              <span
+                title={topic}
+                className="min-w-0 truncate font-hand text-xs leading-snug text-muted-foreground"
+              >
+                {topic}
+              </span>
+            ) : null}
           </span>
         </button>
         <StudioCardMenu title={deck.title} items={menuItems} />
       </div>
-      <FlashcardPreview cards={deck.cards} className="mt-0.5" />
+      <div
+        data-slot="flashcard-deck-preview"
+        className="flex min-w-0 flex-col gap-1.5"
+      >
+        <FlashcardPreview cards={deck.cards} />
+        <FlashcardToneStrip />
+      </div>
+      <p
+        data-slot="flashcard-first-question"
+        data-empty={firstQuestion ? undefined : 'true'}
+        title={firstQuestionLabel}
+        className="min-w-0 rounded-md border-l-4 border-margin bg-hl-1/35 px-2 py-1.5"
+      >
+        {firstQuestion ? (
+          <>
+            <span className="block font-hand text-[0.68rem] leading-none font-bold text-foreground">
+              {t.firstQuestionLabel}
+            </span>{' '}
+            <span className="mt-0.5 block min-w-0 line-clamp-2 text-sm leading-snug font-medium text-foreground wrap-break-word">
+              {firstQuestion}
+            </span>
+          </>
+        ) : (
+          <span className="block min-w-0 font-hand text-xs leading-snug text-foreground wrap-break-word">
+            {t.noCardsPreview}
+          </span>
+        )}
+      </p>
       <div className="mt-auto flex min-w-0 flex-col gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 px-0.5">
+          <StudioFolderChip folder={folder} />
           <Badge variant="secondary" className="shrink-0 font-hand">
             {t.cardsBadge.replace('{n}', String(deck.cards.length))}
           </Badge>
-          <span className="ml-auto shrink-0 font-hand text-[0.68rem] text-muted-foreground">
+          <span className="ml-auto shrink-0 font-hand text-[0.68rem] leading-none text-muted-foreground">
             {updatedLabel(deck.updatedAt)}
           </span>
         </div>

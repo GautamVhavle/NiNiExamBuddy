@@ -4171,6 +4171,8 @@ export const copy = {
       cardsBadge: '{n} cards',
       cardAria: '{name} flashcard deck',
       firstQuestion: 'Pehla sawaal: {question}',
+      firstQuestionLabel: 'Pehla sawaal',
+      noCardsPreview: 'Is deck mein abhi koi card nahi.',
       questionLabel: 'Sawaal',
       answerLabel: 'Jawaab',
     },

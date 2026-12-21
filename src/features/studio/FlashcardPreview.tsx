@@ -4,7 +4,7 @@
 import { cn } from 'cn'
 import type { FlashcardCard } from '@shared/types'
 import { copy } from '@/copy'
-import { flashcardToneAt } from './flashcard-tones'
+import { FLASHCARD_TONES, flashcardToneAt } from './flashcard-tones'
 
 const PREVIEW_LAYERS = [
   { transform: 'translate(5px, 9px) rotate(3.2deg)', toneOffset: 2, z: 'z-0' },
@@ -26,6 +26,7 @@ export function FlashcardPreview({
 }) {
   const t = copy.studio.flashcards
   const first = cards[0]
+  const firstQuestion = first?.question.trim() || t.noCardsPreview
   return (
     <div
       aria-hidden="true"
@@ -48,15 +49,18 @@ export function FlashcardPreview({
           >
             {isFront ? (
               <>
-                <span className="inline-flex w-fit items-center rounded-full border border-foreground/70 bg-paper px-1.5 py-px font-hand text-[0.6rem] leading-tight font-bold text-foreground">
+                <span className="inline-flex w-fit items-center rounded-full border border-foreground/70 bg-paper px-1.5 py-0.5 font-hand text-xs leading-none font-bold text-foreground">
                   {t.questionLabel}
                 </span>
-                <p className="min-w-0 line-clamp-2 text-xs leading-snug font-bold wrap-break-word">
-                  {first?.question ?? t.emptyTitle}
+                <p
+                  data-slot="flashcard-preview-question"
+                  className="min-w-0 line-clamp-2 text-sm leading-snug font-semibold wrap-break-word"
+                >
+                  {firstQuestion}
                 </p>
               </>
             ) : (
-              <span className="mt-auto inline-flex w-fit items-center rounded-full border border-foreground/60 bg-paper/80 px-1.5 py-px font-mono text-[0.55rem] leading-tight font-bold text-foreground">
+              <span className="mt-auto inline-flex w-fit items-center rounded-full border border-foreground/60 bg-paper/85 px-1.5 py-0.5 font-hand text-[0.68rem] leading-none font-bold text-foreground">
                 {t.answerLabel}
               </span>
             )}
@@ -64,6 +68,34 @@ export function FlashcardPreview({
         )
       })}
     </div>
+  )
+}
+
+/**
+ * Slim strip of the four deck tones so a deck card reads as a colourful
+ * rough-copy deck at a glance. Decorative; the card owns the accessible name.
+ */
+export function FlashcardToneStrip({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-slot="flashcard-tone-strip"
+      className={cn(
+        'flex h-2.5 w-full min-w-0 overflow-hidden rounded-full border-2 border-foreground/80 shadow-ink',
+        className,
+      )}
+    >
+      {FLASHCARD_TONES.map((tone, index) => (
+        <span
+          key={index}
+          className={cn(
+            'min-w-0 flex-1',
+            tone.bar,
+            index > 0 && 'border-l-2 border-foreground/80',
+          )}
+        />
+      ))}
+    </span>
   )
 }
 

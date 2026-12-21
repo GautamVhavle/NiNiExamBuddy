@@ -12,6 +12,7 @@ import type { LucideIcon } from 'lucide-react'
 import { motion } from 'motion/react'
 import { cn } from 'cn'
 import { Mascot } from '@/components/brand/Mascot'
+import { copy } from '@/copy'
 import { Button } from '@/components/ui/button'
 import {
   Empty,
@@ -32,6 +33,7 @@ import {
   studioCoverSeed,
 } from './artifact-meta'
 import type { StudioCoverPalette, StudioCoverSeed } from './artifact-meta'
+import { flashcardToneAt } from './flashcard-tones'
 
 const KIND_ICONS: Record<StudioKind, LucideIcon> = {
   game: Gamepad2Icon,
@@ -170,11 +172,97 @@ function shelfSeeds(kind: StudioKind): StudioCoverSeed[] {
   )
 }
 
+const DECK_SHELF_LAYERS = [
+  { transform: 'translate(9px, 9px) rotate(4deg)', toneOffset: 2, front: false },
+  { transform: 'translate(-8px, 5px) rotate(-3deg)', toneOffset: 1, front: false },
+  { transform: 'translate(0px, 0px) rotate(1deg)', toneOffset: 0, front: true },
+] as const
+
+function FlashcardShelfScene({ reduced }: { reduced: boolean }) {
+  const t = copy.studio.flashcards
+  return (
+    <div
+      data-slot="studio-shelf-scene"
+      data-shelf-scene="flashcard"
+      className="relative mx-auto flex w-full max-w-[18rem] min-w-0 items-end justify-center pt-1 pb-3 sm:max-w-[20rem]"
+    >
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-3 bottom-0 h-2.5 rounded-md border-2 border-foreground/80 bg-sticky shadow-ink"
+      />
+      <div className="relative flex items-end">
+        <div aria-hidden="true" className="relative mr-2 h-24 w-32 sm:mr-3 sm:h-28 sm:w-36">
+          {DECK_SHELF_LAYERS.map((layer, index) => {
+            const tone = flashcardToneAt(layer.toneOffset)
+            return (
+              <motion.div
+                key={layer.toneOffset}
+                initial={reduced ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: duration.base,
+                  ease: ease.out,
+                  delay: reduced ? 0 : index * 0.03,
+                }}
+                className="absolute inset-0"
+              >
+                <div
+                  className={cn(
+                    'flex h-full flex-col justify-between rounded-xl border-2 border-foreground/80 px-2.5 py-1.5 shadow-ink',
+                    tone.face,
+                    tone.ink,
+                  )}
+                  style={{ transform: layer.transform }}
+                >
+                  {layer.front ? (
+                    <>
+                      <span className="inline-flex w-fit items-center rounded-full border border-foreground/70 bg-paper px-1.5 py-0.5 font-hand text-xs leading-none font-bold text-foreground">
+                        {t.questionLabel}
+                      </span>
+                      <span className="flex min-w-0 flex-col gap-1.5">
+                        <span className="block h-1.5 w-4/5 rounded-full bg-current opacity-30" />
+                        <span className="block h-1.5 w-3/5 rounded-full bg-current opacity-30" />
+                      </span>
+                    </>
+                  ) : (
+                    <span className="mt-auto inline-flex w-fit items-center rounded-full border border-foreground/60 bg-paper/85 px-1.5 py-0.5 font-hand text-[0.68rem] leading-none font-bold text-foreground">
+                      {t.answerLabel}
+                    </span>
+                  )}
+                </div>
+              </motion.div>
+            )
+          })}
+        </div>
+        <motion.div
+          initial={reduced ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{
+            duration: duration.base,
+            ease: ease.out,
+            delay: reduced ? 0 : 0.09,
+          }}
+          className="relative -mb-1 -ml-3 sm:-ml-4"
+        >
+          <Mascot
+            mood="curious"
+            size="xl"
+            interactive
+            className="size-20 border-2 border-foreground/80 shadow-ink after:border-foreground/80 sm:size-24"
+          />
+        </motion.div>
+      </div>
+    </div>
+  )
+}
+
 function StudioShelfScene({ kind, reduced }: { kind: StudioKind; reduced: boolean }) {
+  if (kind === 'flashcard') return <FlashcardShelfScene reduced={reduced} />
   const seeds = shelfSeeds(kind)
   return (
     <div
       data-slot="studio-shelf-scene"
+      data-shelf-scene={kind}
       className="relative mx-auto flex w-full max-w-[18rem] min-w-0 items-end justify-center pt-1 pb-3 sm:max-w-[20rem]"
     >
       <div
@@ -295,12 +383,54 @@ export function StudioShelfEmpty({
   )
 }
 
-/** Skeleton shaped like a studio project card (cover, chips, title, action). */
-export function StudioCardSkeleton({ className }: { className?: string }) {
+/**
+ * Skeleton shaped like a studio project card (cover, chips, title, action) or,
+ * for flashcard decks, the fanned preview, tone strip and first-question slip.
+ */
+export function StudioCardSkeleton({
+  kind,
+  className,
+}: {
+  kind?: StudioKind
+  className?: string
+}) {
+  if (kind === 'flashcard') {
+    return (
+      <div
+        aria-hidden="true"
+        data-slot="studio-card-skeleton"
+        data-studio-card-skeleton="flashcard"
+        className={cn(
+          'flex h-full min-w-0 flex-col gap-2.5 rounded-xl border-2 border-border bg-card p-2.5',
+          className,
+        )}
+      >
+        <div className="flex min-w-0 items-start gap-2.5">
+          <Skeleton className="size-11 shrink-0 rounded-lg" />
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <Skeleton className="h-5 w-11/12" />
+            <Skeleton className="h-4 w-1/2" />
+          </div>
+        </div>
+        <div className="relative h-28 w-full min-w-0">
+          <Skeleton className="absolute inset-x-1 top-0.5 h-[5.5rem] rounded-xl" />
+        </div>
+        <Skeleton className="h-2.5 w-full rounded-full" />
+        <Skeleton className="h-12 w-full rounded-md" />
+        <div className="mt-auto flex min-w-0 flex-wrap items-center gap-1.5">
+          <Skeleton className="h-6 w-20 rounded-full" />
+          <Skeleton className="h-6 w-14 rounded-full" />
+          <Skeleton className="ml-auto h-4 w-16 rounded-full" />
+        </div>
+        <Skeleton className="h-11 w-full rounded-lg" />
+      </div>
+    )
+  }
   return (
     <div
       aria-hidden="true"
       data-slot="studio-card-skeleton"
+      data-studio-card-skeleton={kind ?? 'default'}
       className={cn(
         'flex h-full min-w-0 flex-col gap-2.5 rounded-xl border-2 border-border bg-card p-2.5',
         className,
