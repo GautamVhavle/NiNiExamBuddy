@@ -2051,12 +2051,19 @@ export const copy = {
     quizSampleToast: 'Sample quiz action',
     progressTitle: 'Progress, PointsChip, RankBanner & mastery map',
     progressDescription:
-      'PointsChip expanded/collapsed (count-up on change), RankBanner for all 5 ranks with stamp art + confetti, aur streak / daily ring / rank bar / mastery map / quiz history samples.',
+      'PointsChip expanded/collapsed (count-up on change), RankBanner for all 5 ranks with stamp art + confetti, Progress hero (greeting, desk note aur exam countdown), Aaj ka hisaab cluster, broken streak sticky note, skeleton, new learner state aur gamification off state, plus mastery map aur quiz history samples.',
     progressChipLabel: 'PointsChip, sidebar header (points badha ke count-up dekh)',
     progressChipBump: 'Points badha',
     progressRankLabel: 'RankBanner, sabhi ranks (tap to dismiss)',
-    progressOverviewLabel: 'Streak card, daily goal ring aur rank bar',
+    progressHeroLabel: 'Progress hero: greeting, desk note aur exam countdown',
+    progressOverviewLabel:
+      'Aaj ka hisaab: daily missions, streak week, goal ring aur rank card cluster',
     progressMasteryLabel: 'Mastery map pills aur quiz history rows',
+    progressBrokenStreakLabel: 'Broken streak notice, kind sticky note',
+    progressStatesLabel:
+      'Progress states: broken streak, gamification off, new learner aur loading skeleton',
+    progressNewLearnerLabel: 'New learner: Abhi toh paudha hai + CTA + missions visible',
+    progressSkeletonLabel: 'Progress skeleton, chapters ke shape mein',
     progressOffLabel: 'Gamification off, ProgressRoute ka off-state',
     pixelBuddiesTitle: 'Pixel buddies, interactive characters',
     pixelBuddiesDescription:
@@ -2908,8 +2915,14 @@ export const copy = {
     rankUp: 'Promotion! Ab tu {rank} hai.',
     chipAria: 'Streak {streak} din, {points} Dimaag Points. Progress khol.',
     eyebrow: 'Tera hisaab',
+    greeting: [
+      '{name}, aaj ki padhai ek nazar mein. Dheere dheere hi sahi.',
+      '{name}, jo aaj kiya wahi kal ka base. Ek nazar daal le.',
+      '{name}, aaj ka ek chhota kadam bhi ginta hai.',
+    ],
     overviewEyebrow: 'Ek nazar',
     overviewTitle: 'Aaj ki padhai',
+    todayTitle: 'Aaj ka hisaab',
     description:
       'Streak, Dimaag Points, rank aur mastery, sab tera apna. Koi comparison nahi.',
     streakTitle: 'Streak',

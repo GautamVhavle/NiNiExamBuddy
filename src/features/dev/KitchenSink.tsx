@@ -307,13 +307,15 @@ import { ThreadItem } from '@/features/shell/ThreadItem'
 import { ThreadRenameInput } from '@/features/shell/ThreadRenameInput'
 import { PointsChip } from '@/features/progress/PointsChip'
 import { RankBanner } from '@/features/progress/RankBanner'
-import { DailyMissionsCard } from '@/features/progress/DailyMissionsCard'
 import {
   ConceptPill,
-  DailyGoalCard,
+  ProgressGamificationOff,
+  ProgressHero,
+  ProgressNewLearner,
+  ProgressSkeleton,
   QuizHistoryItem,
-  RankCard,
-  StreakCard,
+  StreakBrokenNotice,
+  TodayCluster,
 } from '@/features/progress/ProgressRoute'
 import { previousDay } from '@/features/progress/record'
 import type { DailyMissionState, DayStatus } from '@/features/progress/record'
@@ -6003,6 +6005,14 @@ const KS_PROGRESS_CONCEPTS: readonly ConceptRecord[] = [
     status: 'solid',
     updatedAt: 1,
   },
+  {
+    id: 'ks-long-hinglish-concept',
+    name: 'Newton ke teen laws aur unke real life examples',
+    subject: 'Physics',
+    score: 1,
+    status: 'learning',
+    updatedAt: 1,
+  },
 ]
 
 const KS_QUIZ_HISTORY_TIME = 1_765_000_000_000
@@ -6014,6 +6024,7 @@ function ProgressSamples() {
   const [selectedConcept, setSelectedConcept] = useState<ConceptRecord | null>(null)
   const previewRank = rankIndex === null ? null : (RANKS[rankIndex] ?? null)
   const today = localDay()
+  const heroExamDate = dateKeyFromNow(18)
 
   const days = useMemo<DayStatus[]>(() => {
     const keys: string[] = []
@@ -6057,8 +6068,37 @@ function ProgressSamples() {
     [today],
   )
 
+  const newLearnerMissions = useMemo<DailyMissionState>(
+    () => ({
+      day: today,
+      missions: [
+        { id: 'ask', event: 'learn-turn', target: 1, count: 0, done: false },
+        { id: 'got-it', event: 'got-it', target: 1, count: 0, done: false },
+        { id: 'quiz', event: 'quiz-answer', target: 1, count: 0, done: false },
+      ],
+      completed: 0,
+      total: 3,
+      allDone: false,
+      bonusClaimed: false,
+    }),
+    [today],
+  )
+
+  const subLabelClass = 'min-w-0 font-hand text-xs font-bold text-muted-foreground'
+
   return (
     <div className="flex min-w-0 flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-2">
+        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+          {copy.kitchen.progressHeroLabel}
+        </h3>
+        <ProgressHero
+          name={SAMPLE_NAME}
+          examDate={heroExamDate}
+          examGoal="JEE Advanced 2027, IIT Bombay CSE"
+        />
+      </div>
+
       <div className="flex min-w-0 flex-col gap-2">
         <h3 className="font-hand text-sm font-bold text-muted-foreground">
           {copy.kitchen.progressChipLabel}
@@ -6128,12 +6168,38 @@ function ProgressSamples() {
         <h3 className="font-hand text-sm font-bold text-muted-foreground">
           {copy.kitchen.progressOverviewLabel}
         </h3>
-        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-          <StreakCard streak={streak} days={days} />
-          <DailyGoalCard points={30} goal={50} />
+        <TodayCluster
+          missions={sampleMissions}
+          streak={streak}
+          days={days}
+          todayPoints={30}
+          dailyGoal={50}
+          totalPoints={points}
+        />
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-3">
+        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+          {copy.kitchen.progressStatesLabel}
+        </h3>
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-2">
+            <span className={subLabelClass}>{copy.kitchen.progressBrokenStreakLabel}</span>
+            <StreakBrokenNotice />
+          </div>
+          <div className="flex min-w-0 flex-col gap-2">
+            <span className={subLabelClass}>{copy.kitchen.progressOffLabel}</span>
+            <ProgressGamificationOff />
+          </div>
         </div>
-        <RankCard totalPoints={points} />
-        <DailyMissionsCard state={sampleMissions} />
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className={subLabelClass}>{copy.kitchen.progressNewLearnerLabel}</span>
+          <ProgressNewLearner state={newLearnerMissions} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className={subLabelClass}>{copy.kitchen.progressSkeletonLabel}</span>
+          <ProgressSkeleton />
+        </div>
       </div>
 
       <div className="flex min-w-0 flex-col gap-3">

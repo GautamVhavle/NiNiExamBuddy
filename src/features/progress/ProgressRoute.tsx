@@ -22,6 +22,8 @@ import type { NiniUIMessage } from '@shared/types'
 import { PixelBuddy } from '@/components/brand/PixelBuddy'
 import { PixelGlyph } from '@/components/brand/PixelGlyph'
 import type { PixelGlyphId } from '@/lib/pixel-glyphs/types'
+import { DeskNote } from '@/components/experience/DeskNote'
+import { ExamCountdown } from '@/components/experience/ExamCountdown'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { PageSection } from '@/components/layout/PageSection'
 import { PageShell } from '@/components/layout/PageShell'
@@ -58,6 +60,7 @@ import { useConcepts } from '@/lib/repos/concepts'
 import { upsertMessage } from '@/lib/repos/messages'
 import { localDay } from '@/lib/repos/progress'
 import { useQuizRecords } from '@/lib/repos/quizzes'
+import { useSoul } from '@/lib/repos/soul'
 import { createThread, updateThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
 import { QuizLauncher } from '@/features/quiz/QuizLauncher'
@@ -80,7 +83,7 @@ import {
   useProgress,
   useProgressEventsState,
 } from './record'
-import type { DayStatus } from './record'
+import type { DailyMissionState, DayStatus } from './record'
 
 const EMPTY_MESSAGES: readonly NiniUIMessage[] = []
 const STATUS_ORDER: Record<ConceptRecord['status'], number> = {
@@ -102,6 +105,44 @@ const STATUS_DOT_CLASS: Record<ConceptRecord['status'], string> = {
 // ---------------------------------------------------------------------------
 // Presentational pieces (also used by the kitchen sink)
 // ---------------------------------------------------------------------------
+
+export type ProgressHeroProps = {
+  name?: string
+  examDate?: string
+  examGoal?: string
+  className?: string
+}
+
+/** Personal greeting beside the daily desk note and optional exam countdown. */
+export function ProgressHero({ name, examDate, examGoal, className }: ProgressHeroProps) {
+  const soulName = name?.trim() || copy.rituals.greetingFallbackName
+  const greeting = pickLine(copy.progress.greeting, 'progress-hero-greeting', { name: soulName })
+
+  return (
+    <div
+      data-slot="progress-hero"
+      className={cn(
+        'flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4',
+        className,
+      )}
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <p
+          data-slot="progress-greeting"
+          className="min-w-0 font-hand text-sm leading-snug font-bold text-primary wrap-break-word"
+        >
+          {greeting}
+        </p>
+        <DeskNote className="max-w-sm" />
+      </div>
+      <ExamCountdown
+        examDate={examDate}
+        examGoal={examGoal}
+        className="max-w-full self-start sm:max-w-64"
+      />
+    </div>
+  )
+}
 
 export function DailyGoalRing({
   points,
@@ -346,6 +387,36 @@ export function RankCard({
   )
 }
 
+export function TodayCluster({
+  missions,
+  streak,
+  days,
+  todayPoints,
+  dailyGoal,
+  totalPoints,
+  className,
+}: {
+  missions: DailyMissionState
+  streak: number
+  days: readonly DayStatus[]
+  todayPoints: number
+  dailyGoal: number
+  totalPoints: number
+  className?: string
+}) {
+  return (
+    <div
+      data-slot="today-cluster"
+      className={cn('grid min-w-0 gap-4 sm:grid-cols-2', className)}
+    >
+      <DailyMissionsCard state={missions} className="sm:col-span-2" />
+      <StreakCard streak={streak} days={days} />
+      <DailyGoalCard points={todayPoints} goal={dailyGoal} />
+      <RankCard totalPoints={totalPoints} className="sm:col-span-2" />
+    </div>
+  )
+}
+
 export function ConceptPill({
   concept,
   onSelect,
@@ -470,15 +541,72 @@ function MasteryLegend() {
   )
 }
 
-function StreakBrokenNotice() {
+export function StreakBrokenNotice({ className }: { className?: string }) {
   return (
     <div
       data-slot="streak-broken-notice"
       role="status"
-      className="flex min-w-0 items-start gap-2 rounded-lg border border-warning/60 bg-warning/10 px-3 py-2.5 font-hand text-sm font-bold text-foreground"
+      className={cn(
+        'relative flex min-w-0 max-w-md items-start gap-2 rounded-[6px] border-2 border-foreground/70 bg-sticky px-3.5 pt-3 pb-3 font-hand text-sm leading-snug font-bold text-foreground shadow-ink',
+        className,
+      )}
     >
-      <span aria-hidden="true">🌱</span>
+      <span
+        aria-hidden="true"
+        className="absolute -top-1.5 right-4 h-3 w-8 -rotate-2 rounded-[2px] border border-foreground/20 bg-hl-1/70"
+      />
+      <span aria-hidden="true" className="shrink-0 text-base leading-none">
+        🌱
+      </span>
       <p className="min-w-0 wrap-break-word">{copy.progress.streakBroken}</p>
+    </div>
+  )
+}
+
+/** Existing gamification-off scene, kept intact (hero desk props are not points). */
+export function ProgressGamificationOff({ className }: { className?: string }) {
+  return (
+    <EmptyState
+      className={className}
+      mood="sleepy"
+      title={copy.progress.gamificationOffTitle}
+      description={copy.progress.gamificationOffBody}
+      actions={
+        <Link to="/settings/goals" className={buttonVariants({ className: 'min-h-11 px-4' })}>
+          {copy.progress.gamificationOffCta}
+        </Link>
+      }
+    />
+  )
+}
+
+/** New learner: the friendly "Abhi toh paudha hai" note with today's missions still visible. */
+export function ProgressNewLearner({
+  state,
+  className,
+}: {
+  state: DailyMissionState
+  className?: string
+}) {
+  return (
+    <div data-slot="progress-new-learner" className={cn('flex min-w-0 flex-col gap-6', className)}>
+      <EmptyState
+        mood="creating"
+        title={copy.progress.emptyTitle}
+        description={copy.empty.progress}
+        actions={
+          <Link to="/chat" className={buttonVariants({ className: 'min-h-11 px-4' })}>
+            {copy.progress.emptyCta}
+          </Link>
+        }
+      />
+      <PageSection
+        eyebrow={copy.progress.overviewEyebrow}
+        title={copy.progress.todayTitle}
+        description={copy.progress.description}
+      >
+        <DailyMissionsCard state={state} />
+      </PageSection>
     </div>
   )
 }
@@ -562,20 +690,63 @@ function ProgressGuide() {
   )
 }
 
-function ProgressSkeleton() {
+export function ProgressSkeleton() {
   return (
     <div
+      data-slot="progress-skeleton"
       role="status"
       aria-label={copy.progress.loadingAria}
-      className="flex min-w-0 flex-col gap-4"
+      className="flex min-w-0 flex-col gap-6"
     >
-      <Skeleton className="h-40 w-full rounded-xl" />
-      <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-        <Skeleton className="h-36 w-full rounded-xl" />
-        <Skeleton className="h-36 w-full rounded-xl" />
+      <div aria-hidden="true" className="flex min-w-0 flex-col gap-3">
+        <Skeleton className="h-5 w-56 max-w-full rounded-md" />
+        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <Skeleton className="h-24 w-full max-w-sm rounded-[6px]" />
+          <Skeleton className="h-8 w-52 max-w-full rounded-[4px]" />
+        </div>
       </div>
-      <Skeleton className="h-32 w-full rounded-xl" />
-      <Skeleton className="h-24 w-full rounded-xl" />
+      <div aria-hidden="true" className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Skeleton className="h-4 w-24 rounded-md" />
+          <Skeleton className="h-5 w-44 max-w-full rounded-md" />
+          <Skeleton className="h-4 w-full max-w-md rounded-md" />
+        </div>
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+          <Skeleton className="h-44 w-full rounded-xl sm:col-span-2" />
+          <Skeleton className="h-36 w-full rounded-xl" />
+          <Skeleton className="h-36 w-full rounded-xl" />
+          <Skeleton className="h-36 w-full rounded-xl sm:col-span-2" />
+        </div>
+      </div>
+      <div aria-hidden="true" className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Skeleton className="h-4 w-20 rounded-md" />
+          <Skeleton className="h-5 w-36 max-w-full rounded-md" />
+          <Skeleton className="h-4 w-full max-w-sm rounded-md" />
+        </div>
+        <div className="flex min-w-0 flex-wrap gap-2">
+          <Skeleton className="h-11 w-28 rounded-md" />
+          <Skeleton className="h-11 w-32 rounded-md" />
+          <Skeleton className="h-11 w-24 rounded-md" />
+        </div>
+      </div>
+      <div aria-hidden="true" className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Skeleton className="h-4 w-24 rounded-md" />
+          <Skeleton className="h-5 w-40 max-w-full rounded-md" />
+        </div>
+        <Skeleton className="h-16 w-full rounded-xl" />
+        <Skeleton className="h-16 w-full rounded-xl" />
+      </div>
+      <div aria-hidden="true" className="flex min-w-0 flex-col gap-4">
+        <Skeleton className="h-5 w-48 max-w-full rounded-md" />
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+          <Skeleton className="h-20 w-full rounded-xl" />
+          <Skeleton className="h-20 w-full rounded-xl" />
+          <Skeleton className="h-20 w-full rounded-xl" />
+          <Skeleton className="h-20 w-full rounded-xl" />
+        </div>
+      </div>
       <span className="sr-only">{copy.progress.loadingAria}</span>
     </div>
   )
@@ -713,6 +884,7 @@ export default function ProgressRoute() {
   const { events, loaded } = useProgressEventsState()
   const concepts = useConcepts()
   const quizzes = useQuizRecords()
+  const soul = useSoul()
   const [today, setToday] = useState(() => localDay())
 
   const days = useMemo(() => recentDayStatuses(events, today, 7), [events, today])
@@ -838,6 +1010,10 @@ export default function ProgressRoute() {
   const hasAnyActivity =
     events.length > 0 || progress.totalPoints > 0 || concepts.length > 0 || quizzes.length > 0
 
+  const hero = (
+    <ProgressHero name={soul?.name} examDate={soul?.examDate} examGoal={soul?.examGoal} />
+  )
+
   return (
     <PageShell
       title={copy.nav.progress}
@@ -850,52 +1026,39 @@ export default function ProgressRoute() {
       >
         {!gamification ? (
           <>
-            <EmptyState
-              mood="sleepy"
-              title={copy.progress.gamificationOffTitle}
-              description={copy.progress.gamificationOffBody}
-              actions={
-                <Link
-                  to="/settings/goals"
-                  className={buttonVariants({ className: 'min-h-11 px-4' })}
-                >
-                  {copy.progress.gamificationOffCta}
-                </Link>
-              }
-            />
+            {hero}
+            <ProgressGamificationOff />
             <ProgressGuide />
           </>
         ) : !loaded ? (
           <ProgressSkeleton />
         ) : !hasAnyActivity ? (
-          <EmptyState
-            mood="creating"
-            title={copy.progress.emptyTitle}
-            description={copy.empty.progress}
-            actions={
-              <Link to="/chat" className={buttonVariants({ className: 'min-h-11 px-4' })}>
-                {copy.progress.emptyCta}
-              </Link>
-            }
-          />
+          <>
+            {hero}
+            <ProgressNewLearner state={missions} />
+            <ProgressGuide />
+          </>
         ) : (
           <>
+            {hero}
             {brokenNotice ? <StreakBrokenNotice /> : null}
 
             <PageSection
               eyebrow={copy.progress.overviewEyebrow}
-              title={copy.progress.overviewTitle}
+              title={copy.progress.todayTitle}
               description={copy.progress.description}
             >
-              <DailyMissionsCard state={missions} />
-              <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-                <StreakCard streak={progress.streak} days={days} />
-                <DailyGoalCard points={progress.todayPoints} goal={dailyGoal} />
-              </div>
-              <RankCard totalPoints={progress.totalPoints} />
+              <TodayCluster
+                missions={missions}
+                streak={progress.streak}
+                days={days}
+                todayPoints={progress.todayPoints}
+                dailyGoal={dailyGoal}
+                totalPoints={progress.totalPoints}
+              />
             </PageSection>
 
-            <ProgressGuide />
+            {/* Task 9.3 adds the Momentum chapter (rank ladder) here. */}
 
             <PageSection
               eyebrow={copy.progress.masteryEyebrow}
@@ -953,6 +1116,8 @@ export default function ProgressRoute() {
                 </ItemGroup>
               )}
             </PageSection>
+
+            <ProgressGuide />
           </>
         )}
       </div>

@@ -308,11 +308,16 @@ Pools are `readonly string[]` with the plain line first.
 - Completion card: title `Deck khatam!`, summary `{known} yaad, {again} dobara`, all-known `Sab {known} yaad! Ekdum solid revision.`, stats group aria `Round ka hisaab` (`completeStatsAria`) with the known/again stat chips reusing `Yaad` / `Dobara`, re-queue `Dobara karo ({n})`, restart `Poora deck phir se`, close `Band kar`, progress aria `Deck ka progress`, dot status `Card {current} / {total}: {status}`. Completion fires one `celebrate('milestone', { reduced })` confetti burst per completed round (none under reduced motion); scheduling and re-queue logic are unchanged.
 
 ### Progress
+- Page chapters: hero (`ProgressHero`: personal greeting + `DeskNote` + optional `ExamCountdown`), **Aaj ka hisaab** (`copy.progress.todayTitle`, eyebrow `Ek nazar`), **Momentum** (rank ladder, Task 9.3), **Mastery map**, **Quiz history**, and the guide last.
+- Hero greeting (plain-first pool, soul name with `Dost` fallback): `{name}, aaj ki padhai ek nazar mein. Dheere dheere hi sahi.` · `{name}, jo aaj kiya wahi kal ka base. Ek nazar daal le.` · `{name}, aaj ka ek chhota kadam bhi ginta hai.`
+- Desk note + exam countdown reuse the existing `copy.rituals.deskNoteLabel`, `copy.rituals.deskNotes`, `copy.rituals.examCountdown.*` and `copy.rituals.greetingFallbackName` lines, and stay visible when gamification is off.
+- New learner: title `Abhi kuch track nahi hua` (`emptyTitle`), line `Abhi toh paudha hai. Roz thoda paani (padhai) daal. 🌱` (`copy.empty.progress`), CTA `Pehla concept samjho` (`emptyCta`, to `/chat`), with the Aaj ka hisaab chapter's daily missions still visible.
+- Gamification off: existing `Gamification abhi band hai` / off body / `Settings › Padhai goals` CTA, numeric progress hidden, hero desk note + countdown still shown.
 - Points chip tooltip: Streak aur Dimaag Points, tera padhai ka hisaab
 - Daily missions: Aaj ke 3 kaam · Ek doubt poochh · Samajh aa gaya stamp · Ek quiz sawaal sahi kar · Teeno done pe +15 bonus · Teeno done! +15 Dimaag Points bonus mil gaya.
 - Mission complete toast: Aaj ke teeno mission done! +{points} Dimaag Points bonus.
 - Streak +1: {streak} din ki streak! Chain mat todna.
-- Streak broken (once, kind): Streak toot gayi, koi na. Aaj se naya chapter.
+- Streak broken (once, kind sticky note): Streak toot gayi, koi na. Aaj se naya chapter.
 - Daily goal met: Aaj ka target done. Ab Netflix guilt-free. 🍿
 - Daily goal toast: Aaj ka target poora! {points}/{goal} Dimaag Points.
 - Rank up banner: Promotion! Ab tu {rank} hai.
