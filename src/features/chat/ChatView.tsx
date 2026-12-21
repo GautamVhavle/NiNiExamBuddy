@@ -590,6 +590,9 @@ export function ChatView({
   const [suggestions, setSuggestions] = useState<string[]>(() =>
     suggestionsInMessage(lastConversationMessage(initialMessages)),
   )
+  // Only suggestions that arrived on a fresh stream stagger in; persisted
+  // history and rewind/undo restores mount static (docs/design-system.md §3).
+  const [suggestionsAnimateIn, setSuggestionsAnimateIn] = useState(false)
   const [autoMessage] = useState(() => pendingAutoMessage(initialMessages))
   // Error surfaced when a send/retry call rejects before useChat can record its
   // own error state (e.g. the welcome auto-send throwing synchronously).
@@ -727,12 +730,12 @@ export function ChatView({
           }
           case 'data-suggestions': {
             const items = Array.isArray(dataPart.data.items) ? dataPart.data.items : []
-            setSuggestions(
-              items
-                .filter((item): item is string => typeof item === 'string')
-                .map((item) => stripEmDashes(item).trim())
-                .filter((item) => item.length > 0),
-            )
+            const nextSuggestions = items
+              .filter((item): item is string => typeof item === 'string')
+              .map((item) => stripEmDashes(item).trim())
+              .filter((item) => item.length > 0)
+            setSuggestions(nextSuggestions)
+            setSuggestionsAnimateIn(nextSuggestions.length > 0)
             break
           }
           case 'data-memoryOps': {
@@ -1104,6 +1107,7 @@ export function ChatView({
       // must be dropped here, not re-checked after the await.
       sendInFlightRef.current = true
       setSuggestions([])
+      setSuggestionsAnimateIn(false)
       setQuizHighlight(false)
       setLocalSendError(null)
 
@@ -1329,6 +1333,7 @@ export function ChatView({
       startCheckpointTimer()
       messagesRef.current = trimmed
       setSuggestions([])
+      setSuggestionsAnimateIn(false)
       clearError()
       const intent = lastUserIntent(trimmed)
       void regenerate({ messageId, body: { intent } }).catch((caught: unknown) => {
@@ -1424,6 +1429,7 @@ export function ChatView({
       messagesRef.current = nextMessages
       setMessagesRef.current?.(nextMessages)
       setSuggestions([])
+      setSuggestionsAnimateIn(false)
       setQuizHighlight(false)
       setEditPrefill(null)
 
@@ -1449,6 +1455,7 @@ export function ChatView({
               messagesRef.current = previousMessages
               setMessagesRef.current?.(previousMessages)
               setSuggestions(suggestionsInMessage(lastConversationMessage(previousMessages)))
+              setSuggestionsAnimateIn(false)
               void enqueuePersist(async () => {
                 await saveMessages(threadId, previousMessages)
                 const undoPatch: Partial<Omit<Thread, 'id'>> = {
@@ -1472,6 +1479,7 @@ export function ChatView({
   )
   const canShowSuggestions =
     suggestionsEnabled &&
+    status === 'ready' &&
     lastConversation?.role === 'assistant' &&
     lastConversation.metadata?.interrupted !== true &&
     (suggestions.length > 0 || quizHighlight)
@@ -1609,6 +1617,7 @@ export function ChatView({
                 }}
                 onQuiz={handleQuiz}
                 quizHighlight={quizHighlight}
+                animateIn={suggestionsAnimateIn}
                 disabled={busy}
                 headerKey={`${threadId}:${lastConversation?.id ?? 'suggestions'}`}
               />

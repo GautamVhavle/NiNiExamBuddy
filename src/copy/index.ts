@@ -1615,15 +1615,22 @@ export const copy = {
     composerSentFiles: 'Bheja: {count} photo ke saath',
     followupsTitle: 'Suggestion chips, Dimaag meter & markers',
     followupsDescription:
-      'Follow-up tabs in a scroll-fade row with the Quiz le mera slot, Dimaag meter bands, Checkpoint markers and the assistant ⋯ rewind menu.',
-    suggestionsDemoLabel: 'Suggestions, latest reply ke neeche',
+      'Follow-up paper tabs in a scroll-fade row with 30 ms stagger (max 6), two-line Hinglish wrap, the primary Quiz le mera chip with highlight ring, Dimaag meter bands, Checkpoint markers and the assistant ⋯ rewind menu.',
+    suggestionsDemoLabel: 'Normal rail: paper tabs, arrow on press, Quiz le mera trailing chip',
+    suggestionsWrapLabel: 'Lambi Hinglish suggestions, 320 px frame mein do lines tak wrap',
+    suggestionsHighlightLabel: 'Quiz highlight: ring + pulse (reduced motion mein sirf ring)',
     suggestions: [
       'Mitosis aur meiosis ka farq ek line mein bata de',
       'Ek aur desi analogy de',
       'Iska ek chhota numerical solve kar de',
       'Chapter ka 5-point revision de',
     ],
+    suggestionsLong: [
+      'Is chapter ke 3 sabse zaroori traps ek line mein bata de',
+      'Newton ke third law ka rozmarra wala example exam ke liye',
+    ],
     suggestionPicked: 'Suggestion tap: {text}',
+    suggestionQuizPicked: 'Quiz le mera tap: quiz launcher khulega',
     contextDemoLabel:
       'Dimaag meter: low, mid, high bands (hover, focus ya tap pe popover)',
     sourcesTrayLabel: 'Kitab ke page tray: desktop khula, phone compact',

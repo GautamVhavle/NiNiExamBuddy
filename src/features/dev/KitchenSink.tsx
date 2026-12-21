@@ -2656,14 +2656,48 @@ function FollowupSamples() {
         <span className="font-hand text-xs font-bold text-muted-foreground">
           {copy.kitchen.suggestionsDemoLabel}
         </span>
-        <div className="w-full max-w-sm min-w-0">
+        <div className="w-full max-w-md min-w-0">
           <SuggestionChips
             suggestions={copy.kitchen.suggestions}
             onSelect={(text) =>
               toast(copy.kitchen.suggestionPicked.replace('{text}', text))
             }
-            onQuiz={() => toast(copy.quiz.soon)}
+            onQuiz={() => toast(copy.kitchen.suggestionQuizPicked)}
+            animateIn
             headerKey="ks-suggestions"
+          />
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.suggestionsWrapLabel}
+        </span>
+        <div className="w-full max-w-[320px] min-w-0 rounded-lg border border-border bg-paper px-4 py-2.5">
+          <SuggestionChips
+            suggestions={copy.kitchen.suggestionsLong}
+            onSelect={(text) =>
+              toast(copy.kitchen.suggestionPicked.replace('{text}', text))
+            }
+            onQuiz={() => toast(copy.kitchen.suggestionQuizPicked)}
+            headerKey="ks-suggestions-wrap"
+          />
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.suggestionsHighlightLabel}
+        </span>
+        <div className="w-full max-w-md min-w-0">
+          <SuggestionChips
+            suggestions={copy.kitchen.suggestions.slice(0, 2)}
+            onSelect={(text) =>
+              toast(copy.kitchen.suggestionPicked.replace('{text}', text))
+            }
+            onQuiz={() => toast(copy.kitchen.suggestionQuizPicked)}
+            quizHighlight
+            headerKey="ks-suggestions-highlight"
           />
         </div>
       </div>
