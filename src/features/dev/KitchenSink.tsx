@@ -13,6 +13,7 @@ import {
   MoreHorizontalIcon,
   MoonIcon,
   PlusIcon,
+  RefreshCwIcon,
   SearchIcon,
   Share2Icon,
   SparklesIcon,
@@ -138,8 +139,10 @@ import {
 import { CharacterCard } from '@/features/personas/CharactersRoute'
 import { CharacterPreview } from '@/features/personas/CharacterPreview'
 import { personaToDraft } from '@/features/personas/character-card'
+import { QuizErrorNote } from '@/features/quiz/QuizErrorNote'
 import { QuizLauncher } from '@/features/quiz/QuizLauncher'
 import { QuizConfigForm } from '@/features/quiz/QuizLauncherImpl'
+import { ExamErrorScreen, ExamWaitingScreen } from '@/features/quiz/QuizPlayRoute'
 import { QuizLoadingView } from '@/features/quiz/QuizSheet'
 import { QuizQuestionCard } from '@/features/quiz/QuizQuestionCard'
 import { QuizReportCard } from '@/features/quiz/QuizReportCard'
@@ -4695,12 +4698,115 @@ export function KitchenSink() {
                     </span>
                     <QuizLauncherSample />
                   </div>
-                  <div className="flex min-w-0 flex-col gap-2">
-                    <span className="font-hand text-xs font-bold text-muted-foreground">
-                      {copy.kitchen.quizLoadingLabel}
-                    </span>
-                    <div className="flex min-h-72 w-full max-w-sm min-w-0 flex-col rounded-lg border border-border bg-popover">
-                      <QuizLoadingView />
+                  <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+                    <div className="flex min-w-0 flex-col gap-2">
+                      <span className="font-hand text-xs font-bold text-muted-foreground">
+                        {copy.kitchen.quizLoadingLabel}
+                      </span>
+                      <div className="flex w-full max-w-sm min-w-0 flex-col rounded-lg border border-border bg-popover">
+                        <QuizLoadingView
+                          onCancel={() => toast(copy.kitchen.quizSampleToast)}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-2">
+                      <span className="font-hand text-xs font-bold text-muted-foreground">
+                        {copy.kitchen.quizErrorLabel}
+                      </span>
+                      <div className="flex w-full max-w-sm min-w-0 flex-col rounded-lg border border-border bg-popover">
+                        <div className="flex min-w-0 flex-col overflow-y-auto px-6 py-8">
+                          <QuizErrorNote
+                            message={copy.quiz.errorFallback}
+                            className="m-auto"
+                          >
+                            <Button
+                              type="button"
+                              className="min-h-11 w-full px-4 sm:w-auto"
+                              onClick={() => toast(copy.kitchen.quizSampleToast)}
+                            >
+                              <RefreshCwIcon data-icon="inline-start" aria-hidden="true" />
+                              {copy.errors.retry}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="min-h-11 w-full px-4 sm:w-auto"
+                              onClick={() => toast(copy.kitchen.quizSampleToast)}
+                            >
+                              {copy.quiz.cancel}
+                            </Button>
+                          </QuizErrorNote>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex min-w-0 flex-wrap gap-4">
+                    <div className="flex w-[320px] max-w-full min-w-0 flex-col gap-2">
+                      <span className="font-hand text-xs font-bold text-muted-foreground">
+                        {copy.kitchen.quizLoadingStaticLabel}
+                      </span>
+                      <div className="flex min-w-0 flex-col rounded-lg border border-border bg-popover">
+                        <QuizLoadingView
+                          staticPreview
+                          onCancel={() => toast(copy.kitchen.quizSampleToast)}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex w-[320px] max-w-full min-w-0 flex-col gap-2">
+                      <span className="font-hand text-xs font-bold text-muted-foreground">
+                        {copy.kitchen.quizErrorLongLabel}
+                      </span>
+                      <div className="flex min-w-0 flex-col rounded-lg border border-border bg-popover">
+                        <div className="flex min-w-0 flex-col overflow-y-auto px-6 py-8">
+                          <QuizErrorNote message={copy.quiz.draftTimeout} className="m-auto">
+                            <Button
+                              type="button"
+                              className="min-h-11 w-full px-4 sm:w-auto"
+                              onClick={() => toast(copy.kitchen.quizSampleToast)}
+                            >
+                              <RefreshCwIcon data-icon="inline-start" aria-hidden="true" />
+                              {copy.errors.retry}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="min-h-11 w-full px-4 sm:w-auto"
+                              onClick={() => toast(copy.kitchen.quizSampleToast)}
+                            >
+                              {copy.quiz.backToApp}
+                            </Button>
+                          </QuizErrorNote>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+                    <div className="flex min-w-0 flex-col gap-2">
+                      <span className="font-hand text-xs font-bold text-muted-foreground">
+                        {copy.kitchen.quizExamWaitingLabel}
+                      </span>
+                      <div className="h-[620px] min-w-0 overflow-hidden rounded-xl border border-border">
+                        <ExamWaitingScreen
+                          draftId="ks-draft"
+                          onCancel={() => toast(copy.kitchen.quizSampleToast)}
+                          staticPreview
+                          className="h-full"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-2">
+                      <span className="font-hand text-xs font-bold text-muted-foreground">
+                        {copy.kitchen.quizExamErrorLabel}
+                      </span>
+                      <div className="h-[620px] min-w-0 overflow-hidden rounded-xl border border-border">
+                        <ExamErrorScreen
+                          message={copy.quiz.draftTimeout}
+                          canRetry
+                          onRetry={() => toast(copy.kitchen.quizSampleToast)}
+                          onBack={() => toast(copy.kitchen.quizSampleToast)}
+                          className="h-full"
+                        />
+                      </div>
                     </div>
                   </div>
                   <QuizQuestionSamples />

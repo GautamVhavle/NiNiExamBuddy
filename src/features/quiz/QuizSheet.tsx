@@ -29,7 +29,8 @@ import { copy } from '@/copy'
 import { ConfirmDialog } from '@/features/settings/ConfirmDialog'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { spring, useMotionPrefs } from '@/lib/motion'
-import { useSettings } from '@/stores/settings'
+import { PaperPrintScene } from './PaperPrintScene'
+import { QuizErrorNote } from './QuizErrorNote'
 import { QuizQuestionCard } from './QuizQuestionCard'
 import { QuizReportCard, formatQuizScore } from './QuizReportCard'
 import { useQuizRun } from './useQuizRun'
@@ -39,48 +40,37 @@ export type QuizSheetPhase = 'loading' | 'error' | 'ready'
 
 export type QuizLoadingViewProps = {
   onCancel?: () => void
+  /** Static kitchen-sink preview: holds the plain first line and skips timers. */
+  staticPreview?: boolean
   className?: string
 }
 
-/** NiNi `creating` + rotating quiz-generation lines (docs/copy-deck Loading lines). */
-export function QuizLoadingView({ onCancel, className }: QuizLoadingViewProps) {
-  const copyTone = useSettings((state) => state.copyTone)
-  const [tick, setTick] = useState(0)
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setTick((value) => value + 1), 2200)
-    return () => window.clearInterval(timer)
-  }, [])
-
-  const lines = copy.empty.loading.quizGeneration
-  const line = copyTone === 'seedha' ? lines[0] : (lines[tick % lines.length] ?? lines[0])
-
+/** Paper-print scene: NiNi `creating` + rotating quiz-generation lines. */
+export function QuizLoadingView({
+  onCancel,
+  staticPreview = false,
+  className,
+}: QuizLoadingViewProps) {
   return (
     <div
       data-slot="quiz-loading"
       className={cn(
-        'flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-6 py-10 text-center',
+        'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-6 py-8',
         className,
       )}
     >
-      <Mascot mood="creating" size="xl" interactive />
-      <p
-        role="status"
-        aria-live="polite"
-        className="shimmer min-w-0 max-w-xs text-base font-medium text-foreground wrap-break-word"
-      >
-        {line}
-      </p>
-      {onCancel ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11 px-4"
-          onClick={onCancel}
-        >
-          {copy.quiz.cancelLoading}
-        </Button>
-      ) : null}
+      <PaperPrintScene staticPreview={staticPreview} className="m-auto">
+        {onCancel ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 px-4"
+            onClick={onCancel}
+          >
+            {copy.quiz.cancelLoading}
+          </Button>
+        ) : null}
+      </PaperPrintScene>
     </div>
   )
 }
@@ -346,28 +336,28 @@ export function QuizSheet({
             mascotMood="shocked"
             onClose={requestClose}
           />
-          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-6 py-10 text-center">
-            <Mascot mood="shocked" size="xl" interactive />
-            <p
-              role="alert"
-              className="min-w-0 max-w-xs text-sm leading-relaxed text-muted-foreground wrap-break-word"
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-6 py-8">
+            <QuizErrorNote
+              message={errorMessage ?? copy.quiz.errorFallback}
+              className="m-auto"
             >
-              {errorMessage ?? copy.quiz.errorFallback}
-            </p>
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button type="button" className="min-h-11 px-4" onClick={onRetry}>
+              <Button
+                type="button"
+                className="min-h-11 w-full px-4 sm:w-auto"
+                onClick={onRetry}
+              >
                 <RefreshCwIcon data-icon="inline-start" aria-hidden="true" />
                 {copy.errors.retry}
               </Button>
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11 px-4"
+                className="min-h-11 w-full px-4 sm:w-auto"
                 onClick={onClose}
               >
                 {copy.quiz.cancel}
               </Button>
-            </div>
+            </QuizErrorNote>
           </div>
         </>
       ) : quiz ? (

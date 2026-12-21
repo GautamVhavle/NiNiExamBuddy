@@ -34,6 +34,8 @@ import {
   removeQuizDraft,
 } from './draft'
 import type { QuizLaunchDraft } from './draft'
+import { PaperPrintScene } from './PaperPrintScene'
+import { QuizErrorNote } from './QuizErrorNote'
 import { QuizQuestionCard } from './QuizQuestionCard'
 import { QuizReportCard, formatQuizScore } from './QuizReportCard'
 import { broadcastQuizStatus } from './quiz-status'
@@ -69,127 +71,148 @@ function ExamShell({
   )
 }
 
-function ExamWaitingScreen({
-  draftId,
-  onCancel,
+/**
+ * Shared exam-centre paper header for waiting, loading, error and ready states.
+ * Same structure and paddings everywhere, with a 44 px right slot reserved when
+ * there are no score/timer/close chips, so state changes never jump the header.
+ */
+function ExamCentreBar({
+  title,
+  subtitle,
+  tileTone = 'hl-1',
+  children,
 }: {
+  title: string
+  subtitle?: string
+  tileTone?: 'hl-1' | 'hl-2'
+  children?: ReactNode
+}) {
+  return (
+    <header className="z-header shrink-0 border-b-2 border-foreground/80 bg-paper/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm">
+      <div className="mx-auto flex w-full max-w-6xl min-w-0 items-center gap-2.5 px-3 py-2.5 sm:px-5">
+        <span
+          aria-hidden="true"
+          className={cn(
+            'flex size-10 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 text-hl-ink shadow-ink',
+            tileTone === 'hl-2' ? 'bg-hl-2' : 'bg-hl-1',
+          )}
+        >
+          <GraduationCapIcon className="size-5" />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <p className="font-hand text-[0.65rem] leading-none font-bold tracking-wide text-margin uppercase">
+            {copy.quiz.examCentre}
+          </p>
+          <h1
+            className="min-w-0 truncate font-display text-sm leading-tight text-foreground sm:text-base"
+            title={title}
+          >
+            {title}
+          </h1>
+          {subtitle ? (
+            <p className="hidden min-w-0 truncate font-hand text-[0.68rem] leading-tight text-muted-foreground sm:block">
+              {subtitle}
+            </p>
+          ) : null}
+        </div>
+        {children ?? <span aria-hidden="true" className="size-11 shrink-0" />}
+      </div>
+    </header>
+  )
+}
+
+export type ExamWaitingScreenProps = {
   draftId: string
   onCancel: () => void
-}) {
-  const [tick, setTick] = useState(0)
-  useEffect(() => {
-    const timer = window.setInterval(() => setTick((value) => value + 1), 2200)
-    return () => window.clearInterval(timer)
-  }, [])
-  const lines = copy.empty.loading.quizGeneration
-  const line = lines[tick % lines.length] ?? lines[0]
+  /** Kitchen-sink static preview: holds the plain first line and skips timers. */
+  staticPreview?: boolean
+  /** Frame height override for previews (the real route is `h-dvh`). */
+  className?: string
+}
 
+/** `/quiz` waiting + generation screen: exam header, paper print scene, back action. */
+export function ExamWaitingScreen({
+  draftId,
+  onCancel,
+  staticPreview = false,
+  className,
+}: ExamWaitingScreenProps) {
   return (
-    <ExamShell>
-      <header className="shrink-0 border-b-2 border-foreground/80 bg-paper/95">
-        <div className="mx-auto flex w-full max-w-6xl items-center gap-2 px-4 py-3 sm:px-6">
-          <span
-            aria-hidden="true"
-            className="flex size-10 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 bg-hl-1 text-hl-ink shadow-ink"
-          >
-            <GraduationCapIcon className="size-5" />
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <p className="font-hand text-[0.65rem] font-bold tracking-wide text-margin uppercase">
-              {copy.quiz.examCentre}
-            </p>
-            <p className="font-display text-sm leading-tight text-foreground sm:text-base">
-              {copy.quiz.examCentreSub}
-            </p>
-          </div>
-        </div>
-      </header>
-      <main className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto overscroll-contain p-4 sm:p-6">
-        <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-xl border-2 border-foreground/80 bg-paper px-5 py-8 text-center text-foreground shadow-ink">
-          <Mascot mood="creating" size="xl" interactive />
-          <p
-            role="status"
-            aria-live="polite"
-            className="shimmer min-w-0 font-display text-xl leading-tight wrap-break-word"
-          >
-            {line ?? copy.quiz.loadingTitle}
-          </p>
-          <p className="min-w-0 font-hand text-sm text-muted-foreground wrap-break-word">
-            {copy.quiz.examWaitingHint}
-          </p>
+    <ExamShell className={className}>
+      <ExamCentreBar title={copy.quiz.loadingTitle} subtitle={copy.quiz.examCentreSub} />
+      <main
+        data-slot="quiz-waiting"
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4 sm:p-6"
+      >
+        <PaperPrintScene
+          className="m-auto"
+          hint={copy.quiz.examWaitingHint}
+          staticPreview={staticPreview}
+        >
           {draftId ? (
             <Button
               type="button"
               variant="outline"
-              className="min-h-11 px-4"
+              className="min-h-11 w-full px-4 sm:w-auto"
               onClick={onCancel}
             >
               {copy.quiz.backToApp}
             </Button>
           ) : null}
-        </div>
+        </PaperPrintScene>
       </main>
     </ExamShell>
   )
 }
 
-function ExamErrorScreen({
-  message,
-  canRetry,
-  onRetry,
-  onBack,
-}: {
+export type ExamErrorScreenProps = {
   message: string
   canRetry: boolean
   onRetry: () => void
   onBack: () => void
-}) {
+  /** Frame height override for previews (the real route is `h-dvh`). */
+  className?: string
+}
+
+/** `/quiz` error presentation: exam header + calm paper note with retry/back. */
+export function ExamErrorScreen({
+  message,
+  canRetry,
+  onRetry,
+  onBack,
+  className,
+}: ExamErrorScreenProps) {
   return (
-    <ExamShell>
-      <header className="shrink-0 border-b-2 border-foreground/80 bg-paper/95">
-        <div className="mx-auto flex w-full max-w-6xl items-center gap-2 px-4 py-3 sm:px-6">
-          <span
-            aria-hidden="true"
-            className="flex size-10 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 bg-hl-2 text-hl-ink shadow-ink"
-          >
-            <GraduationCapIcon className="size-5" />
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <p className="font-hand text-[0.65rem] font-bold tracking-wide text-margin uppercase">
-              {copy.quiz.examCentre}
-            </p>
-            <p className="font-display text-sm leading-tight sm:text-base">
-              {copy.quiz.generateErrorTitle}
-            </p>
-          </div>
-        </div>
-      </header>
-      <main className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto overscroll-contain p-4 sm:p-6">
-        <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-xl border-2 border-foreground/80 bg-paper px-5 py-8 text-center shadow-ink">
-          <Mascot mood="shocked" size="xl" interactive />
-          <p
-            role="alert"
-            className="min-w-0 font-hand text-sm leading-snug text-foreground wrap-break-word"
-          >
-            {message}
-          </p>
-          <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row">
-            {canRetry ? (
-              <Button type="button" className="min-h-11 flex-1" onClick={onRetry}>
-                <RefreshCwIcon data-icon="inline-start" aria-hidden="true" />
-                {copy.errors.retry}
-              </Button>
-            ) : null}
+    <ExamShell className={className}>
+      <ExamCentreBar
+        title={copy.quiz.generateErrorTitle}
+        subtitle={copy.quiz.examCentreSub}
+        tileTone="hl-2"
+      />
+      <main
+        data-slot="quiz-error"
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4 sm:p-6"
+      >
+        <QuizErrorNote message={message} className="m-auto">
+          {canRetry ? (
             <Button
               type="button"
-              variant="outline"
-              className="min-h-11 flex-1"
-              onClick={onBack}
+              className="min-h-11 w-full px-4 sm:w-auto"
+              onClick={onRetry}
             >
-              {copy.quiz.backToApp}
+              <RefreshCwIcon data-icon="inline-start" aria-hidden="true" />
+              {copy.errors.retry}
             </Button>
-          </div>
-        </div>
+          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 w-full px-4 sm:w-auto"
+            onClick={onBack}
+          >
+            {copy.quiz.backToApp}
+          </Button>
+        </QuizErrorNote>
       </main>
     </ExamShell>
   )
@@ -215,57 +238,35 @@ function ExamHeader({
   onClose,
 }: ExamHeaderProps) {
   return (
-    <header className="z-header shrink-0 border-b-2 border-foreground/80 bg-paper/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm">
-      <div className="mx-auto flex w-full max-w-6xl min-w-0 items-center gap-2.5 px-3 py-2.5 sm:px-5">
-        <span
-          aria-hidden="true"
-          className="flex size-10 shrink-0 items-center justify-center rounded-lg border-2 border-foreground/80 bg-hl-1 text-hl-ink shadow-ink"
-        >
-          <GraduationCapIcon className="size-5" />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <p className="font-hand text-[0.65rem] leading-none font-bold tracking-wide text-margin uppercase">
-            {copy.quiz.examCentre}
-          </p>
-          <h1
-            className="min-w-0 truncate font-display text-sm leading-tight text-foreground sm:text-base"
-            title={title}
-          >
-            {title}
-          </h1>
-          <p className="hidden min-w-0 truncate font-hand text-[0.68rem] leading-tight text-muted-foreground sm:block">
-            {subtitle}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {scoreLabel ? (
-            <span
-              aria-label={scoreAria}
-              className="rounded-full border border-foreground/50 bg-background px-2 py-1 font-mono text-xs text-foreground tabular-nums"
-            >
-              {scoreLabel}
-            </span>
-          ) : null}
+    <ExamCentreBar title={title} subtitle={subtitle}>
+      <div className="flex shrink-0 items-center gap-1.5">
+        {scoreLabel ? (
           <span
-            aria-label={timeAria}
-            className="inline-flex items-center gap-1 rounded-full border border-foreground/50 bg-background px-2 py-1 font-mono text-xs text-foreground tabular-nums"
+            aria-label={scoreAria}
+            className="rounded-full border border-foreground/50 bg-background px-2 py-1 font-mono text-xs text-foreground tabular-nums"
           >
-            <Clock3Icon aria-hidden="true" className="size-3.5" />
-            {elapsedLabel}
+            {scoreLabel}
           </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-lg"
-            className="size-11 shrink-0"
-            aria-label={copy.quiz.closeExam}
-            onClick={onClose}
-          >
-            <XIcon aria-hidden="true" />
-          </Button>
-        </div>
+        ) : null}
+        <span
+          aria-label={timeAria}
+          className="inline-flex items-center gap-1 rounded-full border border-foreground/50 bg-background px-2 py-1 font-mono text-xs text-foreground tabular-nums"
+        >
+          <Clock3Icon aria-hidden="true" className="size-3.5" />
+          {elapsedLabel}
+        </span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-lg"
+          className="size-11 shrink-0"
+          aria-label={copy.quiz.closeExam}
+          onClick={onClose}
+        >
+          <XIcon aria-hidden="true" />
+        </Button>
       </div>
-    </header>
+    </ExamCentreBar>
   )
 }
 
