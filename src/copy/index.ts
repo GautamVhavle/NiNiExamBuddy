@@ -6,6 +6,18 @@
 const STORAGE_WARN =
   'Browser storage full/blocked hai, chats save nahi ho rahe. Export kar le.'
 
+/** Message action labels shared by the user and assistant turn chrome. */
+const CHAT_ACTIONS = {
+  groupAria: 'Message ke actions',
+  copyReply: 'Reply copy kar',
+  copyMessage: 'Message copy kar',
+  copied: 'Copy ho gaya',
+  retry: 'Phir se try kar',
+  edit: 'Badal de',
+  more: 'Reply ke options',
+  rewind: 'Yahan tak wapas chal',
+} as const
+
 export const copy = {
   common: {
     back: 'Wapas',
@@ -851,18 +863,20 @@ export const copy = {
     interrupted: 'Jawab beech mein ruk gaya. Phir se try kar sakta hai.',
     interruptedTitle: 'Ruk gaya tha',
     interruptedHint: 'Jitna jawab aaya hai woh upar dikh raha hai.',
-    retry: 'Phir se try kar',
+    retry: CHAT_ACTIONS.retry,
     transcriptLabel: 'Chat ki baatein',
     /** Visible paper-tab label for the jump-to-latest control. */
     jumpToLatest: 'Naya jawab',
     /** Accessible name: keeps the visible label first (label in name). */
     jumpToLatestAria: 'Naya jawab, naye message pe jao',
-    copyReply: 'Reply copy kar',
-    copyMessage: 'Message copy kar',
-    copied: 'Copy ho gaya',
-    edit: 'Badal de',
-    rewind: 'Yahan tak wapas chal',
-    replyActions: 'Reply ke options',
+    /** Turn action labels (copy, retry, edit, rewind) shared in one group. */
+    actions: CHAT_ACTIONS,
+    copyReply: CHAT_ACTIONS.copyReply,
+    copyMessage: CHAT_ACTIONS.copyMessage,
+    copied: CHAT_ACTIONS.copied,
+    edit: CHAT_ACTIONS.edit,
+    rewind: CHAT_ACTIONS.rewind,
+    replyActions: CHAT_ACTIONS.more,
     /** Live-region announcements: completion only, never per streamed token. */
     announcement: {
       done: 'Jawab aa gaya',
@@ -1612,6 +1626,30 @@ export const copy = {
     sourcesLongLabel: 'Long doc name, section aur snippet, 320 px frame',
     sourcesCitationLabel: 'Inline citations: highlighter chips, [S9] aur code literal',
     markerDemoLabel: 'Thread markers, compaction, rewind, character, level, quiz',
+    turnChromeTitle: 'Turn chrome, actions & margin markers',
+    turnChromeDescription:
+      'Assistant header with display-font name, Kalam role aur hover/focus timestamp, user sticky note with washi tape, and copy, retry, edit actions that reveal on desktop hover/focus and stay visible on touch (44 px). Notebook margin markers: historical ones stay silent, a new marker fades in and announces once through the polite live region.',
+    turnChromeAssistantLabel:
+      'Assistant turn: display name, Kalam role, timestamp on hover/focus, 44 px actions',
+    turnChromeUserLabel:
+      'User sticky note: washi tape, subtle timestamp, full wrapping, copy + edit actions',
+    turnChromeNarrowLabel: '320 px frame: long user note wraps, actions stay 44 px',
+    turnChromeUserLong:
+      'Thermodynamics ka second law aur entropy ka exact farq ek desi example se samjha de, aur bata ki exam mein kaunsa trap sabse zyada aata hai. Long note test: yahan tak text aayega taaki wrapping check ho jaye aur koi truncation na ho.',
+    turnChromeAssistantReply:
+      'Second law seedha bola toh heat khud thande se garam nahi jaati, kaam lagana padta hai. Entropy universe ka total chaos hai, jo hamesha badhta hai. Exam trap: reversible aur irreversible process ke formulas mix mat kar.',
+    turnChromeEditorNote:
+      'Copy dabao: icon tick ban jaata hai aur polite "Copy ho gaya" status aata hai. Desktop pe actions message hover/focus pe dikhte hain, touch pe hamesha.',
+    turnChromeEditToast: 'Sample edit: asli chat mein text composer mein chala jaata hai.',
+    turnChromeRetryToast: 'Sample retry: asli chat mein wahi reply dobara aata hai.',
+    turnChromeMarkerHistoryLabel:
+      'Thread markers: historical silent on load, naya marker fade + ek polite announce',
+    turnChromeAddMarker: 'Naya marker daalo',
+    turnChromeResetMarkers: 'Markers reset kar',
+    turnChromeMarkerNote:
+      'Historical markers pe role="status" nahi hota aur na hi koi entrance fade. Naya marker fade hota hai aur hidden polite live region ek baar text bolta hai.',
+    turnChromeMarkerAnswer:
+      'Heat thande se garam khud nahi jaati, uske liye kaam chahiye. Yahi second law ka seedha matlab hai.',
     rewindDemoLabel: 'Assistant ⋯ menu, Yahan tak wapas chal',
     rewindSampleReply:
       'Ye sample reply hai. Footer ke ⋯ menu se "Yahan tak wapas chal" dabao, Undo toast dikhega.',

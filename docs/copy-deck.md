@@ -64,6 +64,14 @@ Pools are `readonly string[]` with the plain line first.
 - Message entrance: the user note keeps its slap; a new assistant sheet settles with opacity + 6px rise once on mount for new turns only. History on thread load, streamed tokens and scrolling never re-animate. Reduced motion: instant.
 - Kitchen sink labels (`copy.kitchen`): `scrollTitle` `Chat scroll, edge fades & turn entrance` · `scrollDescription` as above · `scrollThreadLabel` `60-message thread, scroll fades + paper jump tab (scroll up)` · `scrollNewTurn` `Naya turn bhejo` · `scrollReset` `Thread reset kar` · `scrollNewUser` `Entropy aur free expansion mein exact farq kya hai?` · `scrollNewAnswer` · `scrollFadeNote`.
 
+### Turn chrome, message actions & thread markers
+- Action labels (`copy.chat.actions`, also aliased by the existing `copy.chat.copyReply` / `copyMessage` / `copied` / `edit` / `retry` / `replyActions` / `rewind` keys so older consumers keep working): group aria `Message ke actions` (`groupAria`), `Reply copy kar` (`copyReply`), `Message copy kar` (`copyMessage`), `Copy ho gaya` (`copied`), `Phir se try kar` (`retry`), `Badal de` (`edit`), `Reply ke options` (`more`), `Yahan tak wapas chal` (`rewind`).
+- Turn header: assistant name in the display font (`font-display text-base`), character role in Kalam (`font-hand text-xs`; built-ins reuse `copy.landing.teachers.roles`, custom characters fall back to `persona.tagline`), timestamp reveals on fine-pointer hover or focus-within and stays visible on touch; the time element carries the full date in `title`.
+- Message actions: Copy and Retry (assistant) and Copy and Edit (user) reveal on fine-pointer hover/focus-within and stay always visible on touch, with 44 px touch targets, clear icons, aria labels and tooltips. Copy swaps the icon to a tick and updates a hidden polite `role="status"` (`Copy ho gaya`) without changing the clipboard write or its 2 s reset. Retry appears only when `onRegenerate` exists (disabled while streaming); Edit only when `onEdit` exists and text is present.
+- User sticky note: washi-tape accent (`StickyNote accent="tape"`, `bg-hl-3/80`, `border-foreground/25`, decorative `aria-hidden`), slap motion on new sends only (unchanged outer `presets.slap`), subtle Kalam timestamp, attachments keep their placement and full text wraps with no truncation.
+- Thread markers: notebook margin annotations (short dashed rule on each side, 24 px highlighter-tinted icon tile, Kalam text in a paper slip) for `compaction`, `character-switch`, `level-switch`, `quiz-done` and `rewind`. Marker copy and kinds are unchanged. Historical markers render static and never carry `role="status"`; a marker inserted during this mount session fades in once (`presets.fadeSwap`) and `MessageList` announces its text once through one hidden polite live region (`data-slot="thread-marker-status"`).
+- Kitchen sink labels (`copy.kitchen`): `turnChromeTitle` `Turn chrome, actions & margin markers` · `turnChromeDescription` as above · `turnChromeAssistantLabel` · `turnChromeUserLabel` · `turnChromeNarrowLabel` · `turnChromeUserLong` · `turnChromeAssistantReply` · `turnChromeEditorNote` · `turnChromeEditToast` · `turnChromeRetryToast` · `turnChromeMarkerHistoryLabel` `Thread markers: historical silent on load, naya marker fade + ek polite announce` · `turnChromeAddMarker` `Naya marker daalo` · `turnChromeResetMarkers` `Markers reset kar` · `turnChromeMarkerNote` · `turnChromeMarkerAnswer`.
+
 ### Reply markdown (`Markdown`)
 - Table scroll region accessible name: `Table, side mein scroll kar` (`copy.markdown.tableScroll`).
 - Kitchen sink labels (`copy.kitchen`): `markdownTitle` `Reply markdown, rough copy pages` · `markdownDescription` as above · `markdownSampleLabel` `Full mixed reply: headings, lists, quotes, table, math, code, mermaid, image, details`.
@@ -129,10 +137,8 @@ Pools are `readonly string[]` with the plain line first.
 - Kitchen sink label (`copy.kitchen`): `contextDemoLabel` `Dimaag meter: low, mid, high bands (hover, focus ya tap pe popover)`.
 
 ### Thread markers
-- Compaction: 📒 Purani baatein notes mein likh li — ab dimaag halka hai
-- Character switch: {character} ne class le li hai
-- Quiz done: Quiz khatam — {score}/{total}. {rankLine}
-- Rewind: Yahan tak wapas aa gaye. Time travel complete.
+- Strings unchanged (compaction carries the 📒 in the pool): compaction `📒 Purani baatein notes mein likh li, ab dimaag halka hai` · character switch `{character} ne class le li hai` · level switch `Level badal gaya, ab naye mode mein jawab milega` · quiz done `Quiz khatam: {score}/{total}. {rankLine}` · rewind `Yahan tak wapas aa gaye. Time travel complete.`
+- Markers are presentational notebook-margin annotations; `MessageList` owns one hidden polite `role="status"` (`data-slot="thread-marker-status"`) so only markers inserted during the current mount announce once and historical markers stay silent on load.
 
 ### Sidebar & time-of-day greetings (chat empty eyebrow)
 - Pools live in `copy.time.greetings`, plain first per bucket: 05-11 `Good morning, {name}. Chai pe charcha?` · `Subah subah padhai? Kaun ho tum.`

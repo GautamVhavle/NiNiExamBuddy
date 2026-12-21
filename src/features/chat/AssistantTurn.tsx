@@ -1,8 +1,7 @@
 // src/features/chat/AssistantTurn.tsx, one assistant reply (docs/ai-elements.md §4.3):
 // ruled sheet with the character avatar in the margin, WorkTrace, Markdown,
 // notices, interrupted badge and Message pattern footer actions.
-import { Suspense, lazy, memo, useEffect, useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
+import { Suspense, lazy, memo, useMemo } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { CheckIcon, CopyIcon, RefreshCcwIcon } from 'lucide-react'
 import { cn } from 'cn'
@@ -10,14 +9,7 @@ import { stripEmDashes } from '@shared/text'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { Feedback, NiniUIMessage, PersonaConfig } from '@shared/types'
 import { RuledSheet } from '@/components/brand/RuledSheet'
-import { Button } from '@/components/ui/button'
-import {
-  Message,
-  MessageAvatar,
-  MessageFooter,
-  MessageHeader,
-} from '@/components/ui/message'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Message, MessageAvatar, MessageFooter } from '@/components/ui/message'
 import { copy } from '@/copy'
 import { hasMemoryChanges } from '@/features/memory/apply-ops'
 import { PersonaAvatar } from '@/features/personas/PersonaAvatar'
@@ -30,6 +22,9 @@ import { NoticeBadge } from './NoticeBadge'
 import { collectSources } from './SourcesLine'
 import type { SourceDocumentPart } from './SourcesLine'
 import { AssistantTurnMenu } from './ThreadMarker'
+import { TurnActionButton, TurnActions } from './TurnChrome'
+import { TurnHeader } from './TurnHeader'
+import { useCopyFeedback } from './use-copy-feedback'
 import { WorkTrace } from './WorkTrace'
 
 // Streamdown, math and mermaid are heavy and irrelevant until a reply exists:
@@ -77,15 +72,6 @@ type MemoryChipPart = Extract<
   { type: 'data-memoryChip' }
 >
 
-const TIME_FORMAT = new Intl.DateTimeFormat('en-IN', {
-  hour: 'numeric',
-  minute: '2-digit',
-})
-
-function formatTime(value: number): string {
-  return TIME_FORMAT.format(new Date(value))
-}
-
 function resolvePersona(message: NiniUIMessage, fallback?: PersonaConfig): PersonaConfig {
   const fallbackPersona =
     fallback ?? BUILT_IN_PERSONAS.find((item) => item.id === DEFAULT_PERSONA_ID)
@@ -122,41 +108,6 @@ function CharacterAvatar({ persona }: { persona: PersonaConfig }) {
   )
 }
 
-function ActionButton({
-  label,
-  onClick,
-  disabled,
-  children,
-}: {
-  label: string
-  onClick?: () => void
-  disabled?: boolean
-  children: ReactNode
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={label}
-            className="relative size-11 sm:size-8 sm:after:absolute sm:after:-inset-1.5 sm:after:content-['']"
-            disabled={disabled}
-            onClick={onClick}
-          />
-        }
-      >
-        {children}
-      </TooltipTrigger>
-      <TooltipContent>
-        <p>{label}</p>
-      </TooltipContent>
-    </Tooltip>
-  )
-}
-
 function AssistantTurnImpl({
   message,
   streaming = false,
@@ -173,13 +124,7 @@ function AssistantTurnImpl({
   className,
 }: AssistantTurnProps) {
   const showReasoning = useSettings((state) => state.showReasoning)
-  const [copied, setCopied] = useState(false)
-
-  useEffect(() => {
-    if (!copied) return
-    const timeout = window.setTimeout(() => setCopied(false), 2000)
-    return () => window.clearTimeout(timeout)
-  }, [copied])
+  const { copied, copy: copyText } = useCopyFeedback()
 
   const activePersona = resolvePersona(message, persona)
   const textParts = message.parts.filter(
@@ -220,11 +165,7 @@ function AssistantTurnImpl({
 
   const handleCopy = () => {
     if (!replyText) return
-    if (typeof navigator === 'undefined' || !navigator.clipboard) return
-    void navigator.clipboard
-      .writeText(replyText)
-      .then(() => setCopied(true))
-      .catch(() => {})
+    copyText(replyText)
   }
 
   return (
@@ -243,19 +184,7 @@ function AssistantTurnImpl({
         <MessageAvatar aria-hidden="true" className="mt-4 self-start translate-y-0!" />
       )}
       <RuledSheet className={cn('min-w-0 gap-2', streaming && 'min-h-20')}>
-        <MessageHeader className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="font-display text-sm leading-none text-foreground">
-            {activePersona.name}
-          </span>
-          {typeof createdAt === 'number' ? (
-            <time
-              className="font-hand text-xs text-muted-foreground"
-              dateTime={new Date(createdAt).toISOString()}
-            >
-              {formatTime(createdAt)}
-            </time>
-          ) : null}
-        </MessageHeader>
+        <TurnHeader persona={activePersona} createdAt={createdAt} />
 
         <WorkTrace
           message={message}
@@ -311,32 +240,36 @@ function AssistantTurnImpl({
         ) : null}
 
         {replyText || interrupted ? (
-          <MessageFooter className="flex flex-wrap items-center gap-2">
+          <MessageFooter className="flex min-w-0 flex-wrap items-center gap-2">
             {completedReply && onFeedback ? (
               <FeedbackStamps
                 messageId={message.id}
                 value={message.metadata?.feedback}
                 onChange={(feedback) => onFeedback(message.id, feedback)}
                 disabled={feedbackDisabled || streaming}
-                className="mr-auto"
+                className="min-w-0"
               />
             ) : null}
-            <div className="flex shrink-0 items-center gap-1">
-              <ActionButton
-                label={copied ? copy.chat.copied : copy.chat.copyReply}
+            <TurnActions copied={copied} className="ms-auto">
+              <TurnActionButton
+                label={copied ? copy.chat.actions.copied : copy.chat.actions.copyReply}
                 onClick={handleCopy}
                 disabled={!replyText}
               >
-                {copied ? <CheckIcon /> : <CopyIcon />}
-              </ActionButton>
+                {copied ? (
+                  <CheckIcon aria-hidden="true" />
+                ) : (
+                  <CopyIcon aria-hidden="true" />
+                )}
+              </TurnActionButton>
               {onRegenerate ? (
-                <ActionButton
-                  label={copy.chat.retry}
+                <TurnActionButton
+                  label={copy.chat.actions.retry}
                   onClick={() => onRegenerate(message.id)}
                   disabled={streaming}
                 >
-                  <RefreshCcwIcon />
-                </ActionButton>
+                  <RefreshCcwIcon aria-hidden="true" />
+                </TurnActionButton>
               ) : null}
               {onRewind ? (
                 <AssistantTurnMenu
@@ -344,7 +277,7 @@ function AssistantTurnImpl({
                   disabled={streaming}
                 />
               ) : null}
-            </div>
+            </TurnActions>
           </MessageFooter>
         ) : null}
       </RuledSheet>

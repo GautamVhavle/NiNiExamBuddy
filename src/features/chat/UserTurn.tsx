@@ -1,8 +1,7 @@
 // src/features/chat/UserTurn.tsx, one user turn (docs/ai-elements.md §4.2):
-// sticky-note message that slaps in, inline image/file attachments and footer
-// actions (Copy, Edit) per the Message pattern.
-import { memo, useEffect, useState } from 'react'
-import type { ReactNode } from 'react'
+// sticky-note message with a washi-tape accent that slaps in, inline image/file
+// attachments and footer actions (Copy, Edit) per the Message pattern.
+import { memo, useState } from 'react'
 import { CheckIcon, CopyIcon, FileTextIcon, PencilIcon } from 'lucide-react'
 import { cn } from 'cn'
 import type { AttachmentRef, NiniUIMessage } from '@shared/types'
@@ -24,8 +23,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Message, MessageContent, MessageFooter } from '@/components/ui/message'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { copy } from '@/copy'
+import { TurnActionButton, TurnActions } from './TurnChrome'
+import { useCopyFeedback } from './use-copy-feedback'
+import { turnTimeLabel, turnTimeTitle } from './turn-time'
 
 export type UserTurnProps = {
   message: NiniUIMessage
@@ -37,11 +38,6 @@ export type UserTurnProps = {
 
 type FilePart = Extract<NiniUIMessage['parts'][number], { type: 'file' }>
 
-const TIME_FORMAT = new Intl.DateTimeFormat('en-IN', {
-  hour: 'numeric',
-  minute: '2-digit',
-})
-
 function tiltFor(id: string): 'left' | 'right' {
   const last = id.charCodeAt(id.length - 1) || 0
   return last % 2 === 0 ? 'right' : 'left'
@@ -49,41 +45,6 @@ function tiltFor(id: string): 'left' | 'right' {
 
 function isImagePart(part: FilePart): boolean {
   return part.mediaType.trim().toLowerCase().startsWith('image')
-}
-
-function ActionButton({
-  label,
-  onClick,
-  disabled,
-  children,
-}: {
-  label: string
-  onClick?: () => void
-  disabled?: boolean
-  children: ReactNode
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={label}
-            className="relative size-11 sm:size-8 sm:after:absolute sm:after:-inset-1.5 sm:after:content-['']"
-            disabled={disabled}
-            onClick={onClick}
-          />
-        }
-      >
-        {children}
-      </TooltipTrigger>
-      <TooltipContent>
-        <p>{label}</p>
-      </TooltipContent>
-    </Tooltip>
-  )
 }
 
 function ImageAttachment({ part }: { part: FilePart }) {
@@ -143,13 +104,7 @@ function DocAttachment({ name, kind, pages }: { name: string; kind: AttachmentRe
 }
 
 function UserTurnImpl({ message, animate = true, onEdit, className }: UserTurnProps) {
-  const [copied, setCopied] = useState(false)
-
-  useEffect(() => {
-    if (!copied) return
-    const timeout = window.setTimeout(() => setCopied(false), 2000)
-    return () => window.clearTimeout(timeout)
-  }, [copied])
+  const { copied, copy: copyText } = useCopyFeedback()
 
   const textParts = message.parts.filter((part) => part.type === 'text')
   const text = textParts.map((part) => part.text).join('\n')
@@ -162,11 +117,7 @@ function UserTurnImpl({ message, animate = true, onEdit, className }: UserTurnPr
 
   const handleCopy = () => {
     if (!text) return
-    if (typeof navigator === 'undefined' || !navigator.clipboard) return
-    void navigator.clipboard
-      .writeText(text)
-      .then(() => setCopied(true))
-      .catch(() => {})
+    copyText(text)
   }
 
   if (!text && !hasAttachments) return null
@@ -207,6 +158,7 @@ function UserTurnImpl({ message, animate = true, onEdit, className }: UserTurnPr
             align="end"
             tilt={tiltFor(message.id)}
             animate={animate}
+            accent="tape"
             contentClassName="min-w-0 [overflow-wrap:anywhere]"
           >
             <span className="block min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
@@ -215,29 +167,37 @@ function UserTurnImpl({ message, animate = true, onEdit, className }: UserTurnPr
           </StickyNote>
         ) : null}
 
-        <MessageFooter className="flex flex-wrap items-center justify-end gap-2 px-0">
+        <MessageFooter className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1 px-0">
           {typeof createdAt === 'number' ? (
             <time
-              className="font-hand text-xs text-muted-foreground"
+              data-slot="turn-timestamp"
+              className="font-hand text-xs leading-none text-muted-foreground tabular-nums"
               dateTime={new Date(createdAt).toISOString()}
+              title={turnTimeTitle(createdAt)}
             >
-              {TIME_FORMAT.format(new Date(createdAt))}
+              {turnTimeLabel(createdAt)}
             </time>
           ) : null}
-          <ActionButton
-            label={copied ? copy.chat.copied : copy.chat.copyMessage}
-            onClick={handleCopy}
-            disabled={!text}
-          >
-            {copied ? <CheckIcon /> : <CopyIcon />}
-          </ActionButton>
-          <ActionButton
-            label={copy.chat.edit}
-            onClick={() => onEdit?.(message)}
-            disabled={!onEdit || !text}
-          >
-            <PencilIcon />
-          </ActionButton>
+          <TurnActions copied={copied}>
+            <TurnActionButton
+              label={copied ? copy.chat.actions.copied : copy.chat.actions.copyMessage}
+              onClick={handleCopy}
+              disabled={!text}
+            >
+              {copied ? (
+                <CheckIcon aria-hidden="true" />
+              ) : (
+                <CopyIcon aria-hidden="true" />
+              )}
+            </TurnActionButton>
+            <TurnActionButton
+              label={copy.chat.actions.edit}
+              onClick={() => onEdit?.(message)}
+              disabled={!onEdit || !text}
+            >
+              <PencilIcon aria-hidden="true" />
+            </TurnActionButton>
+          </TurnActions>
         </MessageFooter>
       </MessageContent>
     </Message>

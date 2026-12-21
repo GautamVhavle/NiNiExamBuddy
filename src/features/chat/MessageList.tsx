@@ -10,7 +10,7 @@ import { cn } from 'cn'
 import { DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { Feedback, NiniDataParts, NiniUIMessage, PersonaConfig } from '@shared/types'
 import { RuledSheet } from '@/components/brand/RuledSheet'
-import { Message, MessageAvatar, MessageGroup, MessageHeader } from '@/components/ui/message'
+import { Message, MessageAvatar, MessageGroup } from '@/components/ui/message'
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -23,6 +23,7 @@ import { copy, pickLine } from '@/copy'
 import { usePersonas } from '@/features/personas/usePersonas'
 import { haptic, presets, useMotionPrefs } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
+import { TurnHeader } from './TurnHeader'
 
 const MotionMessageScrollerItem = motion.create(MessageScrollerItem)
 
@@ -156,11 +157,7 @@ function PendingTurn({ persona }: { persona: PersonaConfig }) {
         className="mt-4 hidden size-11 min-w-11 self-start translate-y-0! bg-transparent! sm:flex"
       />
       <RuledSheet className="min-h-20 min-w-0 gap-2">
-        <MessageHeader className="flex min-w-0 items-center gap-2">
-          <span className="font-display text-sm leading-none text-foreground">
-            {persona.name}
-          </span>
-        </MessageHeader>
+        <TurnHeader persona={persona} />
         {/* One polite announcement per thinking turn; visible label, elapsed
             and reassurance stay outside any live region. */}
         <span
@@ -367,24 +364,33 @@ const UserRow = memo(function UserRow({
 type MarkerRowProps = {
   id: string
   marker: NiniDataParts['marker']
-  announce: boolean
+  /** True only for a marker inserted during this mount session. */
+  entrance: boolean
 }
 
 const MarkerRow = memo(
-  function MarkerRow({ id, marker, announce }: MarkerRowProps) {
+  function MarkerRow({ id, marker, entrance }: MarkerRowProps) {
+    // Signature moment 27: a new marker fades in once; historical markers stay
+    // still (initial={false}) and never animate on load or scroll.
     return (
-      <MessageScrollerItem messageId={id} className="[content-visibility:visible]!">
+      <MotionMessageScrollerItem
+        messageId={id}
+        className="[content-visibility:visible]!"
+        variants={presets.fadeSwap}
+        initial={entrance ? 'initial' : false}
+        animate="animate"
+      >
         <Suspense fallback={null}>
-          <ThreadMarker marker={marker} announce={announce} />
+          <ThreadMarker marker={marker} />
         </Suspense>
-      </MessageScrollerItem>
+      </MotionMessageScrollerItem>
     )
   },
   (previous, next) =>
     previous.id === next.id &&
     previous.marker.kind === next.marker.kind &&
     previous.marker.text === next.marker.text &&
-    previous.announce === next.announce,
+    previous.entrance === next.entrance,
 )
 
 type AssistantGroupRowProps = {
@@ -506,6 +512,49 @@ export function MessageList({
   )
   const hapticIdRef = useRef<string | null>(null)
 
+  // Only a marker inserted during this mount session announces, once, through
+  // one persistent polite live region. Historical markers (initialIds) stay
+  // silent and no marker row carries role="status" itself.
+  const [markerAnnouncement, setMarkerAnnouncement] = useState('')
+  const markerAnnounceTimerRef = useRef<number | null>(null)
+  const announcedMarkersRef = useRef<Set<string> | null>(null)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    let stored = announcedMarkersRef.current
+    if (stored === null) {
+      stored = new Set(initialIds)
+      announcedMarkersRef.current = stored
+    }
+    const announced: Set<string> = stored
+    const fresh = rows.filter(
+      (row): row is Extract<Row, { kind: 'marker' }> =>
+        row.kind === 'marker' && !announced.has(row.id),
+    )
+    if (fresh.length === 0) return
+    for (const row of fresh) announced.add(row.id)
+    const text = fresh
+      .map((row) => row.marker.text.trim())
+      .filter((value) => value.length > 0)
+      .join(' ')
+    if (!text) return
+    setMarkerAnnouncement('')
+    if (markerAnnounceTimerRef.current !== null) {
+      window.clearTimeout(markerAnnounceTimerRef.current)
+    }
+    markerAnnounceTimerRef.current = window.setTimeout(() => {
+      markerAnnounceTimerRef.current = null
+      if (mountedRef.current) setMarkerAnnouncement(text)
+    }, 60)
+  }, [rows, initialIds])
+
   useEffect(() => {
     const latest = messages.at(-1)
     if (!latest || latest.role !== 'user') return
@@ -544,6 +593,15 @@ export function MessageList({
             data-transcript-busy={busy ? 'true' : undefined}
             className="mx-auto w-full max-w-(--chat-width) gap-6 px-4 py-4 sm:px-6"
           >
+            <span
+              data-slot="thread-marker-status"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              className="sr-only"
+            >
+              {markerAnnouncement}
+            </span>
             {messages.length === 0 && empty ? (
               <MessageScrollerItem className="flex flex-1 flex-col [content-visibility:visible]!">
                 {empty}
@@ -569,7 +627,7 @@ export function MessageList({
                     key={row.id}
                     id={row.id}
                     marker={row.marker}
-                    announce={!initialIds.has(row.id)}
+                    entrance={!initialIds.has(row.id)}
                   />
                 )
               }

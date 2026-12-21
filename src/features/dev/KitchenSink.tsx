@@ -126,6 +126,7 @@ import type { CheatSheetRecord, FlashcardDeckRecord, VisualRecord } from '@/lib/
 import type { SourceDocumentPart } from '@/features/chat/SourcesLine'
 import { SuggestionChips } from '@/features/chat/SuggestionChips'
 import { ThreadMarker } from '@/features/chat/ThreadMarker'
+import { UserTurn } from '@/features/chat/UserTurn'
 import {
   MobileCharacterTierPicker,
   PersonaPicker,
@@ -2679,6 +2680,154 @@ function FollowupSamples() {
   )
 }
 
+const KS_TURN_USER_MESSAGE: NiniUIMessage = {
+  id: 'ks-turn-chrome-user',
+  role: 'user',
+  parts: [{ type: 'text', text: copy.kitchen.turnChromeUserLong }],
+  metadata: { createdAt: KS_TIME },
+}
+
+const KS_TURN_ASSISTANT_MESSAGE: NiniUIMessage = {
+  id: 'ks-turn-chrome-assistant',
+  role: 'assistant',
+  parts: [{ type: 'text', text: copy.kitchen.turnChromeAssistantReply, state: 'done' }],
+  metadata: { createdAt: KS_TIME + 120_000, personaId: 'kota-bhaiya' },
+}
+
+const KS_TURN_MARKER_THREAD: NiniUIMessage[] = [
+  {
+    id: 'ks-turn-marker-user-1',
+    role: 'user',
+    parts: [{ type: 'text', text: 'Entropy ka simple matlab bata de.' }],
+    metadata: { createdAt: KS_TIME },
+  },
+  {
+    id: 'ks-turn-marker-assistant-1',
+    role: 'assistant',
+    parts: [{ type: 'text', text: copy.kitchen.turnChromeMarkerAnswer, state: 'done' }],
+    metadata: { createdAt: KS_TIME + 45_000, personaId: 'nini' },
+  },
+  {
+    id: 'ks-turn-marker-compaction',
+    role: 'assistant',
+    parts: [
+      {
+        type: 'data-marker',
+        data: { kind: 'compaction', text: copy.chat.markers.compaction },
+      },
+    ],
+  },
+]
+
+function TurnChromeSamples() {
+  const [markers, setMarkers] = useState<NiniUIMessage[]>(KS_TURN_MARKER_THREAD)
+  const [runKey, setRunKey] = useState(0)
+  const markerCountRef = useRef(0)
+  const labelClass = 'min-w-0 font-hand text-xs font-bold text-muted-foreground'
+
+  const addMarker = () => {
+    markerCountRef.current += 1
+    const count = markerCountRef.current
+    const isQuiz = count % 2 === 0
+    const marker: NiniUIMessage = {
+      id: `ks-turn-marker-new-${count}`,
+      role: 'assistant',
+      parts: [
+        {
+          type: 'data-marker',
+          data: isQuiz
+            ? {
+                kind: 'quiz-done',
+                text: copy.chat.markers.quizDone
+                  .replace('{score}', '5')
+                  .replace('{total}', '5')
+                  .replace('{rankLine}', copy.quiz.rankLines[2]),
+              }
+            : {
+                kind: 'character-switch',
+                text: copy.chat.markers.characterSwitch.replace(
+                  '{character}',
+                  'Sharma Ji Ka Beta',
+                ),
+              },
+        },
+      ],
+    }
+    setMarkers((current) => [...current, marker])
+  }
+
+  const resetMarkers = () => {
+    markerCountRef.current = 0
+    setMarkers(KS_TURN_MARKER_THREAD)
+    setRunKey((key) => key + 1)
+  }
+
+  return (
+    <div data-slot="turn-chrome-samples" className="flex min-w-0 flex-col gap-5">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+          <span className={labelClass}>{copy.kitchen.turnChromeAssistantLabel}</span>
+          <div className="min-w-0 rounded-lg border border-rule/60 bg-background p-3">
+            <AssistantTurn
+              message={KS_TURN_ASSISTANT_MESSAGE}
+              onRegenerate={() => toast(copy.kitchen.turnChromeRetryToast)}
+              onRewind={() => toast(copy.kitchen.rewindSampleToast)}
+            />
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+          <span className={labelClass}>{copy.kitchen.turnChromeUserLabel}</span>
+          <div className="min-w-0 rounded-lg border border-rule/60 bg-background p-3">
+            <UserTurn
+              message={KS_TURN_USER_MESSAGE}
+              animate={false}
+              onEdit={() => toast(copy.kitchen.turnChromeEditToast)}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+          <span className={labelClass}>{copy.kitchen.turnChromeNarrowLabel}</span>
+          <div className="flex w-[320px] max-w-full min-w-0 flex-col gap-3 rounded-lg border border-rule/60 bg-background p-3">
+            <UserTurn
+              message={KS_TURN_USER_MESSAGE}
+              animate={false}
+              onEdit={() => toast(copy.kitchen.turnChromeEditToast)}
+            />
+            <AssistantTurn
+              message={KS_TURN_ASSISTANT_MESSAGE}
+              onRegenerate={() => toast(copy.kitchen.turnChromeRetryToast)}
+            />
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+          <span className={labelClass}>{copy.kitchen.turnChromeMarkerHistoryLabel}</span>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" className="min-h-11" onClick={addMarker}>
+              {copy.kitchen.turnChromeAddMarker}
+            </Button>
+            <Button type="button" variant="ghost" className="min-h-11" onClick={resetMarkers}>
+              {copy.kitchen.turnChromeResetMarkers}
+            </Button>
+          </div>
+          <div className="h-80 min-w-0 overflow-hidden rounded-lg border border-border bg-background">
+            <MessageList key={runKey} messages={markers} className="h-full" />
+          </div>
+          <p className="min-w-0 font-hand text-xs leading-relaxed text-muted-foreground wrap-break-word">
+            {copy.kitchen.turnChromeMarkerNote}
+          </p>
+        </div>
+      </div>
+
+      <p className="min-w-0 font-hand text-xs leading-relaxed text-muted-foreground wrap-break-word">
+        {copy.kitchen.turnChromeEditorNote}
+      </p>
+    </div>
+  )
+}
+
 function FeedbackStampSamples() {
   const [feedback, setFeedback] = useState<Feedback | undefined>(undefined)
 
@@ -4214,6 +4363,14 @@ export function KitchenSink() {
                 description={copy.kitchen.followupsDescription}
               >
                 <FollowupSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Chat"
+                title={copy.kitchen.turnChromeTitle}
+                description={copy.kitchen.turnChromeDescription}
+              >
+                <TurnChromeSamples />
               </PageSection>
 
               <PageSection
