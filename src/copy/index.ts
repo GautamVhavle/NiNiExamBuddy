@@ -3514,6 +3514,7 @@ export const copy = {
     searchNoResults: 'Kuch nahi mila. Shayad tune wo chat kabhi kiya hi nahi?',
     notFound: 'Ye page syllabus mein nahi hai. Ghar chal.',
     notFoundCta: 'Ghar chal',
+    notFoundChat: 'Chat kholo',
     threadNotFoundTitle: 'Ye chat exist hi nahi karta',
     threadNotFoundDescription:
       'Shayad ye chat uda di gayi hai. Naya chat shuru kar, main yahin hoon.',

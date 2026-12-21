@@ -232,6 +232,7 @@ function MissingCharacter() {
     >
       <EmptyState
         mood="shocked"
+        doodles
         title={copy.characters.unknownTitle}
         description={copy.characters.unknownDescription}
         actions={

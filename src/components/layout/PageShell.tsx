@@ -85,7 +85,7 @@ export function PageShell({
           data-slot="page-shell-sentinel"
           className="pointer-events-none -mb-px h-px w-full opacity-0"
         />
-        <div className={cn('mx-auto flex w-full max-w-(--content-width) min-w-0 flex-col gap-6 px-4 py-6 sm:px-6', contentClassName)}>
+        <div className={cn('mx-auto flex w-full max-w-(--content-width) min-w-0 flex-col gap-6 px-4 pt-6 pb-[max(env(safe-area-inset-bottom),1.5rem)] sm:px-6', contentClassName)}>
           {children}
         </div>
       </div>

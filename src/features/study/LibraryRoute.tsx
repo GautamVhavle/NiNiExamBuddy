@@ -679,6 +679,7 @@ export default function LibraryRoute() {
       ) : showEmpty ? (
         <EmptyState
           mood="curious"
+          doodles
           title={copy.empty.library}
           description={copy.library.emptyDescription}
           actions={

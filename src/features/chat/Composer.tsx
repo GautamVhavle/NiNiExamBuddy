@@ -119,7 +119,13 @@ function useTouchPrimary(): boolean {
 function resizeTextarea(element: HTMLTextAreaElement | null): void {
   if (!element || typeof window === 'undefined') return
   element.style.height = 'auto'
-  const max = Math.max(88, Math.round(window.innerHeight * MAX_TEXTAREA_VH))
+  // Cap growth at 40% of the visible viewport, not the layout viewport: with the
+  // software keyboard open (iOS visualViewport shrinks while innerHeight stays),
+  // the composer must not swallow the few rows still visible above the keyboard.
+  const viewport = window.visualViewport
+  const viewportHeight =
+    viewport && Math.abs(viewport.scale - 1) < 0.01 ? viewport.height : window.innerHeight
+  const max = Math.max(88, Math.round(viewportHeight * MAX_TEXTAREA_VH))
   const next = Math.min(element.scrollHeight, max)
   element.style.height = `${next}px`
   element.style.overflowY = element.scrollHeight > max ? 'auto' : 'hidden'
@@ -262,6 +268,8 @@ export function Composer({
   useEffect(() => {
     const onResize = () => resize()
     window.addEventListener('resize', onResize)
+    const viewport = window.visualViewport
+    viewport?.addEventListener('resize', onResize)
     const element = textareaRef.current
     let observer: ResizeObserver | undefined
     if (element && typeof ResizeObserver !== 'undefined') {
@@ -275,6 +283,7 @@ export function Composer({
     }
     return () => {
       window.removeEventListener('resize', onResize)
+      viewport?.removeEventListener('resize', onResize)
       observer?.disconnect()
     }
   }, [resize])

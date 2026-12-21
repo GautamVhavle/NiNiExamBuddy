@@ -376,6 +376,7 @@ export default function AllChatsRoute() {
           ) : allThreads.length === 0 ? (
             <EmptyState
               mood="idle"
+              doodles
               title={copy.chats.emptyTitle}
               description={copy.chats.emptyDescription}
               actions={

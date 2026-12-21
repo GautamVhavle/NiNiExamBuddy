@@ -12,6 +12,7 @@ import {
   SquareStackIcon,
   TrendingUpIcon,
   UsersIcon,
+  XIcon,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { cn } from 'cn'
@@ -24,6 +25,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Kbd } from '@/components/ui/kbd'
+import { SheetClose } from '@/components/ui/sheet'
 import {
   Sidebar,
   SidebarContent,
@@ -256,12 +258,25 @@ export function AppSidebar() {
       <Sidebar collapsible="icon" className="h-dvh border-sidebar-border">
         <SidebarHeader className="gap-1.5 px-2 pt-[max(env(safe-area-inset-top),0.5rem)] pb-1 group-data-[collapsible=icon]:px-1">
           <div className="flex min-w-0 items-center justify-between gap-1 group-data-[collapsible=icon]:justify-center">
-            <Logo showWordmark={!collapsed} className="min-w-0" />
-            {!collapsed && !isMobile ? (
+            <Logo showWordmark={!collapsed} className="min-h-11 min-w-11" />
+            {isMobile ? (
+              <SheetClose
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    aria-label={copy.common.close}
+                    className="size-11 shrink-0 rounded-lg text-sidebar-foreground/80"
+                  />
+                }
+              >
+                <XIcon aria-hidden="true" />
+              </SheetClose>
+            ) : !collapsed ? (
               <SidebarTrigger
                 placement="sidebar"
                 aria-label={copy.sidebar.collapse}
-                className="size-8 shrink-0 rounded-lg text-sidebar-foreground/80"
+                className="size-11 shrink-0 rounded-lg text-sidebar-foreground/80 pointer-fine:size-8"
               />
             ) : null}
           </div>

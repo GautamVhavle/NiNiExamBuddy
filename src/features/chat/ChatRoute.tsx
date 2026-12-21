@@ -374,6 +374,7 @@ export default function ChatRoute() {
         <EmptyState
           className="flex-1"
           mood="sleepy"
+          doodles
           title={copy.empty.threadNotFoundTitle}
           description={copy.empty.threadNotFoundDescription}
           actions={

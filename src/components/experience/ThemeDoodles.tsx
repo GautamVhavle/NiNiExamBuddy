@@ -395,19 +395,19 @@ const SCENE_LAYOUTS: Record<ThemeDoodleScene, readonly DoodlePlacement[]> = {
   notFound: [
     {
       role: 'lead',
-      className: 'absolute top-4 left-1/2 w-24 -translate-x-1/2 -rotate-3 sm:w-32',
+      className: 'absolute top-4 left-4 w-20 -rotate-6 sm:top-8 sm:left-10 sm:w-28',
     },
     {
       role: 'accent',
-      className: 'absolute top-1/2 left-3 w-10 -rotate-12 sm:left-8 sm:w-14',
+      className: 'absolute top-6 right-4 w-9 rotate-12 sm:top-10 sm:right-10 sm:w-12',
     },
     {
       role: 'extra',
-      className: 'absolute top-1/2 right-3 w-10 rotate-12 sm:right-8 sm:w-14',
+      className: 'absolute bottom-6 left-4 w-8 -rotate-12 sm:bottom-10 sm:left-10 sm:w-10',
     },
     {
       role: 'lead',
-      className: 'absolute bottom-4 left-1/2 w-20 -translate-x-1/2 rotate-3 sm:w-28',
+      className: 'absolute right-4 bottom-4 w-16 rotate-3 sm:right-10 sm:bottom-8 sm:w-24',
     },
   ],
 }

@@ -78,6 +78,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
+  SidebarTrigger,
 } from '@/components/ui/sidebar'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
@@ -87,6 +88,7 @@ import { NiniCatShowcase } from '@/features/dev/NiniCatShowcase'
 import { PersonaPixelShowcase } from '@/features/dev/PersonaPixelShowcase'
 import { PixelBuddyShowcase } from '@/features/dev/PixelBuddyShowcase'
 import { AppHeader } from '@/features/shell/AppHeader'
+import { NotFoundScene } from '@/features/shell/NotFoundRoute'
 import { ShortcutsDialog } from '@/features/shell/ShortcutsDialog'
 import { ShortcutsListPreview } from '@/features/shell/ShortcutsList'
 import { openShortcuts } from '@/stores/shortcuts'
@@ -2563,18 +2565,71 @@ function AuthStatesSample() {
         </div>
       </div>
       <div className="grid min-w-0 gap-4 md:grid-cols-2">
-        <div className="h-80 overflow-hidden rounded-xl border border-border [&_[data-slot=auth-loading]]:min-h-full">
+        <div className="h-[460px] overflow-hidden rounded-xl border border-border [&_[data-slot=auth-loading]]:min-h-full">
           <AuthLoading />
         </div>
-        <div className="h-80 overflow-hidden rounded-xl border border-border [&_[data-slot=auth-config-missing]]:min-h-full">
+        <div className="h-[460px] overflow-hidden rounded-xl border border-border [&_[data-slot=auth-config-missing]]:min-h-full">
           <AuthConfigMissing />
         </div>
       </div>
-      <div
-        data-slot="theme-doodles-sample"
-        className="relative h-56 min-w-0 overflow-hidden rounded-xl border border-border bg-background"
-      >
-        <ThemeDoodles scene="login" className="absolute inset-0 opacity-70" />
+    </div>
+  )
+}
+
+const THEME_DOODLE_SCENES = ['login', 'loading', 'empty', 'notFound'] as const
+
+function ThemeDoodlesSample() {
+  return (
+    <div data-slot="theme-doodles-sample" className="@container flex min-w-0 flex-col gap-4">
+      <div className="grid min-w-0 gap-3 @md:grid-cols-2 @3xl:grid-cols-4">
+        {THEME_DOODLE_SCENES.map((scene) => (
+          <div
+            key={scene}
+            data-slot="theme-doodles-preview"
+            data-scene={scene}
+            className="relative h-40 min-w-0 overflow-hidden rounded-xl border border-border bg-background"
+          >
+            <ThemeDoodles scene={scene} className="absolute inset-0 opacity-70" />
+            <span className="absolute bottom-2 left-3 font-hand text-xs font-bold text-muted-foreground">
+              scene="{scene}"
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="grid min-w-0 gap-4 @4xl:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            404 scene: live NiNi (peek), notFound motifs, Ghar chal + Chat kholo
+          </span>
+          <div
+            data-slot="not-found-preview"
+            className="h-[640px] min-w-0 overflow-hidden rounded-xl border border-border bg-background"
+          >
+            <SidebarProvider defaultOpen={false} className="h-full min-h-0 min-w-0 flex-col">
+              <NotFoundScene
+                back={
+                  <SidebarTrigger
+                    aria-label={copy.sidebar.toggle}
+                    className="size-11 shrink-0"
+                  />
+                }
+                className="h-full"
+              />
+            </SidebarProvider>
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            EmptyState with the optional empty doodle layer
+          </span>
+          <EmptyState
+            mood="curious"
+            doodles
+            title={copy.empty.library}
+            description={copy.library.emptyDescription}
+            actions={<Button className="min-h-11 px-4">{copy.library.upload}</Button>}
+          />
+        </div>
       </div>
     </div>
   )
@@ -3122,9 +3177,17 @@ export function KitchenSink() {
               <PageSection
                 eyebrow="Auth"
                 title="Login & session states"
-                description="Branded login card states (normal, error, pending), the auth loading desk scene, missing-config note and themed doodles for the active theme (docs/design-system.md §7)."
+                description="Branded login card states (normal, error, pending), the auth loading desk scene and the aligned missing-config scene (docs/design-system.md §7)."
               >
                 <AuthStatesSample />
+              </PageSection>
+
+              <PageSection
+                eyebrow="States"
+                title="Theme doodles & 404 scene"
+                description="Static aria-hidden inline pixel motifs per active theme for the login, loading, empty and notFound scenes; the 404 scene with live NiNi (peek), both actions, and EmptyState's optional empty doodle layer."
+              >
+                <ThemeDoodlesSample />
               </PageSection>
 
               <PageSection

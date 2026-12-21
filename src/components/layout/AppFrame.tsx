@@ -1,9 +1,10 @@
-import { Suspense, lazy } from 'react'
+import { Suspense, lazy, useRef } from 'react'
 import type * as React from 'react'
 import { cn } from 'cn'
 import { copy } from '@/copy'
 import { OfflineNotice } from '@/components/experience/OfflineNotice'
 import { useAfterRoutePaint } from '@/hooks/use-after-route-paint'
+import { useVisualViewportFrame } from '@/hooks/use-visual-viewport'
 
 // Storage health pulls Dexie + backup code; mount it after first paint instead
 // of holding the whole shell behind the database layer. Shows only on failure.
@@ -24,8 +25,11 @@ export type AppFrameProps = React.ComponentProps<'div'> & {
  */
 export function AppFrame({ sidebar, className, children, ...props }: AppFrameProps) {
   const bannerReady = useAfterRoutePaint()
+  const frameRef = useRef<HTMLDivElement>(null)
+  useVisualViewportFrame(frameRef)
   return (
     <div
+      ref={frameRef}
       data-slot="app-frame"
       className={cn(
         'relative flex h-dvh w-full overflow-hidden bg-background pt-[env(safe-area-inset-top)] text-foreground',
