@@ -14,6 +14,11 @@ export type FeedbackStampsProps = {
   value?: Feedback
   onChange: (feedback: Feedback) => void
   disabled?: boolean
+  /**
+   * Pop-stagger entrance for the newest completed reply only. Historical
+   * replies keep the default false and mount still.
+   */
+  animateIn?: boolean
   className?: string
 }
 
@@ -42,14 +47,17 @@ export function FeedbackStamps({
   value,
   onChange,
   disabled = false,
+  animateIn = false,
   className,
 }: FeedbackStampsProps) {
   const { reduced } = useMotionPrefs()
+  const playEntrance = animateIn && !reduced
 
   return (
     <div
       data-slot="feedback-stamps"
       data-message-id={messageId}
+      data-animate-in={animateIn ? 'true' : undefined}
       role="group"
       aria-label={copy.stamps.ariaLabel}
       className={cn('flex min-w-0 flex-wrap items-center gap-2 max-sm:gap-1', className)}
@@ -58,7 +66,7 @@ export function FeedbackStamps({
         <motion.div
           key={feedback}
           variants={stampVariants(index)}
-          initial={reduced ? false : 'hidden'}
+          initial={playEntrance ? 'hidden' : false}
           animate="visible"
           className="min-w-0"
         >

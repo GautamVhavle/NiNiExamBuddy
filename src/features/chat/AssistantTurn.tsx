@@ -57,6 +57,8 @@ export type AssistantTurnProps = {
   onFeedback?: (messageId: string, feedback: Feedback) => void
   /** True while another turn is streaming, stamps are disabled, not pressable. */
   feedbackDisabled?: boolean
+  /** Pop-stagger the stamps only when this is the newest reply that just landed. */
+  feedbackAnimateIn?: boolean
   /** Rewind to this assistant turn (offered only when later messages exist). */
   onRewind?: (messageId: string) => void
   onOpenSource?: (part: SourceDocumentPart) => void
@@ -117,6 +119,7 @@ function AssistantTurnImpl({
   onRegenerate,
   onFeedback,
   feedbackDisabled = false,
+  feedbackAnimateIn = false,
   onRewind,
   onOpenSource,
   onOpenMemory,
@@ -247,6 +250,7 @@ function AssistantTurnImpl({
                 value={message.metadata?.feedback}
                 onChange={(feedback) => onFeedback(message.id, feedback)}
                 disabled={feedbackDisabled || streaming}
+                animateIn={feedbackAnimateIn}
                 className="min-w-0"
               />
             ) : null}

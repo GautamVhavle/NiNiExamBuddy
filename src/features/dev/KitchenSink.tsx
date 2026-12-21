@@ -105,6 +105,8 @@ import { ContextMeter } from '@/features/chat/ContextMeter'
 import { ChatEmptyState, OnboardingIntroCard } from '@/features/chat/EmptyState'
 import { ErrorTurn } from '@/features/chat/ErrorTurn'
 import { FeedbackStamps } from '@/features/chat/FeedbackStamps'
+import { FeedbackBridge } from '@/features/chat/FeedbackBridge'
+import type { FeedbackBridgeKind } from '@/features/chat/FeedbackBridge'
 import { FloatingNoteArea, FloatingNoteProvider } from '@/features/chat/FloatingNote'
 import { IdleNudgeBubble } from '@/features/chat/IdleNudge'
 import { NotificationAskNote } from '@/features/chat/NotificationAsk'
@@ -2828,8 +2830,29 @@ function TurnChromeSamples() {
   )
 }
 
+const BRIDGE_DEMO_MESSAGES: NiniUIMessage[] = [
+  {
+    id: 'ks-bridge-user',
+    role: 'user',
+    parts: [{ type: 'text', text: copy.stamps.followUps.simpler }],
+    metadata: { createdAt: KS_TIME + 20_000 },
+  },
+  {
+    id: 'ks-bridge-reply',
+    role: 'assistant',
+    parts: [
+      { type: 'text', text: copy.kitchen.feedbackBridgeSampleReply, state: 'done' },
+    ],
+    metadata: { createdAt: KS_TIME + 21_200, personaId: 'nini' },
+  },
+]
+
 function FeedbackStampSamples() {
   const [feedback, setFeedback] = useState<Feedback | undefined>(undefined)
+  const [replay, setReplay] = useState(0)
+  const [bridgeKind, setBridgeKind] = useState<FeedbackBridgeKind>('simpler')
+  const [bridgeVisible, setBridgeVisible] = useState(true)
+  const labelClass = 'min-w-0 font-hand text-xs font-bold text-muted-foreground'
 
   const handleChange = (next: Feedback) => {
     setFeedback(next)
@@ -2843,23 +2866,100 @@ function FeedbackStampSamples() {
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-paper p-3">
-      <span className="font-hand text-xs font-bold text-muted-foreground">
-        {copy.kitchen.feedbackInteractiveLabel}
-      </span>
-      <FeedbackStamps
-        messageId="ks-feedback"
-        value={feedback}
-        onChange={handleChange}
-      />
-      <span className="font-hand text-xs font-bold text-muted-foreground">
-        {copy.kitchen.feedbackPressedLabel}
-      </span>
-      <FeedbackStamps
-        messageId="ks-feedback-pressed"
-        value="got-it"
-        onChange={() => undefined}
-      />
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-paper p-3">
+        <span className={labelClass}>{copy.kitchen.feedbackInteractiveLabel}</span>
+        <FeedbackStamps
+          messageId="ks-feedback"
+          value={feedback}
+          onChange={handleChange}
+        />
+        <span className={labelClass}>{copy.kitchen.feedbackPressedLabel}</span>
+        <FeedbackStamps
+          messageId="ks-feedback-pressed"
+          value="got-it"
+          onChange={() => undefined}
+        />
+        <span className={labelClass}>{copy.kitchen.feedbackUnpressedLabel}</span>
+        <FeedbackStamps
+          messageId="ks-feedback-unpressed"
+          onChange={() => undefined}
+        />
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className={labelClass}>{copy.kitchen.feedbackLatestLabel}</span>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={() => setReplay((key) => key + 1)}
+          >
+            {copy.kitchen.feedbackReplayLabel}
+          </Button>
+        </div>
+        <FeedbackStamps
+          key={`ks-feedback-latest-${replay}`}
+          messageId={`ks-feedback-latest-${replay}`}
+          value={feedback}
+          onChange={handleChange}
+          animateIn
+        />
+        <span className={labelClass}>{copy.kitchen.feedbackHistoricalLabel}</span>
+        <FeedbackStamps
+          key={`ks-feedback-history-${replay}`}
+          messageId="ks-feedback-history"
+          value="got-it"
+          onChange={() => undefined}
+        />
+        <span className={labelClass}>{copy.kitchen.feedbackBridgeLabel}</span>
+        <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+          <FeedbackBridge kind="simpler" />
+          <FeedbackBridge kind="bouncer" />
+        </div>
+        <p className="min-w-0 font-hand text-xs leading-relaxed text-muted-foreground wrap-break-word">
+          {copy.kitchen.feedbackBridgeNote}
+        </p>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-paper p-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className={labelClass}>{copy.kitchen.feedbackBridgePreviewLabel}</span>
+          {(['simpler', 'bouncer'] as const).map((kind) => (
+            <Button
+              key={kind}
+              type="button"
+              size="sm"
+              variant={bridgeKind === kind ? 'tab' : 'outline'}
+              aria-pressed={bridgeKind === kind}
+              className="min-h-11 min-w-0 whitespace-normal"
+              onClick={() => {
+                setBridgeKind(kind)
+                setBridgeVisible(true)
+              }}
+            >
+              {copy.chat.bridge[kind]}
+            </Button>
+          ))}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="min-h-11"
+            aria-pressed={bridgeVisible}
+            onClick={() => setBridgeVisible((current) => !current)}
+          >
+            {bridgeVisible
+              ? copy.kitchen.feedbackBridgeHideLabel
+              : copy.kitchen.feedbackBridgeShowLabel}
+          </Button>
+        </div>
+        <div className="h-72 min-w-0 overflow-hidden rounded-xl border border-border bg-background">
+          <MessageList
+            messages={BRIDGE_DEMO_MESSAGES}
+            bridge={bridgeVisible ? bridgeKind : null}
+            className="h-full"
+          />
+        </div>
+      </div>
     </div>
   )
 }

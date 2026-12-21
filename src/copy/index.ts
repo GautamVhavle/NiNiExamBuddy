@@ -925,6 +925,11 @@ export const copy = {
       quizDone: 'Quiz khatam: {score}/{total}. {rankLine}',
       rewind: 'Yahan tak wapas aa gaye. Time travel complete.',
     },
+    /** Transient label above the follow-up explanation (Task 4.4). */
+    bridge: {
+      simpler: 'Aur simple karke samjhati hoon…',
+      bouncer: 'Rewind: ekdum shuru se.',
+    },
   },
   composer: {
     placeholders: {
@@ -1666,9 +1671,22 @@ export const copy = {
     memoryForgotToast: 'Sample: yaad bhool gaye (asli chat mein Dexie se delete hoti hai).',
     feedbackTitle: 'Feedback stamps, got it, simpler, lost',
     feedbackDescription:
-      'Assistant reply ke footer mein teen teacher stamps: pop stagger 40 ms, aria-pressed, stampPress + ink splat, toasts.',
+      'Assistant reply ke footer mein teen teacher stamps: latest reply pe pop stagger 40 ms (animateIn), historical static, pressed stamp inked (rotate + ring + dot), 300 ms ink-ring aur splat, got-it pe quiet celebrate win + toast, aur re-explain ke upar transient bridge label.',
     feedbackInteractiveLabel: 'Interactive, stamp dabao, pressed state aur toast dekho',
-    feedbackPressedLabel: 'Pressed state, Samajh aa gaya 😎 selected',
+    feedbackPressedLabel: 'Pressed state, Samajh aa gaya 😎 selected (inked ring + dot)',
+    feedbackUnpressedLabel: 'Unpressed state, koi stamp selected nahi',
+    feedbackLatestLabel: 'Latest reply, animateIn on: pop stagger 40 ms',
+    feedbackHistoricalLabel: 'Historical reply, animateIn off: mount pe koi pop nahi',
+    feedbackReplayLabel: 'Pop phir se dikhao',
+    feedbackBridgeLabel: 'Bridge label, follow-up explanation ke upar',
+    feedbackBridgeNote:
+      'Bridge sirf active re-explain request ke dauran dikhta hai, ek polite announce ke saath, aur naya reply complete hote hi hat jaata hai. Koi thread marker save nahi hota.',
+    feedbackBridgePreviewLabel:
+      'Bridge placement, follow-up explanation ke upar (MessageList preview)',
+    feedbackBridgeShowLabel: 'Bridge dikhao',
+    feedbackBridgeHideLabel: 'Bridge hatao',
+    feedbackBridgeSampleReply:
+      'Force kabhi akeli nahi lagti. Jo bhi dhakka lagta hai, uska barabar aur ulta dhakka kisi doosri cheez pe lagta hai.',
     nudgeTitle: 'Idle nudge, peeking NiNi & sticky note',
     nudgeDescription:
       'Reply ke baad 25 s idle → NiNi composer edge se peek karti hai + suggestion sticky note. Tap se bhej, × se band; max 2 per thread per session. Ek hi floating note slot hai, Chai break isi slot ko share karega. Naye khali chat pe koi nudge nahi.',

@@ -2,7 +2,7 @@
 // AI Elements Chat = MessageScroller*: opens at the last anchor without a flash,
 // follows the reply while pinned at the bottom, and shows "jump to latest" when
 // the reader scrolls up mid-stream. Completed turns are memoised.
-import { Suspense, lazy, memo, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, Suspense, lazy, memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowDownIcon } from 'lucide-react'
@@ -21,8 +21,10 @@ import {
 } from '@/components/ui/message-scroller'
 import { copy, pickLine } from '@/copy'
 import { usePersonas } from '@/features/personas/usePersonas'
-import { haptic, presets, useMotionPrefs } from '@/lib/motion'
+import { duration, ease, haptic, presets, useMotionPrefs } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
+import { FeedbackBridge } from './FeedbackBridge'
+import type { FeedbackBridgeKind } from './FeedbackBridge'
 import { TurnHeader } from './TurnHeader'
 
 const MotionMessageScrollerItem = motion.create(MessageScrollerItem)
@@ -254,6 +256,11 @@ export type MessageListProps = {
   onMemoryForgotten?: (messageId: string, memoryId: string) => void
   /** Suggestions rendered below the latest reply (SuggestionChips). */
   suggestionsSlot?: ReactNode
+  /**
+   * Transient re-explain bridge label (Task 4.4): rendered right above the
+   * active follow-up explanation turn, never as a persisted marker.
+   */
+  bridge?: FeedbackBridgeKind | null
   /** Space reserved above the aligned edge (e.g. a sticky header height). */
   scrollMargin?: number
   /** Shown inside the scroller while there are no messages (chat EmptyState). */
@@ -393,6 +400,35 @@ const MarkerRow = memo(
     previous.entrance === next.entrance,
 )
 
+type BridgeRowProps = {
+  kind: FeedbackBridgeKind
+}
+
+/**
+ * Transient re-explain bridge label (Task 4.4): fades/rises in once above the
+ * follow-up explanation and fades out when the new reply completes. Reduced
+ * motion keeps the fade only; it is never a persisted thread marker.
+ */
+function BridgeRow({ kind }: BridgeRowProps) {
+  const { reduced } = useMotionPrefs()
+  return (
+    <MotionMessageScrollerItem
+      messageId={`feedback-bridge-${kind}`}
+      className="[content-visibility:visible]!"
+      initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+      animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+      exit={reduced ? { opacity: 0 } : { opacity: 0, y: 4 }}
+      transition={
+        reduced
+          ? { duration: duration.fast, ease: ease.out }
+          : { duration: duration.base, ease: ease.out }
+      }
+    >
+      <FeedbackBridge kind={kind} />
+    </MotionMessageScrollerItem>
+  )
+}
+
 type AssistantGroupRowProps = {
   messages: NiniUIMessage[]
   personaFor: (id: string) => PersonaConfig
@@ -400,6 +436,8 @@ type AssistantGroupRowProps = {
   isLastMessage: boolean
   /** True only for turns created after this thread mounted (never history). */
   animate: boolean
+  /** Newest assistant turn completed during this session: stamps pop in. */
+  feedbackAnimateIn: boolean
   reduced: boolean
   feedbackDisabled: boolean
   error: unknown
@@ -416,6 +454,7 @@ const AssistantGroupRow = memo(
     streaming,
     isLastMessage,
     animate,
+    feedbackAnimateIn,
     reduced,
     feedbackDisabled,
     error,
@@ -453,6 +492,7 @@ const AssistantGroupRow = memo(
                 onRegenerate={onRegenerate}
                 onFeedback={onFeedback}
                 feedbackDisabled={feedbackDisabled && isLastInGroup}
+                feedbackAnimateIn={feedbackAnimateIn && isLastInGroup}
                 onRewind={canRewind ? onRewind : undefined}
                 onMemoryForgotten={onMemoryForgotten}
                 error={
@@ -475,6 +515,7 @@ const AssistantGroupRow = memo(
     previous.streaming === next.streaming &&
     previous.isLastMessage === next.isLastMessage &&
     previous.animate === next.animate &&
+    previous.feedbackAnimateIn === next.feedbackAnimateIn &&
     previous.reduced === next.reduced &&
     previous.feedbackDisabled === next.feedbackDisabled &&
     previous.error === next.error &&
@@ -496,6 +537,7 @@ export function MessageList({
   onRewind,
   onMemoryForgotten,
   suggestionsSlot,
+  bridge = null,
   scrollMargin = 0,
   empty,
   trailing,
@@ -505,6 +547,20 @@ export function MessageList({
   const showReasoning = useSettings((state) => state.showReasoning)
   const { get: getPersona } = usePersonas()
   const rows = useMemo(() => buildRows(messages), [messages])
+  // Latest assistant row (for gating the stamp entrance) and latest user row
+  // (the auto-sent follow-up ask: the bridge label renders right below it).
+  const lastAssistantRowIndex = useMemo(() => {
+    for (let index = rows.length - 1; index >= 0; index -= 1) {
+      if (rows[index]?.kind === 'assistant') return index
+    }
+    return -1
+  }, [rows])
+  const lastUserRowIndex = useMemo(() => {
+    for (let index = rows.length - 1; index >= 0; index -= 1) {
+      if (rows[index]?.kind === 'user') return index
+    }
+    return -1
+  }, [rows])
 
   // Ids present at mount are history: they do not slap in and do not vibrate.
   const [initialIds] = useState<Set<string>>(
@@ -608,16 +664,25 @@ export function MessageList({
               </MessageScrollerItem>
             ) : null}
 
-            {rows.map((row) => {
+            {rows.map((row, rowIndex) => {
               if (row.kind === 'user') {
+                const isLastUserRow = rowIndex === lastUserRowIndex
                 return (
-                  <UserRow
-                    key={row.message.id}
-                    message={row.message}
-                    animate={!initialIds.has(row.message.id)}
-                    reduced={reduced}
-                    onEdit={onEditMessage}
-                  />
+                  <Fragment key={row.message.id}>
+                    <UserRow
+                      message={row.message}
+                      animate={!initialIds.has(row.message.id)}
+                      reduced={reduced}
+                      onEdit={onEditMessage}
+                    />
+                    {isLastUserRow ? (
+                      <AnimatePresence initial={false}>
+                        {bridge !== null ? (
+                          <BridgeRow key={bridge} kind={bridge} />
+                        ) : null}
+                      </AnimatePresence>
+                    ) : null}
+                  </Fragment>
                 )
               }
 
@@ -635,6 +700,9 @@ export function MessageList({
               const latestInRow = row.messages[row.messages.length - 1]
               const isLastMessage =
                 latestInRow !== undefined && latestInRow.id === lastMessageId
+              const rowAnimate = row.messages.some(
+                (message) => !initialIds.has(message.id),
+              )
               return (
                 <AssistantGroupRow
                   key={row.messages[0]?.id ?? latestInRow?.id}
@@ -642,7 +710,10 @@ export function MessageList({
                   personaFor={getPersona}
                   streaming={busy && isLastMessage}
                   isLastMessage={isLastMessage}
-                  animate={row.messages.some((message) => !initialIds.has(message.id))}
+                  animate={rowAnimate}
+                  feedbackAnimateIn={
+                    rowAnimate && rowIndex === lastAssistantRowIndex
+                  }
                   reduced={reduced}
                   feedbackDisabled={busy && isLastMessage}
                   error={isLastMessage ? error : undefined}

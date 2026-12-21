@@ -30,6 +30,8 @@ import { TIERS } from '@shared/tiers'
 import { copy, pickLine } from '@/copy'
 import { useAfterPaint } from '@/hooks/use-after-paint'
 import { useScrollChildFlag } from '@/hooks/use-scrolled-flag'
+import { celebrate } from '@/lib/celebrate'
+import { useMotionPrefs } from '@/lib/motion'
 import { showToast } from '@/lib/toast'
 import { applyMemoryOps, hasMemoryChanges } from '@/features/memory/apply-ops'
 import { usePersonas } from '@/features/personas/usePersonas'
@@ -146,6 +148,7 @@ import { getThread, updateThread, useThread } from '@/lib/repos/threads'
 import { useNotebooks } from '@/lib/repos/notebooks'
 import type { NotebookColorIndex } from '@/lib/notebook-style'
 import type { Thread } from '@/lib/repos/threads'
+import type { FeedbackBridgeKind } from './FeedbackBridge'
 import { useSettings } from '@/stores/settings'
 import { DropOverlay } from './AttachmentChips'
 import { Composer } from './Composer'
@@ -217,6 +220,63 @@ function withFeedback(message: NiniUIMessage, feedback: Feedback): NiniUIMessage
     feedback,
   }
   return { ...message, metadata }
+}
+
+/**
+ * True while another confetti burst (finale, quiz, rank banner, earlier
+ * stamp) is still on screen: canvas-confetti appends one fixed, transparent
+ * canvas to `<body>` and removes it when the burst ends.
+ */
+function hasActiveCelebration(): boolean {
+  if (typeof document === 'undefined') return false
+  try {
+    for (const node of Array.from(document.body.children)) {
+      if (
+        node.tagName === 'CANVAS' &&
+        (node as HTMLElement).style.position === 'fixed' &&
+        (node as HTMLElement).style.pointerEvents === 'none'
+      ) {
+        return true
+      }
+    }
+  } catch {
+    // Detection is best-effort; never block feedback because of it.
+  }
+  return false
+}
+
+/** Viewport fraction origin of a stamp button for `celebrate(...)` bursts. */
+function feedbackStampOrigin(
+  messageId: string,
+  feedback: Feedback,
+): { x: number; y: number } | undefined {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return undefined
+  try {
+    const escaped =
+      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(messageId)
+        : messageId
+    const container = document.querySelector<HTMLElement>(
+      `[data-slot="feedback-stamps"][data-message-id="${escaped}"]`,
+    )
+    const stamp = container?.querySelector<HTMLElement>(
+      `[data-feedback="${feedback}"]`,
+    )
+    if (!stamp) return undefined
+    const rect = stamp.getBoundingClientRect()
+    const width = window.innerWidth || document.documentElement.clientWidth
+    const height = window.innerHeight || document.documentElement.clientHeight
+    if (rect.width <= 0 || rect.height <= 0 || width <= 0 || height <= 0) {
+      return undefined
+    }
+    const clamp = (value: number): number => Math.min(Math.max(value, 0.05), 0.95)
+    return {
+      x: clamp((rect.left + rect.width / 2) / width),
+      y: clamp((rect.top + rect.height / 2) / height),
+    }
+  } catch {
+    return undefined
+  }
 }
 
 /** The `data-concept` part of one reply, if the digest side-call persisted one. */
@@ -509,6 +569,7 @@ export function ChatView({
   const soul = useSoul()
   const { get: getPersona } = usePersonas()
   const afterPaint = useAfterPaint()
+  const { reduced } = useMotionPrefs()
 
   // Draft (`/`) picks live here until the first send creates the thread; a
   // real thread reads its persona/tier from the Thread row.
@@ -519,6 +580,8 @@ export function ChatView({
   const [preparingThread, setPreparingThread] = useState(false)
   const [dragActive, setDragActive] = useState(false)
   const [quizHighlight, setQuizHighlight] = useState(false)
+  // Transient re-explain bridge label above the auto follow-up explanation.
+  const [feedbackBridge, setFeedbackBridge] = useState<FeedbackBridgeKind | null>(null)
   const [composerHasDraft, setComposerHasDraft] = useState(false)
   // Live-region text for reply completion/stop, updated once at finish, never
   // per streamed token (docs/design-system.md §3, web-design-guidelines).
@@ -689,6 +752,9 @@ export function ChatView({
         }
       },
       onFinish: ({ message, messages: finishedMessages, isAbort, isError }) => {
+        // The active re-explain bridge ends once this reply finishes (also on
+        // abort/error: no request is active anymore).
+        if (mountedRef.current) setFeedbackBridge(null)
         // Announce completion once (or the stop copy on abort); errors render
         // their own ErrorTurn. Never touch this per delta.
         if (isAbort) {
@@ -1068,7 +1134,10 @@ export function ChatView({
         // buildChatRequest reads the Thread row.
         await pendingThreadWriteRef.current
         if (!mountedRef.current) return
-        if (isBusyStatus(statusRef.current)) return
+        if (isBusyStatus(statusRef.current)) {
+          setFeedbackBridge(null)
+          return
+        }
         // Stash-picked / draft-attached docs join this thread once it exists so
         // retrieval includes them; docs already linked to a live thread stay
         // there (their attached-message refs keep them in this thread's scope).
@@ -1101,7 +1170,10 @@ export function ChatView({
           inFlightRef.current = null
           stopCheckpointTimer()
           statusRef.current = 'ready'
-          if (mountedRef.current) setLocalSendError(caught ?? new Error('send failed'))
+          if (mountedRef.current) {
+            setFeedbackBridge(null)
+            setLocalSendError(caught ?? new Error('send failed'))
+          }
         })
         // useChat flips its internal status synchronously inside sendMessage;
         // mirror it here so a re-entrant call before React re-renders is blocked.
@@ -1162,6 +1234,12 @@ export function ChatView({
       if (feedback === 'got-it') {
         setQuizHighlight(true)
         showToast(pickLine(copy.stamps.toasts.gotIt, `${messageId}:got-it`))
+        // Quiet ink tick from the stamp itself, only when no other celebration
+        // (finale, quiz, rank banner, another stamp) is already on screen.
+        if (!hasActiveCelebration()) {
+          const origin = feedbackStampOrigin(messageId, feedback)
+          celebrate('win', origin ? { reduced, origin } : { reduced })
+        }
         // +5 once per reply even if the learner switches stamps and returns.
         if (claimGotIt(messageId)) {
           void recordProgress({ type: 'got-it' })
@@ -1170,17 +1248,23 @@ export function ChatView({
         }
       } else if (feedback === 'simpler') {
         setQuizHighlight(false)
+        setFeedbackBridge('simpler')
         showToast(pickLine(copy.stamps.toasts.simpler, `${messageId}:simpler`))
         void handleSend(copy.stamps.followUps.simpler, [], [], 're-explain').catch(
-          () => undefined,
+          () => {
+            if (mountedRef.current) setFeedbackBridge(null)
+          },
         )
       } else {
         setQuizHighlight(false)
+        setFeedbackBridge('bouncer')
         showToast(pickLine(copy.stamps.toasts.lost, `${messageId}:lost`))
-        void handleSend(copy.stamps.followUps.lost, [], [], 'eli5').catch(() => undefined)
+        void handleSend(copy.stamps.followUps.lost, [], [], 'eli5').catch(() => {
+          if (mountedRef.current) setFeedbackBridge(null)
+        })
       }
     },
-    [handleSend, threadMemory, threadId],
+    [handleSend, reduced, threadMemory, threadId],
   )
 
   const handleDragEnter = useCallback((event: ReactDragEvent<HTMLDivElement>) => {
@@ -1458,6 +1542,16 @@ export function ChatView({
       >
         {liveAnnouncement}
       </div>
+      <div
+        data-slot="bridge-announcer"
+        data-announcement={feedbackBridge ?? ''}
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+      >
+        {feedbackBridge ? copy.chat.bridge[feedbackBridge] : ''}
+      </div>
       <AppHeader
         title={headerTitle}
         titlePending={titlePending}
@@ -1505,6 +1599,7 @@ export function ChatView({
           onEditMessage={handleEditMessage}
           onRewind={handleRewind}
           onMemoryForgotten={handleMemoryForgotten}
+          bridge={feedbackBridge}
           suggestionsSlot={
             canShowSuggestions ? (
               <SuggestionChips
