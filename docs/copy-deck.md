@@ -268,6 +268,14 @@ An admission interview with NiNi: every question lives in a sticky-note bubble w
 - Storage: Browser storage full/blocked hai — chats save nahi ho rahe. Export kar le.
 - Image unreadable: Photo dhundhli hai yaar. Thoda roshni mein, seedha khinch.
 
+### Error and interrupted notes (`ErrorTurn`, `NoticeBadge`)
+- Calm paper note from NiNi with a kind-tied mood and small icon tile, destructive only on the tile, never a red-flooded card. Short titles (`copy.errors.titles`, generic `copy.errors.title`): `Net nahi hai` · `Thoda saans le` · `Jawab thoda late ho gaya` · `Ek chhota hiccup` · `Login phir se` · `Data bahut bada` · `Request mein kuch theek nahi` · `Andar hi andar gadbad` · `Kuch atak gaya`.
+- Offline hint (`copy.errors.offlineHint`): `Purane chats abhi bhi khulenge. Net aane pe phir se try kar sakta hai.` Retry stays in tab order but is disabled (`aria-disabled`) while offline, so it never fails silently.
+- Interrupted / stopped turn: marker `Ruk gaya tha` (`copy.chat.interruptedTitle`), plain explanation `Jawab beech mein ruk gaya. Phir se try kar sakta hai.` (`copy.chat.interrupted`), partial-text hint `Jitna jawab aaya hai woh upar dikh raha hai.` (`copy.chat.interruptedHint`). Partial text stays visible above the note; Retry (`Phir se try kar`, `copy.errors.retry`) uses the existing regenerate; nothing auto-resumes.
+- Primary Retry is `Phir se try kar` (`copy.errors.retry`) on every error kind; existing secondary actions (inline footer Copy / Retry) stay where they are.
+- `NoticeBadge` reuses `copy.notices` (`tier-fallback`, `context-trimmed`) as a calm paper strip; no new notice strings.
+- Kitchen sink labels (`copy.kitchen`): `errorTurnTitle` `Error & interrupted notes, every kind` · `errorTurnDescription` · `errorOfflineLabel` · `errorRateLimitLabel` · `errorTimeoutLabel` · `errorUpstreamLabel` · `errorAuthLabel` · `errorTooLargeLabel` · `errorBadRequestLabel` · `errorInternalLabel` · `errorGenericLabel` · `errorInterruptedLabel` · `errorInterruptedErrorLabel` · `errorInterruptedPartial` · `errorNoticeLabel` · `errorLongLabel` · `errorLongMessage` · `retryClicks`.
+
 ### Easter eggs (small, rare, delightful)
 - Sending an empty message (button disabled → tooltip): Khaali message? Deep. Par main mind-reader nahi hoon.
 - Tapping the logo 5 times: mascot does a spin; toast "Haan haan, main cute hoon. Ab padh."

@@ -110,6 +110,7 @@ import { Markdown } from '@/features/chat/Markdown'
 import { MemoryChip } from '@/features/chat/MemoryChip'
 import { MemoryManager } from '@/features/memory/MemoryManager'
 import { MessageList } from '@/features/chat/MessageList'
+import { NoticeBadge } from '@/features/chat/NoticeBadge'
 import { pickNudge } from '@/features/chat/nudges'
 import { ReasoningLine } from '@/features/chat/ReasoningLine'
 import { WorkTrace } from '@/features/chat/WorkTrace'
@@ -1923,14 +1924,34 @@ function OnboardingSamples() {
   )
 }
 
+function ErrorSampleFrame({
+  label,
+  children,
+}: {
+  label: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+      <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground wrap-break-word [overflow-wrap:anywhere]">
+        {label}
+      </span>
+      {children}
+    </div>
+  )
+}
+
 function ErrorTurnSamples() {
   const [retries, setRetries] = useState(0)
   const bump = () => setRetries((count) => count + 1)
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div data-slot="error-turn-samples" className="flex min-w-0 flex-col gap-4">
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-        <div className="min-w-0 rounded-xl border border-border bg-background p-3">
+        <ErrorSampleFrame label={copy.kitchen.errorOfflineLabel}>
+          <ErrorTurn offline onRetry={bump} />
+        </ErrorSampleFrame>
+        <ErrorSampleFrame label={copy.kitchen.errorRateLimitLabel}>
           <ErrorTurn
             error={{
               message: JSON.stringify({
@@ -1940,13 +1961,121 @@ function ErrorTurnSamples() {
             }}
             onRetry={bump}
           />
-        </div>
-        <div className="min-w-0 rounded-xl border border-border bg-background p-3">
+        </ErrorSampleFrame>
+        <ErrorSampleFrame label={copy.kitchen.errorTimeoutLabel}>
+          <ErrorTurn
+            error={{
+              message: JSON.stringify({
+                error: { code: 'UPSTREAM_TIMEOUT', message: copy.errors.timeout },
+              }),
+              statusCode: 504,
+            }}
+            onRetry={bump}
+          />
+        </ErrorSampleFrame>
+        <ErrorSampleFrame label={copy.kitchen.errorUpstreamLabel}>
           <ErrorTurn error={new Error(copy.errors.upstream)} onRetry={bump} />
-        </div>
-        <div className="min-w-0 rounded-xl border border-border bg-background p-3">
-          <ErrorTurn message={copy.chat.interrupted} onRetry={bump} />
-        </div>
+        </ErrorSampleFrame>
+        <ErrorSampleFrame label={copy.kitchen.errorAuthLabel}>
+          <ErrorTurn
+            error={{
+              message: JSON.stringify({
+                error: { code: 'UNAUTHORIZED', message: copy.errors.unauthorized },
+              }),
+              statusCode: 401,
+            }}
+            onRetry={bump}
+          />
+        </ErrorSampleFrame>
+        <ErrorSampleFrame label={copy.kitchen.errorTooLargeLabel}>
+          <ErrorTurn
+            error={{
+              message: JSON.stringify({
+                error: { code: 'PAYLOAD_TOO_LARGE', message: copy.errors.requestTooLarge },
+              }),
+              statusCode: 413,
+            }}
+            onRetry={bump}
+          />
+        </ErrorSampleFrame>
+        <ErrorSampleFrame label={copy.kitchen.errorBadRequestLabel}>
+          <ErrorTurn
+            error={{
+              message: JSON.stringify({
+                error: { code: 'BAD_REQUEST', message: copy.errors.badRequest },
+              }),
+              statusCode: 400,
+            }}
+            onRetry={bump}
+          />
+        </ErrorSampleFrame>
+        <ErrorSampleFrame label={copy.kitchen.errorInternalLabel}>
+          <ErrorTurn
+            error={{
+              message: JSON.stringify({
+                error: { code: 'INTERNAL', message: copy.errors.internal },
+              }),
+              statusCode: 500,
+            }}
+            onRetry={bump}
+          />
+        </ErrorSampleFrame>
+        <ErrorSampleFrame label={copy.kitchen.errorGenericLabel}>
+          <ErrorTurn onRetry={bump} />
+        </ErrorSampleFrame>
+        <ErrorSampleFrame label={copy.kitchen.errorNoticeLabel}>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <NoticeBadge kind="tier-fallback" />
+            <NoticeBadge kind="context-trimmed" />
+          </div>
+        </ErrorSampleFrame>
+        <ErrorSampleFrame label={copy.kitchen.errorInterruptedLabel}>
+          <Message
+            align="start"
+            className="min-w-0 max-sm:flex-col"
+            data-role="assistant"
+            data-interrupted="true"
+          >
+            <MessageAvatar className="mt-4 self-start translate-y-0!">
+              <Mascot mood="sad" />
+            </MessageAvatar>
+            <RuledSheet className="min-w-0 gap-2">
+              <MessageHeader className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="font-display text-sm leading-none text-foreground">NiNi</span>
+              </MessageHeader>
+              <p className="min-w-0 text-sm leading-relaxed text-foreground wrap-break-word [overflow-wrap:anywhere]">
+                {copy.kitchen.errorInterruptedPartial}
+              </p>
+              <ErrorTurn inline message={copy.chat.interrupted} onRetry={bump} />
+            </RuledSheet>
+          </Message>
+        </ErrorSampleFrame>
+        <ErrorSampleFrame label={copy.kitchen.errorInterruptedErrorLabel}>
+          <Message
+            align="start"
+            className="min-w-0 max-sm:flex-col"
+            data-role="assistant"
+            data-interrupted="true"
+          >
+            <MessageAvatar className="mt-4 self-start translate-y-0!">
+              <Mascot mood="thinking" />
+            </MessageAvatar>
+            <RuledSheet className="min-w-0 gap-2">
+              <MessageHeader className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="font-display text-sm leading-none text-foreground">NiNi</span>
+              </MessageHeader>
+              <p className="min-w-0 text-sm leading-relaxed text-foreground wrap-break-word [overflow-wrap:anywhere]">
+                {copy.kitchen.errorInterruptedPartial}
+              </p>
+              <ErrorTurn inline error={new Error(copy.errors.timeout)} onRetry={bump} />
+            </RuledSheet>
+          </Message>
+        </ErrorSampleFrame>
+      </div>
+      <div className="w-[320px] max-w-full">
+        <ErrorSampleFrame label={copy.kitchen.errorLongLabel}>
+          <ErrorTurn message={copy.kitchen.errorLongMessage} onRetry={bump} />
+        </ErrorSampleFrame>
       </div>
       {retries > 0 ? (
         <p className="font-mono text-xs text-muted-foreground">

@@ -1,6 +1,6 @@
-// src/features/chat/NoticeBadge.tsx, compact notice for `data-notice` parts
+// src/features/chat/NoticeBadge.tsx, calm paper notice for `data-notice` parts
 // (tier fallback, context trimmed). Copy comes from the part, falling back to
-// the copy deck by kind.
+// the copy deck by kind. Same quiet note language as ErrorTurn.
 import { InfoIcon } from 'lucide-react'
 import { cn } from 'cn'
 import type { NiniDataParts } from '@shared/types'
@@ -24,12 +24,17 @@ export function NoticeBadge({ kind, text, className }: NoticeBadgeProps) {
       role="note"
       data-notice-kind={kind}
       className={cn(
-        'h-auto max-w-full min-w-0 items-start gap-1.5 rounded-md px-2.5 py-1 text-left font-hand text-xs leading-snug font-bold whitespace-normal text-hl-ink',
+        'h-auto max-w-full min-w-0 items-start gap-2 rounded-md border border-border bg-card/70 px-2.5 py-1.5 text-left font-hand text-xs leading-snug font-bold whitespace-normal text-foreground',
         className,
       )}
     >
-      <InfoIcon aria-hidden="true" className="mt-0.5 shrink-0" />
-      <span className="min-w-0 [overflow-wrap:anywhere]">{message}</span>
+      <span
+        aria-hidden="true"
+        className="mt-px inline-flex size-4 shrink-0 items-center justify-center rounded-sm bg-hl-1 text-hl-ink"
+      >
+        <InfoIcon className="size-3" />
+      </span>
+      <span className="min-w-0 wrap-break-word [overflow-wrap:anywhere]">{message}</span>
     </Badge>
   )
 }

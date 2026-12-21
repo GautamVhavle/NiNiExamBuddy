@@ -413,9 +413,11 @@ const AssistantGroupRow = memo(
     onMemoryForgotten,
   }: AssistantGroupRowProps) {
     const latest = messages[messages.length - 1]
+    const latestInterrupted = latest?.metadata?.interrupted === true
     return (
       <MessageScrollerItem
         messageId={latest?.id ?? messages[0]?.id}
+        data-interrupted={latestInterrupted ? 'true' : undefined}
         className="[content-visibility:visible]!"
       >
         <Suspense fallback={<AssistantTurnFallback />}>
