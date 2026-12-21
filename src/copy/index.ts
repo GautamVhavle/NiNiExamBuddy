@@ -1617,6 +1617,15 @@ export const copy = {
       'Ek hi floating note slot: Idle nudge ya Chai break, dono ek saath kabhi nahi.',
     nudgeSampleToast: 'Sample nudge tap: {text}',
     nudgeDismissToast: 'Sample nudge dismiss, asli chat mein 25 s baad agla aata.',
+    notificationAskTitle: 'Notification ask, polite desk note',
+    notificationAskDescription:
+      'Eligible first chat mein header ke neeche in-flow desk note: bell tile, Kalam title, plain-first helper, Haan on karo / Baad mein aur 44 px close. 320-390 px pe buttons apni row mein; short phone heights pe compact row Kyun? se helper kholti hai, buttons visible rehte hain. Koi auto-focus ya loop nahi; Seedha first line hold karta hai.',
+    notificationAskSampleLabel: 'Eligible state, live copy',
+    notificationAskNarrowLabel: 'Phone width, buttons apni row mein',
+    notificationAskCompactLabel: 'Compact row, short phone heights (Kyun? se helper kholo)',
+    notificationAskAllowToast: 'Sample allow: asli prompt sirf click pe khulta hai.',
+    notificationAskLaterToast: 'Sample Baad mein: ask band, scoped flag set.',
+    notificationAskDismissToast: 'Sample close: ask band, scoped flag set.',
     settingsTitle: 'Settings, theme cards, memory manager, saved tick & confirm',
     settingsDescription:
       'Mini Rough Copy theme previews, live MemoryManager, Saved ✓ indicator aur danger confirm dialog.',
@@ -4061,14 +4070,22 @@ export const copy = {
     quizReadyBody: 'Exam tab khul gaya hai, paper ready hai.',
     quizErrorTitle: 'Quiz nahi ban paya',
     quizErrorBody: 'Exam tab mein dikkat aayi. Wapas jaake phir try kar.',
-    promptTitle: 'Notifications on karein?',
-    promptBody: 'Jawab ya quiz background mein ready ho toh turant bata denge.',
+    promptTitle: 'Notifications on karun?',
+    promptBody: [
+      'Jawab ya quiz background mein ready ho toh turant bata denge.',
+      'Background mein ho ya doosre tab mein, jawab ya quiz ready hote hi khabar mil jayegi.',
+      'Padhai background mein chalti rahegi, ready jawab ya quiz ki khabar turant aa jayegi.',
+    ],
     promptAllow: 'Haan, on karo',
     promptLater: 'Baad mein',
     promptDenied: 'Browser ne notifications block kar diye. Site settings se allow kar sakta hai.',
     promptGranted: 'Notifications on ho gaye!',
     promptUnsupported: 'Ye browser notifications support nahi karta.',
-    promptDismissAria: 'Notification prompt band kar',
+    promptDismissAria: 'Notification wala note band kar',
+    promptWhy: 'Kyun?',
+    promptWhyAria: 'Kyun? Notification ka kaaran khol ya band kar',
+    promptStatus:
+      'Notification ka sawaal: jawab ya quiz background mein ready ho toh turant bata denge.',
   },
   status: {
     offline: {

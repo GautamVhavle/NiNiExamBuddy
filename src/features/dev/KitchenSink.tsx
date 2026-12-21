@@ -107,6 +107,7 @@ import { ErrorTurn } from '@/features/chat/ErrorTurn'
 import { FeedbackStamps } from '@/features/chat/FeedbackStamps'
 import { FloatingNoteArea, FloatingNoteProvider } from '@/features/chat/FloatingNote'
 import { IdleNudgeBubble } from '@/features/chat/IdleNudge'
+import { NotificationAskNote } from '@/features/chat/NotificationAsk'
 import { Markdown } from '@/features/chat/Markdown'
 import { MemoryChip } from '@/features/chat/MemoryChip'
 import { MemoryManager } from '@/features/memory/MemoryManager'
@@ -2646,6 +2647,45 @@ function IdleNudgeSample() {
   )
 }
 
+function NotificationAskSample() {
+  const copyTone = useSettings((state) => state.copyTone)
+  const body =
+    copyTone === 'seedha'
+      ? (copy.notifications.promptBody[0] ?? '')
+      : pickLine(copy.notifications.promptBody, 'ks-notification-ask')
+  const handlers = {
+    onAllow: () => toast(copy.kitchen.notificationAskAllowToast),
+    onLater: () => toast(copy.kitchen.notificationAskLaterToast),
+    onDismiss: () => toast(copy.kitchen.notificationAskDismissToast),
+  }
+  const labelClass = 'font-hand text-xs font-bold text-muted-foreground'
+  const cardClass =
+    'flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3'
+  return (
+    <div
+      data-slot="notification-ask-samples"
+      className="grid min-w-0 gap-4 lg:grid-cols-2"
+    >
+      <div className={cardClass}>
+        <span className={labelClass}>{copy.kitchen.notificationAskSampleLabel}</span>
+        <NotificationAskNote body={body} {...handlers} />
+      </div>
+      <div className={cardClass}>
+        <span className={labelClass}>{copy.kitchen.notificationAskNarrowLabel}</span>
+        <div className="w-[288px] max-w-full min-w-0">
+          <NotificationAskNote body={body} {...handlers} />
+        </div>
+      </div>
+      <div className={cardClass}>
+        <span className={labelClass}>{copy.kitchen.notificationAskCompactLabel}</span>
+        <div className="w-[390px] max-w-full min-w-0 px-4">
+          <NotificationAskNote body={body} compact {...handlers} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function CharacterStudioSamples() {
   const builtIn =
     BUILT_IN_PERSONAS.find((persona) => persona.id === 'jugaadu-senior') ??
@@ -4045,6 +4085,14 @@ export function KitchenSink() {
                 description={copy.kitchen.nudgeDescription}
               >
                 <IdleNudgeSample />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Chat"
+                title={copy.kitchen.notificationAskTitle}
+                description={copy.kitchen.notificationAskDescription}
+              >
+                <NotificationAskSample />
               </PageSection>
 
               <PageSection
