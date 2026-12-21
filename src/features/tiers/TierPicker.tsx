@@ -118,10 +118,11 @@ export function TierPicker({
             variant="outline"
             disabled={disabled}
             className={cn(
-              'h-11 max-w-52 min-w-0 gap-1.5 rounded-full px-3',
+              'h-11 max-w-52 min-w-0 shrink gap-1.5 rounded-full px-3',
               className,
             )}
             aria-label={copy.composer.tier.triggerAria.replace('{label}', current.label)}
+            title={current.label}
           />
         }
       >

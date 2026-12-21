@@ -157,10 +157,11 @@ export function PersonaPicker({
               'h-11 gap-1.5 rounded-full',
               compactOnMobile
                 ? 'min-w-11 justify-center px-2 sm:max-w-44 sm:justify-start sm:px-3'
-                : 'max-w-44 min-w-0 px-3',
+                : 'max-w-44 min-w-0 shrink px-3',
               className,
             )}
             aria-label={copy.composer.persona.triggerAria.replace('{name}', current.name)}
+            title={current.name}
           />
         }
       >
@@ -225,10 +226,11 @@ export function MobileCharacterTierPicker({
             size="sm"
             variant="outline"
             disabled={disabled}
-            className="h-11 max-w-44 min-w-0 gap-1 rounded-full px-2.5"
+            className="h-11 max-w-44 min-w-0 shrink gap-1 rounded-full px-2.5 max-[359px]:gap-0.5 max-[359px]:px-2"
             aria-label={copy.composer.mobilePickerAria
               .replace('{persona}', currentPersona.name)
               .replace('{tier}', currentTier.label)}
+            title={currentPersona.name}
           />
         }
       >

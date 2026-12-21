@@ -878,6 +878,12 @@ export const copy = {
       default: 'Apna doubt likh…',
       subject: '{subject} se darr lagta hai? Yahin likh, saath mein nipatenge.',
     },
+    hints: {
+      enterSend: 'Enter bhejo',
+      shiftEnter: 'Shift+Enter nayi line',
+      enterNewline: 'Enter nayi line',
+      buttonSend: 'Bhejne ke liye Bhej de dabao',
+    },
     attach: {
       label: 'Attach kar',
       menuLabel: 'Kya attach karna hai?',
@@ -1396,7 +1402,16 @@ export const copy = {
     done: 'Script khatam. Reset dabao.',
     composerTitle: 'Composer, Prompt Input + Model Selector',
     composerDescription:
-      'Autosize ≤ 40 vh, Enter/Shift+Enter per device, counter after 80%, send ↔ stop, attach menu, phone chip.',
+      'Autosize ≤ 40% visual viewport, focus pe ring + halka lift, desktop-only hint row, spinner/stop send button, counter after 80%, attach menu, phone chip, 320 px frame.',
+    composerHintNote:
+      'Textarea pe focus karo: desktop pe ring + lift aur hint row (Enter bhejo · Shift+Enter nayi line). Touch pe hint hidden rehti hai.',
+    composerSubmittingLabel: 'Bhej raha hoon… spinner state',
+    composerNarrowLabel: '320 px composer, lamba folder chip',
+    composerLongFolder:
+      'Physics Chapter 4: Work, Energy aur Power ke sabse important numericals (2026 board special)',
+    composerNarrowNote:
+      '320 px frame: folder chip truncate hota hai, picker chip shrink hoke naam truncate karta hai, send button 44 px, koi horizontal scroll nahi.',
+    composerFolderReset: 'Chip wapas la',
     pickersTitle: 'Character & level pickers, Model Selector menus',
     pickersDescription:
       'Menu 1: avatar, name, tagline, 0–5 roast meter aur "Naya character bana" link. Menu 2: size badge, Hinglish label + blurb, 👁️ photo support ya text-only hint. Phone pe ek collapsed chip with both radio groups.',

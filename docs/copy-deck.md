@@ -55,6 +55,10 @@ Pools are `readonly string[]` with the plain line first.
 - Default: Apna doubt likh…
 - With a scary subject: {subject} se darr lagta hai? Yahin likh, saath mein nipatenge.
 
+### Composer hints & send states
+- Desktop-only hint row (composer empty + focused, fine pointer, hidden on touch via `useTouchPrimary`, where Enter stays a newline): `Enter bhejo` · `Shift+Enter nayi line` (`copy.composer.hints.enterSend` / `shiftEnter`). When Enter-to-send is off on desktop: `Enter nayi line` · `Bhejne ke liye Bhej de dabao` (`copy.composer.hints.enterNewline` / `buttonSend`).
+- Send button states: idle `Bhej de` (`copy.chat.send`), pending spinner (`aria-busy`), streaming `Bas kar` (`copy.chat.stop`); the label swaps with the state and the button stays 44 px. Press scale is visual only; `haptic('tap')` fires once in `MessageList` when the new user turn mounts.
+
 ### Thinking labels (per character; while reasoning streams)
 - NiNi 🦉: Dimaag chal raha hai… · Ullu mode on… · Notes palat rahi hoon… · Jawab draft kar rahi hoon… · Tere liye jawab taiyaar kar rahi hoon… · Chai ghol ke jawab likh rahi hoon…
 - Sharma Ji Ka Beta 🤓: Calculating… obviously correctly · Rank 1 wala dimaag load ho raha hai…

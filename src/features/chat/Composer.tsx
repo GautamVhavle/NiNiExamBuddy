@@ -38,6 +38,7 @@ import {
   InputGroupButton,
   InputGroupTextarea,
 } from '@/components/ui/input-group'
+import { Spinner } from '@/components/ui/spinner'
 import { copy } from '@/copy'
 import { useAfterPaint } from '@/hooks/use-after-paint'
 import { chunkDocument } from '@/features/study/chunk'
@@ -94,6 +95,20 @@ const NUMBER_FORMAT = new Intl.NumberFormat('en-IN')
 const DOC_ACCEPT =
   '.pdf,.docx,.txt,.md,application/pdf,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 const SCAN_RENDER_PAGES = LIMITS.imagesPerMessage
+
+// The stock InputGroup washes the whole card out whenever any descendant is
+// disabled (e.g. the empty send button); the composer keeps its paper surface
+// and lets only the disabled textarea and controls dim.
+const COMPOSER_CARD_SURFACE =
+  'bg-card dark:bg-card has-disabled:[&:not(:has([popover]_:disabled))]:bg-card has-disabled:[&:not(:has([popover]_:disabled))]:opacity-100 dark:has-disabled:[&:not(:has([popover]_:disabled))]:bg-card'
+// Focus ring + soft lift share the motion tokens (duration.fast, ease.out);
+// reduced motion keeps the ring and drops the translate transition.
+const COMPOSER_CARD_FOCUS =
+  'duration-150 ease-out focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/45 focus-within:shadow-soft'
+const COMPOSER_CARD_TRANSITION =
+  'transition-[border-color,box-shadow]'
+const COMPOSER_CARD_LIFT =
+  'transition-[border-color,box-shadow,translate] focus-within:-translate-y-0.5'
 
 const COARSE_POINTER_QUERY = '(pointer: coarse), (hover: none)'
 
@@ -212,6 +227,7 @@ export function Composer({
     onOpenQuiz || onOpenGame || onOpenCheatSheet || onOpenVisual || onOpenFlashcard,
   )
   const [text, setText] = useState(initialText ?? '')
+  const [focused, setFocused] = useState(false)
   const [attachments, setAttachments] = useState<AttachmentDraft[]>([])
   const [attachNotice, setAttachNotice] = useState<string | null>(null)
   const [submitPending, setSubmitPending] = useState(false)
@@ -250,6 +266,19 @@ export function Composer({
   const hasSendable = text.trim().length > 0 || readyFiles.length > 0 || readyDocs.length > 0
   const hasDraft = text.trim().length > 0 || attachments.length > 0
   const canSend = !disabled && !overLimit && !pending && !processing && hasSendable
+  // Send button states: stop while streaming, spinner while the turn/thread is
+  // being prepared, send otherwise. Clicking stop wins if both overlap.
+  const sendState = active ? 'stop' : pending ? 'pending' : 'send'
+  // Desktop-only shortcut hint: empty + focused on a fine pointer. Touch keeps
+  // Enter = newline (`handleKeyDown`), so the hint never shows there.
+  const showEnterHint =
+    focused && !touchPrimary && text.length === 0 && !disabled && !active && !pending
+  const enterHint = enterToSend
+    ? [copy.composer.hints.enterSend, copy.composer.hints.shiftEnter]
+    : [copy.composer.hints.enterNewline, copy.composer.hints.buttonSend]
+  const folderChipText = folderChip
+    ? copy.folders.composerChip.replace('{folder}', folderChip.name)
+    : null
   const overLimitText = copy.composer.overLimit.replace('{max}', NUMBER_FORMAT.format(limit))
   const counterText = `${NUMBER_FORMAT.format(length)} / ${NUMBER_FORMAT.format(limit)}`
 
@@ -824,16 +853,22 @@ export function Composer({
       type={active ? 'button' : 'submit'}
       size="icon-sm"
       variant="default"
-      className="size-11 shrink-0 rounded-full p-0"
+      className={cn(
+        'size-11 shrink-0 rounded-full p-0',
+        !reduced &&
+          'transition-[color,background-color,border-color,box-shadow,transform,translate,scale,opacity] active:scale-[0.94]',
+      )}
+      data-send-state={sendState}
       aria-label={active ? copy.chat.stop : copy.chat.send}
       aria-busy={pending && !active ? true : undefined}
       disabled={!active && !canSend}
       onClick={active ? onStop : undefined}
     >
+      {/* Haptic tap is owned by MessageList when the new user turn mounts. */}
       <AnimatePresence mode="wait" initial={false}>
         <motion.span
-          key={active ? 'stop' : 'send'}
-          className="inline-flex items-center justify-center"
+          key={sendState}
+          className="inline-flex size-4 items-center justify-center"
           variants={presets.pop}
           initial={reduced ? false : 'hidden'}
           animate="visible"
@@ -841,6 +876,11 @@ export function Composer({
         >
           {active ? (
             <SquareIcon aria-hidden="true" className="size-4 fill-current" />
+          ) : pending ? (
+            <Spinner
+              aria-hidden="true"
+              className="size-4 motion-reduce:animate-none"
+            />
           ) : (
             <ArrowUpIcon aria-hidden="true" className="size-4" />
           )}
@@ -913,17 +953,24 @@ export function Composer({
         onChange={handleFileInput}
       />
 
-      <InputGroup>
+      <InputGroup
+        className={cn(
+          COMPOSER_CARD_SURFACE,
+          COMPOSER_CARD_FOCUS,
+          reduced ? COMPOSER_CARD_TRANSITION : COMPOSER_CARD_LIFT,
+        )}
+      >
         {folderChip ? (
           <InputGroupAddon align="block-start" className="border-b">
             <AnimatePresence initial={false}>
               <motion.span
                 data-slot="composer-folder-chip"
+                title={folderChipText ?? undefined}
                 initial={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: duration.fast, ease: ease.out }}
-                className="inline-flex min-h-9 max-w-full min-w-0 items-center gap-1.5 rounded-full pr-1 pl-2 text-xs font-medium text-foreground"
+                className="inline-flex min-h-11 max-w-full min-w-0 items-center gap-1.5 rounded-full pr-1 pl-2 text-xs font-medium text-foreground md:pointer-fine:min-h-9"
                 style={{ backgroundColor: notebookTint(folderChip.colorIndex, 18) }}
               >
                 <FolderIcon
@@ -931,15 +978,13 @@ export function Composer({
                   className="size-3.5 shrink-0"
                   style={{ color: notebookAccent(folderChip.colorIndex) }}
                 />
-                <span className="min-w-0 truncate">
-                  {copy.folders.composerChip.replace('{folder}', folderChip.name)}
-                </span>
+                <span className="min-w-0 truncate">{folderChipText}</span>
                 <button
                   type="button"
                   aria-label={copy.folders.composerChipRemove}
                   title={copy.folders.composerChipRemove}
                   onClick={folderChip.onRemove}
-                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-background/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:size-6"
+                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-background/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:size-6"
                 >
                   <XIcon aria-hidden="true" className="size-3.5" />
                 </button>
@@ -963,6 +1008,8 @@ export function Composer({
             value={text}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={handleKeyDown}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             placeholder={placeholder}
             aria-label={copy.chat.composerLabel}
             aria-invalid={overLimit || undefined}
@@ -975,7 +1022,10 @@ export function Composer({
           {!text ? (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 truncate px-3 py-2.5 text-base leading-6 text-muted-foreground"
+              className={cn(
+                'pointer-events-none absolute inset-x-0 top-0 truncate px-3 py-2.5 text-base leading-6 text-muted-foreground',
+                disabled && 'opacity-50',
+              )}
             >
               {placeholder}
             </span>
@@ -1047,10 +1097,25 @@ export function Composer({
             </span>
           )}
 
+          {/* Empty + focused on a desktop fine pointer only; touch keeps Enter = newline. */}
+          {showEnterHint ? (
+            <p
+              data-slot="composer-enter-hint"
+              title={enterHint.join(' · ')}
+              className="hidden min-w-0 flex-1 items-center gap-1.5 px-1.5 font-hand text-xs font-bold text-muted-foreground lg:flex"
+            >
+              <span className="min-w-0 truncate">{enterHint[0]}</span>
+              <span aria-hidden="true" className="shrink-0">
+                ·
+              </span>
+              <span className="min-w-0 truncate">{enterHint[1]}</span>
+            </p>
+          ) : null}
+
           {/* Phones (< 640px): one collapsed chip for character + level. */}
           <div
             data-slot="composer-mobile-picker"
-            className="ml-auto flex min-w-0 items-center sm:hidden"
+            className="ml-auto flex min-w-0 flex-1 items-center justify-end sm:hidden"
           >
             {mobilePickerSlot}
           </div>

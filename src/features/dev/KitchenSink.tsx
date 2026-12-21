@@ -1104,6 +1104,7 @@ function ComposerSamples() {
   const [log, setLog] = useState('')
   const [personaId, setPersonaId] = useState(DEFAULT_PERSONA_ID)
   const [tier, setTier] = useState<TierId>('medium')
+  const [showFolderChip, setShowFolderChip] = useState(true)
 
   const handleSend = (text: string, files: FileUIPart[]) => {
     setLog(
@@ -1132,6 +1133,20 @@ function ComposerSamples() {
     ),
   }
 
+  const disabledSlots = {
+    personaSlot: <PersonaPicker value={personaId} onChange={setPersonaId} disabled />,
+    tierSlot: <TierPicker value={tier} onChange={setTier} disabled />,
+    mobilePickerSlot: (
+      <MobileCharacterTierPicker
+        personaId={personaId}
+        tierId={tier}
+        onPersonaChange={setPersonaId}
+        onTierChange={setTier}
+        disabled
+      />
+    ),
+  }
+
   return (
     <div className="grid min-w-0 gap-4 lg:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
@@ -1143,6 +1158,9 @@ function ComposerSamples() {
           threadId="ks-composer-empty"
           {...slots}
         />
+        <span className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word [overflow-wrap:anywhere]">
+          {copy.kitchen.composerHintNote}
+        </span>
       </div>
       <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
         <span className="font-hand text-xs font-bold text-muted-foreground">
@@ -1182,8 +1200,60 @@ function ComposerSamples() {
           onStop={handleStop}
           disabledReason={copy.kitchen.composerDisabledReason}
           threadId="ks-composer-disabled"
+          {...disabledSlots}
+        />
+      </div>
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.composerSubmittingLabel}
+        </span>
+        <Composer
+          onSend={handleSend}
+          status="ready"
+          submitting
+          onStop={handleStop}
+          threadId="ks-composer-pending"
           {...slots}
         />
+      </div>
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3 lg:col-span-2">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.composerNarrowLabel}
+          </span>
+          {!showFolderChip ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => setShowFolderChip(true)}
+            >
+              {copy.kitchen.composerFolderReset}
+            </Button>
+          ) : null}
+        </div>
+        <div className="w-[320px] max-w-full min-w-0">
+          <Composer
+            onSend={handleSend}
+            status="ready"
+            onStop={handleStop}
+            threadId="ks-composer-narrow"
+            folderChip={
+              showFolderChip
+                ? {
+                    name: copy.kitchen.composerLongFolder,
+                    colorIndex: 0,
+                    onRemove: () => setShowFolderChip(false),
+                  }
+                : null
+            }
+            {...slots}
+          />
+        </div>
+        <span className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word [overflow-wrap:anywhere]">
+          {copy.kitchen.composerNarrowNote}
+        </span>
       </div>
     </div>
   )
