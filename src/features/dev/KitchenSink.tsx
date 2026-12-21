@@ -232,7 +232,7 @@ import type {
   EditorSectionId,
   EditorSectionStatus,
 } from '@/features/personas/editor/section-status'
-import { useActivePersona } from '@/features/personas/usePersonas'
+import { useActivePersona, usePersonas } from '@/features/personas/usePersonas'
 import { ChitSlip, ChitsDialog } from '@/features/quiz/ChitsDialog'
 import type { ChitKind, ChitUsage } from '@/features/quiz/ChitsDialog'
 import {
@@ -272,6 +272,7 @@ import {
   useSettingsHub,
 } from '@/features/settings/SettingsHub'
 import { ThemeCardGrid, type ThemeChoice } from '@/features/settings/ThemePreviewCard'
+import { ProfileForm } from '@/features/settings/profile-form'
 import { OnboardingFlow } from '@/features/soul/OnboardingFlow'
 import { AdmitCard } from '@/features/soul/onboarding/AdmitCard'
 import { OnboardingFinale } from '@/features/soul/onboarding/Finale'
@@ -362,6 +363,51 @@ const DEMO_SOUL: Soul = {
   hinglish: 'balanced',
   roastLevel: 3,
   updatedAt: 1,
+}
+
+const KS_PROFILE_SOUL: Soul = {
+  name: SAMPLE_NAME,
+  addressAs: 'bhai',
+  stage: 'class-11-12-science',
+  examGoal: 'JEE 2027',
+  examDate: '2027-04',
+  strongSubjects: ['Maths'],
+  scarySubjects: ['Physics'],
+  interests: ['Cricket', 'Bollywood'],
+  learnStyle: 'analogies',
+  hinglish: 'balanced',
+  roastLevel: 3,
+  updatedAt: 1,
+}
+
+const KS_LONG_PROFILE_SOUL: Soul = {
+  name: copy.kitchen.profileLongName,
+  addressAs: 'naam',
+  stage: 'other-exam',
+  examGoal: copy.kitchen.profileLongGoal,
+  examDate: '2027-02',
+  strongSubjects: ['Quantitative Aptitude', 'Logical Reasoning', copy.kitchen.profileLongSubject],
+  scarySubjects: ['Physics', 'Organic Chemistry', copy.kitchen.profileLongSubject],
+  interests: ['Cricket', 'Bollywood', copy.kitchen.profileLongInterest],
+  learnStyle: 'exam-hacks',
+  hinglish: 'hindi-heavy',
+  roastLevel: 5,
+  updatedAt: 2,
+}
+
+const KS_LONG_PROFILE_PERSONA: PersonaConfig = {
+  id: 'ks-long-profile-buddy',
+  name: copy.kitchen.profileLongBuddyName,
+  emoji: '📚',
+  tagline: copy.kitchen.profileLongBuddyTagline,
+  soul: '',
+  sarcasm: 3,
+  style: 'analogies',
+  analogyWorlds: [],
+  catchphrases: [],
+  greeting: 'Chalo shuru karein?',
+  accent: 0,
+  builtIn: false,
 }
 
 // ~7 000 chars: past 80% of LIMITS.userTextChars (6 400), still sendable.
@@ -5334,6 +5380,84 @@ function CharacterEditorSamples() {
   )
 }
 
+function ProfileSamples() {
+  const { reduced } = useMotionPrefs()
+  const personas = usePersonas()
+  const [draft, setDraft] = useState<Soul>(KS_PROFILE_SOUL)
+  const [nameError, setNameError] = useState<string | null>(null)
+  const [buddy, setBuddy] = useState(DEFAULT_PERSONA_ID)
+  const [longDraft, setLongDraft] = useState<Soul>(KS_LONG_PROFILE_SOUL)
+  const [longBuddy, setLongBuddy] = useState(KS_LONG_PROFILE_PERSONA.id)
+
+  const handleNameChange = (value: string) => {
+    const next = value.slice(0, LIMITS.soul.name)
+    setDraft((previous) => ({ ...previous, name: next }))
+    setNameError(next.trim().length === 0 ? copy.settings.profile.nameEmpty : null)
+  }
+  const handleCommit = (patch: Partial<Soul>) => {
+    setDraft((previous) => ({ ...previous, ...patch }))
+    setNameError(null)
+  }
+
+  const introToast = () => toast(copy.kitchen.profileIntroSampleToast)
+
+  return (
+    <div className="flex min-w-0 flex-col gap-5" data-slot="settings-profile-samples">
+      <div className="flex min-w-0 flex-col gap-1">
+        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+          {copy.kitchen.profileTitle}
+        </h3>
+        <p className="min-w-0 text-xs leading-relaxed text-muted-foreground wrap-break-word">
+          {copy.kitchen.profileDescription}
+        </p>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <h4 className="font-hand text-sm font-bold text-muted-foreground">
+          {copy.kitchen.profileLiveLabel}
+        </h4>
+        <div className="w-full max-w-[760px] min-w-0">
+          <ProfileForm
+            draft={draft}
+            nameError={nameError}
+            reduced={reduced}
+            personas={personas.all}
+            defaultPersonaId={buddy}
+            onNameChange={handleNameChange}
+            onNameBlur={() => undefined}
+            onCommit={handleCommit}
+            onBuddyChange={setBuddy}
+            onIntro={introToast}
+          />
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <h4 className="font-hand text-sm font-bold text-muted-foreground">
+          {copy.kitchen.profileLongLabel}
+        </h4>
+        <div className="w-[320px] max-w-full min-w-0 rounded-xl border border-border bg-background p-3">
+          <ProfileForm
+            draft={longDraft}
+            nameError={null}
+            reduced={reduced}
+            personas={[...personas.all, KS_LONG_PROFILE_PERSONA]}
+            defaultPersonaId={longBuddy}
+            onNameChange={(value) =>
+              setLongDraft((previous) => ({
+                ...previous,
+                name: value.slice(0, LIMITS.soul.name),
+              }))
+            }
+            onNameBlur={() => undefined}
+            onCommit={(patch) => setLongDraft((previous) => ({ ...previous, ...patch }))}
+            onBuddyChange={setLongBuddy}
+            onIntro={introToast}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function SavedIndicatorSample() {
   const { saved, flash } = useSavedNotice()
   return (
@@ -5402,6 +5526,7 @@ function SettingsSamples() {
             </div>
           </div>
         </div>
+        <ProfileSamples />
         <div className="flex min-w-0 flex-col gap-2">
           <h3 className="font-hand text-sm font-bold text-muted-foreground">
             {copy.kitchen.settingsThemeLabel}
