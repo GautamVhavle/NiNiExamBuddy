@@ -82,6 +82,12 @@ export function AppProviders({ children }: AppProvidersProps) {
             theme={toasterTheme}
             position={isMobile ? 'bottom-center' : 'bottom-right'}
             className="toaster group z-toast!"
+            // Long Hinglish wraps inside a viewport-capped width (sonner already
+            // sets overflow-wrap: anywhere); phones use sonner's full-width
+            // calc(100% - 2 * mobile offset) rule below 600 px.
+            style={{ '--width': 'min(24rem, calc(100vw - 2rem))' } as React.CSSProperties}
+            // Bottom offsets always clear the home indicator and the chat
+            // composer bar (`--toast-lift`, written by ChatView, cleared on unmount).
             offset={{ bottom: 'calc(env(safe-area-inset-bottom) + 1rem + var(--toast-lift, 0px))' }}
             mobileOffset={{
               bottom: 'calc(env(safe-area-inset-bottom) + 0.75rem + var(--toast-lift, 0px))',

@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react'
 import type * as React from 'react'
 import { cn } from 'cn'
 import { copy } from '@/copy'
+import { OfflineNotice } from '@/components/experience/OfflineNotice'
 import { useAfterRoutePaint } from '@/hooks/use-after-route-paint'
 
 // Storage health pulls Dexie + backup code; mount it after first paint instead
@@ -43,6 +44,7 @@ export function AppFrame({ sidebar, className, children, ...props }: AppFramePro
         data-slot="app-frame-main"
         className="relative z-base flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
       >
+        <OfflineNotice />
         {bannerReady ? (
           <Suspense fallback={null}>
             <StorageBanner />

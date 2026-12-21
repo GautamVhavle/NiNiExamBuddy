@@ -46,6 +46,7 @@ import { RuledSheet } from '@/components/brand/RuledSheet'
 import { Stamp, type StampTone } from '@/components/brand/Stamp'
 import { StickyNote } from '@/components/brand/StickyNote'
 import { AppFrame } from '@/components/layout/AppFrame'
+import { OfflineNotice } from '@/components/experience/OfflineNotice'
 import { RouteLoadingScene } from '@/components/experience/RouteLoadingScene'
 import { ShareCardDialog } from '@/components/experience/ShareCardDialog'
 import { ThemeDoodles } from '@/components/experience/ThemeDoodles'
@@ -3838,17 +3839,88 @@ export function KitchenSink() {
               </PageSection>
 
               <PageSection
-                eyebrow="Data"
-                title="Storage banner"
-                description="Persistent warning when browser storage is full or blocked, with a one-tap backup export."
+                eyebrow="Status"
+                title="Offline notice, storage banner & toasts"
+                description="In-flow shell strips: the offline notice sits above route headers and disappears on online; the torn amber storage banner stays until storage recovers. Both states are forced here so they can be checked in every theme."
               >
-                <div className="flex min-w-0 flex-col gap-3">
-                  <div className="min-w-0 overflow-hidden rounded-xl border border-border">
+                <div className="flex min-w-0 flex-col gap-2">
+                  <span className="font-hand text-xs font-bold text-muted-foreground">
+                    Offline notice · in-flow above headers, no overlap
+                  </span>
+                  <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-background">
+                    <OfflineNotice offline />
+                    <div className="flex min-h-14 min-w-0 items-center gap-2 border-b border-border bg-background px-4">
+                      <span className="min-w-0 shrink-0 font-sans text-base font-semibold text-foreground">
+                        Chat
+                      </span>
+                      <span className="min-w-0 text-xs text-muted-foreground wrap-break-word">
+                        Header neeche shift hota hai, cover nahi
+                      </span>
+                    </div>
+                    <div className="flex min-h-20 items-center px-4 text-sm text-muted-foreground">
+                      Route content
+                    </div>
+                  </div>
+                  <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-background">
+                    <OfflineNotice offline line={copy.status.offline.pool[1]} />
+                  </div>
+                  <p className="font-hand text-xs leading-relaxed text-muted-foreground">
+                    Long-copy stress: second pool line wraps inside the strip. Live transitions
+                    show inside the AppFrame frames above when the browser goes offline.
+                  </p>
+                </div>
+                <div className="flex min-w-0 flex-col gap-2">
+                  <span className="font-hand text-xs font-bold text-muted-foreground">
+                    Storage banner · torn amber sticky strip, both unhealthy states
+                  </span>
+                  <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-background">
                     <StorageBanner health="nearly-full" />
                   </div>
-                  <div className="min-w-0 overflow-hidden rounded-xl border border-border">
+                  <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-background">
                     <StorageBanner health="unavailable" />
                   </div>
+                  <div className="w-[360px] max-w-full min-w-0 overflow-hidden rounded-xl border border-border bg-background">
+                    <StorageBanner health="nearly-full" />
+                  </div>
+                  <p className="font-hand text-xs leading-relaxed text-muted-foreground">
+                    360 px container: the hint wraps and the 44 px backup button drops below it
+                    instead of covering controls (container query, so the preview matches a phone).
+                  </p>
+                </div>
+                <div className="flex min-w-0 flex-col gap-2">
+                  <span className="font-hand text-xs font-bold text-muted-foreground">
+                    Toast audit · success, error and long Hinglish
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11"
+                      onClick={() => toast.success(copy.data.exportDone)}
+                    >
+                      Success toast
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11"
+                      onClick={() => toast.error(copy.data.importSaveFailed)}
+                    >
+                      Error toast (long)
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11"
+                      onClick={() => toast(copy.data.storageWarn)}
+                    >
+                      Neutral toast
+                    </Button>
+                  </div>
+                  <p className="font-hand text-xs leading-relaxed text-muted-foreground">
+                    Desktop bottom-right, phone bottom-centre above the safe area; long lines wrap
+                    inside max-width and the chat composer lifts toasts with --toast-lift.
+                  </p>
                 </div>
               </PageSection>
 

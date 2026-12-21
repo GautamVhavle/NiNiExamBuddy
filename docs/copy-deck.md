@@ -227,6 +227,11 @@ An admission interview with NiNi: every question lives in a sticky-note bubble w
 - Delete everything: Sab kuch hamesha ke liye uda dega. Wapas nahi aayega.
 - Delete confirm input hint: Pakka hai toh "haan pakka" likh.
 
+### Global status strips (shell)
+- Offline strip (`copy.status.offline.pool`, plain first, picked by `pickLine` with key `offline`; Seedha holds the first line): `Net nahi hai. Purane chats khulenge, naye jawab ke liye net chahiye.` · `Net chala gaya, copy yahin hai. Purane chats khulenge, naya jawab net aane pe.` · `WiFi ne chhutti le li. Purane chats aur notes abhi bhi khulenge.` · `Net nahi hai, par padhai rukti nahi. Purani chats padh le, naya jawab baad mein.`
+- Storage strip reuses `copy.data.storageWarn`, `copy.data.storageNearlyFull` and `copy.data.storageUnavailable`; the backup button is `Backup le le` (`copy.status.storage.exportButton`) and `Backup ban raha hai…` (`copy.status.storage.exporting`). Export toasts stay `copy.data.exportDone` / `copy.data.exportFailed`.
+- Toast copy is unchanged (audit only): success, error and neutral toasts keep their existing strings and wrap inside the capped width.
+
 ### Errors (what happened + what to do)
 - Rate limit: Itne sawaal? Thoda saans le, 1 minute mein phir try kar.
 - Upstream: Dimaag thoda hang hai. Phir se bhej, ho jayega.

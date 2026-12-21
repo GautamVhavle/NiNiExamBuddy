@@ -3935,6 +3935,21 @@ export const copy = {
     promptUnsupported: 'Ye browser notifications support nahi karta.',
     promptDismissAria: 'Notification prompt band kar',
   },
+  status: {
+    offline: {
+      // Plain first; `OfflineNotice` picks one line for the current copy tone.
+      pool: [
+        'Net nahi hai. Purane chats khulenge, naye jawab ke liye net chahiye.',
+        'Net chala gaya, copy yahin hai. Purane chats khulenge, naya jawab net aane pe.',
+        'WiFi ne chhutti le li. Purane chats aur notes abhi bhi khulenge.',
+        'Net nahi hai, par padhai rukti nahi. Purani chats padh le, naya jawab baad mein.',
+      ],
+    },
+    storage: {
+      exportButton: 'Backup le le',
+      exporting: 'Backup ban raha hai…',
+    },
+  },
   toasts: {
     saved: 'Saved ✓',
     copied: 'Copy ho gaya',
