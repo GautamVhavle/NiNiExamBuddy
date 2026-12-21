@@ -1,12 +1,13 @@
 // src/features/quiz/QuizQuestionCard.tsx, one quiz question as a paper card
 // built on the controlled Questionnaire (docs/ai-elements.md §4.10):
-// Shortcuts 1–4, custom validation for retry (invalid + QuestionnaireError),
-// Custom Progress via QuestionnaireProgress render. A–D paper options, prompt
+// Shortcuts 1-4, custom validation for retry (invalid + QuestionnaireError),
+// Custom Progress via QuestionnaireProgress render. A-D paper options, prompt
 // Markdown, hint, sticky Hint/Next action bar, shake on wrong and a confetti
 // burst from the correct option (design-system §3; reduced motion respected).
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
+import type { Variants } from 'motion/react'
 import { CheckIcon, LightbulbIcon, TicketIcon, XIcon } from 'lucide-react'
 import { cn } from 'cn'
 import type { QuizOption, QuizQuestion } from '@shared/types'
@@ -31,13 +32,16 @@ import {
 import { copy, pickLine } from '@/copy'
 import { Markdown } from '@/features/chat/Markdown'
 import { fireConfetti, themeConfettiColors } from '@/lib/confetti'
-import { haptic, presets, useMotionPrefs } from '@/lib/motion'
+import { duration, ease, haptic, presets, spring, useMotionPrefs } from '@/lib/motion'
 import { ChitsDialog, optionLetter } from './ChitsDialog'
 import type { ChitKind, ChitUsage } from './ChitsDialog'
 import type { QuizQuestionRun } from './useQuizRun'
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const
 const CONFETTI_Z = 80 // mirrors the z-confetti token (design-system §2)
+/** Question transitions: short slide along the answer direction (Task 5.3). */
+const QUESTION_ENTER_PX = 24
+const QUESTION_EXIT_PX = 16
 
 function fireOptionConfetti(element: HTMLElement | null, reduced: boolean): void {
   if (reduced) return
@@ -103,12 +107,15 @@ function OptionChoice({
           ? 'picked'
           : 'idle'
 
+  const hasSelectedHighlight = isPicked && !isCorrectRevealed && !isWrongPick
+
   return (
     <motion.div
       ref={registerRef}
       data-slot="quiz-option"
       data-option-id={option.id}
       data-option-state={optionState}
+      data-selected={isPicked ? 'true' : undefined}
       data-eliminated={eliminated ? 'true' : undefined}
       variants={presets.shake}
       initial="initial"
@@ -119,28 +126,39 @@ function OptionChoice({
         value={option.id}
         checked={isPicked}
         disabled={run.revealed || eliminated}
+        data-motion-still="true"
         onChange={() => {
           if (!eliminated && !run.revealed) onPick(option.id)
         }}
         className={cn(
-          'min-h-14 w-full touch-manipulation items-center gap-2.5 rounded-md border-2 border-foreground/80 bg-background px-3 py-3 text-start text-base text-foreground shadow-ink transition-[background-color,border-color,color,opacity,transform] duration-150 ease-out outline-none select-none',
-          'hover:bg-muted/40 active:scale-[0.985] motion-reduce:active:scale-100',
-          isWrongPick && 'border-margin bg-hl-2 text-hl-ink hover:bg-hl-2',
-          isCorrectRevealed && 'border-success bg-hl-3 text-hl-ink hover:bg-hl-3',
+          'min-h-14 w-full touch-manipulation items-center gap-2.5 rounded-md border-2 border-foreground/80 bg-background px-3 py-3 text-start text-base text-foreground shadow-ink transition-[background-color,border-color,color,box-shadow,translate] duration-150 ease-out outline-none select-none hover:bg-background data-invalid:border-foreground/80',
+          'pointer-fine:hover:translate-x-[2px] pointer-fine:hover:translate-y-[2px] pointer-fine:hover:bg-muted/40 pointer-fine:hover:shadow-none',
+          'active:translate-x-[3px] active:translate-y-[3px] active:shadow-none',
+          'has-[>input:active]:translate-x-[3px] has-[>input:active]:translate-y-[3px] has-[>input:active]:shadow-none',
+          'pointer-fine:hover:has-[>input:active]:translate-x-[3px] pointer-fine:hover:has-[>input:active]:translate-y-[3px]',
+          hasSelectedHighlight &&
+            'border-primary bg-hl-1 text-hl-ink hover:bg-hl-1 data-checked:border-primary data-checked:bg-hl-1 data-invalid:border-primary',
+          isWrongPick &&
+            'border-margin bg-hl-2 text-hl-ink hover:bg-hl-2 data-checked:border-margin data-checked:bg-hl-2 data-invalid:border-margin pointer-fine:hover:bg-hl-2',
+          isCorrectRevealed &&
+            'border-success bg-hl-3 text-hl-ink hover:bg-hl-3 data-checked:border-success data-checked:bg-hl-3 data-invalid:border-success pointer-fine:hover:bg-hl-3',
           isDimmed && 'opacity-55',
           eliminated && 'border-dashed line-through',
           '[&_[data-slot=questionnaire-choice-indicator]]:hidden',
-          '[&_[data-slot=questionnaire-choice-shortcut]]:size-6 [&_[data-slot=questionnaire-choice-shortcut]]:rounded-md [&_[data-slot=questionnaire-choice-shortcut]]:border-foreground/50 [&_[data-slot=questionnaire-choice-shortcut]]:bg-background [&_[data-slot=questionnaire-choice-shortcut]]:text-foreground',
-          'max-sm:[&_[data-slot=questionnaire-choice-shortcut]]:hidden',
+          '[&_[data-slot=questionnaire-choice-shortcut]]:hidden [&_[data-slot=questionnaire-choice-shortcut]]:size-6 [&_[data-slot=questionnaire-choice-shortcut]]:rounded-md [&_[data-slot=questionnaire-choice-shortcut]]:border-foreground/50 [&_[data-slot=questionnaire-choice-shortcut]]:bg-background [&_[data-slot=questionnaire-choice-shortcut]]:text-foreground',
+          'pointer-fine:[&_[data-slot=questionnaire-choice-shortcut]]:inline-flex',
+          'has-[>input:focus-visible]:border-ring has-[>input:focus-visible]:ring-3 has-[>input:focus-visible]:ring-ring/50',
         )}
       >
         <span className="flex min-w-0 flex-1 items-center gap-2.5">
           <span
             aria-hidden="true"
+            data-slot="quiz-option-letter"
             className={cn(
               'flex size-7 shrink-0 items-center justify-center rounded-full border-2 border-foreground/80 bg-paper font-display text-xs text-foreground',
-              isCorrectRevealed && 'border-success',
-              isWrongPick && 'border-margin',
+              hasSelectedHighlight && 'border-primary bg-hl-1 text-hl-ink',
+              isCorrectRevealed && 'border-success bg-hl-3 text-hl-ink',
+              isWrongPick && 'border-margin bg-hl-2 text-hl-ink',
             )}
           >
             {letter}
@@ -151,10 +169,11 @@ function OptionChoice({
           {isCorrectRevealed ? (
             <motion.span
               aria-hidden="true"
+              data-slot="quiz-option-check"
               className="flex shrink-0"
-              initial={reduced ? false : { scale: 0.4, opacity: 0, rotate: -20 }}
+              initial={reduced ? { opacity: 0 } : { scale: 0.4, opacity: 0, rotate: -20 }}
               animate={{ scale: 1, opacity: 1, rotate: 0 }}
-              transition={{ type: 'spring', duration: 0.35, bounce: 0.45 }}
+              transition={reduced ? { duration: duration.instant } : spring.snappy}
             >
               <CheckIcon className="size-5 text-success" />
             </motion.span>
@@ -162,10 +181,13 @@ function OptionChoice({
           {isWrongPick ? (
             <motion.span
               aria-hidden="true"
+              data-slot="quiz-option-wrong"
               className="flex shrink-0"
-              initial={reduced ? false : { scale: 0.5, opacity: 0 }}
+              initial={reduced ? { opacity: 0 } : { scale: 0.5, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              transition={
+                reduced ? { duration: duration.instant } : { duration: duration.fast, ease: ease.out }
+              }
             >
               <XIcon className="size-5 text-margin" />
             </motion.span>
@@ -202,7 +224,7 @@ export type QuizQuestionCardProps = {
   className?: string
 }
 
-export function QuizQuestionCard({
+function QuizQuestionCardBody({
   question,
   index,
   total,
@@ -214,11 +236,11 @@ export function QuizQuestionCard({
   chitsEnabled = false,
   stickyFooter = true,
   onChitsDialogOpenChange,
-  className,
 }: QuizQuestionCardProps) {
   const { reduced } = useMotionPrefs()
   const titleId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
+  const headingRef = useRef<HTMLDivElement>(null)
   const nextButtonRef = useRef<HTMLButtonElement>(null)
   const optionRefs = useRef<Partial<Record<QuizOption['id'], HTMLDivElement | null>>>({})
   const [chitsOpen, setChitsOpen] = useState(false)
@@ -240,13 +262,20 @@ export function QuizQuestionCard({
     [question, run.revealed, eliminated],
   )
 
+  // First question focuses the first option for keyboard-first desktop; after
+  // advancing, focus lands on the question heading (1-4 shortcuts keep working
+  // from there) without stealing focus during option selection.
   useEffect(() => {
     if (!autoFocus) return
+    if (index > 0) {
+      headingRef.current?.focus()
+      return
+    }
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
     if (!window.matchMedia('(pointer: fine)').matches) return
     const input = rootRef.current?.querySelector<HTMLInputElement>('input[type="radio"]')
     input?.focus({ preventScroll: true })
-  }, [autoFocus, question.id])
+  }, [autoFocus, index, question.id])
 
   // After reveal the chosen radio is disabled (focus would drop to body): move
   // focus to Next so Enter advances without reaching for the mouse.
@@ -379,7 +408,7 @@ export function QuizQuestionCard({
       data-slot="quiz-question-card"
       data-question-id={question.id}
       onKeyDown={handleKeyDown}
-      className={cn('flex min-h-full min-w-0 touch-manipulation flex-col', className)}
+      className="flex min-h-full min-w-0 flex-1 touch-manipulation flex-col"
     >
       <Questionnaire
         item={question.id}
@@ -400,47 +429,64 @@ export function QuizQuestionCard({
             className="min-w-0 flex-1 gap-0"
           >
             <CardHeader className="gap-3 border-b-2 border-dashed border-rule/80 px-4 pt-4 pb-3">
-              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                <QuestionnaireProgress
-                  aria-label={progressAria}
-                  className="min-w-0 flex-1"
-                  render={(props) => {
-                    const progressProps = props as React.ComponentProps<'div'>
-                    return (
-                      <div
-                        {...progressProps}
-                        className={cn(
-                          'flex min-w-0 flex-1 items-center gap-2.5 font-normal',
-                          progressProps.className,
-                        )}
-                      >
-                        <span className="shrink-0 font-hand text-xs font-bold whitespace-nowrap text-muted-foreground">
-                          {progressLabel}
-                        </span>
-                        <Progress
-                          value={progressPercent}
-                          aria-hidden="true"
-                          className="min-w-0 flex-1"
-                        />
+              <QuestionnaireProgress
+                aria-label={progressAria}
+                aria-valuetext={progressLabel}
+                className="min-w-0 flex-1"
+                render={(props) => {
+                  const progressProps = props as React.ComponentProps<'div'>
+                  return (
+                    <div
+                      {...progressProps}
+                      className={cn(
+                        progressProps.className,
+                        'flex w-full min-w-0 flex-1 flex-col gap-2 font-normal',
+                      )}
+                    >
+                      <div className="@container min-w-0">
+                        <div className="flex min-w-0 flex-col gap-1.5 @min-[360px]:flex-row @min-[360px]:flex-wrap @min-[360px]:items-center @min-[360px]:justify-between @min-[360px]:gap-x-2">
+                          <span
+                            data-slot="quiz-question-counter"
+                            className="shrink-0 font-hand text-xs font-bold whitespace-nowrap text-foreground tabular-nums"
+                          >
+                            {progressLabel}
+                          </span>
+                          <span
+                            data-slot="quiz-concept-tag"
+                            title={question.concept}
+                            className="min-w-0 max-w-full self-start rounded-full border border-rule/70 bg-background/60 px-2 py-0.5 font-hand text-xs leading-snug text-muted-foreground wrap-break-word @min-[360px]:max-w-[55%] @min-[360px]:self-auto"
+                          >
+                            {question.concept}
+                          </span>
+                        </div>
                       </div>
-                    )
-                  }}
-                />
-                <span className="min-w-0 max-w-[45%] truncate rounded-full border border-rule/70 bg-background/60 px-2 py-0.5 font-hand text-xs text-muted-foreground">
-                  {question.concept}
-                </span>
-              </div>
-              <QuestionnaireTitle
-                id={titleId}
-                render={<div />}
-                className="min-w-0 font-sans text-base leading-snug font-semibold text-foreground sm:text-lg"
+                      <Progress
+                        value={progressPercent}
+                        aria-hidden="true"
+                        className="w-full min-w-0 flex-nowrap gap-0 [&_[data-slot=progress-track]]:h-2.5 [&_[data-slot=progress-track]]:border-2 [&_[data-slot=progress-track]]:border-foreground/80 [&_[data-slot=progress-track]]:bg-background [&_[data-slot=progress-indicator]]:rounded-full [&_[data-slot=progress-indicator]]:bg-hl-1"
+                      />
+                    </div>
+                  )
+                }}
+              />
+              <div
+                ref={headingRef}
+                tabIndex={-1}
+                data-slot="quiz-question-heading"
+                className="min-w-0 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
               >
-                <Markdown
-                  text={question.prompt}
-                  accent={0}
-                  className="[&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
-                />
-              </QuestionnaireTitle>
+                <QuestionnaireTitle
+                  id={titleId}
+                  render={<div />}
+                  className="min-w-0 font-sans text-base leading-snug font-semibold text-foreground sm:text-lg"
+                >
+                  <Markdown
+                    text={question.prompt}
+                    accent={0}
+                    className="[&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
+                  />
+                </QuestionnaireTitle>
+              </div>
             </CardHeader>
 
             <CardContent className="flex min-w-0 flex-1 flex-col gap-3 px-4 py-4">
@@ -559,8 +605,17 @@ export function QuizQuestionCard({
                 ) : null}
               </div>
 
-              <p className="hidden font-hand text-xs text-muted-foreground sm:block">
+              <p
+                data-slot="quiz-keys-hint"
+                className="hidden font-hand text-xs leading-snug text-muted-foreground wrap-break-word pointer-fine:block"
+              >
                 {copy.quiz.keysHint}
+              </p>
+              <p
+                data-slot="quiz-touch-hint"
+                className="font-hand text-xs leading-snug text-muted-foreground wrap-break-word pointer-fine:hidden"
+              >
+                {copy.quiz.touchHint}
               </p>
             </CardContent>
           </QuestionnaireItem>
@@ -604,6 +659,64 @@ export function QuizQuestionCard({
           onUse={handleUseChit}
         />
       ) : null}
+    </div>
+  )
+}
+
+/**
+ * Shared question stage: slides/fades the paper card along the answer direction
+ * when the question changes (`AnimatePresence popLayout`, reduced: opacity fade
+ * only) and keeps the card body keyed so local hint/chit state resets per
+ * question. Used by both the in-chat `QuizSheet` and the `/quiz` exam centre.
+ */
+export function QuizQuestionCard(props: QuizQuestionCardProps) {
+  const { reduced } = useMotionPrefs()
+  const [previousIndex, setPreviousIndex] = useState(props.index)
+  const [direction, setDirection] = useState(1)
+
+  // Track the answer direction when the question index changes (React's
+  // adjust-state-during-render pattern) so next and prev slide opposite ways.
+  if (props.index !== previousIndex) {
+    setDirection(props.index < previousIndex ? -1 : 1)
+    setPreviousIndex(props.index)
+  }
+
+  const questionVariants: Variants = {
+    enter: (dir: number) =>
+      reduced ? { opacity: 0 } : { opacity: 0, x: dir * QUESTION_ENTER_PX },
+    center: {
+      opacity: 1,
+      x: 0,
+      transition: reduced
+        ? { duration: duration.fast, ease: ease.out }
+        : spring.gentle,
+    },
+    exit: (dir: number) => ({
+      opacity: 0,
+      x: reduced ? 0 : dir * -QUESTION_EXIT_PX,
+      transition: { duration: duration.fast, ease: ease.out },
+    }),
+  }
+
+  return (
+    <div
+      data-slot="quiz-question-stage"
+      data-question-id={props.question.id}
+      className={cn('relative flex min-w-0 flex-col', props.className)}
+    >
+      <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+        <motion.div
+          key={props.question.id}
+          custom={direction}
+          variants={questionVariants}
+          initial="enter"
+          animate="center"
+          exit="exit"
+          className="flex min-h-full min-w-0 flex-1 flex-col"
+        >
+          <QuizQuestionCardBody {...props} />
+        </motion.div>
+      </AnimatePresence>
     </div>
   )
 }

@@ -212,7 +212,7 @@ function QuizRunner({
         mascotMood={mood}
         onClose={onClose}
       />
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div className="min-h-0 flex-1 overflow-x-clip overflow-y-auto overscroll-contain">
         {run.done ? (
           <div className="min-w-0 px-4 pt-4 pb-4">
             <QuizReportCard
@@ -237,7 +237,6 @@ function QuizRunner({
         ) : question && currentRun ? (
           <div className="flex min-h-full min-w-0 flex-col px-4 pt-4 pb-0">
             <QuizQuestionCard
-              key={question.id}
               question={question}
               index={run.index}
               total={run.total}

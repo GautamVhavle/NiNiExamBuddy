@@ -142,7 +142,12 @@ import { personaToDraft } from '@/features/personas/character-card'
 import { QuizErrorNote } from '@/features/quiz/QuizErrorNote'
 import { QuizLauncher } from '@/features/quiz/QuizLauncher'
 import { QuizConfigForm } from '@/features/quiz/QuizLauncherImpl'
-import { ExamErrorScreen, ExamWaitingScreen } from '@/features/quiz/QuizPlayRoute'
+import {
+  ExamErrorScreen,
+  ExamOmrStrip,
+  ExamTimerChip,
+  ExamWaitingScreen,
+} from '@/features/quiz/QuizPlayRoute'
 import { QuizLoadingView } from '@/features/quiz/QuizSheet'
 import { QuizQuestionCard } from '@/features/quiz/QuizQuestionCard'
 import { QuizReportCard } from '@/features/quiz/QuizReportCard'
@@ -3382,6 +3387,24 @@ const KS_QUIZ_QUESTION = ksQuizQuestion({
   whyWrong: 'Ye common trap hai, roshni wala kaam kahan hota hai, wahi soch.',
 })
 
+const KS_QUIZ_LONG_QUESTION = ksQuizQuestion({
+  id: 'ks-quiz-long',
+  concept: 'Light reaction aur Calvin cycle ka exact location',
+  prompt:
+    'Photosynthesis ke **light reaction** mein ATP aur NADPH kahan banta hai, aur Calvin cycle usi energy ko kahan use karta hai?',
+  texts: [
+    'Thylakoid membrane ke andar, jahan photosystems roshni absorb karke electron transport chalate hain aur stroma ke liye energy bachate hain',
+    'Stroma mein, jahan Calvin cycle ke enzymes pehle se baithe hue hain aur roshni seedha absorb karte hain',
+    'Mitochondria ke matrix mein, jahan Krebs cycle ke saath saath ye dono molecules bante hain',
+    'Nucleus ke andar, jahan DNA se seedha ATP aur NADPH copy hokar bahar aate hain',
+  ],
+  correctId: 'a',
+  nudge: 'Soch: roshni absorb karne wale photosystems kahan baithe hain aur stroma se kaise judte hain?',
+  explanation:
+    'Light reaction thylakoid membrane mein hota hai aur ATP + NADPH banata hai. Calvin cycle stroma mein inhi molecules se glucose banata hai.',
+  whyWrong: 'Ye common trap hai, roshni wala kaam kahan hota hai, wahi soch.',
+})
+
 const KS_REPORT_QUESTIONS: readonly QuizQuestion[] = [
   KS_QUIZ_QUESTION,
   ksQuizQuestion({
@@ -3593,7 +3616,7 @@ function QuizQuestionSamples() {
           <span className="font-hand text-xs font-bold text-muted-foreground">
             {state.label}
           </span>
-          <div className="flex min-h-96 min-w-0 flex-col rounded-xl border border-border bg-background p-3">
+          <div className="flex min-h-96 min-w-0 flex-col overflow-x-clip rounded-xl border border-border bg-background p-3">
             <QuizQuestionCard
               question={question}
               index={1}
@@ -3606,6 +3629,101 @@ function QuizQuestionSamples() {
           </div>
         </div>
       ))}
+    </div>
+  )
+}
+
+function QuizQuestionMotionSample() {
+  const questions = [KS_QUIZ_QUESTION, KS_REPORT_QUESTIONS[1] ?? KS_QUIZ_QUESTION]
+  const [index, setIndex] = useState(0)
+  const question = questions[index] ?? KS_QUIZ_QUESTION
+
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <span className="font-hand text-xs font-bold text-muted-foreground">
+        {copy.kitchen.quizMotionLabel}
+      </span>
+      <div className="flex min-h-96 min-w-0 flex-col overflow-x-clip rounded-xl border border-border bg-background p-3">
+        <QuizQuestionCard
+          question={question}
+          index={index}
+          total={questions.length}
+          run={emptyQuestionRun()}
+          onPick={() => undefined}
+          onHint={() => undefined}
+          onNext={() => toast(copy.kitchen.quizSampleToast)}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-3 min-h-11 self-start"
+          onClick={() => setIndex((current) => (current + 1) % questions.length)}
+        >
+          {copy.kitchen.quizMotionNext}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function QuizQuestionLongSample() {
+  return (
+    <div className="flex w-[320px] max-w-full min-w-0 flex-col gap-2">
+      <span className="font-hand text-xs font-bold text-muted-foreground">
+        {copy.kitchen.quizCardLongLabel}
+      </span>
+      <div className="flex min-w-0 flex-col overflow-x-clip rounded-xl border border-border bg-background p-3">
+        <QuizQuestionCard
+          question={KS_QUIZ_LONG_QUESTION}
+          index={2}
+          total={10}
+          run={emptyQuestionRun()}
+          onPick={() => undefined}
+          onHint={() => undefined}
+          onNext={() => toast(copy.kitchen.quizSampleToast)}
+        />
+      </div>
+    </div>
+  )
+}
+
+function QuizExamChromeSamples() {
+  const omrQuestions = ['ks-omr-1', 'ks-omr-2', 'ks-omr-3', 'ks-omr-4', 'ks-omr-5'].map(
+    (id) => ({ id }),
+  )
+  const omrRuns = {
+    'ks-omr-1': { revealed: true, correct: true },
+    'ks-omr-2': { revealed: true, correct: false },
+  }
+  const calmTimeAria = copy.quiz.timeAria.replace('{time}', '00:28')
+  const lowTimeAria = copy.quiz.timeAria.replace('{time}', '00:52')
+
+  return (
+    <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.quizTimerLabel}
+        </span>
+        <div className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-background p-3">
+          <ExamTimerChip elapsedLabel="00:28" timeAria={calmTimeAria} />
+          <ExamTimerChip elapsedLabel="00:52" timeAria={lowTimeAria} low />
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.quizOmrLabel}
+        </span>
+        <div className="flex min-w-0 flex-col gap-3 rounded-xl border-2 border-foreground/80 bg-paper p-3 text-foreground shadow-ink">
+          <ExamOmrStrip questions={omrQuestions} runs={omrRuns} currentIndex={2} />
+          <ExamOmrStrip
+            questions={omrQuestions}
+            runs={omrRuns}
+            currentIndex={2}
+            compact
+            className="max-w-[240px]"
+          />
+        </div>
+      </div>
     </div>
   )
 }
@@ -4809,7 +4927,12 @@ export function KitchenSink() {
                       </div>
                     </div>
                   </div>
+                  <QuizExamChromeSamples />
                   <QuizQuestionSamples />
+                  <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+                    <QuizQuestionMotionSample />
+                    <QuizQuestionLongSample />
+                  </div>
                   <div className="flex min-w-0 flex-col gap-2">
                     <span className="font-hand text-xs font-bold text-muted-foreground">
                       {copy.kitchen.quizReportLabel}
