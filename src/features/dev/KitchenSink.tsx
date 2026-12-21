@@ -141,7 +141,12 @@ import {
   ArtifactRepairProgressNote,
 } from '@/features/studio/ArtifactSurface'
 import { FlashcardPreview, FlashcardToneStrip } from '@/features/studio/FlashcardPreview'
-import { FlashcardViewer } from '@/features/studio/FlashcardViewer'
+import {
+  FlashcardCardPreview,
+  FlashcardCompleteCard,
+  FlashcardProgressLegend,
+  FlashcardViewer,
+} from '@/features/studio/FlashcardViewer'
 import {
   StudioViewerActionButton,
   StudioViewerActions,
@@ -4588,8 +4593,18 @@ function FlashcardsSinkSample() {
   const [open, setOpen] = useState(false)
   const t = copy.studio.flashcards
   const tv = copy.studio.flashcardViewer
+  const noop = () => undefined
+  const sampleCard = KS_FLASHCARD.cards[0]
+  const longCard = KS_FLASHCARD_LONG.cards[0]
+  const againSummary = tv.completeBody
+    .replace('{known}', String(KS_FLASHCARD.cards.length - 1))
+    .replace('{again}', '1')
+  const allKnownSummary = tv.completeAllKnown.replace(
+    '{known}',
+    String(KS_FLASHCARD.cards.length),
+  )
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div data-slot="flashcards-sink-sample" className="flex min-w-0 flex-col gap-4">
       <div className="flex w-full max-w-sm min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-3">
         <div className="flex min-w-0 items-center justify-between gap-2">
           <span className="min-w-0 truncate font-display text-base text-foreground">
@@ -4610,6 +4625,92 @@ function FlashcardsSinkSample() {
       >
         {tv.viewerAria} khol
       </Button>
+
+      <div data-slot="flashcards-sink-faces" className="flex min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          Flip card faces: washi tape, tone spine and paper sheen; readable back with
+          Markdown answer and hint; 320 px long Hinglish front
+        </span>
+        <div className="grid min-w-0 gap-3 md:grid-cols-2">
+          <div className="h-80 min-w-0">
+            <FlashcardCardPreview
+              card={sampleCard}
+              face="front"
+              toneIndex={0}
+              current={1}
+              total={KS_FLASHCARD.cards.length}
+            />
+          </div>
+          <div className="h-80 min-w-0">
+            <FlashcardCardPreview
+              card={sampleCard}
+              face="back"
+              toneIndex={0}
+              current={1}
+              total={KS_FLASHCARD.cards.length}
+            />
+          </div>
+        </div>
+        <div className="h-96 w-full max-w-[320px] min-w-0">
+          <FlashcardCardPreview
+            card={longCard}
+            face="front"
+            toneIndex={1}
+            current={1}
+            total={KS_FLASHCARD_LONG.cards.length}
+          />
+        </div>
+      </div>
+
+      <div data-slot="flashcards-sink-legend" className="flex min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          Progress legend visible on touch and the desktop keyboard hint line
+        </span>
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-3">
+          <FlashcardProgressLegend />
+          <p className="font-hand text-xs text-muted-foreground">{tv.studyHint}</p>
+        </div>
+      </div>
+
+      <div data-slot="flashcards-sink-complete" className="flex min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          Completion card: celebrating NiNi, clear summary, known/again stats, re-queue
+          when again cards exist, restart, close; all-known variant and 320 px stress
+        </span>
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+          <div className="flex min-w-0 items-start justify-center rounded-xl border border-border bg-muted/30 p-4">
+            <FlashcardCompleteCard
+              knownCount={KS_FLASHCARD.cards.length - 1}
+              againCount={1}
+              summary={againSummary}
+              onRequeue={noop}
+              onRestart={noop}
+              onClose={noop}
+            />
+          </div>
+          <div className="flex min-w-0 items-start justify-center rounded-xl border border-border bg-muted/30 p-4">
+            <FlashcardCompleteCard
+              knownCount={KS_FLASHCARD.cards.length}
+              againCount={0}
+              summary={allKnownSummary}
+              onRequeue={noop}
+              onRestart={noop}
+              onClose={noop}
+            />
+          </div>
+        </div>
+        <div className="w-full max-w-[320px] min-w-0 rounded-xl border border-border bg-muted/30 p-3">
+          <FlashcardCompleteCard
+            knownCount={KS_FLASHCARD.cards.length - 1}
+            againCount={1}
+            summary={againSummary}
+            onRequeue={noop}
+            onRestart={noop}
+            onClose={noop}
+          />
+        </div>
+      </div>
+
       {open ? <FlashcardViewer deck={KS_FLASHCARD} onOpenChange={setOpen} /> : null}
     </div>
   )
@@ -6942,8 +7043,8 @@ export function KitchenSink() {
 
               <PageSection
                 eyebrow="Studio tools"
-                title="Mini game, Cheat sheet & 1-page visual"
-                description="Sandboxed game frame, compact chit-style cheat sheet and the landscape 16:9 visual poster."
+                title="Mini game, Cheat sheet, 1-page visual & Flashcards"
+                description="Sandboxed game frame, compact chit-style cheat sheet, the landscape 16:9 visual poster and the flashcard viewer states: flip card faces (washi tape, tone spine, paper sheen, readable back, 320 px long Hinglish stress), progress legend with the desktop keyboard hint, completion card variants and a live viewer opener. Reduced motion swaps the flip for a fade and skips confetti."
               >
                 <div className="flex min-w-0 flex-col gap-4">
                   <div className="aspect-video w-full max-w-xl overflow-hidden rounded-xl border-2 border-foreground/80 bg-paper shadow-ink">
