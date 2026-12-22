@@ -34,7 +34,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-7mWGkdAmxI6iGTJrr6JK9Zm6eeE64OMdmc7OAuQ6wxE=' 'sha256-QBYgEB0VdgXBL2bsZYd1tknrDIrPfrv0jbFgdNdNFtw=' 'sha256-Z2/iFzh9VMlVkEOar1f/oSHWwQk3ve1qk/C2WdsC4Xk=' 'wasm-unsafe-eval'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://lightningzzz.us.auth0.com; frame-src 'self' https://lightningzzz.us.auth0.com; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-yy6jQ1TbvncVeWp5qn2R9nIUv7issth5+uju+ywky1k=' 'sha256-QBYgEB0VdgXBL2bsZYd1tknrDIrPfrv0jbFgdNdNFtw=' 'sha256-Z2/iFzh9VMlVkEOar1f/oSHWwQk3ve1qk/C2WdsC4Xk=' 'wasm-unsafe-eval'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://lightningzzz.us.auth0.com; frame-src 'self' https://lightningzzz.us.auth0.com; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
         }
       ]
     },
