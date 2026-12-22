@@ -37,7 +37,7 @@ CSS (`src/index.css`, in this order): `@import "tailwindcss";` → `@import "sha
 | `[S1]` refs inside the answer | **Inline Citation** (`HoverCard` + `Button size="xs"`) | `ai-elements/inline-citation.md` | `Markdown.tsx` (`components.a`) |
 | Markdown, math, code | Streamdown + **Code Block** + Typeset | `components/code-block.md` § Markdown, `utils/typeset.md` | `Markdown.tsx` |
 | Composer + attachments | **Prompt Input** (`InputGroup`, `Attachment`, `DropdownMenu`) | `ai-elements/prompt-input.md` | `Composer.tsx` |
-| Character + Level menus in composer | **Model Selector** (two `DropdownMenuRadioGroup` menus) | `ai-elements/model-selector.md` | `PersonaPicker.tsx`, `TierPicker.tsx` |
+| Character + Model menus in composer | **Model Selector** (two `DropdownMenuRadioGroup` menus) | `ai-elements/model-selector.md` | `PersonaPicker.tsx`, `TierPicker.tsx` |
 | Follow-up chips | **Suggestion** (`Button variant="outline" size="sm"` row, `scroll-fade-x`) | `ai-elements/suggestion.md` | `SuggestionChips.tsx` |
 | "Dimaag meter" (context used) | **Context** (`HoverCard` + `Progress`) | `ai-elements/context.md` | `ContextMeter.tsx` |
 | System events in the thread (compaction, character switch, quiz done) + rewind | **Checkpoint** (`Marker variant="separator"` + Restore button) | `ai-elements/checkpoint.md`, `components/marker.md` | `ThreadMarker.tsx` |
@@ -110,10 +110,10 @@ One `Trace` per assistant turn. While streaming it shows live lines; when done i
        ├─ attach: DropdownMenu trigger = InputGroupButton size="icon-sm" variant="outline" rounded-full (+)
        │    items: Photo khinch · Gallery se · Document · Stash se
        ├─ PersonaPicker  (Model Selector menu 1, `ml-auto`)  → avatar + name; menu rows show every character with a live 44 px animated, cursor-tracking avatar + Naya character link
-       ├─ TierPicker     (Model Selector menu 2)             → size badge S/M/L/XL/XXL + label
+       ├─ TierPicker     (Model Selector menu 2)             → standalone pixel emblem + label (Model chuno)
        └─ send/stop: InputGroupButton size="icon-sm" variant="default" rounded-full (ArrowUp ↔ Square)
 ```
-Phones (< 640 px): the two menus collapse into one `DropdownMenu` chip "🦉 NiNi · M" with two `DropdownMenuRadioGroup`s. Drag-drop overlay and paste handled on the chat region. Enter/Shift+Enter per the Prompt Input keyboard section (Enter = newline on touch).
+Phones (< 640 px): the two menus collapse into one `DropdownMenu` chip "🦉 NiNi · <emblem>" with two `DropdownMenuRadioGroup`s. Drag-drop overlay and paste handled on the chat region. Enter/Shift+Enter per the Prompt Input keyboard section (Enter = newline on touch).
 
 Chat header (`AppHeader`): sidebar trigger · title · `ShortcutsButton` (desktop only; opens the platform-tailored `ShortcutsDialog`) · Quiz launcher · Dimaag meter. `ShortcutsDialog` is mounted once by `AppSidebar` and toggles with `?` on desktop; phones and tablets open the same sheet from the profile menu. `usePlatform()` ([`src/lib/platform.ts`](../src/lib/platform.ts)) fingerprints mac / windows / linux / tablet / phone locally; the shared `ShortcutsList` (also in Settings › About) renders only that surface's shortcuts: ⌘ keys on Mac, Ctrl on Windows and Linux, tap and swipe gestures on touch devices, with the detected platform badge and a single-column-friendly usable layout.
 

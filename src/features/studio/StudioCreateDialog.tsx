@@ -38,6 +38,7 @@ import type {
   VisualMode,
 } from '@shared/types'
 import { Mascot } from '@/components/brand/Mascot'
+import { StudioModelLogo } from '@/components/brand/ModelLogo'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -564,6 +565,7 @@ export function StudioCreateDialog({
       MODEL_ORDER.map((value) => ({
         value,
         label: copy.studio.models.options[value].label,
+        leading: <StudioModelLogo model={value} size={24} />,
       })),
     [],
   )

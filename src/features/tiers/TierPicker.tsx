@@ -1,7 +1,7 @@
 // src/features/tiers/TierPicker.tsx, Model Selector menu 2
 // (docs/ai-elements.md §4.5): DropdownMenuRadioGroup of the five levels with
-// the highlighter size tile (same grammar as the trigger and the character
-// picker rows), Hinglish label + blurb, EyeIcon for photo support and a
+// pixel-art model emblem (no tile or border; same grammar as the trigger and
+// the character picker rows), Hinglish label + blurb, EyeIcon for photo support and a
 // text-only hint for the higher levels. Level names/blurbs live in
 // shared/tiers.ts.
 import { ChevronDownIcon, EyeIcon } from 'lucide-react'
@@ -18,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { InputGroupButton } from '@/components/ui/input-group'
+import { TierLogo } from '@/components/brand/ModelLogo'
 import { copy } from '@/copy'
 
 const GROUP_LABEL =
@@ -63,12 +64,7 @@ export function TierRadioItems({ value, onValueChange, className }: TierRadioIte
             data-slot="tier-option"
             className={cn('min-h-11 items-start gap-2.5 py-2', className)}
           >
-            <span
-              aria-hidden="true"
-              className="mt-0.5 inline-flex h-7 min-w-8 shrink-0 items-center justify-center rounded-md border border-foreground/20 bg-hl-1 px-1.5 font-mono text-xs font-bold text-hl-ink"
-            >
-              {tier.size}
-            </span>
+            <TierLogo tier={tier.id} size={32} className="mt-0.5" />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
                 <span className="min-w-0 truncate font-medium">{tier.label}</span>
@@ -106,7 +102,7 @@ export type TierPickerProps = {
   className?: string
 }
 
-/** Model Selector menu 2: trigger shows the size Badge + Hinglish level name. */
+/** Model Selector menu 2: trigger shows the pixel model emblem + Hinglish name. */
 export function TierPicker({
   value,
   onChange,
@@ -134,12 +130,7 @@ export function TierPicker({
           />
         }
       >
-        <span
-          aria-hidden="true"
-          className="inline-flex h-7 min-w-8 shrink-0 items-center justify-center rounded-md border border-foreground/20 bg-hl-1 px-1.5 font-mono text-xs font-bold text-hl-ink"
-        >
-          {current.size}
-        </span>
+        <TierLogo tier={current.id} size={32} />
         <span aria-hidden="true" className="shrink-0 text-muted-foreground">
           ·
         </span>

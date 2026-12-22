@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { LIMITS } from '@shared/limits'
 import type { StudioModelChoice } from '@shared/types'
+import { StudioModelLogo } from '@/components/brand/ModelLogo'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -234,6 +235,7 @@ export function GamePlayer({ game, onOpenChange, onUpdated }: GamePlayerProps) {
   const modelOptions = MODEL_ORDER.map((value) => ({
     value,
     label: copy.studio.models.options[value].label,
+    leading: <StudioModelLogo model={value} size={24} />,
   }))
 
   const metaLine = [

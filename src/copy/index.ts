@@ -1014,13 +1014,13 @@ export const copy = {
       roastAria: 'Roast level {level} / 5',
     },
     tier: {
-      label: 'Level',
-      menuLabel: 'Level chuno',
-      triggerAria: 'Level badal: {label}',
+      label: 'Model',
+      menuLabel: 'Model chuno',
+      triggerAria: 'Model badal: {label}',
       vision: 'Photo support',
       textOnly: 'Photo nahi (sirf text)',
     },
-    mobilePickerAria: 'Character aur level: {persona}, {tier}',
+    mobilePickerAria: 'Character aur model: {persona}, {tier}',
   },
   tiers: {
     hints: {
@@ -1680,12 +1680,12 @@ export const copy = {
     composerNarrowNote:
       '320 px frame: folder chip truncate hota hai, picker chip shrink hoke naam truncate karta hai, send button 44 px, koi horizontal scroll nahi.',
     composerFolderReset: 'Chip wapas la',
-    pickersTitle: 'Character & level pickers, Model Selector menus',
+    pickersTitle: 'Character & model pickers, Model Selector menus',
     pickersDescription:
-      'Character menu: Built-in aur Mere characters groups, live 44 px avatar, naam, role/vibe, Custom badge, Default tag (settings ka active character), roast meter, selected tick aur "Naya character bana". Level menu: size letter tile, Hinglish naam, concrete one-line hint (no model names) aur EyeIcon/text-only hint. Tools menu: Practice + Aane wala hai. Attach menu: same tile row grammar. Phone pe ek collapsed chip with both radio groups.',
+      'Character menu: Built-in aur Mere characters groups, live 44 px avatar, naam, role/vibe, Custom badge, Default tag (settings ka active character), roast meter, selected tick aur "Naya character bana". Model menu: standalone pixel-art emblem (no border), Hinglish naam, concrete one-line hint (no model names) aur EyeIcon/text-only hint. Tools menu: Practice + Aane wala hai. Attach menu: same tile row grammar. Phone pe ek collapsed chip with both radio groups.',
     pickerPersonaLabel:
       'Character picker: grouped Built-in + Mere characters, live avatars, selected tick and Default tag',
-    pickerTierLabel: 'Level picker, size letter + Hinglish name + concrete hint',
+    pickerTierLabel: 'Model picker, pixel emblem + Hinglish name + concrete hint',
     menuToolsLabel: 'Tools menu, Practice + Aane wala hai',
     menuAttachLabel: 'Attach menu, same row grammar',
     menuPickLog: 'Menu pick: {item}',
@@ -2053,7 +2053,7 @@ export const copy = {
       'Ek hi baat dono tone mein: Masti mein halka drama, Seedha mein bina taane. Local toggle, kuch save nahi hota.',
     tiersPreviewTitle: 'Levels, speed vs depth exam-shop cards',
     tiersPreviewDescription:
-      'Paanch tier cards: size stamp, vision tag, blurb, speed aur depth meter, kis kaam ka. No model names; local default, kuch save nahi hota.',
+      'Paanch tier cards: pixel emblem, vision tag, blurb, speed aur depth meter, kis kaam ka. No model names; local default, kuch save nahi hota.',
     goalsPreviewTitle: 'Padhai goals readout & exam countdown',
     goalsPreviewDescription:
       'Daily goal slider (20 / 50 / 100) with Har din readout aur next-rank context, exam month with ExamCountdown aur today/past gentle copy. Local state, kuch save nahi hota.',

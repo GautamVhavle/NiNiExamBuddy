@@ -5,6 +5,7 @@ import { EyeIcon, GaugeIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { TIERS } from '@shared/tiers'
 import type { TierId } from '@shared/types'
+import { TierLogo } from '@/components/brand/ModelLogo'
 import { PageSection } from '@/components/layout/PageSection'
 import { Badge } from '@/components/ui/badge'
 import { copy } from '@/copy'
@@ -76,16 +77,7 @@ export function TierShopCards({ value, onChange, className }: TierShopCardsProps
     const selected = value === id
     return {
       value: id,
-      leading: (
-        <span className="flex shrink-0 items-center gap-1.5">
-          <span className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border-2 border-foreground/80 bg-hl-1 px-1.5 font-mono text-xs font-bold text-hl-ink shadow-ink">
-            {tier.size}
-          </span>
-          <span aria-hidden="true" className="text-base leading-none">
-            {tier.emoji}
-          </span>
-        </span>
-      ),
+      leading: <TierLogo tier={id} size={32} />,
       label: (
         <span className="min-w-0 font-display text-base leading-tight wrap-break-word">
           {tier.label}

@@ -23,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { InputGroupButton } from '@/components/ui/input-group'
+import { TierLogo } from '@/components/brand/ModelLogo'
 import { copy } from '@/copy'
 import { TierRadioItems } from '@/features/tiers/TierPicker'
 import { PersonaAvatar } from './PersonaAvatar'
@@ -305,7 +306,7 @@ export function MobileCharacterTierPicker({
         <span aria-hidden="true" className="shrink-0 text-muted-foreground">
           ·
         </span>
-        <span className="shrink-0 font-mono text-xs font-bold">{currentTier.size}</span>
+        <TierLogo tier={currentTier.id} size={24} />
         <ChevronDownIcon
           aria-hidden="true"
           className="size-3.5 shrink-0 text-muted-foreground"

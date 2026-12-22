@@ -5,7 +5,6 @@ export type TierInfo = {
   id: TierId
   label: string
   size: 'S' | 'M' | 'L' | 'XL' | 'XXL'
-  emoji: string
   blurb: string
   vision: boolean
   budgets: {
@@ -24,7 +23,6 @@ export const TIERS: Record<TierId, TierInfo> = {
     id: 'chhota',
     label: 'Chhota Recharge',
     size: 'S',
-    emoji: '🔋',
     blurb: 'Chhote doubts, quick jawab, halka recharge, seedha kaam.',
     vision: true,
     budgets: {
@@ -40,7 +38,6 @@ export const TIERS: Record<TierId, TierInfo> = {
     id: 'medium',
     label: 'Medium Masala',
     size: 'M',
-    emoji: '🌶️',
     blurb: 'Roz ki padhai ka default, concepts, photos aur balanced masala.',
     vision: true,
     budgets: {
@@ -56,7 +53,6 @@ export const TIERS: Record<TierId, TierInfo> = {
     id: 'bada',
     label: 'Bada Packet',
     size: 'L',
-    emoji: '📦',
     blurb: 'Lambe chapters ka bada packet, detailed answers, gadhaai full.',
     vision: false,
     budgets: {
@@ -72,7 +68,6 @@ export const TIERS: Record<TierId, TierInfo> = {
     id: 'xl',
     label: 'Topper Mode',
     size: 'XL',
-    emoji: '🎯',
     blurb: 'Topper mode, exam-level depth, traps aur shortcuts.',
     vision: false,
     budgets: {
@@ -88,7 +83,6 @@ export const TIERS: Record<TierId, TierInfo> = {
     id: 'baahubali',
     label: 'Baahubali Brain',
     size: 'XXL',
-    emoji: '💪',
     blurb: 'Baahubali brain, poora syllabus ek baar mein, teach mode ke saath.',
     vision: false,
     budgets: {
