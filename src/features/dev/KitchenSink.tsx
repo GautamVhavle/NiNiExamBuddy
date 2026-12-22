@@ -63,7 +63,7 @@ import { StickyNote } from '@/components/brand/StickyNote'
 import { AppFrame } from '@/components/layout/AppFrame'
 import { OfflineNotice } from '@/components/experience/OfflineNotice'
 import { RouteLoadingScene } from '@/components/experience/RouteLoadingScene'
-import { ShareCardDialog } from '@/components/experience/ShareCardDialog'
+import { ShareCardDialog, ShareCardErrorState } from '@/components/experience/ShareCardDialog'
 import { ThemeDoodles } from '@/components/experience/ThemeDoodles'
 import { DeskNote } from '@/components/experience/DeskNote'
 import { ExamCountdown } from '@/components/experience/ExamCountdown'
@@ -8512,6 +8512,7 @@ function ShareCardSinkSample() {
   const [open, setOpen] = useState(false)
   const [payload, setPayload] = useState<ShareCardPayload | null>(null)
   const admit = KS_ADMIT_PAYLOAD
+  const noop = () => undefined
 
   const show = (next: ShareCardPayload | null) => {
     setPayload(next)
@@ -8619,6 +8620,28 @@ function ShareCardSinkSample() {
             <Share2Icon aria-hidden="true" />
             {copy.shareCard.titles.progress} long copy
           </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 gap-1.5"
+            onClick={() => show(KS_PROGRESS_EMPTY_PAYLOAD)}
+          >
+            <Share2Icon aria-hidden="true" />
+            Progress empty mastery
+          </Button>
+        </div>
+        <p className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+          Phone Drawer under 768 px viewport, desktop Dialog at 768 px and up. Loading opens the
+          real dialog with no payload; every other button renders the real 1080x1350 PNG. Error
+          and retry below is the dialog&apos;s error body, shared with the live dialog.
+        </p>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-3 sm:max-w-md">
+        <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
+          Error state (role alert + retry)
+        </span>
+        <div data-slot="share-card-error-preview" className="min-w-0">
+          <ShareCardErrorState role="group" onRetry={noop} />
         </div>
       </div>
       <ShareCardDialog
@@ -9249,7 +9272,7 @@ export function KitchenSink() {
               <PageSection
                 eyebrow="Experience"
                 title="Share card dialog"
-                description="Admit, report and progress poster PNGs in a phone Drawer or desktop Dialog: loading state opens without a payload, ready state renders the real 1080x1350 card."
+                description="Admit, report and progress poster PNGs in a phone Drawer (under 768 px) or desktop Dialog: all three payloads plus long and empty copy, loading state opens without a payload, ready state renders the real 1080x1350 card, and the error + retry body is previewed statically."
               >
                 <ShareCardSinkSample />
               </PageSection>

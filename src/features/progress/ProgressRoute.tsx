@@ -529,7 +529,7 @@ export function RankLadder({
               ? copy.progress.rankLadderReached
               : copy.progress.rankLadderUpcoming
           return (
-            <li key={item.id} className="flex shrink-0 snap-start items-center">
+            <li key={item.id} className="relative flex shrink-0 snap-start items-center">
               <span
                 data-slot="rank-ladder-item"
                 data-rank={item.id}

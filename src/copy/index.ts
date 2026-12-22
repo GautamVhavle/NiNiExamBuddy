@@ -3729,6 +3729,7 @@ export const copy = {
       progress: 'Progress poster',
     },
     rendering: 'Card ban raha hai…',
+    ready: 'Card taiyaar hai.',
     retry: 'Phir se try kar',
     renderFailed: 'Card nahi ban paya. Phir se try kar.',
     download: 'Download kar',

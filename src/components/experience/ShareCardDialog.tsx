@@ -72,6 +72,46 @@ async function copyShareText(text: string | undefined): Promise<boolean> {
   }
 }
 
+/** Some browsers reject share with a plain Error named AbortError, not a DOMException. */
+function isAbortError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  const name = (error as { name?: unknown }).name
+  return typeof name === 'string' && name === 'AbortError'
+}
+
+export type ShareCardErrorStateProps = {
+  onRetry?: () => void
+  /** The live dialog uses `alert`; static kitchen-sink previews pass `group`. */
+  role?: 'alert' | 'group'
+  className?: string
+}
+
+/** Error body of the dialog, shared with the kitchen-sink error preview. */
+export function ShareCardErrorState({
+  onRetry,
+  role = 'alert',
+  className,
+}: ShareCardErrorStateProps) {
+  return (
+    <div
+      data-slot="share-card-error"
+      role={role}
+      className={cn(
+        'flex min-w-0 flex-col items-center gap-3 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-6 text-center',
+        className,
+      )}
+    >
+      <p className="min-w-0 max-w-xs text-sm font-medium text-foreground wrap-break-word">
+        {copy.shareCard.renderFailed}
+      </p>
+      <Button type="button" variant="outline" className="min-h-11" onClick={onRetry}>
+        <RefreshCwIcon aria-hidden="true" />
+        {copy.shareCard.retry}
+      </Button>
+    </div>
+  )
+}
+
 export function ShareCardDialog({
   open,
   onOpenChange,
@@ -145,7 +185,7 @@ export function ShareCardDialog({
           })
           return
         } catch (error) {
-          if (error instanceof DOMException && error.name === 'AbortError') return
+          if (isAbortError(error)) return
           // A rejected share falls through to the text fallback and never throws.
         } finally {
           setSharing(false)
@@ -166,6 +206,11 @@ export function ShareCardDialog({
   const readyAnimate = reduced
     ? presets.fadeSwap.animate
     : { opacity: 1, y: 0, transition: spring.gentle }
+  const kindTitle = payload ? copy.shareCard.titles[payload.kind] : null
+  const shareData = {
+    'data-share-kind': payload?.kind ?? 'none',
+    'data-share-phase': phase,
+  }
 
   const body = (
     <AnimatePresence mode="wait" initial={false}>
@@ -188,32 +233,27 @@ export function ShareCardDialog({
               className="mx-auto block h-auto max-h-[min(54dvh,32rem)] w-auto max-w-full rounded-lg object-contain shadow-soft select-none"
             />
           </div>
+          <p role="status" aria-live="polite" className="sr-only">
+            {copy.shareCard.ready}
+          </p>
         </motion.div>
       ) : phase === 'error' ? (
         <motion.div
           key="error"
-          role="alert"
           initial={stateInitial}
           animate={stateAnimate}
           exit={stateExit}
-          className="flex min-w-0 flex-col items-center gap-3 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-6 text-center"
+          className="flex min-w-0 flex-col items-center"
         >
-          <p className="min-w-0 max-w-xs text-sm font-medium text-foreground wrap-break-word">
-            {copy.shareCard.renderFailed}
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11"
-            onClick={() => setAttempt((value) => value + 1)}
-          >
-            <RefreshCwIcon aria-hidden="true" />
-            {copy.shareCard.retry}
-          </Button>
+          <ShareCardErrorState
+            className="w-full"
+            onRetry={() => setAttempt((value) => value + 1)}
+          />
         </motion.div>
       ) : (
         <motion.div
           key="loading"
+          data-slot="share-card-loading"
           role="status"
           aria-live="polite"
           initial={stateInitial}
@@ -261,9 +301,24 @@ export function ShareCardDialog({
   if (isMobile) {
     return (
       <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
-        <DrawerContent className={cn(className)}>
+        <DrawerContent
+          {...shareData}
+          className={cn(
+            className,
+            reduced &&
+              'transition-none duration-0 data-starting-style:duration-0 data-ending-style:duration-0 data-swiping:duration-0 [&_[data-slot=drawer-content]]:transition-none',
+          )}
+        >
           <div className="flex min-w-0 shrink-0 items-start justify-between gap-2 px-4 pt-2">
             <DrawerHeader className="min-w-0 flex-1 p-0 pb-2 text-left">
+              {kindTitle ? (
+                <span
+                  data-slot="share-card-kind"
+                  className="min-w-0 font-hand text-xs font-bold tracking-wide text-margin uppercase wrap-break-word"
+                >
+                  {kindTitle}
+                </span>
+              ) : null}
               <DrawerTitle className="min-w-0 font-display text-lg wrap-break-word">
                 {copy.shareCard.title}
               </DrawerTitle>
@@ -305,13 +360,23 @@ export function ShareCardDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
+        {...shareData}
         className={cn(
           'flex max-h-[min(92dvh,52rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg',
           className,
+          reduced && 'data-open:animate-none data-closed:animate-none',
         )}
       >
         <div className="flex min-w-0 shrink-0 items-start justify-between gap-2 px-4 pt-4">
           <DialogHeader className="min-w-0 flex-1 gap-1">
+            {kindTitle ? (
+              <span
+                data-slot="share-card-kind"
+                className="min-w-0 font-hand text-xs font-bold tracking-wide text-margin uppercase wrap-break-word"
+              >
+                {kindTitle}
+              </span>
+            ) : null}
             <DialogTitle className="min-w-0 font-display text-lg wrap-break-word">
               {copy.shareCard.title}
             </DialogTitle>
