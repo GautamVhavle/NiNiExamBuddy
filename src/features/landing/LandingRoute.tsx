@@ -3,12 +3,12 @@
 // scenes) rebuilt with original NiNiExamBuddy copy, art and Rough Copy palette.
 // The app itself lives at `/chat` and `/c/:threadId`.
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigation } from 'react-router'
 import { motion } from 'motion/react'
 import {
   ArrowRightIcon,
   ArrowUpRightIcon,
-  LogInIcon,
+  LoaderCircleIcon,
   MenuIcon,
   ShieldCheckIcon,
   XIcon,
@@ -81,6 +81,23 @@ function LandingHeader() {
   const [activeHref, setActiveHref] = useState<string | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const prefetchedRef = useRef(false)
+  const navigation = useNavigation()
+  const chatPending =
+    navigation.state === 'loading' && navigation.location?.pathname === '/chat'
+
+  // Warm the lazy auth and chat chunks as soon as someone reaches for the CTA,
+  // so the first click opens promptly instead of looking unresponsive.
+  const prefetchChatRoute = () => {
+    if (prefetchedRef.current) return
+    prefetchedRef.current = true
+    void Promise.allSettled([
+      import('@/features/auth/AuthLayout'),
+      import('@/features/auth/RequireAuth'),
+      import('@/features/auth/LoginRoute'),
+      import('@/features/chat/ChatRoute'),
+    ])
+  }
 
   useEffect(() => {
     if (!menuOpen) return
@@ -157,10 +174,10 @@ function LandingHeader() {
                 className="absolute top-0.5 right-0.5 size-2.5 rounded-full border border-ld-ink bg-ld-pink"
               />
             </span>
-            <span className="font-display text-xl leading-none text-ld-ink min-[360px]:hidden">
+            <span className="hidden font-display text-xl leading-none text-ld-ink min-[360px]:inline min-[480px]:hidden">
               NiNi
             </span>
-            <span className="hidden min-[360px]:flex">
+            <span className="hidden min-[480px]:flex">
               <LandingWordmark />
             </span>
           </Link>
@@ -191,21 +208,25 @@ function LandingHeader() {
           </nav>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <GithubStarLink compact className="lg:hidden" />
-            <GithubStarLink className="hidden lg:inline-flex" />
-            <Link
-              to="/login"
-              className="hidden min-h-11 items-center gap-1.5 rounded-full border-2 border-ld-ink bg-white px-3.5 text-sm font-bold text-ld-ink shadow-[2px_2px_0_var(--ld-ink)] transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-ld-lemon active:translate-y-0 sm:inline-flex"
-            >
-              <LogInIcon aria-hidden="true" className="size-4" />
-              {copy.landing.nav.login}
-            </Link>
             <Link
               to="/chat"
-              className="hidden min-h-11 items-center gap-1.5 rounded-full border-2 border-ld-ink bg-ld-ink px-4 text-sm font-bold text-white shadow-[2px_2px_0_var(--ld-ink)] transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-[#2c2a36] active:translate-y-0 sm:inline-flex"
+              onPointerEnter={prefetchChatRoute}
+              onPointerDown={prefetchChatRoute}
+              onTouchStart={prefetchChatRoute}
+              onFocus={prefetchChatRoute}
+              aria-busy={chatPending ? true : undefined}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-ld-ink bg-ld-ink px-3 text-[13px] font-bold text-white shadow-[2px_2px_0_var(--ld-ink)] transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-[#2c2a36] active:translate-y-0 motion-reduce:transition-none sm:px-4 sm:text-sm"
             >
-              {copy.landing.nav.openChat}
-              <ArrowUpRightIcon aria-hidden="true" className="size-4" />
+              {chatPending ? (
+                <LoaderCircleIcon
+                  aria-hidden="true"
+                  className="size-4 animate-spin motion-reduce:animate-none"
+                />
+              ) : null}
+              {chatPending ? copy.landing.nav.opening : copy.landing.nav.openChat}
+              {chatPending ? null : (
+                <ArrowUpRightIcon aria-hidden="true" className="size-4" />
+              )}
             </Link>
             <button
               ref={menuButtonRef}
@@ -252,25 +273,20 @@ function LandingHeader() {
                 </a>
               ))}
             </nav>
-            <div className="mt-3 grid gap-2 border-t border-ld-line pt-3 sm:grid-cols-2">
-              <GithubStarLink className="w-full" />
-              <Link
-                to="/login"
-                onClick={() => setMenuOpen(false)}
-                className="ld-btn ld-btn-secondary min-h-12 w-full"
-              >
-                <LogInIcon aria-hidden="true" className="size-4" />
-                {copy.landing.nav.login}
-              </Link>
+            <div className="mt-3 flex flex-col gap-2 border-t border-ld-line pt-3">
               <Link
                 to="/chat"
                 onClick={() => setMenuOpen(false)}
-                className="ld-btn ld-btn-primary min-h-12 w-full sm:col-span-2"
+                onPointerEnter={prefetchChatRoute}
+                onPointerDown={prefetchChatRoute}
+                onTouchStart={prefetchChatRoute}
+                onFocus={prefetchChatRoute}
+                className="ld-btn ld-btn-primary min-h-12 w-full"
               >
                 {copy.landing.nav.openChat}
                 <ArrowUpRightIcon aria-hidden="true" className="size-4" />
               </Link>
-              <p className="min-w-0 text-center font-hand text-xs leading-snug font-bold text-ld-muted sm:col-span-2">
+              <p className="min-w-0 text-center font-hand text-xs leading-snug font-bold text-ld-muted">
                 {copy.landing.nav.loginNote}
               </p>
             </div>

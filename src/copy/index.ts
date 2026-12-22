@@ -214,7 +214,7 @@ export const copy = {
       faq: 'Sawaal',
       openChat: 'Chat kholo',
       openChatShort: 'Chat',
-      login: 'Login',
+      opening: 'Khol raha hoon…',
       loginNote: 'Google ya email se ek baar login, phir seedha padhai.',
       menuOpen: 'Menu kholo',
       menuClose: 'Menu band kar',
