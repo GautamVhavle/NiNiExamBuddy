@@ -51,9 +51,8 @@ Pools are `readonly string[]` with the plain line first.
 - States: error paper note `Login mein dikkat aayi` + `Phir se try kar. Phir bhi na ho toh page refresh kar de.`; full-screen loading desk scene `Ek second, tera study desk set kar rahe hain.` with the rotating loading lines above, status `Login check ho raha hai` (callback: `Login confirm ho raha hai…`); missing build config `Login abhi configure nahi hai` + env names + `Landing page pe jao`.
 - Profile menu account: label `Account`, signed-in email (or `Email available nahi`), `Log out` (`Log out ho raha hai…`). API 401 copy: `Login karna padega. Phir se sign in karke try kar.`
 
-### Composer placeholder (deterministic, soul-aware)
-- Default: Apna doubt likh…
-- With a scary subject: {subject} se darr lagta hai? Yahin likh, saath mein nipatenge.
+### Composer placeholder (selected character)
+- Ask {name} (`copy.composer.placeholders.ask`), e.g. Ask NiNi or the selected custom character's name. No soul or scary-subject wording.
 
 ### Composer hints & send states
 - Desktop-only hint row (composer empty + focused, fine pointer, hidden on touch via `useTouchPrimary`, where Enter stays a newline): `Enter bhejo` · `Shift+Enter nayi line` (`copy.composer.hints.enterSend` / `shiftEnter`). When Enter-to-send is off on desktop: `Enter nayi line` · `Bhejne ke liye Bhej de dabao` (`copy.composer.hints.enterNewline` / `buttonSend`).
@@ -210,8 +209,8 @@ Pools are `readonly string[]` with the plain line first.
 
 ### Empty states
 - New chat welcome (personalised from the soul, never random): {name}, aaj kya clear karte hain? · {name}, {goal} ka scene kya hai? · {name}, aaj kya explore karein? · {name}, kaam ke beech 5 minute nikale?
-- Desk empty state: time-of-day greeting eyebrow (Kalam, above the welcome title), live NiNi on paper/sticky props, then the deterministic welcome headline/description and profile chips. A `DeskNote` daily sticky and a thin `ExamCountdown` pencil ribbon sit below the chips; the continue card and skipped-intro card stay as before.
-- Empty chat helper: Neeche apna doubt ya topic likh, ya Stash se file bhej. Profile chips show stage, focus, darr/boss and analogies. No starter suggestion cards in an empty chat.
+- Desk empty state: time-of-day greeting eyebrow (Kalam, above the welcome title), live NiNi on paper/sticky props, then the deterministic welcome headline/description. A `DeskNote` daily sticky and a thin `ExamCountdown` pencil ribbon sit below; the skipped-intro card stays. No profile chips and no previous-chat continue card.
+- Empty chat helper: Neeche apna doubt ya topic likh, ya Stash se file bhej. No profile chips and no starter suggestion cards in an empty chat.
 - Library: Stash khaali hai. PDF daal, main padh lunga, tu chill kar. (no raw emoji; NiNi desk scene with one upload CTA and the drag/chat hint from `copy.library.emptyHint`)
 - Characters (no customs): inline hint card below the built-ins (never hides them): Cast mein teri seat khaali hai · Apna pehla character bana le · Built-ins ko remix kar, ya zero se apna teacher bana. Jo bhi banaoge, yahan cast mein dikhega. Older full-page line stays for other surfaces: Apna khud ka teacher bana. Gussa kam, mazaa zyada.
 - Progress (new): Abhi toh paudha hai. Roz thoda paani (padhai) daal. 🌱
@@ -261,7 +260,7 @@ Pools are `readonly string[]` with the plain line first.
 - Quiz generation (`copy.empty.loading.quizGeneration`, plain first; Seedha holds the first line): Sawaal bana raha hoon… · Trap questions bana raha hoon 😈 · Options ko confusing bana raha hoon… · Sharma ji se sawaal mangwa raha hoon… · Paper print ho raha hai, thoda sabr… · OMR bubbles set ho rahe hain… Rotates every 2.2 s with a fade; one polite live region announces the current line on mount and then only every third rotation (about 6.6 s), never per swap.
 - Title pending: shimmer on "Naya chat"
 - Generic skeleton aria-label: Load ho raha hai
-- Chat load skeleton (`ChatSkeleton`, both variants): the root keeps `role="status"`, `aria-busy="true"` and `aria-label` `Load ho raha hai`; the thread shape mirrors the welcome first turn (tilted sticky note on the right, avatar and ruled sheet), the empty shape mirrors NiNi's desk (paper props, greeting, headline, description, chips, exam ribbon, desk note and continue card), and loaded content fades in with opacity only (instant under reduced motion). Kitchen sink labels (`copy.kitchen`): `chatSkeletonLabel` `Chat skeleton, thread shape (sticky note + ruled sheet)` · `chatEmptySkeletonLabel` `Chat skeleton, empty desk shape (props + desk note + continue card)`.
+- Chat load skeleton (`ChatSkeleton`, both variants): the root keeps `role="status"`, `aria-busy="true"` and `aria-label` `Load ho raha hai`; the thread shape mirrors the welcome first turn (tilted sticky note on the right, avatar and ruled sheet), the empty shape mirrors NiNi's desk (paper props, greeting, headline, description, exam ribbon and desk note), and loaded content fades in with opacity only (instant under reduced motion). Kitchen sink labels (`copy.kitchen`): `chatSkeletonLabel` `Chat skeleton, thread shape (sticky note + ruled sheet)` · `chatEmptySkeletonLabel` `Chat skeleton, empty desk shape (props + desk note)`.
 - Route loading (`copy.empty.loading.routeLines`, plain first, rotated in `RouteLoading`; Seedha and reduced motion hold the first line): Page khul raha hai… · Tera desk set kar rahe hain… · Copy palat ke dekhte hain…
 - Route loading status aria (`copy.empty.loading.routeAria`): Naya page khul raha hai
 - Splash screen (`copy.splash`): aria `NiNiExamBuddy khul raha hai`, brand lockup `NiNi` + `ExamBuddy` (`brandLead` / `brandTail`), tagline `Padhai, but make it a roast.`, loading line `Tera desk set ho raha hai…`; one polite `role="status"` label, the sheet visuals are `aria-hidden`, and the looping pencil progress freezes under reduced motion.

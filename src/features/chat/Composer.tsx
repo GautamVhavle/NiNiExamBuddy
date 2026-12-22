@@ -74,7 +74,6 @@ const HintTooltip = lazy(() =>
 import type { AttachKey } from './AttachMenu'
 import { deleteDoc, saveDoc } from '@/lib/repos/docs'
 import type { StudyDoc } from '@/lib/repos/docs'
-import { useSoul } from '@/lib/repos/soul'
 import { getThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
 import {
@@ -156,6 +155,8 @@ export type ComposerProps = {
   onSend: (text: string, files: FileUIPart[], docs?: AttachmentRef[]) => void | Promise<void>
   /** Reports whether the composer has text or pending attachments (IdleNudge). */
   onDraftChange?: (hasDraft: boolean) => void
+  /** Selected character name for the `Ask {name}` placeholder. */
+  personaName: string
   status: ChatStatus
   onStop: () => void
   /** Notebook scope for study docs saved from this composer (`null` = loose chat). */
@@ -196,6 +197,7 @@ export type ComposerProps = {
 export function Composer({
   onSend,
   onDraftChange,
+  personaName,
   status,
   onStop,
   notebookId = null,
@@ -220,7 +222,6 @@ export function Composer({
   const afterPaint = useAfterPaint()
   const enterToSend = useSettings((state) => state.enterToSend)
   const copyTone = useSettings((state) => state.copyTone)
-  const soul = useSoul()
   const touchPrimary = useTouchPrimary()
 
   const initialToken = initialText !== undefined ? (prefillKey ?? initialText) : undefined
@@ -826,10 +827,7 @@ export function Composer({
     void submit()
   }
 
-  const subject = soul?.scarySubjects[0]?.trim()
-  const placeholder = subject
-    ? copy.composer.placeholders.subject.replace('{subject}', subject)
-    : copy.composer.placeholders.default
+  const placeholder = copy.composer.placeholders.ask.replace('{name}', personaName)
 
   const describedBy =
     [overLimit ? overLimitHintId : null, disabled ? disabledHintId : null]

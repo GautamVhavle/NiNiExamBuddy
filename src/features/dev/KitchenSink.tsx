@@ -1336,9 +1336,9 @@ const KS_GAME_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"
 const COPY_SAMPLES: readonly CopySample[] = [
   {
     label: 'Composer placeholder',
-    pool: [copy.composer.placeholders.default, copy.composer.placeholders.subject],
+    pool: [copy.composer.placeholders.ask],
     key: 'ks-composer',
-    vars: { subject: 'Physics' },
+    vars: { name: 'NiNi' },
   },
   { label: 'Thinking (NiNi)', pool: copy.thinking.labels.nini, key: 'ks-thinking' },
   {
@@ -2814,6 +2814,8 @@ function ComposerSamples() {
   const [personaId, setPersonaId] = useState(DEFAULT_PERSONA_ID)
   const [tier, setTier] = useState<TierId>('medium')
   const [showFolderChip, setShowFolderChip] = useState(true)
+  const { get: getPersona } = usePersonas()
+  const personaName = getPersona(personaId).name
 
   const handleSend = (text: string, files: FileUIPart[]) => {
     setLog(
@@ -2830,6 +2832,7 @@ function ComposerSamples() {
   }
 
   const slots = {
+    personaName,
     personaSlot: <PersonaPicker value={personaId} onChange={setPersonaId} />,
     tierSlot: <TierPicker value={tier} onChange={setTier} />,
     mobilePickerSlot: (
@@ -2843,6 +2846,7 @@ function ComposerSamples() {
   }
 
   const disabledSlots = {
+    personaName,
     personaSlot: <PersonaPicker value={personaId} onChange={setPersonaId} disabled />,
     tierSlot: <TierPicker value={tier} onChange={setTier} disabled />,
     mobilePickerSlot: (
@@ -3171,16 +3175,10 @@ function EmptyStateSamples() {
         <ChatEmptyState />
       </div>
       <div className="flex min-w-0 flex-col rounded-xl border border-border bg-background p-2">
-        <ChatEmptyState
-          soul={DEMO_SOUL}
-          lastThread={DEMO_THREADS[0] ?? null}
-        />
+        <ChatEmptyState soul={DEMO_SOUL} />
       </div>
       <div className="flex min-w-0 flex-col rounded-xl border border-border bg-background p-2">
-        <ChatEmptyState
-          soul={soulWithExam}
-          lastThread={DEMO_THREADS[0] ?? null}
-        />
+        <ChatEmptyState soul={soulWithExam} />
       </div>
     </div>
   )
@@ -3303,6 +3301,7 @@ function ChaiBreakSample() {
 }
 
 function EasterEggsSample() {
+  const activePersona = useActivePersona()
   const [sent, setSent] = useState('')
   const labelClass = 'min-w-0 font-hand text-xs font-bold text-muted-foreground'
 
@@ -3322,6 +3321,7 @@ function EasterEggsSample() {
           <div className="w-full max-w-md min-w-0">
             <Composer
               onSend={(text) => setSent(text)}
+              personaName={activePersona.name}
               status="ready"
               onStop={() => undefined}
               threadId="ks-easter-egg-phrase"
@@ -9378,7 +9378,7 @@ export function KitchenSink() {
 
                 <div className="flex min-w-0 flex-col gap-2">
                   <StickyNote key={slapKey} tilt="right" className="max-w-md">
-                    {copy.composer.placeholders.subject.replace('{subject}', 'Physics')}
+                    {copy.composer.placeholders.ask.replace('{name}', 'NiNi')}
                   </StickyNote>
                   <div>
                     <Button

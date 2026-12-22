@@ -130,7 +130,7 @@ function ChatSkeletonDesk() {
   )
 }
 
-/** Mirrors NiNi's empty desk: props, greeting, headline, chips, ribbon, note and card. */
+/** Mirrors NiNi's empty desk: props, greeting, headline, description, ribbon and note. */
 function ChatSkeletonEmpty() {
   return (
     <Empty className="min-w-0 justify-center-safe border-0 bg-transparent px-2 py-4">
@@ -143,11 +143,6 @@ function ChatSkeletonEmpty() {
         <div className="flex w-full max-w-md min-w-0 flex-col items-center gap-1.5">
           <Skeleton className="h-4 w-full max-w-sm" />
           <Skeleton className="h-4 w-2/3 max-w-xs" />
-        </div>
-        <div className="flex min-w-0 flex-wrap items-center justify-center gap-1.5">
-          <Skeleton className="h-7 w-20 rounded-full" />
-          <Skeleton className="h-7 w-24 rounded-full" />
-          <Skeleton className="h-7 w-16 rounded-full" />
         </div>
       </EmptyHeader>
       <EmptyContent className="max-w-xl min-w-0 gap-3">
@@ -162,14 +157,6 @@ function ChatSkeletonEmpty() {
             <Skeleton className="h-4 w-full bg-foreground/15" />
             <Skeleton className="h-4 w-3/4 bg-foreground/15" />
           </div>
-        </div>
-        <div className="flex w-full max-w-sm min-w-0 items-center gap-3 rounded-xl bg-card p-3 ring-1 ring-foreground/10">
-          <Skeleton className="size-10 shrink-0 rounded-full" />
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <Skeleton className="h-3 w-20" />
-            <Skeleton className="h-4 w-3/4" />
-          </div>
-          <Skeleton className="h-4 w-12 shrink-0" />
         </div>
       </EmptyContent>
     </Empty>

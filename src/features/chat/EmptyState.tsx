@@ -1,7 +1,6 @@
 // src/features/chat/EmptyState.tsx, chat empty state for `/` drafts and empty
-// threads (docs/design-system.md §7 Chat): mascot desk art, deterministic
-// welcome copy and profile chips built from the learner's soul, and a
-// "Pichli chat continue kar" card for the last thread. No suggestion chips here:
+// threads (docs/design-system.md §7 Chat): mascot desk art and deterministic
+// welcome copy built from the learner's soul. No suggestion chips here:
 // follow-up suggestions only appear under an actual assistant reply.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
@@ -9,13 +8,10 @@ import { AnimatePresence, motion } from 'motion/react'
 import type { Variants } from 'motion/react'
 import { ArrowRightIcon, XIcon } from 'lucide-react'
 import { cn } from 'cn'
-import { stripEmDashes } from '@shared/text'
-import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { Soul } from '@shared/types'
 import { Mascot } from '@/components/brand/Mascot'
 import { DeskNote } from '@/components/experience/DeskNote'
 import { ExamCountdown } from '@/components/experience/ExamCountdown'
-import { PersonaAvatar } from '@/features/personas/PersonaAvatar'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import {
@@ -27,12 +23,10 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { copy, pickLine } from '@/copy'
-import type { Thread } from '@/lib/db'
 import { timeOfDay, useLocalDate } from '@/lib/desk'
 import { presets, useMotionPrefs } from '@/lib/motion'
 import { useSoul } from '@/lib/repos/soul'
 import { scopedKey } from '@/lib/user-scope'
-import { useThreads } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
 
 const INTRO_CARD_DISMISSED_KEY = 'nini:onboarding-intro-card-dismissed'
@@ -188,26 +182,21 @@ function DeskScene({ reduced }: { reduced: boolean }) {
 }
 
 export type ChatEmptyStateProps = {
-  /** Current thread id, excluded from the continue card when the thread is empty. */
-  currentThreadId?: string
   /** Kitchen-sink override. `undefined` reads the live soul. */
   soul?: Soul | null
-  /** Kitchen-sink override. `undefined` reads the live threads. */
-  lastThread?: Thread | null
   className?: string
 }
 
 type WelcomeCopy = {
   headline: string
   description: string
-  chips: string[]
 }
 
 /** Deterministic welcome copy built from the learner's soul (never random). */
 function buildWelcomeCopy(soul: Soul | null | undefined): WelcomeCopy {
   const w = copy.empty.welcome
   if (!soul) {
-    return { headline: w.guestHeadline, description: w.guestDescription, chips: [] }
+    return { headline: w.guestHeadline, description: w.guestDescription }
   }
   const name = soul.name.trim()
   const goal = soul.examGoal?.trim() ?? ''
@@ -227,78 +216,15 @@ function buildWelcomeCopy(soul: Soul | null | undefined): WelcomeCopy {
   else if (soul.stage === 'curious') personalLine = w.generalLine
   else if (soul.stage === 'working') personalLine = w.workingLine
   else if (interest) personalLine = w.interestLine.replace('{interest}', interest)
-  const chips: string[] = [copy.onboarding.stageOptions[soul.stage].label]
-  if (goal) chips.push(w.focusChip.replace('{goal}', goal))
-  if (scary) chips.push(w.scaryChip.replace('{subject}', scary))
-  else if (strong) chips.push(w.strongChip.replace('{subject}', strong))
-  if (interest) chips.push(w.interestChip.replace('{interest}', interest))
   return {
     headline,
     description: `${personalLine} ${copy.empty.helper}`,
-    chips: chips.slice(0, 4),
   }
 }
 
-/** Most recently updated non-deleted thread, excluding the thread being viewed. */
-function latestThread(threads: readonly Thread[], excludeId?: string): Thread | null {
-  let best: Thread | null = null
-  for (const thread of threads) {
-    if (thread.deletedAt !== undefined) continue
-    if (excludeId !== undefined && thread.id === excludeId) continue
-    if (!best || thread.updatedAt > best.updatedAt) best = thread
-  }
-  return best
-}
-
-function ContinueCard({ thread }: { thread: Thread }) {
-  const title = stripEmDashes(thread.title.trim()) || copy.empty.loading.titlePending
-  const pending = thread.titleStatus === 'pending'
-  const persona =
-    BUILT_IN_PERSONAS.find((item) => item.id === thread.personaId) ??
-    BUILT_IN_PERSONAS.find((item) => item.id === DEFAULT_PERSONA_ID)
-
-  return (
-    <Card data-slot="continue-card" size="sm" className="w-full max-w-full min-w-0 gap-0 py-0">
-      <Link
-        to={`/c/${thread.id}`}
-        aria-label={copy.empty.continue.ariaLabel.replace('{title}', title)}
-        className="flex min-h-11 min-w-0 items-center gap-3 p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
-      >
-        {persona ? (
-          <PersonaAvatar persona={persona} size="default" className="size-10 shrink-0" />
-        ) : null}
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="font-hand text-xs leading-tight font-bold text-muted-foreground">
-            {copy.empty.continue.title}
-          </span>
-          <span
-            className={cn(
-              'min-w-0 truncate font-sans text-sm font-semibold text-foreground',
-              pending && 'shimmer text-muted-foreground',
-            )}
-            title={title}
-          >
-            {title}
-          </span>
-        </span>
-        <span className="inline-flex shrink-0 items-center gap-1 font-hand text-xs font-bold text-primary">
-          {copy.empty.continue.action}
-          <ArrowRightIcon aria-hidden="true" className="size-4" />
-        </span>
-      </Link>
-    </Card>
-  )
-}
-
-export function ChatEmptyState({
-  currentThreadId,
-  soul,
-  lastThread,
-  className,
-}: ChatEmptyStateProps) {
+export function ChatEmptyState({ soul, className }: ChatEmptyStateProps) {
   const { reduced } = useMotionPrefs()
   const liveSoul = useSoul()
-  const liveThreads = useThreads()
   const onboarding = useSettings((state) => state.onboarding)
   const [introDismissed, setIntroDismissed] = useState(readIntroCardDismissed)
   const showIntroCard = onboarding === 'skipped' && !introDismissed
@@ -318,11 +244,6 @@ export function ChatEmptyState({
   }, [showIntroCard])
 
   const activeSoul = soul !== undefined ? soul : liveSoul
-  const continueThread = useMemo(() => {
-    if (lastThread !== undefined) return lastThread
-    return latestThread(liveThreads, currentThreadId)
-  }, [lastThread, liveThreads, currentThreadId])
-
   const welcome = useMemo(() => buildWelcomeCopy(activeSoul), [activeSoul])
   const today = useLocalDate()
   const greetingBucket = timeOfDay(today)
@@ -360,21 +281,6 @@ export function ChatEmptyState({
         <EmptyDescription className="min-w-0 text-sm text-muted-foreground wrap-break-word">
           {welcome.description}
         </EmptyDescription>
-        {welcome.chips.length > 0 ? (
-          <div
-            data-slot="empty-profile"
-            className="flex min-w-0 flex-wrap items-center justify-center gap-1.5"
-          >
-            {welcome.chips.map((chip, index) => (
-              <span
-                key={`${index}:${chip}`}
-                className="inline-flex min-h-7 max-w-full items-center rounded-full border border-foreground/25 bg-paper/80 px-2.5 py-1 font-hand text-xs leading-snug font-bold text-foreground/80 wrap-break-word"
-              >
-                {chip}
-              </span>
-            ))}
-          </div>
-        ) : null}
       </EmptyHeader>
 
       <EmptyContent className="max-w-xl min-w-0 gap-3">
@@ -403,7 +309,6 @@ export function ChatEmptyState({
             </motion.div>
           ) : null}
         </AnimatePresence>
-        {continueThread ? <ContinueCard thread={continueThread} /> : null}
       </EmptyContent>
     </Empty>
   )

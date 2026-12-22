@@ -1716,10 +1716,7 @@ export function ChatView({
             ) : null
           }
           empty={
-            <ChatEmptyState
-              className="flex-1 justify-center-safe"
-              currentThreadId={threadId}
-            />
+            <ChatEmptyState className="flex-1 justify-center-safe" />
           }
           trailing={trailingError}
           className="min-h-0 flex-1"
@@ -1770,6 +1767,7 @@ export function ChatView({
           onOpenVisual={() => setStudioKind('visual')}
           onOpenFlashcard={() => setStudioKind('flashcard')}
           onDraftChange={setComposerHasDraft}
+          personaName={currentPersona.name}
           notebookId={liveThread?.notebookId ?? draftFolder?.id ?? null}
           folderChip={
             liveThread === undefined && draftFolder && onDismissDraftFolder

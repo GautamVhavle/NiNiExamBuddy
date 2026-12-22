@@ -950,8 +950,7 @@ export const copy = {
   },
   composer: {
     placeholders: {
-      default: 'Apna doubt likh…',
-      subject: '{subject} se darr lagta hai? Yahin likh, saath mein nipatenge.',
+      ask: 'Ask {name}',
     },
     hints: {
       enterSend: 'Enter bhejo',
@@ -1697,7 +1696,7 @@ export const copy = {
     composerStopped: 'Stop dabaya, aadha jawab yahin ruk gaya.',
     emptyStateTitle: 'Chat empty state',
     emptyStateDescription:
-      'NiNi ki desk: live mascot with paper/sticky props, time-of-day greeting eyebrow, personalised welcome headline and soul-based profile chips, daily desk note, exam countdown ribbon, continue card and skipped-intro card. No starter suggestions in an empty chat.',
+      'NiNi ki desk: live mascot with paper/sticky props, time-of-day greeting eyebrow, personalised welcome headline and description, daily desk note, exam countdown ribbon and skipped-intro card. No starter suggestions in an empty chat.',
     deskTitle: 'Desk rituals, DeskNote & ExamCountdown',
     deskDescription:
       'Deterministic daily desk note (same line per local day, changes across days) and the pencil exam ribbon (future days, aaj exam hai, hidden without a future exam date, long goal wraps).',
@@ -1736,8 +1735,7 @@ export const copy = {
     routeLoadingLabel: 'RouteLoading, paper page skeleton + live NiNi',
     splashLabel: 'Splash screen, ruled paper desk + live NiNi',
     chatSkeletonLabel: 'Chat skeleton, thread shape (sticky note + ruled sheet)',
-    chatEmptySkeletonLabel:
-      'Chat skeleton, empty desk shape (props + desk note + continue card)',
+    chatEmptySkeletonLabel: 'Chat skeleton, empty desk shape (props + desk note)',
     welcomeThinkingLabel: 'Welcome thinking row, NiNi pool (Seedha holds line 1)',
     waitingTitle: 'Waiting theatre, thinking row, reasoning & work checklist',
     waitingDescription:
@@ -4412,16 +4410,6 @@ export const copy = {
       strongLine: '{subject} pe already boss ho, baaki bhi pakka karte hain.',
       interestLine: '{interest} wali analogies ready hain.',
       fallbackLine: 'Chalo aaj kuch naya clear karte hain.',
-      focusChip: 'Focus: {goal}',
-      scaryChip: 'Darr: {subject}',
-      strongChip: 'Boss: {subject}',
-      interestChip: 'Analogies: {interest}',
-    },
-    continue: {
-      eyebrow: 'Pichli chat',
-      title: 'Pichli chat continue kar',
-      action: 'Khol de',
-      ariaLabel: 'Pichli chat continue kar: {title}',
     },
     library: 'Stash khaali hai. PDF daal, main padh lunga, tu chill kar.',
     characters: 'Apna khud ka teacher bana. Gussa kam, mazaa zyada.',
