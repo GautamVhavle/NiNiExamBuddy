@@ -813,7 +813,6 @@ export const copy = {
       description:
         'Tera Hinglish study buddy, tere account ke andar, tere browser mein.',
       badges: {
-        login: 'Google ya email se login',
         data: 'Data tere device pe, per account',
       },
       productTitle: 'Product',
@@ -842,7 +841,8 @@ export const copy = {
       note: 'Sab kuch tere browser mein rehta hai, har account ke liye alag.',
       madeWith: 'Chai, thodi si neend aur ek NiNi ke saath bana.',
       copyright: '© {year} NiNiExamBuddy',
-      makerLabel: 'Banaya Gautam Vhavle ne',
+      builtWith: 'Built with ❤️ by',
+      makerName: 'Gautam Vhavle',
       makerAria: 'Gautam Vhavle ki website gautamvhavle.xyz kholo',
     },
   },
