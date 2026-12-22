@@ -1,7 +1,6 @@
 // src/features/chat/EmptyState.tsx, chat empty state for `/` drafts and empty
 // threads (docs/design-system.md §7 Chat): mascot desk art and deterministic
-// welcome copy built from the learner's soul. No suggestion chips here:
-// follow-up suggestions only appear under an actual assistant reply.
+// welcome copy built from the learner's soul.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'

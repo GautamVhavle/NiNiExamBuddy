@@ -11,7 +11,7 @@ pixel data.
 
 | Family | Grid | Files | Used for |
 | --- | --- | --- | --- |
-| **Hero character — NiNi the cat** | 40×40 logical, 26×26 face box at `(7, 7)` | `src/lib/nini-cat/` | App logo, chat avatars, empty states, quiz loading (`creating`), onboarding, nudge, error states, favicon/app icons |
+| **Hero character — NiNi the cat** | 40×40 logical, 26×26 face box at `(7, 7)` | `src/lib/nini-cat/` | App logo, chat avatars, empty states, quiz loading (`creating`), onboarding, error states, favicon/app icons |
 | **Study buddies & personas** | 32×32 | `src/lib/pixel-buddies/` | Chatbox character picker dropdown, persona avatars, custom `pixel:<buddyId>` presets |
 
 Both render on `<canvas>` with `image-rendering: pixelated`, a single shared
@@ -186,7 +186,7 @@ at 16, 32, 48 and 64 px downscaled from the vector — not just full size.
   all trick buttons, the logo, and the avatar size row.
 - Real surfaces: sidebar logo + collapsed logo, chatbox character picker rows
   and chip, empty state, assistant turn avatar while thinking, onboarding, quiz
-  loading (`creating`), quiz error (`shocked`), IdleNudge (`peek`), Characters
+  loading (`creating`), quiz error (`shocked`), Characters
   studio cards/preview.
 - Test in **light and dark** themes (Rough Copy, Bubblegum, Mango Lassi, Raat 2
   Baje, Chalk Duster, Diwali Dhamaka): palette flips, whiskers and bubbles stay

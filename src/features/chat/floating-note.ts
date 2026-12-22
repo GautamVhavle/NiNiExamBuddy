@@ -1,11 +1,11 @@
 // src/features/chat/floating-note.ts: the one-note-at-a-time rule for the
 // single floating area above the composer (docs/design-system.md §6, §7 Chat).
-// IdleNudge holds the slot today and the ChaiBreak note (Phase 9) joins the
-// same area: claim() succeeds only for the current owner, blocked / isBlocked
-// tell a note to hold or defer, and release() clears only its own claim.
+// Notes share the same area: claim() succeeds only for the current owner,
+// blocked / isBlocked tell a note to hold or defer, and release() clears only
+// its own claim.
 import { createContext, useCallback, useContext } from 'react'
 
-export type FloatingNoteId = 'idle-nudge' | 'chai-break'
+export type FloatingNoteId = 'chai-break'
 
 export type FloatingNoteSlotValue = {
   active: FloatingNoteId | null

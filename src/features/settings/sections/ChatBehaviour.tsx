@@ -1,15 +1,13 @@
 // ChatBehaviour.tsx, Settings › Chat ka mood (Task 8.3): thinking visibility,
-// enter-to-send, suggestions, idle nudges and copy tone (Masti / Seedha).
+// enter-to-send, memes, notifications and copy tone (Masti / Seedha).
 import { useEffect, useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
-  BellIcon,
   BellRingIcon,
   BrainIcon,
   CheckIcon,
   MessageSquareIcon,
   PaletteIcon,
-  SparklesIcon,
   StickerIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -257,9 +255,7 @@ export function BrowserNotificationsNote({
 export default function ChatBehaviourSection() {
   const showReasoning = useSettings((state) => state.showReasoning)
   const enterToSend = useSettings((state) => state.enterToSend)
-  const suggestions = useSettings((state) => state.suggestions)
   const memes = useSettings((state) => state.memes)
-  const idleNudges = useSettings((state) => state.idleNudges)
   const copyTone = useSettings((state) => state.copyTone)
   const browserNotifications = useSettings((state) => state.browserNotifications)
   const setSettings = useSettings((state) => state.set)
@@ -400,21 +396,6 @@ export default function ChatBehaviourSection() {
                 }
               />
               <SettingRow
-                icon={<SparklesIcon />}
-                title={section.suggestionsTitle}
-                description={pickLine(helpers.suggestions, 'settings-suggestions-0')}
-                htmlFor="settings-suggestions"
-                actions={
-                  <Switch
-                    className="after:-inset-x-3 after:-inset-y-3.5"
-                    id="settings-suggestions"
-                    aria-label={section.suggestionsTitle}
-                    checked={suggestions}
-                    onCheckedChange={(checked) => update({ suggestions: checked })}
-                  />
-                }
-              />
-              <SettingRow
                 icon={<StickerIcon />}
                 title={section.memesTitle}
                 description={
@@ -431,21 +412,6 @@ export default function ChatBehaviourSection() {
                     checked={memes && copyTone !== 'seedha'}
                     disabled={copyTone === 'seedha'}
                     onCheckedChange={(checked) => update({ memes: checked })}
-                  />
-                }
-              />
-              <SettingRow
-                icon={<BellIcon />}
-                title={section.idleNudgesTitle}
-                description={pickLine(helpers.idleNudges, 'settings-idle-nudges')}
-                htmlFor="settings-idle-nudges"
-                actions={
-                  <Switch
-                    className="after:-inset-x-3 after:-inset-y-3.5"
-                    id="settings-idle-nudges"
-                    aria-label={section.idleNudgesTitle}
-                    checked={idleNudges}
-                    onCheckedChange={(checked) => update({ idleNudges: checked })}
                   />
                 }
               />

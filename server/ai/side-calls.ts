@@ -1,5 +1,5 @@
 // server/ai/side-calls.ts, best-effort side-calls after the chat reply completes:
-// title, digest (suggestions + concept), thread-memory compaction and memory ops.
+// title, digest (concept tag), thread-memory compaction and memory ops.
 // Implements docs/ai-engineering §5, §6.3, §8, §9, §10.4. Side-calls run in parallel,
 // each with its own timeout, `functionCalling` → `jsonMode` retry and zod validation;
 // failures are dropped and can never fail the main reply (Review Focus 5).
@@ -58,10 +58,6 @@ const STRUCTURED_METHODS = ['functionCalling', 'jsonMode'] as const
 type StructuredMethod = (typeof STRUCTURED_METHODS)[number]
 
 const TITLE_MAX = LIMITS.persona.tagline // matches TitleSchema in shared/schemas.ts
-const SUGGESTION_MAX = 70 // §10.4, ≤ 70 chars each
-// Some provider models occasionally leak CJK glyphs into Roman-script Hinglish
-// suggestions; drop those runs instead of showing garbled chips.
-const FOREIGN_SCRIPT_RUNS = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]+/g
 const CONCEPT_TEXT_MAX = LIMITS.soul.examGoal // matches DigestSchema
 const LEARN_KINDS: readonly MemoryKind[] = ['preference', 'struggle', 'strength', 'goal', 'interest', 'fact']
 const THREAD_MEMORY_SUMMARY_MAX = 2_500 // §5, summary ≤ 250 words (schema cap)
@@ -73,12 +69,9 @@ const MESSAGE_ID_MAX = 128 // matches ID_MAX in shared/schemas.ts
 // to the last compacted message id (docs/ai-engineering §5).
 const ThreadMemoryDraftSchema = ThreadMemorySchema.omit({ upToMessageId: true })
 
-// The model is told "exactly 3" suggestions, but a fourth suggestion (or a
-// sentence slightly over 70 chars) is a common harmless drift. Parse with a
-// tolerant draft shape and normalise down to the strict DigestSchema contract
-// instead of throwing the whole digest away on a zod tuple mismatch.
+// The model is told to include the concept key, but tolerate an omitted or
+// slightly imprecise draft shape instead of throwing the digest away.
 const DigestDraftSchema = z.object({
-  suggestions: z.array(z.string().trim().min(1).max(140)).min(1).max(6),
   concept: z
     .object({
       name: z.string().trim().min(1).max(140),
@@ -184,7 +177,6 @@ export type SideCallArgs = {
 
 export type SideCallResults = {
   title?: string
-  suggestions?: string[]
   concept?: { name: string; subject?: string }
   threadMemory?: ThreadMemory
   memoryOps?: MemoryOps
@@ -193,8 +185,7 @@ export type SideCallResults = {
 }
 
 type DigestResult = {
-  suggestions: string[]
-  concept?: { name: string; subject?: string }
+  concept: { name: string; subject?: string }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -357,7 +348,7 @@ async function runTitleTask(args: SideCallArgs): Promise<string | undefined> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Digest, suggestions + concept (always runs)
+// Digest, concept tag (always runs)
 // ---------------------------------------------------------------------------------------------
 
 async function runDigestTask(args: SideCallArgs): Promise<DigestResult | undefined> {
@@ -372,8 +363,6 @@ async function runDigestTask(args: SideCallArgs): Promise<DigestResult | undefin
         personaName: args.persona.name,
         learnerText: args.learnerText,
         replyText: args.replyText,
-        history: args.history,
-        threadMemory: args.threadMemory,
         format: method,
       })
       const structured = model.withStructuredOutput(DigestDraftSchema, { method, name: 'digest' })
@@ -384,34 +373,14 @@ async function runDigestTask(args: SideCallArgs): Promise<DigestResult | undefin
   const parsed = DigestDraftSchema.safeParse(raw)
   if (!parsed.success) return undefined
 
-  const learnerKey = sanitiseUntrusted(args.learnerText, SUGGESTION_MAX).toLowerCase()
-  const seen = new Set<string>()
-  const suggestions: string[] = []
-  for (const item of parsed.data.suggestions) {
-    const clean = stripEmDashes(
-      sanitiseUntrusted(item.replace(FOREIGN_SCRIPT_RUNS, ' '), SUGGESTION_MAX),
-    ).trim()
-    const key = clean.toLowerCase()
-    if (clean.length === 0 || key === learnerKey || seen.has(key)) continue
-    seen.add(key)
-    suggestions.push(clean)
-    if (suggestions.length === 3) break
-  }
-  if (suggestions.length === 0) return undefined
-
-  const result: DigestResult = { suggestions }
   const conceptRaw = parsed.data.concept
-  if (conceptRaw) {
-    const name = stripEmDashes(sanitiseUntrusted(conceptRaw.name, CONCEPT_TEXT_MAX))
-    if (name.length > 0) {
-      const subject = conceptRaw.subject
-        ? stripEmDashes(sanitiseUntrusted(conceptRaw.subject, CONCEPT_TEXT_MAX))
-        : ''
-      result.concept = subject.length > 0 ? { name, subject } : { name }
-    }
-  }
-
-  return result
+  if (!conceptRaw) return undefined
+  const name = stripEmDashes(sanitiseUntrusted(conceptRaw.name, CONCEPT_TEXT_MAX))
+  if (name.length === 0) return undefined
+  const subject = conceptRaw.subject
+    ? stripEmDashes(sanitiseUntrusted(conceptRaw.subject, CONCEPT_TEXT_MAX))
+    : ''
+  return { concept: subject.length > 0 ? { name, subject } : { name } }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -544,85 +513,6 @@ async function runMemoryOpsTask(args: SideCallArgs): Promise<MemoryOps | undefin
 }
 
 // ---------------------------------------------------------------------------------------------
-// Occasional meme, curated memegen template + captions (§10.4)
-// ---------------------------------------------------------------------------------------------
-
-const MEME_TOTAL_BUDGET_MS = 7_000
-const MEME_FIRST_ATTEMPT_MS = 4_500
-
-/**
- * Occasional meme picker: one bounded model call plus at most one correction
- * attempt when the pick breaks a template rule (line count or line length).
- * A valid `null` pick is final; the whole task always fits the digest budget
- * so the reply's finish is never delayed longer than the other side-calls.
- */
-async function runMemeTask(args: SideCallArgs): Promise<MemeData | undefined> {
-  if (!args.wantMeme) return undefined
-  if (args.signal.aborted) return undefined
-  if (args.replyText.trim().length < MEME_MIN_REPLY_CHARS) return undefined
-  if (looksLikeDistress(args.learnerText)) return undefined
-
-  let model: ChatDeepSeek
-  try {
-    model = createChatModel({ tier: SIDE_CALL_TIER, purpose: 'meme', hasImages: false }).model
-  } catch {
-    console.error('[side-calls] meme model init failed')
-    return undefined
-  }
-
-  const deadline = Date.now() + MEME_TOTAL_BUDGET_MS
-  let correction: string | undefined
-
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    if (args.signal.aborted) return undefined
-    const remaining = deadline - Date.now()
-    if (remaining < 800) return undefined
-    const budget = attempt === 0 ? Math.min(remaining, MEME_FIRST_ATTEMPT_MS) : remaining
-    const timeout = createTimeoutSignal(args.signal, budget)
-    let raw: unknown
-    try {
-      const prompt = buildMemePrompt({
-        personaName: args.persona.name,
-        learnerText: args.learnerText,
-        replyText: args.replyText,
-        learner: args.soulProfile ?? null,
-        format: 'functionCalling',
-        ...(correction ? { correction } : {}),
-      })
-      const structured = model.withStructuredOutput(MemeDraftSchema, {
-        method: 'functionCalling',
-        name: 'meme',
-      })
-      raw = await structured.invoke(
-        toMessages(prompt),
-        sessionCallOptions(args.threadId, timeout.signal, {
-          purpose: 'meme',
-          tier: SIDE_CALL_TIER,
-          personaId: args.persona.id,
-          user: args.user,
-        }),
-      )
-    } catch {
-      if (args.signal.aborted) return undefined
-      correction =
-        'The previous response failed. Return ONLY the JSON object { "template": "..." | null, "lines": ["..."] } or { "template": null, "lines": [] }.'
-      continue
-    } finally {
-      timeout.cleanup()
-    }
-
-    const picked = parseMemeDraft(raw)
-    if (picked.ok) {
-      if (!picked.template) return undefined
-      return createMeme(picked.template.id, picked.lines, args.signal)
-    }
-    correction = picked.reason
-  }
-
-  return undefined
-}
-
-// ---------------------------------------------------------------------------------------------
 // Self-learning probe, one occasional question about learning preferences (§6.6, §10.4)
 // ---------------------------------------------------------------------------------------------
 
@@ -715,6 +605,85 @@ async function runLearnProbeTask(args: SideCallArgs): Promise<LearnProbe | undef
 }
 
 // ---------------------------------------------------------------------------------------------
+// Occasional meme, curated memegen template + captions (§10.4)
+// ---------------------------------------------------------------------------------------------
+
+const MEME_TOTAL_BUDGET_MS = 7_000
+const MEME_FIRST_ATTEMPT_MS = 4_500
+
+/**
+ * Occasional meme picker: one bounded model call plus at most one correction
+ * attempt when the pick breaks a template rule (line count or line length).
+ * A valid `null` pick is final; the whole task always fits the digest budget
+ * so the reply's finish is never delayed longer than the other side-calls.
+ */
+async function runMemeTask(args: SideCallArgs): Promise<MemeData | undefined> {
+  if (!args.wantMeme) return undefined
+  if (args.signal.aborted) return undefined
+  if (args.replyText.trim().length < MEME_MIN_REPLY_CHARS) return undefined
+  if (looksLikeDistress(args.learnerText)) return undefined
+
+  let model: ChatDeepSeek
+  try {
+    model = createChatModel({ tier: SIDE_CALL_TIER, purpose: 'meme', hasImages: false }).model
+  } catch {
+    console.error('[side-calls] meme model init failed')
+    return undefined
+  }
+
+  const deadline = Date.now() + MEME_TOTAL_BUDGET_MS
+  let correction: string | undefined
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (args.signal.aborted) return undefined
+    const remaining = deadline - Date.now()
+    if (remaining < 800) return undefined
+    const budget = attempt === 0 ? Math.min(remaining, MEME_FIRST_ATTEMPT_MS) : remaining
+    const timeout = createTimeoutSignal(args.signal, budget)
+    let raw: unknown
+    try {
+      const prompt = buildMemePrompt({
+        personaName: args.persona.name,
+        learnerText: args.learnerText,
+        replyText: args.replyText,
+        learner: args.soulProfile ?? null,
+        format: 'functionCalling',
+        ...(correction ? { correction } : {}),
+      })
+      const structured = model.withStructuredOutput(MemeDraftSchema, {
+        method: 'functionCalling',
+        name: 'meme',
+      })
+      raw = await structured.invoke(
+        toMessages(prompt),
+        sessionCallOptions(args.threadId, timeout.signal, {
+          purpose: 'meme',
+          tier: SIDE_CALL_TIER,
+          personaId: args.persona.id,
+          user: args.user,
+        }),
+      )
+    } catch {
+      if (args.signal.aborted) return undefined
+      correction =
+        'The previous response failed. Return ONLY the JSON object { "template": "..." | null, "lines": ["..."] } or { "template": null, "lines": [] }.'
+      continue
+    } finally {
+      timeout.cleanup()
+    }
+
+    const picked = parseMemeDraft(raw)
+    if (picked.ok) {
+      if (!picked.template) return undefined
+      return createMeme(picked.template.id, picked.lines, args.signal)
+    }
+    correction = picked.reason
+  }
+
+  return undefined
+}
+
+// ---------------------------------------------------------------------------------------------
 // Public entry point
 // ---------------------------------------------------------------------------------------------
 
@@ -747,8 +716,7 @@ export async function runSideCalls(args: SideCallArgs): Promise<SideCallResults>
   const results: SideCallResults = {}
 
   if (digestResult.status === 'fulfilled' && digestResult.value) {
-    results.suggestions = digestResult.value.suggestions
-    if (digestResult.value.concept) results.concept = digestResult.value.concept
+    results.concept = digestResult.value.concept
   }
   if (titleResult.status === 'fulfilled' && titleResult.value) {
     results.title = titleResult.value

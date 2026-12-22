@@ -1,8 +1,8 @@
 // src/features/chat/FloatingNote.tsx: the provider and the single positioned
 // floating-note area above the composer (docs/design-system.md §6, §7 Chat).
-// ChatView mounts one FloatingNoteArea in its composer bar; IdleNudge renders
-// there today and the ChaiBreak note (Phase 9) mounts in the same area. The
-// slot rules and useFloatingNote live in ./floating-note.
+// ChatView mounts one FloatingNoteArea in its composer bar and the ChaiBreak
+// note (Phase 9) mounts in the same area. The slot rules and useFloatingNote
+// live in ./floating-note.
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { cn } from 'cn'

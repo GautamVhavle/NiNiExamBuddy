@@ -139,7 +139,6 @@ import { FeedbackStamps } from '@/features/chat/FeedbackStamps'
 import { FeedbackBridge } from '@/features/chat/FeedbackBridge'
 import type { FeedbackBridgeKind } from '@/features/chat/FeedbackBridge'
 import { FloatingNoteArea, FloatingNoteProvider } from '@/features/chat/FloatingNote'
-import { IdleNudgeBubble } from '@/features/chat/IdleNudge'
 import { NotificationAskNote } from '@/features/chat/NotificationAsk'
 import { Markdown } from '@/features/chat/Markdown'
 import { MasteryCue } from '@/features/chat/MasteryCue'
@@ -157,7 +156,6 @@ import {
 } from '@/features/memory/memory-board'
 import { MessageList } from '@/features/chat/MessageList'
 import { NoticeBadge } from '@/features/chat/NoticeBadge'
-import { pickNudge } from '@/features/chat/nudges'
 import { ReasoningLine } from '@/features/chat/ReasoningLine'
 import { WorkTrace } from '@/features/chat/WorkTrace'
 import { SourcesLine } from '@/features/chat/SourcesLine'
@@ -213,7 +211,6 @@ import type {
   VisualRecord,
 } from '@/lib/db'
 import type { SourceDocumentPart } from '@/features/chat/SourcesLine'
-import { SuggestionChips } from '@/features/chat/SuggestionChips'
 import { ThreadMarker } from '@/features/chat/ThreadMarker'
 import { UserTurn } from '@/features/chat/UserTurn'
 import {
@@ -1347,13 +1344,6 @@ const COPY_SAMPLES: readonly CopySample[] = [
     vars: { name: 'NiNi' },
   },
   { label: 'Thinking (NiNi)', pool: copy.thinking.labels.nini, key: 'ks-thinking' },
-  {
-    label: 'Idle nudge',
-    pool: copy.chat.idleNudges,
-    key: 'ks-nudge',
-    vars: { name: SAMPLE_NAME },
-  },
-  { label: 'Suggestions header', pool: copy.chat.suggestionsHeader, key: 'ks-suggestions' },
   { label: 'Quiz correct', pool: copy.quiz.correct, key: 'ks-quiz-correct' },
   { label: 'Quiz wrong (first try)', pool: copy.quiz.wrongFirstTry, key: 'ks-quiz-wrong' },
   {
@@ -4522,56 +4512,6 @@ function FollowupSamples() {
     <div className="flex min-w-0 flex-col gap-5">
       <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
         <span className="font-hand text-xs font-bold text-muted-foreground">
-          {copy.kitchen.suggestionsDemoLabel}
-        </span>
-        <div className="w-full max-w-md min-w-0">
-          <SuggestionChips
-            suggestions={copy.kitchen.suggestions}
-            onSelect={(text) =>
-              toast(copy.kitchen.suggestionPicked.replace('{text}', text))
-            }
-            onQuiz={() => toast(copy.kitchen.suggestionQuizPicked)}
-            animateIn
-            headerKey="ks-suggestions"
-          />
-        </div>
-      </div>
-
-      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
-        <span className="font-hand text-xs font-bold text-muted-foreground">
-          {copy.kitchen.suggestionsWrapLabel}
-        </span>
-        <div className="w-full max-w-[320px] min-w-0 rounded-lg border border-border bg-paper px-4 py-2.5">
-          <SuggestionChips
-            suggestions={copy.kitchen.suggestionsLong}
-            onSelect={(text) =>
-              toast(copy.kitchen.suggestionPicked.replace('{text}', text))
-            }
-            onQuiz={() => toast(copy.kitchen.suggestionQuizPicked)}
-            headerKey="ks-suggestions-wrap"
-          />
-        </div>
-      </div>
-
-      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
-        <span className="font-hand text-xs font-bold text-muted-foreground">
-          {copy.kitchen.suggestionsHighlightLabel}
-        </span>
-        <div className="w-full max-w-md min-w-0">
-          <SuggestionChips
-            suggestions={copy.kitchen.suggestions.slice(0, 2)}
-            onSelect={(text) =>
-              toast(copy.kitchen.suggestionPicked.replace('{text}', text))
-            }
-            onQuiz={() => toast(copy.kitchen.suggestionQuizPicked)}
-            quizHighlight
-            headerKey="ks-suggestions-highlight"
-          />
-        </div>
-      </div>
-
-      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
-        <span className="font-hand text-xs font-bold text-muted-foreground">
           {copy.kitchen.contextDemoLabel}
         </span>
         <div className="flex flex-wrap items-center gap-4">
@@ -4969,83 +4909,6 @@ function MasteryCueSamples() {
             }}
           />
         </div>
-      </div>
-    </div>
-  )
-}
-
-function IdleNudgeSample() {
-  const text =
-    pickNudge({
-      personaId: 'nini',
-      soul: DEMO_SOUL,
-      seen: new Set<string>(),
-    }) ?? copy.kitchen.nudgeSampleLabel
-  const header = pickLine(copy.chat.idleNudges, `ks-nudge:${text}`, {
-    name: DEMO_SOUL.name,
-  })
-  const longHeader = pickLine(copy.chat.idleNudges, 'ks-nudge-long', {
-    name: DEMO_SOUL.name,
-  })
-  const labelClass = 'min-w-0 font-hand text-xs font-bold text-muted-foreground'
-
-  return (
-    <div data-slot="idle-nudge-samples" className="flex min-w-0 flex-col gap-4">
-      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-2 overflow-hidden rounded-xl border border-border bg-background p-3 pb-8">
-          <span className={labelClass}>{copy.kitchen.nudgeSampleLabel}</span>
-          <IdleNudgeBubble
-            text={text}
-            header={header}
-            onTap={() => toast(copy.kitchen.nudgeSampleToast.replace('{text}', text))}
-            onDismiss={() => toast(copy.kitchen.nudgeDismissToast)}
-          />
-        </div>
-        <div className="flex min-w-0 flex-col gap-2 overflow-hidden rounded-xl border border-border bg-background p-3 pb-8">
-          <span className={labelClass}>{copy.kitchen.nudgeLongLabel}</span>
-          <IdleNudgeBubble
-            text={copy.kitchen.nudgeLongSample}
-            header={longHeader}
-            onTap={() =>
-              toast(
-                copy.kitchen.nudgeSampleToast.replace('{text}', copy.kitchen.nudgeLongSample),
-              )
-            }
-            onDismiss={() => toast(copy.kitchen.nudgeDismissToast)}
-          />
-        </div>
-      </div>
-      <div className="flex min-w-0 flex-col gap-2">
-        <span className={labelClass}>{copy.kitchen.nudgeFloatLabel}</span>
-        <FloatingNoteProvider>
-          <div
-            data-slot="ks-floating-note-demo"
-            className="relative min-w-0 rounded-xl border border-border bg-background px-4 pt-36 pb-3 sm:px-6"
-          >
-            <div className="relative mx-auto w-full max-w-(--chat-width) min-w-0">
-              <FloatingNoteArea>
-                <div className="pointer-events-auto min-w-0">
-                  <IdleNudgeBubble
-                    text={text}
-                    header={header}
-                    onTap={() => toast(copy.kitchen.nudgeSampleToast.replace('{text}', text))}
-                    onDismiss={() => toast(copy.kitchen.nudgeDismissToast)}
-                  />
-                </div>
-              </FloatingNoteArea>
-              <div
-                aria-hidden="true"
-                data-slot="ks-floating-composer-mock"
-                className="flex min-h-11 items-center rounded-lg border border-input bg-card px-3 font-hand text-sm text-muted-foreground"
-              >
-                {copy.kitchen.nudgeComposerMock}
-              </div>
-            </div>
-          </div>
-        </FloatingNoteProvider>
-        <p className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
-          {copy.kitchen.nudgeSlotNote}
-        </p>
       </div>
     </div>
   )
@@ -9817,14 +9680,6 @@ export function KitchenSink() {
                 description={copy.kitchen.masteryCueDescription}
               >
                 <MasteryCueSamples />
-              </PageSection>
-
-              <PageSection
-                eyebrow="Learning loop"
-                title={copy.kitchen.nudgeTitle}
-                description={copy.kitchen.nudgeDescription}
-              >
-                <IdleNudgeSample />
               </PageSection>
 
               <PageSection

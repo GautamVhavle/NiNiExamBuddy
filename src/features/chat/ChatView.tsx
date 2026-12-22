@@ -148,7 +148,6 @@ import {
   upsertMessage,
 } from '@/lib/repos/messages'
 import { addLearnNote, removeLearnNote } from '@/lib/repos/learnings'
-import { useSoul } from '@/lib/repos/soul'
 import { getThread, updateThread, useThread } from '@/lib/repos/threads'
 import { useNotebooks } from '@/lib/repos/notebooks'
 import type { NotebookColorIndex } from '@/lib/notebook-style'
@@ -169,7 +168,6 @@ import { ChatEmptyState } from './EmptyState'
 import { ChaiBreak } from './ChaiBreak'
 import { ErrorTurn } from './ErrorTurn'
 import { FloatingNoteArea, FloatingNoteProvider } from './FloatingNote'
-import { IdleNudge } from './IdleNudge'
 import { MasteryCue } from './MasteryCue'
 import { NotificationAsk } from './NotificationAsk'
 import { MessageList } from './MessageList'
@@ -183,7 +181,6 @@ import {
   persistTurnFinish,
   persistTurnStart,
 } from './persist'
-import { SuggestionChips } from './SuggestionChips'
 import { createChatTransport } from './transport'
 
 export type ChatViewProps = {
@@ -209,8 +206,8 @@ export type ChatViewProps = {
 const THROTTLE_MS = 50
 const CHECKPOINT_INTERVAL_MS = 900
 const REWIND_UNDO_MS = 5_000
-const FIRST_CHAT_FLAG = 'nini:exp:first-chat-after-1am'
 const LEARN_PROBE_SAVED_MS = 6_000
+const FIRST_CHAT_FLAG = 'nini:exp:first-chat-after-1am'
 
 // In-memory companion to the scoped sessionStorage flag so the first-chat
 // toast still fires at most once when storage is blocked.
@@ -238,11 +235,6 @@ function claimFirstChatAfterOneAm(): boolean {
   firstChatSeen.add(key)
   return true
 }
-
-type SuggestionsPart = Extract<
-  NiniUIMessage['parts'][number],
-  { type: 'data-suggestions' }
->
 
 type ConceptPart = Extract<NiniUIMessage['parts'][number], { type: 'data-concept' }>
 
@@ -472,23 +464,6 @@ function lastConversationMessage(messages: NiniUIMessage[]): NiniUIMessage | und
   return undefined
 }
 
-/** Persisted `data-suggestions` part of an assistant reply, if any. */
-function suggestionsInMessage(message: NiniUIMessage | undefined): string[] {
-  if (!message || message.role !== 'assistant') return []
-  for (let index = message.parts.length - 1; index >= 0; index -= 1) {
-    const part = message.parts[index]
-    if (part?.type !== 'data-suggestions') continue
-    const items = (part as SuggestionsPart).data?.items
-    if (Array.isArray(items)) {
-      return items
-        .filter((item): item is string => typeof item === 'string')
-        .map((item) => stripEmDashes(item).trim())
-        .filter((item) => item.length > 0)
-    }
-  }
-  return []
-}
-
 type InFlightTurn = {
   /** Stable DB id for the assistant row until onFinish replaces the turn. */
   placeholderId: string
@@ -630,11 +605,8 @@ export function ChatView({
   }, [liveFolder])
   const defaultPersonaId = useSettings((state) => state.defaultPersonaId)
   const defaultTier = useSettings((state) => state.defaultTier)
-  const suggestionsEnabled = useSettings((state) => state.suggestions)
-  const idleNudgesEnabled = useSettings((state) => state.idleNudges)
   const gamification = useSettings((state) => state.gamification)
   const copyTone = useSettings((state) => state.copyTone)
-  const soul = useSoul()
   const { get: getPersona } = usePersonas()
   const afterPaint = useAfterPaint()
   const { reduced } = useMotionPrefs()
@@ -647,7 +619,6 @@ export function ChatView({
   const [editPrefill, setEditPrefill] = useState<{ text: string; nonce: number } | null>(null)
   const [preparingThread, setPreparingThread] = useState(false)
   const [dragActive, setDragActive] = useState(false)
-  const [quizHighlight, setQuizHighlight] = useState(false)
   // Transient re-explain bridge label above the auto follow-up explanation.
   const [feedbackBridge, setFeedbackBridge] = useState<FeedbackBridgeKind | null>(null)
   // Occasional self-learning probe (transient): shown under the latest reply,
@@ -661,17 +632,10 @@ export function ChatView({
   const [learnProbeSaved, setLearnProbeSaved] = useState<LearnProbeSaved | null>(null)
   const [learnProbePending, setLearnProbePending] = useState(false)
   const learnProbeTimerRef = useRef<number | null>(null)
-  const [composerHasDraft, setComposerHasDraft] = useState(false)
   // Live-region text for reply completion/stop, updated once at finish, never
   // per streamed token (docs/design-system.md §3, web-design-guidelines).
   const [announcement, setAnnouncement] = useState('')
   const announceTimerRef = useRef<number | null>(null)
-  const [suggestions, setSuggestions] = useState<string[]>(() =>
-    suggestionsInMessage(lastConversationMessage(initialMessages)),
-  )
-  // Only suggestions that arrived on a fresh stream stagger in; persisted
-  // history and rewind/undo restores mount static (docs/design-system.md §3).
-  const [suggestionsAnimateIn, setSuggestionsAnimateIn] = useState(false)
   const [autoMessage] = useState(() => pendingAutoMessage(initialMessages))
   // Error surfaced when a send/retry call rejects before useChat can record its
   // own error state (e.g. the welcome auto-send throwing synchronously).
@@ -818,16 +782,6 @@ export function ChatView({
           case 'data-concept': {
             const name = dataPart.data.name.trim()
             if (name) void upsertConcept(name, dataPart.data.subject, 0, threadId)
-            break
-          }
-          case 'data-suggestions': {
-            const items = Array.isArray(dataPart.data.items) ? dataPart.data.items : []
-            const nextSuggestions = items
-              .filter((item): item is string => typeof item === 'string')
-              .map((item) => stripEmDashes(item).trim())
-              .filter((item) => item.length > 0)
-            setSuggestions(nextSuggestions)
-            setSuggestionsAnimateIn(nextSuggestions.length > 0)
             break
           }
           case 'data-memoryOps': {
@@ -1220,9 +1174,6 @@ export function ChatView({
       // `ready` while `onEnsureThread` runs, so a double Enter / double tap
       // must be dropped here, not re-checked after the await.
       sendInFlightRef.current = true
-      setSuggestions([])
-      setSuggestionsAnimateIn(false)
-      setQuizHighlight(false)
       setLocalSendError(null)
       clearLearnProbe()
 
@@ -1324,18 +1275,11 @@ export function ChatView({
     ],
   )
 
-  const handleQuickSend = useCallback(
-    (text: string) => {
-      void handleSend(text).catch(() => undefined)
-    },
-    [handleSend],
-  )
-
   const threadMemory = liveThread?.memory
 
   /**
    * Teacher-stamp feedback on a completed reply (Task 7.5):
-   * got-it → concept +1 + Quiz chip highlight; simpler → "Thoda simple karo 🥲"
+   * got-it → concept +1; simpler → "Thoda simple karo 🥲"
    * with intent 're-explain' and concept −1; lost → "Bouncer gaya 💀, ekdum
    * shuru se samjhao" with intent 'eli5' and concept −2. Switching stamps
    * applies only the delta between the old and new stamp; re-pressing the
@@ -1367,7 +1311,6 @@ export function ChatView({
       }
 
       if (feedback === 'got-it') {
-        setQuizHighlight(true)
         showToast(pickLine(copy.stamps.toasts.gotIt, `${messageId}:got-it`))
         // Quiet ink tick from the stamp itself, only when no other celebration
         // (finale, quiz, rank banner, another stamp) is already on screen.
@@ -1382,7 +1325,6 @@ export function ChatView({
             .catch(() => undefined)
         }
       } else if (feedback === 'simpler') {
-        setQuizHighlight(false)
         setFeedbackBridge('simpler')
         showToast(pickLine(copy.stamps.toasts.simpler, `${messageId}:simpler`))
         void handleSend(copy.stamps.followUps.simpler, [], [], 're-explain').catch(
@@ -1391,7 +1333,6 @@ export function ChatView({
           },
         )
       } else {
-        setQuizHighlight(false)
         setFeedbackBridge('bouncer')
         showToast(pickLine(copy.stamps.toasts.lost, `${messageId}:lost`))
         void handleSend(copy.stamps.followUps.lost, [], [], 'eli5').catch(() => {
@@ -1464,8 +1405,6 @@ export function ChatView({
       clearLearnProbe()
       startCheckpointTimer()
       messagesRef.current = trimmed
-      setSuggestions([])
-      setSuggestionsAnimateIn(false)
       clearError()
       const intent = lastUserIntent(trimmed)
       void regenerate({ messageId, body: { intent } }).catch((caught: unknown) => {
@@ -1530,8 +1469,8 @@ export function ChatView({
     [enqueuePersist, threadId],
   )
 
-  // *Quiz le mera* suggestion chip and the composer tools menu open the
-  // chat-context quiz dialog; the header Quiz button stays the general one.
+  // The composer tools menu opens the chat-context quiz dialog; the header
+  // Quiz button stays the general one.
   const handleQuiz = useCallback(() => {
     chatQuizLauncherRef.current?.openConfig()
   }, [])
@@ -1568,9 +1507,6 @@ export function ChatView({
       const previousMessages = current
       messagesRef.current = nextMessages
       setMessagesRef.current?.(nextMessages)
-      setSuggestions([])
-      setSuggestionsAnimateIn(false)
-      setQuizHighlight(false)
       setEditPrefill(null)
       clearLearnProbe()
 
@@ -1595,8 +1531,6 @@ export function ChatView({
             onClick: () => {
               messagesRef.current = previousMessages
               setMessagesRef.current?.(previousMessages)
-              setSuggestions(suggestionsInMessage(lastConversationMessage(previousMessages)))
-              setSuggestionsAnimateIn(false)
               void enqueuePersist(async () => {
                 await saveMessages(threadId, previousMessages)
                 const undoPatch: Partial<Omit<Thread, 'id'>> = {
@@ -1716,12 +1650,6 @@ export function ChatView({
     masteryCueNamesKey,
     masteryCueConceptNames,
   ])
-  const canShowSuggestions =
-    suggestionsEnabled &&
-    status === 'ready' &&
-    lastConversation?.role === 'assistant' &&
-    lastConversation.metadata?.interrupted !== true &&
-    (suggestions.length > 0 || quizHighlight)
   const showLearnProbe =
     learnProbe !== null &&
     learnProbeThreadId === threadId &&
@@ -1743,7 +1671,6 @@ export function ChatView({
         onUndo={handleLearnUndo}
       />
     ) : null
-
   const lastMessage = messages.at(-1)
   const hasInterruptedTurn =
     lastMessage?.role === 'assistant' && lastMessage.metadata?.interrupted === true
@@ -1872,21 +1799,6 @@ export function ChatView({
           bridge={feedbackBridge}
           masteryCueSlot={masteryCueSlot}
           learnProbeSlot={learnProbeSlot}
-          suggestionsSlot={
-            canShowSuggestions ? (
-              <SuggestionChips
-                suggestions={suggestions}
-                onSelect={(text) => {
-                  void handleSend(text).catch(() => undefined)
-                }}
-                onQuiz={handleQuiz}
-                quizHighlight={quizHighlight}
-                animateIn={suggestionsAnimateIn}
-                disabled={busy}
-                headerKey={`${threadId}:${lastConversation?.id ?? 'suggestions'}`}
-              />
-            ) : null
-          }
           empty={
             <ChatEmptyState className="flex-1 justify-center-safe" />
           }
@@ -1901,26 +1813,10 @@ export function ChatView({
         data-slot="chat-composer"
         className="relative z-composer shrink-0 border-t border-border px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:px-6"
       >
-        {/* One floating-note area above the composer. Both notes share the
-            single slot through useFloatingNote, so IdleNudge and ChaiBreak
-            never overlap; the break note waits while the nudge is visible. */}
+        {/* One floating-note area above the composer for ritual notes such as
+            the chai break; it never overlaps the composer. */}
         <FloatingNoteProvider>
           <FloatingNoteArea>
-            <IdleNudge
-              threadId={threadId}
-              enabled={idleNudgesEnabled}
-              busy={busy}
-              composerEmpty={!composerHasDraft}
-              ready={
-                lastConversation !== undefined &&
-                lastConversation.role === 'assistant' &&
-                lastConversation.metadata?.interrupted !== true
-              }
-              suggestions={suggestions}
-              personaId={personaId}
-              soul={soul ?? null}
-              onSend={handleQuickSend}
-            />
             <ChaiBreak
               key={threadId}
               threadId={threadId}
@@ -1938,7 +1834,6 @@ export function ChatView({
           onOpenCheatSheet={() => setStudioKind('cheatsheet')}
           onOpenVisual={() => setStudioKind('visual')}
           onOpenFlashcard={() => setStudioKind('flashcard')}
-          onDraftChange={setComposerHasDraft}
           personaName={currentPersona.name}
           notebookId={liveThread?.notebookId ?? draftFolder?.id ?? null}
           folderChip={

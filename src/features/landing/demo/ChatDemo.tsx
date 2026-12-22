@@ -27,7 +27,6 @@ export function ChatDemo() {
   const [copied, setCopied] = useState(false)
   const [showAnswer, setShowAnswer] = useState(false)
   const [selectedStamp, setSelectedStamp] = useState<number | null>(null)
-  const [selectedSuggestion, setSelectedSuggestion] = useState<number | null>(null)
 
   useEffect(() => {
     if (!copied) return
@@ -212,49 +211,6 @@ export function ChatDemo() {
             </motion.p>
           ) : null}
         </AnimatePresence>
-      </div>
-
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <p className="font-hand text-xs font-bold text-ld-muted">{d.suggestionsLabel}</p>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {d.suggestions.map((suggestion, index) => {
-            const selected = selectedSuggestion === index
-            return (
-              <button
-                key={suggestion}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => {
-                  setSelectedSuggestion((value) => (value === index ? null : index))
-                  haptic('tap')
-                }}
-                className={cn(
-                  'min-h-9 max-w-full truncate rounded-[6px] border-2 border-ld-ink bg-ld-lemon px-2.5 py-1 font-hand text-xs leading-snug font-bold shadow-[2px_2px_0_var(--ld-ink)] transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5',
-                  index === 0 ? '-rotate-1' : 'rotate-1 bg-ld-pink',
-                  selected && 'translate-x-0.5 translate-y-0.5 shadow-none',
-                )}
-              >
-                {suggestion}
-              </button>
-            )
-          })}
-        </div>
-        <div aria-live="polite" className="min-h-4">
-          <AnimatePresence mode="wait">
-            {selectedSuggestion !== null ? (
-              <motion.p
-                key={selectedSuggestion}
-                initial={reduced ? false : { opacity: 0, y: 3 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduced ? { opacity: 0 } : { opacity: 0, y: -3 }}
-                transition={{ duration: reduced ? 0 : 0.14 }}
-                className="font-hand text-xs leading-snug font-bold text-ld-muted"
-              >
-                {d.suggestionReplies[selectedSuggestion]}
-              </motion.p>
-            ) : null}
-          </AnimatePresence>
-        </div>
       </div>
 
       <div className="mt-auto flex min-w-0 flex-col gap-1.5 rounded-2xl border-2 border-ld-ink/15 bg-white p-1.5 shadow-[0_12px_26px_-22px_rgba(16,34,82,0.55)]">

@@ -37,7 +37,7 @@ function sourceSnippet(text: string): string {
   return text.replace(/\s+/g, ' ').trim().slice(0, SOURCE_SNIPPET_CHARS)
 }
 
-/** Earlier text turns before the latest user message, for grounded follow-up suggestions. */
+/** Earlier text turns before the latest user message, for the self-learning probe. */
 function recentHistory(messages: ChatRequestBody['messages']): DigestHistoryTurn[] {
   const turns: DigestHistoryTurn[] = []
   for (const message of messages) {
@@ -159,18 +159,14 @@ function extractTextContent(chunk: AIMessageChunk): string {
 }
 
 /**
- * Maps side-call results to AI SDK data parts (PLAN §4.2): `data-suggestions` and
- * `data-concept` are persisted; `data-title`, `data-threadMemory` and `data-memoryOps`
- * are transient. Only parts that have data are written, in this fixed order, before `finish`.
+ * Maps side-call results to AI SDK data parts (PLAN §4.2): `data-concept` is
+ * persisted; `data-title`, `data-threadMemory` and `data-memoryOps` are
+ * transient. Only parts that have data are written, in this fixed order, before `finish`.
  */
 function writeSideCallResults(
   writer: UIMessageStreamWriter<NiniUIMessage>,
   results: SideCallResults,
 ): void {
-  if (results.suggestions && results.suggestions.length > 0) {
-    const data: NiniDataParts['suggestions'] = { items: results.suggestions }
-    writer.write({ type: 'data-suggestions', data })
-  }
   if (results.concept && results.concept.name.length > 0) {
     const data: NiniDataParts['concept'] = results.concept.subject
       ? { name: results.concept.name, subject: results.concept.subject }
@@ -191,12 +187,12 @@ function writeSideCallResults(
   if (results.memoryOps) {
     writer.write({ type: 'data-memoryOps', data: results.memoryOps, transient: true })
   }
+  if (results.learnProbe) {
+    writer.write({ type: 'data-learnProbe', data: results.learnProbe, transient: true })
+  }
   if (results.meme) {
     const data: NiniDataParts['meme'] = results.meme
     writer.write({ type: 'data-meme', data })
-  }
-  if (results.learnProbe) {
-    writer.write({ type: 'data-learnProbe', data: results.learnProbe, transient: true })
   }
 }
 

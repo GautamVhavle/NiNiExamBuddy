@@ -300,7 +300,6 @@ export function CharacterPreview({
   const waitingForFirstContent = streaming && !replyText && !hasReasoning
   const stoppedEmpty =
     status === 'stopped' && replyText.length === 0 && !hasReasoning
-  const samplePrompts = copy.characters.preview.samplePrompts
 
   return (
     <section
@@ -635,37 +634,6 @@ export function CharacterPreview({
               />
               {questionError ? <FieldError>{questionError}</FieldError> : null}
             </Field>
-
-            <div
-              data-slot="character-preview-samples"
-              className="flex min-w-0 flex-col gap-1.5"
-            >
-              <span className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
-                {copy.characters.preview.samplesLabel}
-              </span>
-              <div
-                role="group"
-                aria-label={copy.characters.preview.samplesLabel}
-                className="scroll-fade-x scrollbar-none flex min-w-0 items-center gap-2 overflow-x-auto overscroll-x-contain px-0.5 pt-0.5 pb-2"
-              >
-                {samplePrompts.map((prompt) => (
-                  <Button
-                    key={prompt}
-                    type="button"
-                    variant="tab"
-                    size="sm"
-                    disabled={streaming}
-                    title={prompt}
-                    className="h-auto min-h-11 max-w-64 min-w-0 shrink-0 px-3 pt-1.5 pb-2.5 text-left font-hand text-sm leading-snug whitespace-normal"
-                    onClick={() => void runTest(prompt)}
-                  >
-                    <span className="min-w-0 wrap-break-word [overflow-wrap:anywhere]">
-                      {prompt}
-                    </span>
-                  </Button>
-                ))}
-              </div>
-            </div>
 
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               {streaming ? (

@@ -251,8 +251,6 @@ export type MessageListProps = {
   onRewind?: (messageId: string) => void
   /** *Bhool ja* on a saved memory chip, persist the updated chip state. */
   onMemoryForgotten?: (messageId: string, memoryId: string) => void
-  /** Suggestions rendered below the latest reply (SuggestionChips). */
-  suggestionsSlot?: ReactNode
   /** Live mastery cue slot rendered under the latest reply's stamps. */
   masteryCueSlot?: ReactNode
   /** Occasional self-learning probe slot rendered under the latest reply. */
@@ -550,7 +548,6 @@ export function MessageList({
   onEditMessage,
   onRewind,
   onMemoryForgotten,
-  suggestionsSlot,
   masteryCueSlot,
   learnProbeSlot,
   bridge = null,
@@ -1015,15 +1012,6 @@ export function MessageList({
                     persona={getPersona(pendingPersonaId ?? DEFAULT_PERSONA_ID)}
                   />
                 </MessageGroup>
-              </MessageScrollerItem>
-            ) : null}
-
-            {suggestionsSlot ? (
-              <MessageScrollerItem
-                messageId="suggestions-slot"
-                className="[content-visibility:visible]!"
-              >
-                {suggestionsSlot}
               </MessageScrollerItem>
             ) : null}
 

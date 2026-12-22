@@ -28,6 +28,12 @@ const PIXEL_SIZE: Record<NonNullable<PersonaAvatarProps['size']>, string> = {
   lg: 'size-12',
 }
 
+const FALLBACK_TEXT: Record<NonNullable<PersonaAvatarProps['size']>, string> = {
+  sm: 'text-xl',
+  default: 'text-2xl',
+  lg: 'text-3xl',
+}
+
 /**
  * Character art: NiNi is the interactive hero pixel cat; the five teaching
  * personas, custom `pixel:<buddy>` avatars and legacy `/assets/personas/*`
@@ -61,7 +67,7 @@ export function PersonaAvatar({
         data-slot="persona-avatar"
         data-pixel={pixelCharacter}
         className={cn(
-          'relative inline-flex shrink-0 items-center justify-center rounded-full bg-paper after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:border after:border-foreground/30',
+          'relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-paper after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:border after:border-foreground/30',
           PIXEL_SIZE[size],
           className,
         )}
@@ -87,11 +93,20 @@ export function PersonaAvatar({
   const src = persona.avatar && !isLegacyPersonaAvatar(persona.avatar) ? persona.avatar : undefined
 
   return (
-    <Avatar size={size} className={cn('bg-paper after:border-foreground/30', className)}>
+    <Avatar
+      size="default"
+      className={cn(
+        'relative bg-paper after:border-foreground/30',
+        PIXEL_SIZE[size],
+        className,
+      )}
+    >
       {src ? (
         <AvatarImage src={src} alt="" className="object-contain p-0.5" />
       ) : null}
-      <AvatarFallback className="bg-paper font-hand text-foreground">
+      <AvatarFallback
+        className={cn('bg-paper leading-none font-hand text-foreground', FALLBACK_TEXT[size])}
+      >
         {persona.emoji || '🙂'}
       </AvatarFallback>
     </Avatar>

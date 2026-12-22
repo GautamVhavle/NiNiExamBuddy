@@ -117,11 +117,13 @@ export const PixelBuddy = forwardRef<PixelBuddyHandle, PixelBuddyProps>(function
   const boxSize = tappable ? Math.max(44, size) : size
   const boxStyle = fluid ? undefined : { width: boxSize, height: boxSize }
 
+  // The 16×16 sprite sits centred in a 32×32 grid with particle headroom, so
+  // it is scaled about its own centre to fill ~80% of the frame like NiNi.
   const canvasEl = (
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="block size-full [image-rendering:pixelated]"
+      className="block size-full origin-center [image-rendering:pixelated] [transform:scale(1.6)_translateY(-9.375%)]"
       style={boxStyle}
     />
   )

@@ -12,7 +12,6 @@ const PART_TYPE_MAX = 64 // AI SDK part type tags (`text`, `data-threadMemory`, 
 const EMOJI_MAX = 32 // ZWJ emoji sequences
 const REF_MAX = 16 // citation refs: 'S1'…
 const DOC_NAME_MAX = 255 // file names
-const SUGGESTION_MAX = 70 // §10.4, ≤ 70 chars each
 const MEMORY_OPS_ADD_MAX = 3 // §6.3, ≤ 3 adds
 const SOUL_STRUGGLES_MAX = 5 // §6.4, up to 5 shaky concepts
 const THREAD_MEMORY_SUMMARY_MAX = 2_500 // §5, summary ≤ 250 words
@@ -343,15 +342,12 @@ export const TitleSchema = z.object({
   title: z.string().trim().min(1).max(TITLE_MAX),
 })
 
-const DigestSuggestionSchema = z.string().trim().min(1).max(SUGGESTION_MAX)
-
 const DigestConceptSchema = z.object({
   name: z.string().trim().min(1).max(LIMITS.soul.examGoal),
   subject: z.string().max(LIMITS.soul.examGoal).optional(),
 })
 
 export const DigestSchema = z.object({
-  suggestions: z.tuple([DigestSuggestionSchema, DigestSuggestionSchema, DigestSuggestionSchema]),
   concept: DigestConceptSchema.nullable(),
 })
 

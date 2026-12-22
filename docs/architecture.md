@@ -28,7 +28,7 @@ flowchart LR
 1. **Composer**: `sendMessage({ text, files })`. Images become `file` parts with compressed data URLs. Documents are extracted and stored in IndexedDB, then referenced through `metadata.attachments`.
 2. **Transport**: `buildChatRequest()` assembles the request from `docs/ai-engineering.md` §4: clean history window, `compact` overflow candidates, `soul` via `selectSoulPayload`, `threadMemory`, `context` via `searchStudyMaterial`, `selfLearn` via `selectSelfLearnPayload` (§6.6), `learnFolderName`, `wantTitle`, `wantMemoryOps`, `wantLearnProbe` and the byte cap (≤ 3.8 MB, under Vercel's 4.5 MB limit).
 3. **`POST /api/chat`**: byte cap, JSON content-type and same-origin guard, zod validation, `resolveModelChoice` (tier routing plus vision fallback), `assembleMessages()` (stable system prefix L0 to L3, including the optional L2c self-learning block, history, and L5 turn context prepended to the last user message), `fitToBudget()`, then `ChatDeepSeek.stream()` with `x-opencode-session`.
-4. **Server stream**: writes one `source-document` part per context chunk first (so Sources and inline citations render immediately), then forwards reasoning and text UI chunks. After the text completes, side-calls run in parallel and emit `data-suggestions`, `data-concept` (persisted), `data-title`, `data-threadMemory`, `data-memoryOps` and, when the client asked with `wantLearnProbe`, the transient `data-learnProbe` before `finish`, whose `messageMetadata` carries token usage. Side-call failures are swallowed; the main reply never fails because of a side-call.
+4. **Server stream**: writes one `source-document` part per context chunk first (so Sources and inline citations render immediately), then forwards reasoning and text UI chunks. After the text completes, side-calls run in parallel and emit `data-concept` (persisted), `data-title`, `data-threadMemory`, `data-memoryOps` and, when the client asked with `wantLearnProbe`, the transient `data-learnProbe` before `finish`, whose `messageMetadata` carries token usage. Side-call failures are swallowed; the main reply never fails because of a side-call.
 5. **Client**: `onData` saves title, thread memory and memory ops (showing the memory chip), and shows the one-tap self-learning probe under the latest reply (saving one scoped note on tap, no second model call). `onFinish` persists messages (also on abort or error, marked interrupted) and records progress points.
 
 ## Context layers
@@ -39,7 +39,7 @@ What the model sees, in order (`docs/ai-engineering.md` §2):
 | --- | --- | --- | --- |
 | L0 | Core rules: role, language, NiNi Ladder teaching method, formatting, safety, style example | system | per `PROMPT_VERSION` |
 | L1 | Persona card: character soul, voice, catchphrases, accent | system | when the character changes |
-| L2 | Learner soul: profile, selected memories, shaky concepts | system | rarely |
+| L2 | Learner soul: profile, relevant memories, this thread's shaky concepts | system | rarely |
 | L2b | Folder brief: learner-authored study context for the folder | system, after soul before self-learning | when the folder brief changes |
 | L2c | Self-learning notes: scoped teaching preferences the learner chose | system, after folder brief before thread memory | when a probe is answered or notes are edited |
 | L3 | Thread memory: rolling summary | system, last block | after compaction |
@@ -67,7 +67,7 @@ Per-tier token budgets (`shared/tiers.ts`, `docs/ai-engineering.md` §3). The cl
 
 ## Side-calls, routing and endpoints
 
-Side-calls (`server/ai/side-calls.ts`) use `deepseek-v4.1-flash` with reasoning off (`effort: 'none'`) and short timeouts: digest (suggestions + concept, 8 s), title (8 s), compaction (10 s), memory ops (8 s), self-learning probe (8 s; only when the client asks with `wantLearnProbe`). Quiz uses flash for Chhota and Medium, and pro for Bada and up (high effort, 270 s). Studio uses one streamed build call (flash for Chhota/Medium, pro for Bada+, no reasoning, 14,000 output tokens, 230 s) with direct mechanic/style selection from prompt menus, plus an optional repair call (flash or the learner's pro pick, 150 s). Structured output tries `functionCalling`, retries once with `jsonMode`, then either drops the side-call or returns `UPSTREAM_ERROR`. Quiz drafts are zod-validated (including exactly one correct option) and regenerated once.
+Side-calls (`server/ai/side-calls.ts`) use `deepseek-v4.1-flash` with reasoning off (`effort: 'none'`) and short timeouts: digest (concept tag, 8 s), title (8 s), compaction (10 s), memory ops (8 s), self-learning probe (8 s; only when the client asks with `wantLearnProbe`). Quiz uses flash for Chhota and Medium, and pro for Bada and up (high effort, 270 s). Studio uses one streamed build call (flash for Chhota/Medium, pro for Bada+, no reasoning, 14,000 output tokens, 230 s) with direct mechanic/style selection from prompt menus, plus an optional repair call (flash or the learner's pro pick, 150 s). Structured output tries `functionCalling`, retries once with `jsonMode`, then either drops the side-call or returns `UPSTREAM_ERROR`. Quiz drafts are zod-validated (including exactly one correct option) and regenerated once.
 
 | Method | Path | Purpose |
 | --- | --- | --- |

@@ -2,9 +2,9 @@
 // (Task 9.5, docs/design-system.md §3, §7 Chat). Accumulates active, visible,
 // non-streaming time in the open thread; after 45 minutes it shows a
 // dismissible sticky note once per scoped session key
-// `nini:exp:chai-break:<threadId>`. It shares the single FloatingNoteArea
-// slot with IdleNudge through useFloatingNote('chai-break'), never steals
-// focus, makes no sound and never blocks the composer.
+// `nini:exp:chai-break:<threadId>`. It uses the single FloatingNoteArea
+// slot through useFloatingNote('chai-break'), never steals focus, makes no
+// sound and never blocks the composer.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
@@ -224,8 +224,7 @@ export function ChaiBreak({ threadId, paused, onDismiss, className }: ChaiBreakP
     }
   }, [threadId, due, paused, visible])
 
-  // Hold the shared floating slot only while the note is visible. While
-  // IdleNudge owns the slot we wait; once it frees up this effect re-runs.
+  // Hold the shared floating slot only while the note is visible.
   useEffect(() => {
     if (!due || paused || !visible || dismissedRef.current) {
       setShowing(false)

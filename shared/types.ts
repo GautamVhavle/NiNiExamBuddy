@@ -175,7 +175,6 @@ export type MemeData = {
 }
 
 export type NiniDataParts = {
-  suggestions: { items: string[] }
   meme: MemeData
   concept: { name: string; subject?: string }
   title: { title: string } // transient

@@ -152,8 +152,6 @@ export type ComposerHandle = {
 
 export type ComposerProps = {
   onSend: (text: string, files: FileUIPart[], docs?: AttachmentRef[]) => void | Promise<void>
-  /** Reports whether the composer has text or pending attachments (IdleNudge). */
-  onDraftChange?: (hasDraft: boolean) => void
   /** Selected character name for the `Ask {name}` placeholder. */
   personaName: string
   status: ChatStatus
@@ -195,7 +193,6 @@ export type ComposerProps = {
 
 export function Composer({
   onSend,
-  onDraftChange,
   personaName,
   status,
   onStop,
@@ -267,7 +264,6 @@ export function Composer({
       (attachment.kind === 'document' && attachment.converting === true),
   )
   const hasSendable = text.trim().length > 0 || readyFiles.length > 0 || readyDocs.length > 0
-  const hasDraft = text.trim().length > 0 || attachments.length > 0
   const canSend = !disabled && !overLimit && !pending && !processing && hasSendable
   // Send button states: stop while streaming, spinner while the turn/thread is
   // being prepared, send otherwise. Clicking stop wins if both overlap.
@@ -292,10 +288,6 @@ export function Composer({
   useLayoutEffect(() => {
     resize()
   }, [text, resize])
-
-  useEffect(() => {
-    onDraftChange?.(hasDraft)
-  }, [hasDraft, onDraftChange])
 
   useEffect(() => {
     const onResize = () => resize()

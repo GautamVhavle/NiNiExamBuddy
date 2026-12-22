@@ -38,7 +38,6 @@ CSS (`src/index.css`, in this order): `@import "tailwindcss";` → `@import "sha
 | Markdown, math, code | Streamdown + **Code Block** + Typeset | `components/code-block.md` § Markdown, `utils/typeset.md` | `Markdown.tsx` |
 | Composer + attachments | **Prompt Input** (`InputGroup`, `Attachment`, `DropdownMenu`) | `ai-elements/prompt-input.md` | `Composer.tsx` |
 | Character + Model menus in composer | **Model Selector** (two `DropdownMenuRadioGroup` menus) | `ai-elements/model-selector.md` | `PersonaPicker.tsx`, `TierPicker.tsx` |
-| Follow-up chips | **Suggestion** (`Button variant="outline" size="sm"` row, `scroll-fade-x`) | `ai-elements/suggestion.md` | `SuggestionChips.tsx` |
 | "Dimaag meter" (context used) | **Context** (`HoverCard` + `Progress`) | `ai-elements/context.md` | `ContextMeter.tsx` |
 | System events in the thread (compaction, character switch, quiz done) + rewind | **Checkpoint** (`Marker variant="separator"` + Restore button) | `ai-elements/checkpoint.md`, `components/marker.md` | `ThreadMarker.tsx` |
 | Onboarding & quiz questions | `Questionnaire` (controlled, animated items, card composition) | `components/questionnaire.md`, `questionnaire.api.md` | `OnboardingFlow.tsx`, `QuizQuestionCard.tsx` |
@@ -135,8 +134,8 @@ Chat header (`AppHeader`): sidebar trigger · title · `ShortcutsButton` (deskto
 - `MarkdownStrong` → `<Highlight colorIndex={accent}>`.
 - `typeset-nini` preset in `src/styles/typeset.css`: `--typeset-font-body: var(--font-sans); --typeset-font-heading: var(--font-sans); --typeset-size: var(--message-size); --typeset-leading: 1.65; --typeset-flow: 0.9em;`. Typeset is streaming-safe — don't add `:last-child`/`:has()` layout rules to message content. Mark non-prose children (`CodeBlock`, KaTeX display wrappers) `not-typeset` only if they visibly fight it.
 
-### 4.7 Suggestion chips
-Pattern: a `div.flex.gap-2.overflow-x-auto.scroll-fade-x` of Button chips; label = message (`sendMessage({ text })`). Our skin: paper tabs (`variant="tab"`, 44 px min height, subtle `hl-1/60` bottom highlighter edge, two-line clamped labels at `max-w-64` with full text in `title`, on-press `ArrowUpRightIcon`), `role="group"` named `copy.chat.suggestionsAria`, header via plain-first `pickLine(copy.chat.suggestionsHeader)`, native horizontal scroll (touch drag, trackpad/wheel) with no extra buttons; new-reply chips stagger in at 30 ms (max 6) via `animateIn`, history mounts static, reduced motion fades. The trailing *Quiz le mera* chip uses `variant="default"`, a lucide `GraduationCapIcon`, and keeps the `quizHighlight` ring/pulse gated on reduced motion.
+### 4.7 Suggestion chips (removed)
+The follow-up suggestion rail was removed from chat (`SuggestionChips.tsx` deleted); replies end clean. Character preview sample prompt chips and the landing demo suggestion buttons were removed too.
 
 ### 4.8 ContextMeter (Context pattern) — "Dimaag meter"
 Header chip `HoverCardTrigger render={<Button variant="ghost" size="sm" />}` → "🧠 {percent}%". `used` = last assistant `metadata.usage.inputTokens`, `limit` = sum of the level's input budgets (`TIERS[tier].budgets`, minus output). Hover/tap card: `Progress` + copy from the deck by band (< 50 / 50–80 / > 80%) + a line explaining compaction when > 80%. Never shows model names or raw context window.
@@ -152,4 +151,4 @@ Settings, memory, docs, characters: `Item` rows (`ItemMedia` icon/avatar, `ItemT
 
 ## 5. Scripted demos (kitchen sink)
 
-Every chat surface must render in `/dev/kitchen-sink` from `createChat<NiniUIMessage>()` scripts (see `helpers/ai-sdk.md`), using `writer.reasoning`, `writer.text`, `writer.data({ type: 'data-suggestions', … })`, and `source-document` parts — including a long Hinglish ladder answer with math, a table, code, mermaid and `[S1]` citations, an interrupted turn and an error turn.
+Every chat surface must render in `/dev/kitchen-sink` from `createChat<NiniUIMessage>()` scripts (see `helpers/ai-sdk.md`), using `writer.reasoning`, `writer.text`, `writer.data({ type: 'data-concept', … })` and `source-document` parts — including a long Hinglish ladder answer with math, a table, code, mermaid and `[S1]` citations, an interrupted turn and an error turn.

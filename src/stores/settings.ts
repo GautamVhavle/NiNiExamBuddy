@@ -24,9 +24,7 @@ export type Settings = {
   highlighter: boolean
   showReasoning: boolean
   enterToSend: boolean
-  suggestions: boolean
   memes: boolean
-  idleNudges: boolean
   memoryEnabled: boolean
   selfLearnEnabled: boolean
   gamification: boolean
@@ -53,9 +51,7 @@ export const DEFAULT_SETTINGS: SettingsData = {
   highlighter: true,
   showReasoning: true,
   enterToSend: true,
-  suggestions: true,
   memes: true,
-  idleNudges: true,
   memoryEnabled: true,
   selfLearnEnabled: true,
   gamification: false,
@@ -78,9 +74,7 @@ const toData = (state: Settings): SettingsData => ({
   highlighter: state.highlighter,
   showReasoning: state.showReasoning,
   enterToSend: state.enterToSend,
-  suggestions: state.suggestions,
   memes: state.memes,
-  idleNudges: state.idleNudges,
   memoryEnabled: state.memoryEnabled,
   selfLearnEnabled: state.selfLearnEnabled,
   gamification: state.gamification,
@@ -135,9 +129,7 @@ const sanitizeSettings = (persisted: unknown): SettingsData => {
     highlighter: boolOr(raw.highlighter, DEFAULT_SETTINGS.highlighter),
     showReasoning: boolOr(raw.showReasoning, DEFAULT_SETTINGS.showReasoning),
     enterToSend: boolOr(raw.enterToSend, DEFAULT_SETTINGS.enterToSend),
-    suggestions: boolOr(raw.suggestions, DEFAULT_SETTINGS.suggestions),
     memes: boolOr(raw.memes, DEFAULT_SETTINGS.memes),
-    idleNudges: boolOr(raw.idleNudges, DEFAULT_SETTINGS.idleNudges),
     memoryEnabled: boolOr(raw.memoryEnabled, DEFAULT_SETTINGS.memoryEnabled),
     selfLearnEnabled: boolOr(raw.selfLearnEnabled, DEFAULT_SETTINGS.selfLearnEnabled),
     gamification: boolOr(raw.gamification, DEFAULT_SETTINGS.gamification),
