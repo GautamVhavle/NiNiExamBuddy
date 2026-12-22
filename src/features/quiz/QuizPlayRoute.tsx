@@ -773,6 +773,7 @@ function ExamSession({ draft, quiz, onAnotherRound }: ExamSessionProps) {
         description={copy.quiz.leavingBody}
         confirmLabel={copy.quiz.leavingYes}
         cancelLabel={copy.quiz.leavingNo}
+        icon="alert"
         onConfirm={() => {
           setConfirmLeaveOpen(false)
           leaveExam()

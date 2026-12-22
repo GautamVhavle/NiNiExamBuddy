@@ -371,6 +371,7 @@ export function QuizSheet({
       description={copy.quiz.closeConfirm}
       confirmLabel={copy.quiz.closeConfirmYes}
       cancelLabel={copy.quiz.closeConfirmNo}
+      icon="alert"
       onConfirm={() => {
         setConfirmOpen(false)
         onClose()
