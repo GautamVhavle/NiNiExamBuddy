@@ -60,7 +60,7 @@ export function FeedbackStamps({
       data-animate-in={animateIn ? 'true' : undefined}
       role="group"
       aria-label={copy.stamps.ariaLabel}
-      className={cn('flex min-w-0 flex-wrap items-center gap-2 max-sm:gap-1', className)}
+      className={cn('flex min-w-0 flex-wrap items-center gap-x-3 gap-y-4', className)}
     >
       {STAMPS.map(({ feedback, tone }, index) => (
         <motion.div
