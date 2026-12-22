@@ -1,11 +1,13 @@
 // src/features/study/search.ts, study-material retrieval for chat turns
 // (docs/ai-engineering.md §7):
-//   • scope = chunks of docs linked to this thread, its notebook, or attached in
-//     any message of this thread; pinned docs (last 3 turns) get a ×2 boost
+//   • scope = chunks of docs linked to this thread, docs attached in any
+//     message of this thread, and shared folder docs (`isFolderSharedDoc`);
+//     a doc attached in another chat is never in scope, so one chapter never
+//     leaks into another chat; pinned docs (last 3 turns) get a ×2 boost
 //   • MiniSearch over `text` + `docName` (`fuzzy: 0.2`, `prefix: true`), built
 //     lazily per thread + notebook and cached in memory (keyed by a docs
 //     signature so saves/deletes/imports refresh the index); tokenless /
-//     doc-only turns seed from attached or in-scope docs instead
+//     doc-only turns seed only from this thread's own docs instead
 //   • ×2 boost for pinned docs, drop chunks scoring < 0.25 × top score, max 60%
 //     of the budget from one doc unless only one doc is relevant, merge
 //     adjacent chunks from the same doc, refs S1… in rank order
@@ -18,6 +20,7 @@ import { estimateTokens } from '@shared/tokens'
 import type { ContextChunk } from '@shared/types'
 import { db } from '@/lib/db'
 import type { DocChunk, StudyDoc } from '@/lib/db'
+import { isFolderSharedDoc } from '@/lib/doc-scope'
 
 export type SearchStudyMaterialInput = {
   threadId: string
@@ -258,7 +261,12 @@ async function loadScopeDocs(
   for (const doc of byThread) docs.set(doc.id, doc)
   if (notebookId) {
     const byNotebook = await db.docs.where('notebookId').equals(notebookId).toArray()
-    for (const doc of byNotebook) docs.set(doc.id, doc)
+    // Only folder-shared docs join the folder's chats (uploads filed in the
+    // folder). A doc attached in another chat stays in that chat even though
+    // it is listed in the same folder.
+    for (const doc of byNotebook) {
+      if (isFolderSharedDoc(doc)) docs.set(doc.id, doc)
+    }
   }
   const extraIds = new Set<string>([...scopeDocIds, ...pinnedDocIds])
   if (extraIds.size > 0) {
@@ -297,7 +305,7 @@ async function buildScopeIndex(
       id: chunk.id,
       docId: chunk.docId,
       ref: chunk.ref,
-      text: chunk.text,
+      text: chunk.text.slice(0, MERGED_CHUNK_TEXT_MAX),
       docName: doc.name,
     }
     if (chunk.locator !== undefined) item.locator = chunk.locator
@@ -449,34 +457,52 @@ function mergeAdjacent(picked: readonly Picked[]): MergedChunk[] {
   return merged.sort((a, b) => a.rank - b.rank)
 }
 
-/** Deterministic seed docs: latest attachments in order, else all scope docs oldest-first. */
-function resolveSeedDocs(docs: readonly StudyDoc[], seedDocIds: readonly string[]): StudyDoc[] {
-  if (seedDocIds.length > 0) {
-    const byId = new Map(docs.map((doc) => [doc.id, doc]))
-    const seeded: StudyDoc[] = []
-    const seen = new Set<string>()
-    for (const id of seedDocIds) {
-      if (seen.has(id)) continue
-      const doc = byId.get(id)
-      if (!doc) continue
-      seen.add(id)
-      seeded.push(doc)
-    }
-    if (seeded.length > 0) return seeded
+/**
+ * Deterministic seed docs for tokenless / doc-only turns: latest attachments,
+ * then this thread's pinned and attached docs, then docs linked to this
+ * thread. Shared folder docs and other chats' docs are never seeded: a
+ * greeting or doc-only turn must not pull in an unrelated chapter's material.
+ */
+function resolveSeedDocs(
+  docs: readonly StudyDoc[],
+  seedDocIds: readonly string[],
+  pinnedDocIds: readonly string[],
+  scopeDocIds: readonly string[],
+  threadId: string,
+): StudyDoc[] {
+  const byId = new Map(docs.map((doc) => [doc.id, doc]))
+  const ordered: StudyDoc[] = []
+  const seen = new Set<string>()
+  const add = (id: string): void => {
+    if (seen.has(id)) return
+    const doc = byId.get(id)
+    if (!doc) return
+    seen.add(id)
+    ordered.push(doc)
   }
-  return [...docs].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
+
+  for (const id of seedDocIds) add(id)
+  for (const id of pinnedDocIds) add(id)
+  for (const id of scopeDocIds) add(id)
+  for (const doc of docs) {
+    if (doc.threadId === threadId) add(doc.id)
+  }
+  return ordered
 }
 
 /**
- * Tokenless / doc-only turns: return leading chunks of the attached docs (or every
- * in-scope doc round-robin), bounded by the token budget, merged as usual.
+ * Tokenless / doc-only turns: return leading chunks of this thread's own docs
+ * round-robin, bounded by the token budget, merged as usual.
  */
 async function seedFromDocs(
   docs: readonly StudyDoc[],
   seedDocIds: readonly string[],
+  pinnedDocIds: readonly string[],
+  scopeDocIds: readonly string[],
+  threadId: string,
   budget: number,
 ): Promise<ContextChunk[]> {
-  const seedDocs = resolveSeedDocs(docs, seedDocIds)
+  const seedDocs = resolveSeedDocs(docs, seedDocIds, pinnedDocIds, scopeDocIds, threadId)
   if (seedDocs.length === 0) return []
 
   const chunks = await db.chunks
@@ -494,7 +520,7 @@ async function seedFromDocs(
       id: chunk.id,
       docId: chunk.docId,
       ref: chunk.ref,
-      text: chunk.text,
+      text: chunk.text.slice(0, MERGED_CHUNK_TEXT_MAX),
       docName: doc.name,
     }
     if (chunk.locator !== undefined) item.locator = chunk.locator
@@ -597,7 +623,14 @@ export async function searchStudyMaterial(
         scopeDocIds,
       )
       if (docs.length === 0) return []
-      return await seedFromDocs(docs, input.seedDocIds ?? [], budget)
+      return await seedFromDocs(
+        docs,
+        input.seedDocIds ?? [],
+        input.pinnedDocIds,
+        scopeDocIds,
+        input.threadId,
+        budget,
+      )
     }
 
     const scope = await loadScopeIndex(

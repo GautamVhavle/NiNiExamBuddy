@@ -16,10 +16,17 @@ import { copy } from '@/copy'
 import { selectSoulPayload } from '@/features/memory/select'
 import { selectSelfLearnPayload } from '@/features/learnings/select'
 import { shouldWantLearnProbe } from '@/features/learnings/trigger'
+import {
+  attachmentDocIds,
+  collectAttachedDocIds,
+  collectPinnedDocIds,
+} from '@/features/study/attachment-scope'
+import { listMemories } from '@/lib/repos/memories'
 import { getPersona } from '@/lib/repos/personas'
 import { getThread } from '@/lib/repos/threads'
 import { getNotebook } from '@/lib/repos/notebooks'
 import type { Thread } from '@/lib/repos/threads'
+import { buildThreadScope } from '@/lib/thread-context'
 import { useSettings } from '@/stores/settings'
 
 const TRUNCATION_MARKER = '\n…[beech ka hissa kaat diya]…\n'
@@ -375,17 +382,6 @@ function userMessageText(message: NiniUIMessage): string {
   return texts.join('\n').trim()
 }
 
-function attachmentDocIds(message: NiniUIMessage): string[] {
-  const ids: string[] = []
-  const seen = new Set<string>()
-  for (const attachment of message.metadata?.attachments ?? []) {
-    if (seen.has(attachment.docId)) continue
-    seen.add(attachment.docId)
-    ids.push(attachment.docId)
-  }
-  return ids
-}
-
 /** Last `concept` name emitted by the digest side-call (`data-concept` part), if any. */
 function lastAssistantConcept(messages: NiniUIMessage[]): string {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
@@ -414,43 +410,6 @@ function buildStudyQuery(messages: NiniUIMessage[]): string {
   const concept = lastAssistantConcept(messages)
   if (concept) parts.push(concept)
   return parts.join(' ').trim()
-}
-
-/** Docs attached in the last 3 user turns → ×2 boost (docs/ai-engineering §7). */
-function collectPinnedDocIds(messages: NiniUIMessage[]): string[] {
-  const ids: string[] = []
-  const seen = new Set<string>()
-  let usersSeen = 0
-  for (let index = messages.length - 1; index >= 0 && usersSeen < 3; index -= 1) {
-    const message = messages[index]
-    if (message.role !== 'user') continue
-    usersSeen += 1
-    for (const attachment of message.metadata?.attachments ?? []) {
-      if (seen.has(attachment.docId)) continue
-      seen.add(attachment.docId)
-      ids.push(attachment.docId)
-    }
-  }
-  return ids
-}
-
-/**
- * Every doc referenced by an attachment on any message of this thread. Attached
- * docs stay in retrieval scope for the whole thread, even after the ×2 boost
- * window and even when the doc is linked to another thread/notebook.
- */
-function collectAttachedDocIds(messages: NiniUIMessage[]): string[] {
-  const ids: string[] = []
-  const seen = new Set<string>()
-  for (const message of messages) {
-    if (message.role !== 'user') continue
-    for (const docId of attachmentDocIds(message)) {
-      if (seen.has(docId)) continue
-      seen.add(docId)
-      ids.push(docId)
-    }
-  }
-  return ids
 }
 
 async function resolvePersona(id: string): Promise<PersonaConfig> {
@@ -542,11 +501,16 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
   // Step 5: compaction set from overflow outside the window (anchored to thread.memory).
   const compact = selectCompactionMessages(capped, windowMessages, thread?.memory, tier)
 
-  // Step 6: soul profile + memories within the soul budget (docs/ai-engineering §6.4).
+  // Step 6: soul profile + relevant memories + this thread's shaky concepts (§6.4).
   const soulQuery = latestUserText(windowMessages)
   const soul = await selectSoulPayload({
     query: soulQuery,
     budget: TIERS[tier].budgets.soulTokens,
+    scope: buildThreadScope({
+      threadId: input.threadId,
+      messages: windowMessages,
+      ...(thread?.memory ? { memory: thread.memory } : {}),
+    }),
   })
 
   // Step 7: study-material retrieval within the tier's study budget (docs/ai-engineering §7).
@@ -615,6 +579,12 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
     threadId: input.threadId,
   })
 
+  const wantMemoryOps = shouldWantMemoryOps({
+    memoryEnabled: settings.memoryEnabled !== false,
+    userTurns: thread?.userTurns ?? 0,
+    messages: input.messages,
+  })
+
   const body: ChatRequestBody = {
     id: input.threadId,
     messages: windowMessages,
@@ -629,11 +599,7 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
     // Step 8: a pending-titled thread asks for a title (first exchange);
     // memory-ops cadence from docs/ai-engineering §6.3 + settings.memoryEnabled.
     wantTitle: thread?.titleStatus === 'pending',
-    wantMemoryOps: shouldWantMemoryOps({
-      memoryEnabled: settings.memoryEnabled !== false,
-      userTurns: thread?.userTurns ?? 0,
-      messages: input.messages,
-    }),
+    wantMemoryOps,
     wantLearnProbe,
     wantMeme: shouldWantMeme({
       memes: settings.memes !== false,
@@ -641,6 +607,14 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
       intent: input.intent,
       messages: input.messages,
     }),
+  }
+  if (wantMemoryOps) {
+    // Memory ops need every note to dedupe/update/remove safely; the main prompt
+    // only ever sees the scoped `soul.memories` selected above.
+    const memories = await listMemories()
+    body.memoryIndex = memories
+      .slice(0, LIMITS.memory.maxItems)
+      .map(({ id, text, kind }) => ({ id, text, kind }))
   }
   if (notesInScope) body.notesInScope = true
   if (thread?.memory !== undefined) body.threadMemory = thread.memory

@@ -67,6 +67,14 @@ export type StudyDoc = {
   id: string
   notebookId: string | null
   threadId: string | null
+  /**
+   * Where the doc was uploaded: `'chat'` = attached in one chat (never shared
+   * with other chats, even when filed in a folder); `'folder'` = uploaded to a
+   * folder/Stash (shared with that folder's chats while it stays unlinked or
+   * through `doc.threadId` home link). Absent on legacy rows: treated as a
+   * folder doc only while `threadId` is null.
+   */
+  origin?: 'chat' | 'folder'
   name: string
   kind: 'pdf' | 'docx' | 'text'
   bytes: number
@@ -665,6 +673,7 @@ const isStudyDoc = (value: unknown): value is StudyDoc =>
   isString(value.id) &&
   isNullableString(value.notebookId) &&
   isNullableString(value.threadId) &&
+  (value.origin === undefined || value.origin === 'chat' || value.origin === 'folder') &&
   isString(value.name) &&
   isOneOf(value.kind, DOC_KINDS) &&
   isNumber(value.bytes) &&

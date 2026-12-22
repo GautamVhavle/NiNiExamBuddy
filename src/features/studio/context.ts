@@ -18,7 +18,13 @@ import {
   listGames,
   listVisuals,
 } from '@/lib/repos/studio'
+import { buildThreadScope } from '@/lib/thread-context'
 import { selectSoulPayload } from '@/features/memory/select'
+import {
+  collectAttachedDocIds,
+  collectPinnedDocIds,
+  latestAttachmentDocIds,
+} from '@/features/study/attachment-scope'
 import { searchStudyMaterial } from '@/features/study/search'
 import { buildTranscript, lastUserText } from '@/features/quiz/quiz-context'
 
@@ -86,11 +92,17 @@ export async function buildStudioBaseRequest(
   const messages = options.messages ?? []
   const transcript = buildTranscript(messages)
   const query = prompt || topic || lastUserText(messages) || 'study'
+  const scope = buildThreadScope({
+    ...(options.threadId ? { threadId: options.threadId } : {}),
+    messages,
+    extraText: [prompt, topic].filter((value) => value.length > 0).join('\n'),
+  })
   let soul: StudioBaseRequestBody['soul'] = { profile: null, memories: [], struggles: [] }
   try {
     soul = await selectSoulPayload({
       query,
       budget: TIERS[options.tier].budgets.soulTokens,
+      scope,
     })
   } catch {
     // Storage blocked: generation still works with a blank soul.
@@ -102,7 +114,9 @@ export async function buildStudioBaseRequest(
         threadId: options.threadId,
         notebookId: options.notebookId ?? null,
         query,
-        pinnedDocIds: [],
+        pinnedDocIds: collectPinnedDocIds(messages),
+        scopeDocIds: collectAttachedDocIds(messages),
+        seedDocIds: latestAttachmentDocIds(messages),
         tokenBudget: LIMITS.studioContextTokens,
       })
     } catch {

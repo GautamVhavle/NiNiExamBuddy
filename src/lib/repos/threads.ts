@@ -95,13 +95,17 @@ const PURGE_TABLES = [db.threads, db.messages, db.docs, db.chunks, db.quizzes, d
 /**
  * Deletes the thread rows and their cascade. Must run inside a rw transaction
  * over `PURGE_TABLES`: thread-only study docs (notebookId === null) and their
- * chunks are deleted; docs shared with a notebook survive and are unlinked from
- * the thread (doc + chunks threadId → null); messages + quizzes are deleted.
+ * chunks are deleted; folder-uploaded docs (`origin: 'folder'`) survive and are
+ * unlinked from the thread (doc + chunks threadId → null); docs uploaded in the
+ * chat (`origin: 'chat'` or legacy chat-owned rows) are released to Stash root
+ * (notebookId + threadId → null) so they never become shared folder material;
+ * messages + quizzes are deleted.
  */
 async function cascadeDeleteThreads(ids: string[]): Promise<void> {
   const docs = await db.docs.where('threadId').anyOf(ids).toArray()
   const threadOnly = docs.filter((doc) => doc.notebookId === null)
-  const shared = docs.filter((doc) => doc.notebookId !== null)
+  const folderDocs = docs.filter((doc) => doc.notebookId !== null && doc.origin === 'folder')
+  const chatDocs = docs.filter((doc) => doc.notebookId !== null && doc.origin !== 'folder')
 
   const threadOnlyIds = threadOnly.map((doc) => doc.id)
   if (threadOnlyIds.length > 0) {
@@ -109,14 +113,24 @@ async function cascadeDeleteThreads(ids: string[]): Promise<void> {
     await db.docs.bulkDelete(threadOnlyIds)
   }
 
-  if (shared.length > 0) {
-    await db.docs.bulkPut(shared.map((doc) => ({ ...doc, threadId: null })))
-    const sharedIds = shared.map((doc) => doc.id)
-    const sharedChunks = await db.chunks.where('docId').anyOf(sharedIds).toArray()
-    const unlinked = sharedChunks
+  if (folderDocs.length > 0) {
+    await db.docs.bulkPut(folderDocs.map((doc) => ({ ...doc, threadId: null })))
+    const folderIds = folderDocs.map((doc) => doc.id)
+    const folderChunks = await db.chunks.where('docId').anyOf(folderIds).toArray()
+    const unlinked = folderChunks
       .filter((chunk) => chunk.threadId !== null)
       .map((chunk) => ({ ...chunk, threadId: null }))
     if (unlinked.length > 0) await db.chunks.bulkPut(unlinked)
+  }
+
+  if (chatDocs.length > 0) {
+    await db.docs.bulkPut(chatDocs.map((doc) => ({ ...doc, threadId: null, notebookId: null })))
+    const chatIds = chatDocs.map((doc) => doc.id)
+    const chatChunks = await db.chunks.where('docId').anyOf(chatIds).toArray()
+    const released = chatChunks
+      .filter((chunk) => chunk.threadId !== null || chunk.notebookId !== null)
+      .map((chunk) => ({ ...chunk, threadId: null, notebookId: null }))
+    if (released.length > 0) await db.chunks.bulkPut(released)
   }
 
   // Orphan chunks still pointing at the thread (doc missing or not matched above).

@@ -5,9 +5,10 @@
 import { CONTEXT_MAX_CHUNKS, LIMITS } from '@shared/limits'
 import type { ContextChunk, NiniUIMessage } from '@shared/types'
 import { estimateTokens } from '@shared/tokens'
+import { collectThreadConceptNames } from '@/lib/thread-context'
 import { getDocChunks } from '@/lib/repos/docs'
 import type { DocChunk, StudyDoc } from '@/lib/repos/docs'
-import { listConcepts } from '@/lib/repos/concepts'
+import { listConcepts, normalizeConceptName } from '@/lib/repos/concepts'
 import { loadMessages } from '@/lib/repos/messages'
 import type { Thread } from '@/lib/repos/threads'
 
@@ -61,7 +62,12 @@ export async function loadThreadMessages(
   })
 }
 
-/** Shaky concepts from this thread first, then global shaky, then thread concepts. */
+/**
+ * Focus concepts for a quiz scoped to ONE chat thread: this thread's shaky
+ * concepts first, then its rolling-memory concepts and struggles, then the
+ * concepts tagged on this thread's replies. Concepts from other chats never
+ * enter this list.
+ */
 export async function collectFocusConcepts(
   threadId: string,
   thread: Thread | null,
@@ -79,18 +85,23 @@ export async function collectFocusConcepts(
   }
 
   const concepts = await listConcepts()
-  const shaky = concepts.filter((concept) => concept.status === 'shaky')
-  for (const concept of shaky) {
-    if (concept.lastThreadId === threadId) push(concept.name)
+  const localKeys = new Set(
+    collectThreadConceptNames(messages, thread?.memory).map(normalizeConceptName),
+  )
+  for (const concept of concepts) {
+    if (concept.status !== 'shaky') continue
+    const key = normalizeConceptName(concept.name)
+    if (concept.lastThreadId !== threadId && !localKeys.has(key)) continue
+    push(concept.name)
   }
-  for (const concept of shaky) push(concept.name)
   for (const name of thread?.memory?.concepts ?? []) push(name)
   for (const name of thread?.memory?.struggles ?? []) push(name)
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index]
     if (!message || message.role !== 'assistant') continue
     for (const part of message.parts) {
-      if (part.type === 'data-concept') push(part.data.name)
+      if (part.type !== 'data-concept') continue
+      push((part as { data?: { name?: unknown } }).data?.name)
     }
   }
   return out

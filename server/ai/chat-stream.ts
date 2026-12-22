@@ -467,7 +467,7 @@ export function streamChat(input: ChatRequestBody, signal: AbortSignal, user: Au
           compact: input.compact,
           threadMemory: input.threadMemory,
           history: recentHistory(input.messages),
-          memories: input.soul.memories,
+          memories: input.memoryIndex ?? input.soul.memories,
           signal,
           user,
         })

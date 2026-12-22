@@ -1,13 +1,13 @@
 # AI Engineering Guide — prompts, characters, context, memory
 
-Authoritative "how" for everything under `server/ai/**` and the client context code (`src/features/{chat,memory,learnings,soul,study,quiz}`). `PLAN.md` says *what/when*; this file says *how*. Types referenced here are defined in `PLAN.md` §4.2 (`shared/types.ts`).
+Authoritative "how" for everything under `server/ai/**` and the client context code (`src/features/{chat,memory,soul,study,quiz}`). `PLAN.md` says *what/when*; this file says *how*. Types referenced here are defined in `PLAN.md` §4.2 (`shared/types.ts`).
 
 ## 1. Principles
 
 1. **The browser owns memory; the server is a pure function.** Every request carries exactly the context it needs, already budgeted.
 2. **Stable prefix, volatile suffix.** Order prompt content from least- to most-frequently changing so OpenCode/DeepSeek prefix caching hits (same `x-opencode-session` per thread). Never put per-turn data (retrieved chunks, intent) in the system prompt.
 3. **Budgets, not hope.** Every layer has a token budget per level; the client fits to it, the server re-checks.
-4. **The main reply never fails because of a side-call.** Titles, suggestions, compaction and memory are best-effort.
+4. **The main reply never fails because of a side-call.** Titles, concept tags, compaction and memory are best-effort.
 5. **Correctness beats comedy; safety beats persona.** Precedence: safety & format rules → learner preferences (soul) → persona → turn intent.
 6. **Transparent memory.** Anything NiNi remembers about the learner is visible, editable and deletable by them.
 7. **Self-learning is scoped and occasional.** NiNi asks a tiny question only when the moment is worth it, saves one scoped note per answer, and sends only a small ranked slice of notes within its own budget.
@@ -20,7 +20,7 @@ What the model sees, in order:
 | --- | --- | --- | --- | --- |
 | L0 | Core rules (role, language, teaching method, formatting, safety, style example) | system | per `PROMPT_VERSION` | `server/ai/prompts/system.ts` |
 | L1 | Persona card | system | when character changes | `PersonaConfig` → `prompts/persona.ts` |
-| L2 | Learner soul (profile + selected memories + shaky concepts) | system | rarely | `SoulPayload` → `prompts/soul.ts` |
+| L2 | Learner soul (profile + relevant memories + this thread's shaky concepts) | system | rarely | `SoulPayload` → `prompts/soul.ts` |
 | L2b | Folder brief (optional folder study context) | system, after soul before thread memory | when the folder brief changes | `Notebook.brief` → `folderBrief` |
 | L2c | Self-learning notes (scoped teaching preferences) | system, after folder brief before thread memory | when the learner answers a probe or edits notes | `SelfLearnPayload` → `prompts/soul.ts` |
 | L3 | Thread memory (rolling summary) | system (last block) | after compaction | `ThreadMemory` |
@@ -97,8 +97,8 @@ L0 + L1 are fixed (~1.8k tokens including the style example). The optional folde
 3. **Long messages:** any non-latest message > 25% of the history budget is middle-truncated: first 60% + `\n…[beech ka hissa kaat diya]…\n` + last 20%.
 4. **Window:** walk backwards from the newest message, adding messages until the history budget or `LIMITS.windowMaxMessages`; always include the newest user message and the assistant message before it.
 5. **Compaction set:** `overflow` = messages after `thread.memory.upToMessageId` (or from the start) that are *not* in the window. If `estimateTokens(overflow) > max(1500, 0.15 × history)` **or** `overflow.length ≥ 12` → `compact` = oldest-first slice of overflow, capped at `LIMITS.compactMaxMessages` and 0.5 × history tokens. Bigger backlogs drain over successive turns.
-6. **Soul:** `selectSoulPayload({ query, budget })` (§6.4).
-7. **Study context:** `searchStudyMaterial()` (§7) within the study budget.
+6. **Soul:** `selectSoulPayload({ query, budget, scope })` (§6.4); `scope` carries this thread's id and concept names so struggles and topic-specific memories never leak from other chats. When `wantMemoryOps` is true, the request also carries `memoryIndex` (the full memory list) for the memory-ops side-call only.
+7. **Study context:** `searchStudyMaterial()` (§7) within the study budget, scoped to this chat's docs and shared folder docs.
 8. **Folder brief:** if the thread's `notebookId` points to a folder with a non-empty `brief`, include it trimmed as `folderBrief` (≤ `LIMITS.folderBriefChars`); empty folders send no field. The folder name also travels as `learnFolderName` for the probe prompt.
 8b. **Self-learning:** `selectSelfLearnPayload({ query, threadId, notebookId, budget })` (§6.6) picks the scoped notes within `TIERS[tier].budgets.selfLearnTokens`; omitted when empty or when `settings.selfLearnEnabled` is false.
 9. **Flags:** `wantTitle = thread.titleStatus === 'pending'`; `wantMemoryOps` per §6.3 cadence and `settings.memoryEnabled`; `wantLearnProbe` per the self-learning cadence in §6.6.
@@ -128,7 +128,7 @@ Short Hinglish facts (≤ 120 chars) of kind `preference | struggle | strength |
 
 ### 6.3 Extraction (mem0-style operations)
 
-- Side-call returns `MemoryOps = { add: {text, kind}[] (≤ 3), update: {id, text}[], remove: string[] }` from the latest exchange + current memories (with ids).
+- Side-call returns `MemoryOps = { add: {text, kind}[] (≤ 3), update: {id, text}[], remove: string[] }` from the latest exchange + current memories (with ids). The side-call receives the full `memoryIndex` (all notes), never the thread-filtered `soul.memories` subset that the main prompt sees.
 - **Cadence** (`wantMemoryOps`): the first turn of a new thread, every 4th user turn, and the turn right after any feedback stamp. Never when `settings.memoryEnabled` is false.
 - **Store only** durable, learning-relevant facts the learner stated or clearly demonstrated ("Mitosis vs meiosis mein confuse hota hai", "Cricket analogies pasand hain", "NEET 2027 ka target"). **Never store:** health, mental health, religion, caste, ethnicity, sexuality, politics, family matters, money, location, school, contact details, anything about other people, or temporary states.
 - The server runs a deny-list regex over `add`/`update` text as a second filter. The pure list lives in `shared/memory-safety.ts` so client onboarding seed memories apply the same guard before they reach IndexedDB.
@@ -137,7 +137,9 @@ Short Hinglish facts (≤ 120 chars) of kind `preference | struggle | strength |
 
 ### 6.4 Selection (`selectSoulPayload`, `src/features/memory/select.ts`)
 
-Profile always. Memories: all pinned, then the rest ranked by `0.6 × keyword overlap with the query + 0.4 × recency`, until the soul budget. `struggles` = up to 5 concepts with status `shaky` (§8), most recent first. Update `lastUsedAt` on selected items.
+Profile always. `struggles` = up to 5 concept records with status `shaky` (§8), most recent first, **scoped to the current chat**: a concept qualifies only when its `lastThreadId` is this thread or its name appears in this thread's rolling memory or `data-concept` parts. Without a thread scope (persona preview) only shaky concepts matching the query keywords apply.
+
+Memories: all pinned first, then the rest ranked by `0.6 × keyword overlap with (query + this thread's concept names) + 0.4 × recency`, until the soul budget. Learner-level kinds (`preference`, `interest`, `goal`) are eligible in any chat; topic-specific kinds (`struggle`, `strength`, `fact`) are eligible only when they match the current query or a concept name from this thread's rolling memory / `data-concept` tags (`thread-context.ts` concepts, not the rolling summary or old messages, so a shared word like "momentum" cannot pull another chapter's memory in). Concepts and memories from one chat therefore never enter an unrelated chat's prompt. Update `lastUsedAt` on selected items.
 
 ### 6.5 Soul block (`prompts/soul.ts`)
 
@@ -176,6 +178,10 @@ If `profile` is null: `<learner_soul>New learner, no profile yet. Use gender-neu
 - Chunks: `LIMITS.chunkChars` with `chunkOverlap`, split on paragraph → sentence boundaries, locator `p.N`.
 - Index: MiniSearch over `text` + `docName`, `fuzzy: 0.2`, `prefix: true`, built lazily per thread + notebook and cached in memory.
 - Query: newest user text + previous user text + last assistant `concept` name.
+- Scope (`loadScopeDocs`): docs linked to this thread (`doc.threadId`), docs attached in any message of this thread (`metadata.attachments`), and **shared folder docs** (`isFolderSharedDoc`, `src/lib/doc-scope.ts`). `StudyDoc.origin` records where a doc was uploaded: `'folder'` (folder Files / Stash upload, shared with every chat in that folder even when linked to a home chat) or `'chat'` (attached in one composer, saved with the active/draft thread id and never shared with another chat, even though it stays listed in the folder's Files tab). Legacy rows without `origin` count as folder docs only while `threadId === null`; once linked, they belong to that chat. A doc attached in another chat is never in scope, even in the same folder.
+- Tokenless / doc-only seeds (`resolveSeedDocs`): only this thread's own docs (latest attachments, then pinned/attached docs, then thread-linked docs, round-robin). Shared folder docs and other chats' docs are never seeded, so a greeting or doc-only turn cannot pull an unrelated chapter in.
+- Thread purge (`cascadeDeleteThreads`): `origin: 'chat'` docs (and legacy chat-owned folder rows) are released to Stash root (`notebookId: null, threadId: null`) so they never become shared folder docs; `origin: 'folder'` docs keep their folder and lose only the home `threadId` link. Folder deletion still moves its docs to Stash root.
+- Quiz, studio and note-scope `searchStudyMaterial` callers inherit the same scope; a chat-sourced quiz passes only that chat's messages as attachments/seed refs.
 - Ranking: ×2 boost for docs attached in the last 3 turns or pinned; drop chunks scoring < 0.25 × top score; max 60% of the budget from one doc unless only one doc is relevant; merge adjacent chunks from the same doc; refs `S1…` in order.
 - No docs in scope → skip search (`context: []`).
 
@@ -183,18 +189,18 @@ If `profile` is null: `<learner_soul>New learner, no profile yet. Use gender-neu
 
 - The digest side-call returns `concept` (≤ 4 words) + optional `subject` per reply → persisted `data-concept` part.
 - `concepts` table keyed by normalised name; `score` changes: got-it +1, simpler −1, lost −2, quiz first-try correct +2, correct after nudge +1, wrong −1. Status: `score ≤ 0` shaky · `1–2` learning · `≥ 3` solid.
-- Shaky concepts feed the soul (§6.4), quiz focus (`focusConcepts`), and the Progress mastery map.
+- Shaky concepts feed the soul (§6.4), quiz focus (`focusConcepts`), and the Progress mastery map. Chat and quiz focus are thread-scoped: only this chat's shaky concepts (by `lastThreadId` or names in its rolling memory / tagged replies) become `struggles` and `focusConcepts`; chat quizzes never pull another chat's shaky concepts. The Progress mastery map stays global.
 
 ## 9. Model routing & parameters (`server/ai/models.ts`)
 
 | Purpose | Model | Effort | Temperature* | Max output | Timeout |
 | --- | --- | --- | --- | --- | --- |
 | chat | per level (PLAN §4.2) | per level | 0.8 | level output budget | 300 s |
-| digest (suggestions + concept) and title | flash | none | 0.7 | 400 | 8 s |
+| digest (concept tag) and title | flash | none | 0.7 | 400 | 8 s |
 | compaction | flash | none | 0.2 | 900 | 10 s |
 | memory ops | flash | none | 0.1 | 400 | 8 s |
-| meme (occasional side-call) | flash | none | 0.85 | 300 | 7 s total (first attempt 4.5 s + one correction) |
 | learn-probe (occasional side-call) | flash | none | 0.75 | 600 | 8 s |
+| meme (occasional side-call) | flash | none | 0.85 | 300 | 7 s total (first attempt 4.5 s + one correction) |
 | quiz | flash (chhota/medium) · pro (bada+) | none (chhota/medium) · high (bada+) | 0.7 | 16 000 | 270 s |
 | studio-build | flash (chhota/medium) · pro (bada+) | none | 0.8 | 14 000 | 230 s |
 | studio-repair | flash (pro if the user picked pro) | none | 0.3 | 18 000 | 150 s |
@@ -202,7 +208,7 @@ If `profile` is null: `<learner_soul>New learner, no profile yet. Use gender-neu
 
 \*Send `temperature` only if the provider accepts it with reasoning on; on a 400 drop it and retry once.
 
-**Reasoning effort `none`:** the OpenCode gateway ignores `reasoning_effort: "low"` (it reasons just as much as when the parameter is omitted), which used to burn the studio output budget before the first visible token. `ModelEffort` includes `'none'`; `createChatModel` forwards it through `modelKwargs: { reasoning_effort }` and studio HTML calls report zero reasoning tokens with it. Side-calls and small-tier quiz use `none` too: with `low` every side-call took 14-20 s and hit its timeout, which held the chat stream's `finish` (composer busy) ~15 s after each answer and silently dropped suggestions, titles and memory ops; with `none` they take 1-3 s. Chat itself keeps per-level effort (visible reasoning is a feature) and has a 60 s idle watchdog that turns a stalled provider stream into `UPSTREAM_TIMEOUT`.
+**Reasoning effort `none`:** the OpenCode gateway ignores `reasoning_effort: "low"` (it reasons just as much as when the parameter is omitted), which used to burn the studio output budget before the first visible token. `ModelEffort` includes `'none'`; `createChatModel` forwards it through `modelKwargs: { reasoning_effort }` and studio HTML calls report zero reasoning tokens with it. Side-calls and small-tier quiz use `none` too: with `low` every side-call took 14-20 s and hit its timeout, which held the chat stream's `finish` (composer busy) ~15 s after each answer and silently dropped concept tags, titles and memory ops; with `none` they take 1-3 s. Chat itself keeps per-level effort (visible reasoning is a feature) and has a 60 s idle watchdog that turns a stalled provider stream into `UPSTREAM_TIMEOUT`.
 
 Structured output: `withStructuredOutput(zodSchema, { method: 'functionCalling', name })` → on provider error retry once with `{ method: 'jsonMode' }` → then drop (side-calls) or `UPSTREAM_ERROR` (quiz). Studio HTML writers stream raw HTML (never JSON); cheat sheets and visuals use one separate structured verification call (`studio-verify`) after the build. Side-calls send the thread's `x-opencode-session` header too.
 
@@ -258,7 +264,7 @@ First, silently classify the message: concept | numerical | quick-fact | solutio
 Depth follows the learner's stage. For subjects they fear, use smaller steps and more encouragement.
 Be correct. If unsure, say "Pakka nahi hoon" and explain what you do know. Never invent formulas, dates, data or citations.
 Length: concept answers ≤ 350 words unless the learner asks for more. Paragraphs ≤ 3 lines — they read on phones.
-Do not list follow-up questions yourself; the app shows suggestions separately.
+Do not list follow-up questions yourself; let the reply end on the lesson or check question.
 </teaching_method>
 
 <fun_and_memory>
@@ -383,7 +389,7 @@ Custom characters use the same card. Their user-written fields are length-capped
 Inputs: persona name, learner's last message, the reply (truncated to 3k chars). All return structured output.
 
 - **Title** (`TitleSchema = { title: string }`): "Write a 2–6 word Hinglish title for this study chat, like a funny notebook label. Max 1 emoji. No quotes, no trailing punctuation." Examples: "Photosynthesis ka jhol 🌿", "Integration se dosti", "Newton vs hostel life".
-- **Digest** (`DigestSchema = { suggestions: [string, string, string]; concept: { name: string; subject?: string } | null }`): input includes `<recent_conversation>` (last 6 earlier turns, sanitised) and `<thread_memory>` (summary + concepts + open loops, sanitised) alongside the latest exchange. System prompt: ground every suggestion in the latest exchange and that context; each must continue the exact concept, example, question or next step in `<assistant_reply>`; if the reply asked a question or offered options, one suggestion answers it or picks an option; never switch topics, repeat answered questions or use generic study prompts outside greeting/chit-chat. Then: "Suggest exactly 3 distinct short follow-ups (≤ 70 chars each) the learner might tap next, in the learner's voice in Hinglish: 1) one level deeper, 2) exam-practical (a question type, trap or PYQ angle), 3) a spicy/funny one still about that exact topic. Also name the single main concept the reply taught (≤ 4 words) and its subject, or null for chit-chat." Output rule: no em dashes or en dashes (use commas, colons or simple hyphens).
+- **Digest** (`DigestSchema = { concept: { name: string; subject?: string } | null }`): input is the latest exchange (`<learner_message>` + `<assistant_reply>`, sanitised). System prompt: name the single main concept the reply taught (≤ 4 words) and its subject, or null for chit-chat, a greeting or a reply that taught no single concept; always include the `concept` key. Output rule: no em dashes or en dashes (use commas, colons or simple hyphens).
 - **Compaction** (`ThreadMemorySchema` without `upToMessageId`): "Update the running memory of this study chat. Merge PREVIOUS MEMORY with NEW MESSAGES. Keep: what was taught, how well the learner understood (got it / confused), their misconceptions, preferences they expressed, and open loops (unanswered questions, promised follow-ups). Drop chit-chat and resolved items. summary ≤ 250 words, Hinglish; lists ≤ 8 items of ≤ 80 chars."
 - **Memory ops** (`MemoryOpsSchema`): "You maintain long-term notes about a learner, used by every character in the app. Given EXISTING NOTES (with ids) and the LATEST EXCHANGE, return add/update/remove operations. Only durable, learning-relevant facts the learner stated or clearly demonstrated: preferences, struggles, strengths, goals, interests. Update an existing note instead of adding a near-duplicate. Remove notes the learner contradicted. NEVER store: health or mental health, religion, caste, ethnicity, sexuality, politics, family matters, money, location, school, contact details, anything about other people, or temporary states. Notes are ≤ 120 chars of Hinglish. Usually return nothing."
 - **Self-learning probe** (`LearnProbe = { question, options: [{ id, label, insight }], scope, kind }`, draft `{ probe: { question, scope?, kind?, options: [{ label, insight }] } | null }`): "You are the self-learning side-call inside NiNiExamBuddy... Once in a while, after a reply, NiNi asks ONE tiny question about how the learner likes to learn... Most turns should return `{ probe: null }`." Input includes `<chat_context>`, `<folder_context>`, `<recent_feedback>`, `<recent_conversation>`, `<thread_memory>`, `<existing_learnings>`, and the latest exchange. Rules: one warm Hinglish question ≤ 120 chars; 2 to 4 short tappable options ≤ 60 chars in the learner's voice; each option has a third-person insight ≤ 140 chars; `scope` `thread` / `folder` (only with a folder) / `global` (sparingly, general style); `kind` usually `preference`; return null for stress/emotional replies, greetings, thin context, already-covered notes or generic/personal/subject-fact questions; never ask sensitive categories. See §6.6 for normalisation, cadence and storage.

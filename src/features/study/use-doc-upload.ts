@@ -113,6 +113,7 @@ export function useDocUpload(notebookId: string | null) {
           id: docId,
           notebookId,
           threadId: null,
+          origin: 'folder',
           name,
           kind: extracted.kind,
           bytes: file.size,

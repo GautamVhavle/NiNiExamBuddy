@@ -1,6 +1,7 @@
 // src/lib/repos/docs.ts, study documents + their retrieval chunks (Mera Stash).
 import { db, persist, useLive, withStorage } from '@/lib/db'
 import type { DocChunk, StudyDoc } from '@/lib/db'
+import { isFolderSharedDoc } from '@/lib/doc-scope'
 import { getThread } from '@/lib/repos/threads'
 
 export type { DocChunk, StudyDoc }
@@ -74,7 +75,12 @@ async function writeDocThread(docId: string, threadId: string): Promise<boolean>
     return db.transaction('rw', [db.docs, db.chunks], async () => {
       const doc = await db.docs.get(docId)
       if (!doc) return false
-      await db.docs.put({ ...doc, threadId })
+      // A loose folder doc stays shared folder material after it gets a home
+      // chat; stamping `origin` also upgrades legacy rows so linking them never
+      // turns them into a chat-only doc.
+      const origin =
+        doc.origin ?? (isFolderSharedDoc(doc) && doc.notebookId !== null ? 'folder' : undefined)
+      await db.docs.put({ ...doc, threadId, ...(origin ? { origin } : {}) })
       const chunks = await db.chunks.where('docId').equals(docId).toArray()
       const moved = chunks
         .filter((chunk) => chunk.threadId !== threadId)

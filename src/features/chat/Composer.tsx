@@ -74,7 +74,6 @@ const HintTooltip = lazy(() =>
 import type { AttachKey } from './AttachMenu'
 import { deleteDoc, saveDoc } from '@/lib/repos/docs'
 import type { StudyDoc } from '@/lib/repos/docs'
-import { getThread } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
 import {
   AttachmentChips,
@@ -478,18 +477,17 @@ export function Composer({
           // Chip was removed while extracting: do not save an orphan doc.
           if (!attachmentsRef.current.some((attachment) => attachment.id === draft.id)) return
 
-          // A draft thread id does not exist yet; keep the doc loose until the
-          // first send creates the thread (ChatView links it at send time).
-          const existingThread = threadId ? await getThread(threadId) : null
-          const linkedThreadId =
-            threadId && existingThread !== null && existingThread.deletedAt === undefined
-              ? threadId
-              : null
+          // A doc attached in this composer belongs to this chat from the
+          // moment it is saved: `threadId` is the active id (a draft id until
+          // the first send creates the thread row, then the same id) and
+          // `origin: 'chat'` keeps it out of the folder's shared doc scope.
+          const linkedThreadId = threadId ?? null
           const docId = nanoid()
           const doc: StudyDoc = {
             id: docId,
             notebookId,
             threadId: linkedThreadId,
+            origin: 'chat',
             name,
             kind: extracted.kind,
             bytes: file.size,

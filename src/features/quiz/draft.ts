@@ -26,7 +26,13 @@ import {
   QUIZ_CONTEXT_TOKEN_CAP,
 } from './quiz-context'
 import { selectSoulPayload } from '@/features/memory/select'
+import {
+  collectAttachedDocIds,
+  collectPinnedDocIds,
+  latestAttachmentDocIds,
+} from '@/features/study/attachment-scope'
 import { searchStudyMaterial } from '@/features/study/search'
+import { buildThreadScope } from '@/lib/thread-context'
 import { useSettings } from '@/stores/settings'
 import { copy } from '@/copy'
 import { scopedKey } from '@/lib/user-scope'
@@ -230,9 +236,19 @@ export async function buildQuizLaunchDraft(options: BuildQuizDraftOptions): Prom
     : []
   const soulQuery =
     topicValue || promptValue || lastUserText(messages) || focusConcepts.join(' ') || 'quiz'
+  // Chat quizzes stay scoped to this chat; general/doc/concept quizzes carry
+  // only their own topic/prompt and explicit focus concepts.
+  const scope = buildThreadScope({
+    ...(source === 'chat' ? { threadId } : {}),
+    messages: source === 'chat' ? messages : [],
+    ...(source === 'chat' && thread?.memory ? { memory: thread.memory } : {}),
+    concepts: focusConcepts,
+    extraText: [topicValue, promptValue].filter((value) => value.length > 0).join('\n'),
+  })
   const soul = await selectSoulPayload({
     query: soulQuery,
     budget: TIERS[tier].budgets.soulTokens,
+    scope,
   })
   const tokenBudget = Math.min(TIERS[tier].budgets.contextTokens, QUIZ_CONTEXT_TOKEN_CAP)
   let context: ContextChunk[] = []
@@ -251,14 +267,25 @@ export async function buildQuizLaunchDraft(options: BuildQuizDraftOptions): Prom
   } else if (options.doc) {
     context = await loadDocContext(options.doc, tokenBudget)
   } else if (source === 'chat') {
-    const query = topicValue || promptValue || focusConcepts.join(' ') || lastUserText(messages)
-    context = await searchStudyMaterial({
-      threadId,
-      notebookId: thread?.notebookId ?? null,
-      query,
-      pinnedDocIds: [],
-      tokenBudget,
-    })
+    const latestText = lastUserText(messages)
+    const query =
+      topicValue ||
+      promptValue ||
+      focusConcepts.join(' ') ||
+      (latestText === copy.attachments.docOnlyPrompt ? '' : latestText)
+    // An empty chat with no topic/prompt falls through to `chatContextEmptyHint`
+    // instead of seeding from folder-wide notes.
+    if (messages.length > 0 || topicValue.length > 0 || promptValue.length > 0) {
+      context = await searchStudyMaterial({
+        threadId,
+        notebookId: thread?.notebookId ?? null,
+        query,
+        pinnedDocIds: collectPinnedDocIds(messages),
+        scopeDocIds: collectAttachedDocIds(messages),
+        seedDocIds: latestAttachmentDocIds(messages),
+        tokenBudget,
+      })
+    }
   }
   if (
     source === 'general' &&
