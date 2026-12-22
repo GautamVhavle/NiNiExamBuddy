@@ -18,6 +18,7 @@ import { presets, useMotionPrefs } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
 import { ErrorTurn } from './ErrorTurn'
 import { FeedbackStamps } from './FeedbackStamps'
+import { MemeCard } from './MemeCard'
 import { MemoryChip } from './MemoryChip'
 import { NoticeBadge } from './NoticeBadge'
 import { collectSources } from './SourcesLine'
@@ -62,6 +63,8 @@ export type AssistantTurnProps = {
   feedbackAnimateIn?: boolean
   /** Slide/fade the memory notes only when this reply just landed in session. */
   memoryAnimateIn?: boolean
+  /** Pop the side-call meme in only when this reply just landed in session. */
+  memeAnimateIn?: boolean
   /** Live mastery cue slot, only passed for the latest completed reply. */
   masteryCue?: ReactNode
   /** Rewind to this assistant turn (offered only when later messages exist). */
@@ -78,6 +81,7 @@ type MemoryChipPart = Extract<
   NiniUIMessage['parts'][number],
   { type: 'data-memoryChip' }
 >
+type MemePart = Extract<NiniUIMessage['parts'][number], { type: 'data-meme' }>
 
 function resolvePersona(message: NiniUIMessage, fallback?: PersonaConfig): PersonaConfig {
   const fallbackPersona =
@@ -126,6 +130,7 @@ function AssistantTurnImpl({
   feedbackDisabled = false,
   feedbackAnimateIn = false,
   memoryAnimateIn = false,
+  memeAnimateIn = false,
   masteryCue,
   onRewind,
   onOpenSource,
@@ -150,6 +155,9 @@ function AssistantTurnImpl({
   )
   const hasMemoryChip =
     memoryChipPart !== undefined && hasMemoryChanges(memoryChipPart.data)
+  const memes = message.parts.filter(
+    (part): part is MemePart => part.type === 'data-meme' && part.data !== undefined,
+  )
   const sources = useMemo(() => collectSources(message.parts), [message.parts])
   const hasReasoning = message.parts.some(
     (part) => part.type === 'reasoning' && part.text.trim().length > 0,
@@ -164,6 +172,7 @@ function AssistantTurnImpl({
     interrupted ||
     notices.length > 0 ||
     hasMemoryChip ||
+    memes.length > 0 ||
     (showReasoning && hasReasoning) ||
     hasSources ||
     hasMemory ||
@@ -248,6 +257,18 @@ function AssistantTurnImpl({
                 : undefined
             }
           />
+        ) : null}
+
+        {memes.length > 0 ? (
+          <div className="flex min-w-0 flex-wrap items-start gap-3">
+            {memes.map((part, index) => (
+              <MemeCard
+                key={`${message.id}:meme:${index}`}
+                meme={part.data}
+                animateIn={memeAnimateIn}
+              />
+            ))}
+          </div>
         ) : null}
 
         {replyText || interrupted ? (

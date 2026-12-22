@@ -25,6 +25,7 @@ export type Settings = {
   showReasoning: boolean
   enterToSend: boolean
   suggestions: boolean
+  memes: boolean
   idleNudges: boolean
   memoryEnabled: boolean
   gamification: boolean
@@ -52,6 +53,7 @@ export const DEFAULT_SETTINGS: SettingsData = {
   showReasoning: true,
   enterToSend: true,
   suggestions: true,
+  memes: true,
   idleNudges: true,
   memoryEnabled: true,
   gamification: false,
@@ -75,6 +77,7 @@ const toData = (state: Settings): SettingsData => ({
   showReasoning: state.showReasoning,
   enterToSend: state.enterToSend,
   suggestions: state.suggestions,
+  memes: state.memes,
   idleNudges: state.idleNudges,
   memoryEnabled: state.memoryEnabled,
   gamification: state.gamification,
@@ -130,6 +133,7 @@ const sanitizeSettings = (persisted: unknown): SettingsData => {
     showReasoning: boolOr(raw.showReasoning, DEFAULT_SETTINGS.showReasoning),
     enterToSend: boolOr(raw.enterToSend, DEFAULT_SETTINGS.enterToSend),
     suggestions: boolOr(raw.suggestions, DEFAULT_SETTINGS.suggestions),
+    memes: boolOr(raw.memes, DEFAULT_SETTINGS.memes),
     idleNudges: boolOr(raw.idleNudges, DEFAULT_SETTINGS.idleNudges),
     memoryEnabled: boolOr(raw.memoryEnabled, DEFAULT_SETTINGS.memoryEnabled),
     gamification: boolOr(raw.gamification, DEFAULT_SETTINGS.gamification),

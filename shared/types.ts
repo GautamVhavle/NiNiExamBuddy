@@ -122,8 +122,16 @@ export type NiniMetadata = {
   usage?: { inputTokens: number; outputTokens: number } // from the provider, for the Dimaag meter
 }
 
+/** Side-call meme attached to a reply: curated memegen template, captions and canonical image URL. */
+export type MemeData = {
+  template: string
+  lines: string[]
+  url: string
+}
+
 export type NiniDataParts = {
   suggestions: { items: string[] }
+  meme: MemeData
   concept: { name: string; subject?: string }
   title: { title: string } // transient
   threadMemory: ThreadMemory // transient
@@ -153,6 +161,8 @@ export type ChatRequestBody = {
   notesInScope?: boolean
   wantTitle: boolean
   wantMemoryOps: boolean
+  /** Eligible for one occasional side-call meme (off in Seedha tone, settings off, or recent meme). */
+  wantMeme?: boolean
 }
 
 export type QuizDifficulty = 'aasan' | 'theek-thaak' | 'dimaag-hila-de'

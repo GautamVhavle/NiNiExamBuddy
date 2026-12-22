@@ -313,6 +313,38 @@ export function shouldWantMemoryOps(input: {
   return previousReplyHasFeedback(input.messages)
 }
 
+const MEME_LOOKBACK_TURNS = 2
+
+/** True when one of the last `lookback` assistant replies already carries a meme. */
+function recentReplyHasMeme(messages: readonly NiniUIMessage[], lookback: number): boolean {
+  let seen = 0
+  for (let index = messages.length - 1; index >= 0 && seen < lookback; index -= 1) {
+    const message = messages[index]
+    if (!message || message.role !== 'assistant' || isMarkerOnlyMessage(message)) continue
+    seen += 1
+    if (message.parts.some((part) => part.type === 'data-meme')) return true
+  }
+  return false
+}
+
+/**
+ * Memes are occasional: only in Masti tone, with the setting on, never on the
+ * automatic welcome turn, and only after two meme-free assistant replies.
+ */
+export function shouldWantMeme(input: {
+  memes: boolean
+  copyTone: string
+  intent: ChatIntent
+  messages: readonly NiniUIMessage[]
+}): boolean {
+  return (
+    input.memes &&
+    input.copyTone !== 'seedha' &&
+    input.intent !== 'welcome' &&
+    !recentReplyHasMeme(input.messages, MEME_LOOKBACK_TURNS)
+  )
+}
+
 function latestUserText(messages: NiniUIMessage[]): string {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index]
@@ -576,6 +608,12 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
     wantMemoryOps: shouldWantMemoryOps({
       memoryEnabled: settings.memoryEnabled !== false,
       userTurns: thread?.userTurns ?? 0,
+      messages: input.messages,
+    }),
+    wantMeme: shouldWantMeme({
+      memes: settings.memes !== false,
+      copyTone: settings.copyTone,
+      intent: input.intent,
       messages: input.messages,
     }),
   }

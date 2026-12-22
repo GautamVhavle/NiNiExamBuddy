@@ -267,6 +267,7 @@ export const ChatRequestSchema = z.object({
   notesInScope: z.boolean().optional(),
   wantTitle: z.boolean(),
   wantMemoryOps: z.boolean(),
+  wantMeme: z.boolean().optional(),
 })
 
 export const QuizRequestSchema = z.object({

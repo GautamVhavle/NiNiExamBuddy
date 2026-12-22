@@ -91,9 +91,12 @@ Message
    ├─ Markdown (§4.6)
    ├─ notice Badges (tier-fallback, context-trimmed)
    ├─ MemoryChip
+   ├─ MemeCard (data-meme part: taped print, tap opens the Dialog)
    └─ MessageFooter → FeedbackStamps · Copy · Retry · ⋯ (Rewind here)
 ```
 Consecutive assistant turns from the same character sit in a `MessageGroup` with empty `MessageAvatar`s on earlier ones. While waiting for the first chunk, the pending thinking row renders the same `RuledSheet` with an empty margin spacer (no character avatar) and the rotating thinking label.
+
+**MemeCard** (`src/features/chat/MemeCard.tsx`, `data-slot="chat-meme"`, `data-template`, `data-tilt`): an optional side-call meme from a persisted `data-meme` part (`{ template, lines, url }`, docs/ai-engineering §10.4) rendered below the reply text and `MemoryChip`, above the footer. It is a taped paper print (`bg-paper`, 2 px `border-foreground/80`, `rounded-[6px]`, `shadow-ink`, a washi-tape strip `data-slot="meme-tape"`, static `±1°` tilt from `data-tilt`, `max-w-[19rem]` on phones / `sm:max-w-[21rem]`). The image sits in a button that reserves the template's aspect ratio (`getMemeTemplate` width/height, fallback `4 / 3`), shows a `Skeleton` until `onLoad` and fades once (`opacity`, 200 ms, reduced: instant); `loading="lazy"` keeps offscreen memes off the wire. `alt` is `Meme: {lines}` and the button's `aria-label` is `Meme bada karo: {lines}` (all caption lines joined with ` / `). The `figcaption` carries the `memegen.link` credit and a `Bada karo` hint with `Maximize2Icon`. Tapping the print opens the existing `Dialog` (title `Exam meme`, `object-contain` image, 44 px `Meme band kar`). If the image fails to load, the print swaps for a sticky caption note (`Meme load nahi hua, captions yahan:`) and drops the expand hint; a missing/unsafe URL (`isSafeMemeImageUrl`) or empty lines renders nothing. Only the newest reply that landed this session pops its fresh meme in with `presets.pop` (`memeAnimateIn`, reduced: fade only); historical memes mount static and never replay on reload or scroll. Meme images load from `https://api.memegen.link` (allowlisted in `vercel.json` `img-src`); copying the reply copies only its text.
 
 ### 4.4 WorkTrace (Chain of Thought + Reasoning + Sources)
 One `Trace` per assistant turn. While streaming it shows live lines; when done it collapses into a single summary line (Chain of Thought pattern) whose title counts the steps: *"3 kadam mein socha"*.

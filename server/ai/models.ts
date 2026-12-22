@@ -17,6 +17,7 @@ export type ModelPurpose =
   | 'title'
   | 'compaction'
   | 'memory'
+  | 'meme'
   | 'quiz'
   | 'studio-build'
   | 'studio-repair'
@@ -82,6 +83,8 @@ export const PURPOSE_PARAMS: Record<ModelPurpose, PurposeParams> = {
   title: { model: FLASH_MODEL, effort: 'none', temperature: 0.7, maxOutputTokens: 400, timeoutMs: 8_000 },
   compaction: { model: FLASH_MODEL, effort: 'none', temperature: 0.2, maxOutputTokens: 900, timeoutMs: 10_000 },
   memory: { model: FLASH_MODEL, effort: 'none', temperature: 0.1, maxOutputTokens: 400, timeoutMs: 8_000 },
+  // Occasional side-call meme picker: curated template + captions only, never the main reply.
+  meme: { model: FLASH_MODEL, effort: 'none', temperature: 0.85, maxOutputTokens: 300, timeoutMs: 7_000 },
   quiz: { model: 'quiz-tier', effort: 'tiered-light', temperature: 0.7, maxOutputTokens: 16_000, timeoutMs: 270_000 },
   'studio-build': { model: 'quiz-tier', effort: 'none', temperature: 0.8, maxOutputTokens: 14_000, timeoutMs: 230_000 },
   'studio-repair': { model: FLASH_MODEL, effort: 'none', temperature: 0.3, maxOutputTokens: 18_000, timeoutMs: 150_000 },

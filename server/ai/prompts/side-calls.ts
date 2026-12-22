@@ -3,7 +3,8 @@
 // existing notes are untrusted: sanitised (angle brackets stripped, whitespace collapsed,
 // length capped) and confined to explicit data sections that can never override instructions.
 import { LIMITS } from '../../../shared/limits.ts'
-import type { SoulPayload, ThreadMemory } from '../../../shared/types.ts'
+import { MEME_TEMPLATES } from '../../../shared/memes.ts'
+import type { Soul, SoulPayload, ThreadMemory } from '../../../shared/types.ts'
 import { sanitiseUntrusted } from '../safety.ts'
 
 export type SideCallPromptFormat = 'functionCalling' | 'jsonMode'
@@ -272,6 +273,115 @@ export function buildMemoryOpsPrompt(input: MemoryOpsPromptInput): SideCallPromp
     exchangeBlocks(input.learnerText, input.replyText),
     '</latest_exchange>',
   ].join('\n')
+
+  return { system, user }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Meme, one occasional exam meme from the curated memegen catalog (§10.4)
+// ---------------------------------------------------------------------------------------------
+
+const MEME_FIELD_MAX = 60
+
+function memeCatalogBlock(): string {
+  const lines = ['<memegen_templates>']
+  for (const template of MEME_TEMPLATES) {
+    const count = `${template.lines} line${template.lines === 1 ? '' : 's'}`
+    const slots = template.slots
+      .map((slot, index) => `[${index + 1}] ${slot}`)
+      .join(' -> ')
+    lines.push(
+      `- ${template.id} (${count}, max ${template.lineMax} chars/line, "${template.name}"): ${slots}. Use for: ${template.useWhen}`,
+    )
+  }
+  lines.push('</memegen_templates>')
+  return lines.join('\n')
+}
+
+let cachedMemeCatalog: string | null = null
+
+function learnerContextBlock(learner: Soul | null | undefined): string {
+  if (!learner) return ''
+  const list = (items: string[], max: number): string =>
+    items
+      .slice(0, max)
+      .map((item) => sanitiseUntrusted(item, MEME_FIELD_MAX))
+      .filter((item) => item.length > 0)
+      .join(', ')
+  const parts: string[] = []
+  const stage = sanitiseUntrusted(learner.stage, MEME_FIELD_MAX)
+  if (stage.length > 0) parts.push(`Stage: ${stage}`)
+  const interests = list(learner.interests, 4)
+  if (interests.length > 0) parts.push(`Interests: ${interests}`)
+  const scary = list(learner.scarySubjects, 3)
+  if (scary.length > 0) parts.push(`Scary subjects: ${scary}`)
+  if (learner.hinglish) parts.push(`Hinglish mix: ${learner.hinglish}`)
+  if (parts.length === 0) return ''
+  return ['<learner_context>', ...parts, '</learner_context>'].join('\n')
+}
+
+const MEME_EXAMPLES = [
+  'Example 1 (pick a meme): learner asks "Integration by parts kab lagta hai?" and the reply explains LIATE and warns that forcing parts on every integral is a trap. Result: { "template": "ackbar", "lines": ["Har integral pe by parts lagana", "It\'s a trap!"] }. The warning maps to the trap template and the captions are about this exact lesson.',
+  'Example 2 (no meme): learner says "Kal exam hai, kuch nahi aata, sab khatam" and the reply reassures them warmly with one tiny next step. Result: { "template": null, "lines": [] }. The learner is stressed, so no meme even though it feels like an exam meme moment.',
+  'Example 3 (pick a meme): learner asks why they lose marks even after revising, and the reply shows they skip writing units. Result: { "template": "tap-sign", "lines": ["UNITS PEHLE LIKHO"] }. The single rule on the sign is the exact fix.',
+].join('\n')
+
+export type MemePromptInput = SideCallPromptInput & {
+  learner?: Soul | null
+  /** Validation error from the previous pick; present only on the one correction attempt. */
+  correction?: string
+}
+
+export function buildMemePrompt(input: MemePromptInput): SideCallPrompt {
+  if (cachedMemeCatalog === null) cachedMemeCatalog = memeCatalogBlock()
+  const system = joinSystem([
+    'You are the meme editor inside NiNiExamBuddy, a Hinglish study-buddy app for Indian students. You receive the learner\'s message and the assistant\'s finished reply, and decide whether ONE meme from the fixed catalog makes this exact lesson funnier or more memorable.',
+    'Default answer: NO meme. Most replies must return { "template": null, "lines": [] }. Pick a meme only when ALL of these are true:',
+    '- The core idea, step, mistake or feeling of the reply matches the meaning of one catalog template, not just a shared word.',
+    '- The captions are specific to THIS exchange: change the subject or chapter and the joke breaks.',
+    '- It adds a genuine laugh or memory hook and does not merely repeat the reply\'s sentences.',
+    '- It is kind: roast the concept, textbook, exam, trap, habit or procrastination, never the learner\'s intelligence, looks, body, family, money, identity or feelings. No profanity, no adult or flirty humour, no real people or current events, no cruelty.',
+    'Return NO meme when:',
+    '- The learner sounds stressed, sad, scared, hopeless or overwhelmed, or the reply gives emotional support, safety advice or a serious health or legal note.',
+    '- The exchange is a greeting, chit-chat, a plain short fact or a routine step with no strong hook, or the reply is mostly an apology or refusal.',
+    '- No catalog template fits tightly. When in doubt, return null.',
+    'Caption rules:',
+    '- Use one exact template id from <memegen_templates> and fill EXACTLY its line count, in slot order.',
+    '- Each caption is one line with no line breaks and stays within the stated max chars (count characters). Shorter is punchier: rewrite a long caption shorter instead of dropping the joke.',
+    '- Write Hinglish in Roman script matching the learner\'s mix (English is fine when the exchange is English-heavy). No hashtags, no quotes around captions, no emojis, no trailing periods.',
+    '- Never repeat words already printed on the template image; the catalog says when a template has printed labels.',
+    '- Use real facts only: the meme reacts to the study moment and never invents formulas, dates or results.',
+    '- Match the learner\'s world from <learner_context> when it fits naturally (an interest or their stage); never force it.',
+    'Examples:',
+    MEME_EXAMPLES,
+    NO_DASH_RULE,
+    DATA_RULE,
+    formatBlock(
+      input.format,
+      '{ "template": "drake" | null, "lines": ["..."] }. When no meme fits, use { "template": null, "lines": [] }.',
+    ),
+  ])
+
+  const correction = input.correction
+    ? sanitiseUntrusted(input.correction, 320)
+    : ''
+  const correctionBlock = correction
+    ? [
+        '<previous_attempt_error>',
+        `Your previous pick was invalid: ${correction} Produce a valid pick now.`,
+        '</previous_attempt_error>',
+      ].join('\n')
+    : ''
+
+  const user = [
+    chatContextBlock(input.personaName),
+    learnerContextBlock(input.learner),
+    exchangeBlocks(input.learnerText, input.replyText),
+    cachedMemeCatalog,
+    correctionBlock,
+  ]
+    .filter((block) => block.length > 0)
+    .join('\n')
 
   return { system, user }
 }

@@ -141,6 +141,7 @@ import { IdleNudgeBubble } from '@/features/chat/IdleNudge'
 import { NotificationAskNote } from '@/features/chat/NotificationAsk'
 import { Markdown } from '@/features/chat/Markdown'
 import { MasteryCue } from '@/features/chat/MasteryCue'
+import { MemeCard } from '@/features/chat/MemeCard'
 import { MemoryChip } from '@/features/chat/MemoryChip'
 import { MemoryManager } from '@/features/memory/MemoryManager'
 import {
@@ -4458,6 +4459,53 @@ function MemorySamples() {
           {copy.kitchen.memoryLineLabel}
         </span>
         <WorkTrace message={KS_MEMORY_TRACE_MESSAGE} memories={KS_TRACE_MEMORIES} />
+      </div>
+    </div>
+  )
+}
+
+const KS_MEME = {
+  template: 'panik-kalm-panik',
+  lines: ['Sawaal: 4 step ka numerical', 'Formula yaad aaya: 2 step', 'Units convert nahi kiye!'],
+  url: 'https://api.memegen.link/images/panik-kalm-panik/Sawaal:_4_step_ka_numerical/Formula_yaad_aaya:_2_step/Units_convert_nahi_kiye!.jpg',
+}
+
+const KS_MEME_FALLBACK = {
+  template: 'drake',
+  lines: ['Ratta: formula yaad, matlab bhool', 'Samajh: ek derivation, sab clear'],
+  url: 'https://api.memegen.link/images/drake/ratta:_formula_yaad,_matlab_bhool/samajh:_ek_derivation,_sab_clear.jpg',
+}
+
+function MemeSamples() {
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-paper p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.memeDemoLabel}
+        </span>
+        <MemeCard meme={KS_MEME} animateIn />
+      </div>
+      <div className="grid min-w-0 gap-4 md:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.memeHistoricalLabel}
+          </span>
+          <MemeCard meme={KS_MEME} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.memeFallbackLabel}
+          </span>
+          <MemeCard meme={KS_MEME_FALLBACK} previewImageError />
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.memeNarrowLabel}
+        </span>
+        <div className="w-[320px] max-w-full min-w-0 rounded-lg border border-border bg-paper p-3">
+          <MemeCard meme={KS_MEME} />
+        </div>
       </div>
     </div>
   )
@@ -9443,6 +9491,14 @@ export function KitchenSink() {
                 description={copy.kitchen.followupsDescription}
               >
                 <FollowupSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Chat"
+                title={copy.kitchen.memesTitle}
+                description={copy.kitchen.memesDescription}
+              >
+                <MemeSamples />
               </PageSection>
 
               <PageSection

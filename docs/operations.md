@@ -291,7 +291,7 @@ Security headers and `Content-Security-Policy` are configured in `vercel.json`. 
 | `Cross-Origin-Opener-Policy` | `same-origin` |
 | `Cross-Origin-Resource-Policy` | `same-origin` |
 
-The app document and assets also receive a strict CSP (`default-src 'self'` with hashed inline scripts, `script-src-attr 'none'`, `img-src 'self' data: blob:`, `connect-src 'self' https://lightningzzz.us.auth0.com`, `frame-src 'self' https://lightningzzz.us.auth0.com`, `frame-ancestors 'none'`, and `'wasm-unsafe-eval'` for PDF.js decoders). The sandboxed frames `/artifact-frame.html` and `/game-frame.html` each get their own locked-down CSP (`default-src 'none'`, inline styles and scripts only, no network). Read the live values from [`vercel.json`](../vercel.json) instead of copying hashes into docs.
+The app document and assets also receive a strict CSP (`default-src 'self'` with hashed inline scripts, `script-src-attr 'none'`, `img-src 'self' data: blob: https://api.memegen.link`, `connect-src 'self' https://lightningzzz.us.auth0.com`, `frame-src 'self' https://lightningzzz.us.auth0.com`, `frame-ancestors 'none'`, and `'wasm-unsafe-eval'` for PDF.js decoders). The sandboxed frames `/artifact-frame.html` and `/game-frame.html` each get their own locked-down CSP (`default-src 'none'`, inline styles and scripts only, no network). Read the live values from [`vercel.json`](../vercel.json) instead of copying hashes into docs.
 
 Why each piece is needed:
 
@@ -306,7 +306,7 @@ Why each piece is needed:
 - `script-src-attr 'none'`: blocks inline event-handler attributes (`onclick=...`); React attaches handlers through the DOM, so the app needs none.
 - `Strict-Transport-Security`, `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Resource-Policy: same-origin` harden isolation; all app assets and requests are same-origin.
 - `style-src 'unsafe-inline'`: KaTeX, mermaid and React inline `style` attributes.
-- `img-src data: blob:`: attachment thumbnails, character avatars and image previews are data and blob URLs; `media-src blob:` covers audio and video object URLs.
+- `img-src data: blob: https://api.memegen.link`: attachment thumbnails, character avatars and image previews are data and blob URLs, and the occasional `data-meme` card loads its image directly from the memegen CDN (canonical URLs only, checked by `isSafeMemeImageUrl` in `shared/memes.ts`; no cookies, no script, no `connect-src` needed). `media-src blob:` covers audio and video object URLs.
 - `worker-src 'self' blob:`: `browser-image-compression` and `canvas-confetti` spawn blob workers; `unpdf` and PDF.js run their fake worker in-thread; Shiki uses its JavaScript regex engine (no wasm).
 - `connect-src 'self' https://lightningzzz.us.auth0.com`: the SPA talks to its own `/api/*` and the Auth0 tenant (Universal Login redirects, PKCE token exchange and refresh token rotation). When the frontend calls a Cloud Run backend directly, add the Cloud Run origin here too (and set `VITE_API_BASE_URL`). `frame-src 'self' https://lightningzzz.us.auth0.com` covers the SDK's silent-auth fallback. The tenant domain is public and hardcoded in `vercel.json`; update it if the tenant ever changes.
 

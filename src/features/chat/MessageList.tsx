@@ -438,6 +438,8 @@ type AssistantGroupRowProps = {
   feedbackAnimateIn: boolean
   /** Newest assistant turn completed during this session: memory notes slide in. */
   memoryAnimateIn: boolean
+  /** Newest assistant turn completed during this session: its meme pops in. */
+  memeAnimateIn: boolean
   reduced: boolean
   feedbackDisabled: boolean
   error: unknown
@@ -457,6 +459,7 @@ const AssistantGroupRow = memo(
     animate,
     feedbackAnimateIn,
     memoryAnimateIn,
+    memeAnimateIn,
     reduced,
     feedbackDisabled,
     error,
@@ -497,6 +500,7 @@ const AssistantGroupRow = memo(
                 feedbackDisabled={feedbackDisabled && isLastInGroup}
                 feedbackAnimateIn={feedbackAnimateIn && isLastInGroup}
                 memoryAnimateIn={memoryAnimateIn && isLastInGroup}
+                memeAnimateIn={memeAnimateIn && isLastInGroup}
                 masteryCue={isLastInGroup ? masteryCue : undefined}
                 onRewind={canRewind ? onRewind : undefined}
                 onMemoryForgotten={onMemoryForgotten}
@@ -522,6 +526,7 @@ const AssistantGroupRow = memo(
     previous.animate === next.animate &&
     previous.feedbackAnimateIn === next.feedbackAnimateIn &&
     previous.memoryAnimateIn === next.memoryAnimateIn &&
+    previous.memeAnimateIn === next.memeAnimateIn &&
     previous.reduced === next.reduced &&
     previous.feedbackDisabled === next.feedbackDisabled &&
     previous.error === next.error &&
@@ -982,6 +987,7 @@ export function MessageList({
                   memoryAnimateIn={
                     rowAnimate && rowIndex === lastAssistantRowIndex
                   }
+                  memeAnimateIn={rowAnimate && rowIndex === lastAssistantRowIndex}
                   reduced={reduced}
                   feedbackDisabled={busy && isLastMessage}
                   error={isLastMessage ? error : undefined}

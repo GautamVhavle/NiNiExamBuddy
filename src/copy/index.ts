@@ -947,6 +947,16 @@ export const copy = {
       statusSuffix: 'ab {status}',
       linkTitle: 'Progress khol',
     },
+    /** Occasional side-call meme taped to a reply (data-meme part). */
+    meme: {
+      alt: 'Meme: {lines}',
+      openAria: 'Meme bada karo: {lines}',
+      dialogTitle: 'Exam meme',
+      expand: 'Bada karo',
+      close: 'Meme band kar',
+      credit: 'memegen.link',
+      loadFailed: 'Meme load nahi hua, captions yahan:',
+    },
   },
   composer: {
     placeholders: {
@@ -1919,6 +1929,13 @@ export const copy = {
     chatsEmptyNoResultsLabel: 'No results: NiNi peek + theme doodles + Filters hata de',
     chatsSampleToast: 'KS chats: {action}',
     markerDemoLabel: 'Thread markers, compaction, rewind, character, level, quiz',
+    memesTitle: 'Exam memes (data-meme part)',
+    memesDescription:
+      'Occasional side-call meme taped to a reply: taped print on the ruled sheet, tap to open a larger dialog. The newest reply\'s fresh meme pops in (reduced: fade); historical memes and the failed-load caption fallback stay static. 320 px frame wraps cleanly.',
+    memeDemoLabel: 'Naya meme (animateIn on): taped print, skeleton while loading, dialog on tap',
+    memeHistoricalLabel: 'Historical meme (animateIn off): mount pe koi pop nahi',
+    memeFallbackLabel: 'Image load fail: captions paper note fallback',
+    memeNarrowLabel: '320 px frame: meme card wraps and stays readable',
     turnChromeTitle: 'Turn chrome, actions & margin markers',
     turnChromeDescription:
       'Assistant header with display-font name, Kalam role aur hover/focus timestamp, user sticky note with washi tape, and copy, retry, edit actions that reveal on desktop hover/focus and stay visible on touch (44 px). Notebook margin markers: historical ones stay silent, a new marker fades in and announces once through the polite live region.',
@@ -3854,6 +3871,10 @@ export const copy = {
         'Reply ke baad follow-up chips dikhao.',
         'Aage kya poochhna hai, chips mein dikha denge.',
       ],
+      memes: [
+        'Kabhi kabhi concept fit baithe toh NiNi meme bhi chipka deti hai.',
+        'Mood aur concept dono fit baithein toh ek exam meme bhi chipak jaata hai.',
+      ],
       idleNudges: ['Chup ho jaane pe NiNi tujhe poke karega.'],
       browserNotifications: [
         'Chat ka jawab ya quiz taiyaar ho toh background mein bhi bata denge.',
@@ -4122,6 +4143,9 @@ export const copy = {
       showReasoningTitle: 'Thinking dikha',
       enterToSendTitle: 'Enter se bhej',
       suggestionsTitle: 'Follow-up suggestions',
+      memesTitle: 'Exam memes',
+      memesSeedhaNote:
+        'Seedha tone mein memes off rehte hain. Masti pe switch karo toh phir se on.',
       idleNudgesTitle: 'Idle nudges',
       browserNotificationsTitle: 'Browser notifications',
       browserNotificationsDescGranted: 'On hai. Chat aur quiz ready hone pe notification aayegi.',

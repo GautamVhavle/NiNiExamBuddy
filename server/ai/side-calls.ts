@@ -8,6 +8,8 @@ import type { BaseMessage } from '@langchain/core/messages'
 import type { ChatDeepSeek } from '@langchain/deepseek'
 import { z } from 'zod'
 import { LIMITS } from '../../shared/limits.ts'
+import { cleanMemeLine, cleanMemeLines, getMemeTemplate } from '../../shared/memes.ts'
+import type { MemeTemplate } from '../../shared/memes.ts'
 import { stripEmDashes } from '../../shared/text.ts'
 import {
   MemoryOpsSchema,
@@ -15,9 +17,11 @@ import {
   TitleSchema,
 } from '../../shared/schemas.ts'
 import type {
+  MemeData,
   MemoryOps,
   NiniUIMessage,
   PersonaConfig,
+  Soul,
   SoulPayload,
   ThreadMemory,
 } from '../../shared/types.ts'
@@ -29,6 +33,7 @@ import type { ModelPurpose } from './models.ts'
 import {
   buildCompactionPrompt,
   buildDigestPrompt,
+  buildMemePrompt,
   buildMemoryOpsPrompt,
   buildTitlePrompt,
 } from './prompts/side-calls.ts'
@@ -37,6 +42,7 @@ import type {
   DigestHistoryTurn,
   SideCallPrompt,
 } from './prompts/side-calls.ts'
+import { createMeme, looksLikeDistress, MEME_MIN_REPLY_CHARS } from './memes.ts'
 import { filterMemoryOps, sanitiseUntrusted } from './safety.ts'
 
 const SIDE_CALL_TIER = 'medium' // utility purposes route to flash/low via PURPOSE_PARAMS
@@ -73,6 +79,52 @@ const DigestDraftSchema = z.object({
     .optional(),
 })
 
+const MemeDraftSchema = z.object({
+  template: z.string().trim().max(64).nullable().optional(),
+  lines: z.array(z.string().max(140)).max(6).optional(),
+})
+
+type MemeDraftParse =
+  | { ok: true; template: MemeTemplate | null; lines: string[] }
+  | { ok: false; reason: string }
+
+/**
+ * Validates one model pick against the curated catalog: template id, exact
+ * line count, one caption per slot and each within the template's line budget.
+ * A failure carries a safe reason the correction attempt can act on.
+ */
+function parseMemeDraft(raw: unknown): MemeDraftParse {
+  const parsed = MemeDraftSchema.safeParse(raw)
+  if (!parsed.success) {
+    return {
+      ok: false,
+      reason:
+        'The response did not match { "template": string | null, "lines": string[] }.',
+    }
+  }
+  const templateId = (parsed.data.template ?? '').trim()
+  const rawLines = parsed.data.lines ?? []
+  if (templateId.length === 0) return { ok: true, template: null, lines: [] }
+  const template = getMemeTemplate(templateId)
+  if (!template) {
+    return {
+      ok: false,
+      reason: `Unknown template id "${sanitiseUntrusted(templateId, 24)}". Use one exact id from <memegen_templates>.`,
+    }
+  }
+  const lines = cleanMemeLines(template, rawLines)
+  if (!lines) {
+    const lengths = rawLines
+      .map((line) => cleanMemeLine(line).length)
+      .join(', ')
+    return {
+      ok: false,
+      reason: `Template "${template.id}" needs exactly ${template.lines} line${template.lines === 1 ? '' : 's'}, one per slot in order, each non-empty and at most ${template.lineMax} chars. You sent ${rawLines.length} line(s) of lengths: ${lengths || '(none)'}. Pick a template that fits your joke or rewrite it to fit exactly.`,
+    }
+  }
+  return { ok: true, template, lines }
+}
+
 export type SideCallArgs = {
   threadId: string
   learnerText: string
@@ -84,6 +136,10 @@ export type SideCallArgs = {
   threadMemory?: ThreadMemory
   /** Earlier conversation turns (before the latest user message), oldest first. */
   history?: DigestHistoryTurn[]
+  /** Learner profile for personalising the optional meme captions. */
+  soulProfile?: Soul | null
+  /** True only when the client settings and cadence allow a meme this turn. */
+  wantMeme?: boolean
   memories: SoulPayload['memories']
   signal: AbortSignal
   /** Verified caller identity, carried into LangSmith run metadata. */
@@ -96,6 +152,7 @@ export type SideCallResults = {
   concept?: { name: string; subject?: string }
   threadMemory?: ThreadMemory
   memoryOps?: MemoryOps
+  meme?: MemeData
 }
 
 type DigestResult = {
@@ -450,6 +507,85 @@ async function runMemoryOpsTask(args: SideCallArgs): Promise<MemoryOps | undefin
 }
 
 // ---------------------------------------------------------------------------------------------
+// Occasional meme, curated memegen template + captions (§10.4)
+// ---------------------------------------------------------------------------------------------
+
+const MEME_TOTAL_BUDGET_MS = 7_000
+const MEME_FIRST_ATTEMPT_MS = 4_500
+
+/**
+ * Occasional meme picker: one bounded model call plus at most one correction
+ * attempt when the pick breaks a template rule (line count or line length).
+ * A valid `null` pick is final; the whole task always fits the digest budget
+ * so the reply's finish is never delayed longer than the other side-calls.
+ */
+async function runMemeTask(args: SideCallArgs): Promise<MemeData | undefined> {
+  if (!args.wantMeme) return undefined
+  if (args.signal.aborted) return undefined
+  if (args.replyText.trim().length < MEME_MIN_REPLY_CHARS) return undefined
+  if (looksLikeDistress(args.learnerText)) return undefined
+
+  let model: ChatDeepSeek
+  try {
+    model = createChatModel({ tier: SIDE_CALL_TIER, purpose: 'meme', hasImages: false }).model
+  } catch {
+    console.error('[side-calls] meme model init failed')
+    return undefined
+  }
+
+  const deadline = Date.now() + MEME_TOTAL_BUDGET_MS
+  let correction: string | undefined
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (args.signal.aborted) return undefined
+    const remaining = deadline - Date.now()
+    if (remaining < 800) return undefined
+    const budget = attempt === 0 ? Math.min(remaining, MEME_FIRST_ATTEMPT_MS) : remaining
+    const timeout = createTimeoutSignal(args.signal, budget)
+    let raw: unknown
+    try {
+      const prompt = buildMemePrompt({
+        personaName: args.persona.name,
+        learnerText: args.learnerText,
+        replyText: args.replyText,
+        learner: args.soulProfile ?? null,
+        format: 'functionCalling',
+        ...(correction ? { correction } : {}),
+      })
+      const structured = model.withStructuredOutput(MemeDraftSchema, {
+        method: 'functionCalling',
+        name: 'meme',
+      })
+      raw = await structured.invoke(
+        toMessages(prompt),
+        sessionCallOptions(args.threadId, timeout.signal, {
+          purpose: 'meme',
+          tier: SIDE_CALL_TIER,
+          personaId: args.persona.id,
+          user: args.user,
+        }),
+      )
+    } catch {
+      if (args.signal.aborted) return undefined
+      correction =
+        'The previous response failed. Return ONLY the JSON object { "template": "..." | null, "lines": ["..."] } or { "template": null, "lines": [] }.'
+      continue
+    } finally {
+      timeout.cleanup()
+    }
+
+    const picked = parseMemeDraft(raw)
+    if (picked.ok) {
+      if (!picked.template) return undefined
+      return createMeme(picked.template.id, picked.lines, args.signal)
+    }
+    correction = picked.reason
+  }
+
+  return undefined
+}
+
+// ---------------------------------------------------------------------------------------------
 // Public entry point
 // ---------------------------------------------------------------------------------------------
 
@@ -461,14 +597,16 @@ async function runMemoryOpsTask(args: SideCallArgs): Promise<MemoryOps | undefin
 export async function runSideCalls(args: SideCallArgs): Promise<SideCallResults> {
   if (args.signal.aborted) return {}
 
-  const [digestResult, titleResult, compactionResult, memoryResult] = await Promise.allSettled([
-    runDigestTask(args),
-    args.wantTitle ? runTitleTask(args) : Promise.resolve(undefined),
-    args.compact && args.compact.length > 0
-      ? runCompactionTask(args)
-      : Promise.resolve(undefined),
-    args.wantMemoryOps ? runMemoryOpsTask(args) : Promise.resolve(undefined),
-  ])
+  const [digestResult, titleResult, compactionResult, memoryResult, memeResult] =
+    await Promise.allSettled([
+      runDigestTask(args),
+      args.wantTitle ? runTitleTask(args) : Promise.resolve(undefined),
+      args.compact && args.compact.length > 0
+        ? runCompactionTask(args)
+        : Promise.resolve(undefined),
+      args.wantMemoryOps ? runMemoryOpsTask(args) : Promise.resolve(undefined),
+      runMemeTask(args),
+    ])
 
   const results: SideCallResults = {}
 
@@ -484,6 +622,9 @@ export async function runSideCalls(args: SideCallArgs): Promise<SideCallResults>
   }
   if (memoryResult.status === 'fulfilled' && memoryResult.value) {
     results.memoryOps = memoryResult.value
+  }
+  if (memeResult.status === 'fulfilled' && memeResult.value) {
+    results.meme = memeResult.value
   }
 
   return results

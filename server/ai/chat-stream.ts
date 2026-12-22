@@ -172,6 +172,10 @@ function writeSideCallResults(
   if (results.memoryOps) {
     writer.write({ type: 'data-memoryOps', data: results.memoryOps, transient: true })
   }
+  if (results.meme) {
+    const data: NiniDataParts['meme'] = results.meme
+    writer.write({ type: 'data-meme', data })
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -432,6 +436,8 @@ export function streamChat(input: ChatRequestBody, signal: AbortSignal, user: Au
           persona: input.persona,
           wantTitle: input.wantTitle,
           wantMemoryOps: input.wantMemoryOps,
+          wantMeme: input.wantMeme === true,
+          soulProfile: input.soul.profile,
           compact: input.compact,
           threadMemory: input.threadMemory,
           history: recentHistory(input.messages),

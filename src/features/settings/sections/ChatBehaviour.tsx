@@ -10,6 +10,7 @@ import {
   MessageSquareIcon,
   PaletteIcon,
   SparklesIcon,
+  StickerIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from 'cn'
@@ -257,6 +258,7 @@ export default function ChatBehaviourSection() {
   const showReasoning = useSettings((state) => state.showReasoning)
   const enterToSend = useSettings((state) => state.enterToSend)
   const suggestions = useSettings((state) => state.suggestions)
+  const memes = useSettings((state) => state.memes)
   const idleNudges = useSettings((state) => state.idleNudges)
   const copyTone = useSettings((state) => state.copyTone)
   const browserNotifications = useSettings((state) => state.browserNotifications)
@@ -409,6 +411,26 @@ export default function ChatBehaviourSection() {
                     aria-label={section.suggestionsTitle}
                     checked={suggestions}
                     onCheckedChange={(checked) => update({ suggestions: checked })}
+                  />
+                }
+              />
+              <SettingRow
+                icon={<StickerIcon />}
+                title={section.memesTitle}
+                description={
+                  copyTone === 'seedha'
+                    ? section.memesSeedhaNote
+                    : pickLine(helpers.memes, 'settings-memes')
+                }
+                htmlFor="settings-memes"
+                actions={
+                  <Switch
+                    className="after:-inset-x-3 after:-inset-y-3.5"
+                    id="settings-memes"
+                    aria-label={section.memesTitle}
+                    checked={memes && copyTone !== 'seedha'}
+                    disabled={copyTone === 'seedha'}
+                    onCheckedChange={(checked) => update({ memes: checked })}
                   />
                 }
               />
