@@ -162,7 +162,7 @@ function DoubtBento() {
           </p>
         </div>
 
-        <PaperSheet className="py-2.5 pr-2.5 pl-9 sm:pl-10">
+        <PaperSheet className="py-2.5 pr-2.5 pl-12 sm:pl-14">
           <p className="font-hand text-[9px] font-bold tracking-[0.08em] text-[#c9435a] uppercase">
             {chat.replyKicker}
           </p>
