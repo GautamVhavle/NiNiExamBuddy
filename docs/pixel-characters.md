@@ -7,14 +7,15 @@ browser-tab icons. Every sprite in this repo is **original art drawn for
 NiNiExamBuddy** — use other apps only for interaction ideas, never copy their
 pixel data.
 
-## 1. The two character families
+## 1. The three character families
 
 | Family | Grid | Files | Used for |
 | --- | --- | --- | --- |
 | **Hero character — NiNi the cat** | 40×40 logical, 26×26 face box at `(7, 7)` | `src/lib/nini-cat/` | App logo, chat avatars, empty states, quiz loading (`creating`), onboarding, error states, favicon/app icons |
 | **Study buddies & personas** | 32×32 | `src/lib/pixel-buddies/` | Chatbox character picker dropdown, persona avatars, custom `pixel:<buddyId>` presets |
+| **Cast-sheet draft — Sawaal** | 48×48 canvas, 40×40 paper-sheet art at `(4, 6)` | `src/lib/sawaal/` | Characters studio create invitation (`CharacterCreateCard`) and the kitchen-sink Brand showcase |
 
-Both render on `<canvas>` with `image-rendering: pixelated`, a single shared
+All three render on `<canvas>` with `image-rendering: pixelated`, a single shared
 `requestAnimationFrame` ticker, the Web Animations spring models in
 `src/lib/motion.ts`, and a static-frame fallback when reduced motion is on.
 
@@ -162,7 +163,44 @@ Copy the shape of `src/lib/nini-cat/`:
    sibling) inside `/dev/kitchen-sink` so every mood and trick is one click
    away, and add copy keys under `src/copy/index.ts` in Hinglish.
 
-## 6. Icons and browser-tab art
+## 6. Sawaal — the not-yet-designed draft
+
+Sawaal is the faceless paper-sheet character on the **Naya character, tera
+style** create invitation in the Characters studio. It holds the cast's empty
+seat: not yet designed, with no name, soul or teaching style of its own, so its
+face is one bold pixel question mark flanked by the same shine-and-iris pixel
+eyes as NiNi and the other characters.
+
+- **Name:** Sawaal ("question").
+- **Tagline:** `Naam, soul, style — filhaal sab ?`
+- **Soul:** the cast's empty seat and every new character's first question. It
+  waits on the create invitation, curious about who will be written next, and
+  happily hands the seat over when the learner saves their own character.
+- **Style:** blank-slate mirror, whatever the learner gives it is what it
+  becomes. Catchphrases: `Naam, soul, style — sab tere control mein.`,
+  `Pehla sawaal: mera pehla draft kaunsa hoga?`, `Main abhi adhoora hoon. Poora
+  kar de na?`
+- **Look:** a cream notebook-sheet ghost (`SAWAAL_MASK`) with an ink outline,
+  a folded highlighter-yellow and eraser-pink dog-ear, two pale blue ruled
+  lines, a wavy torn hem and four blush pixels. The face is a 10×14 ink `?`
+  with a highlighter glint on its dot, plus 5×6 eyes (6×6 wide) with a white
+  shine block and an indigo lower iris.
+- **Files:** `src/lib/sawaal/{types,palette,mask,engine}.ts`,
+  `src/components/brand/Sawaal.tsx` (`SawaalChar` canvas wrapper and the framed
+  `Sawaal` avatar) and `src/features/dev/SawaalShowcase.tsx`.
+- **Motion:** shared 60 fps ticker; breathing bob, cursor-following eyes and
+  paper lean, blink and double blink, a periodic dot boing and `?` wiggle
+  (`dotSpring` and `questionSpring`), fidgets, seven moods (`idle`, `curious`,
+  `thinking`, `celebrating`, `shocked`, `sleepy`, `sad`) and eight reactions
+  (`poke`, `hop`, `wobble`, `nod`, `shake`, `dizzy`, `celebrate`, `blink`).
+  Poke pops hearts, sparks and tiny yellow `?` glyphs above the fold, five
+  quick pokes make it dizzy with orbiting sparks, sleepy floats Zzz, sad drops
+  a tear and shocked shows a pink `!` above the fold. Reduced motion renders
+  one static frame and still repaints on mood and theme changes.
+- **Used by:** `CharacterCreateCard` (`Sawaal mood="curious" size="xl"`,
+  decorative) and the kitchen-sink **Brand** section.
+
+## 7. Icons and browser-tab art
 
 `scripts/build-nini-icons.mjs` regenerates all static icons from a 36×36 crop
 of NiNi (dark palette, idle face) on a deep indigo tile (`#2A2350`, edge
@@ -180,10 +218,12 @@ dependencies): `node scripts/build-nini-icons.mjs`. If you design a new hero,
 change `ICON_ROWS`/`CAT_COLORS`/tile colours and rerun it, then check the icon
 at 16, 32, 48 and 64 px downscaled from the vector — not just full size.
 
-## 7. Showcase and verification checklist
+## 8. Showcase and verification checklist
 
 - `/dev/kitchen-sink` → **Brand** shows the big tappable NiNi, all mood buttons,
-  all trick buttons, the logo, and the avatar size row.
+  all trick buttons, the logo, and the avatar size row; the Sawaal Brand
+  showcase shows its big tappable sheet, every mood, every reaction and the
+  four avatar sizes.
 - Real surfaces: sidebar logo + collapsed logo, chatbox character picker rows
   and chip, empty state, assistant turn avatar while thinking, onboarding, quiz
   loading (`creating`), quiz error (`shocked`), Characters
@@ -201,7 +241,7 @@ at 16, 32, 48 and 64 px downscaled from the vector — not just full size.
 - Finish with `npm run typecheck && npm run lint && npm run build` and a quick
   look at the rendered frames (including a slow-motion check of one trick).
 
-## 8. Stage art (onboarding study stages)
+## 9. Stage art (onboarding study stages)
 
 The onboarding stage step (`src/features/soul/onboarding/steps/StageStep.tsx`)
 and Settings › Tu use twelve small pixel objects instead of emojis, one per
@@ -236,10 +276,10 @@ and Settings › Tu use twelve small pixel objects instead of emojis, one per
   onboarding) or by walking `/welcome` to step 2; Settings › Tu shows the same
   art in the stage chips.
 
-## 9. Licensing & etiquette
+## 10. Licensing & etiquette
 
 All masks, palettes, prop sprites and animations in `src/lib/nini-cat/`,
-`src/lib/pixel-buddies/` and `src/lib/stage-art/` are original work for this
+`src/lib/pixel-buddies/`, `src/lib/sawaal/` and `src/lib/stage-art/` are original work for this
 project. Study other products for *patterns* (cursor following, prop
 interactions, pack opening), but never copy sprites, character names, or code
 from third-party sites or repositories. When in doubt, draw it on the grid

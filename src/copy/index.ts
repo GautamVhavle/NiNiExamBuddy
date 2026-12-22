@@ -192,6 +192,30 @@ export const copy = {
       star: 'Star eyes',
     },
   },
+  sawaal: {
+    name: 'Sawaal',
+    label: 'Sawaal, naya character jo abhi design nahi hua',
+    pokeLabel: 'Sawaal ko poke kar, cute reaction dekh',
+    moods: {
+      idle: 'Chill',
+      curious: 'Curious',
+      thinking: 'Soch raha hai',
+      celebrating: 'Khush',
+      shocked: 'Shocked',
+      sleepy: 'Neend aa rahi hai',
+      sad: 'Udaas',
+    },
+    reactions: {
+      poke: 'Poke',
+      hop: 'Uchhal',
+      wobble: 'Hil ja',
+      nod: 'Nod',
+      shake: 'Shake',
+      dizzy: 'Chakkar',
+      celebrate: 'Party',
+      blink: 'Blink',
+    },
+  },
   nav: {
     chat: 'Chat',
     welcome: 'Pehle intro',
@@ -1474,7 +1498,7 @@ export const copy = {
     kitchenCastLabel:
       'Cast sheet cards: built-in, custom, default stamp, role line and 44 px actions',
     kitchenCreateLabel:
-      'Apna character bana invitation: dashed paper, live NiNi + pixel plus, one CTA',
+      'Apna character bana invitation: dashed paper, live Sawaal (question-mark draft) + pixel plus, one CTA',
     kitchenEmptyLabel: 'No custom characters: inline hint card below built-ins',
     kitchenEmptyStateLabel:
       'EmptyState with the active cast: built-in pixel character and a custom uploaded avatar replace NiNi',
@@ -2262,6 +2286,16 @@ export const copy = {
     niniCatLogoTricksLabel: 'Logo click karke trick',
     niniCatSizesLabel: 'Sizes aur logo',
     niniCatLastTrick: 'Last trick: {name}',
+    sawaalTitle: 'Sawaal, naya character jo abhi bana nahi',
+    sawaalDescription:
+      'Cast sheet ka faceless paper draft: 40×40 notebook-sheet ghost, folded highlighter corner, ruled lines, bade question mark wala chehra aur Nini-jaisi pixel eyes. Cursor follow karta hai, blink aur fidget karta hai, dot boing karta hai, aur poke pe mini ? udata hai. Light/dark palette har theme ke saath chalti hai.',
+    sawaalBigLabel: 'Bada interactive Sawaal, click karke reaction dekho',
+    sawaalMoodLabel: 'Mood',
+    sawaalReactionLabel: 'Reaction',
+    sawaalSizesLabel: 'Sizes',
+    sawaalLastReaction: 'Last reaction: {name}',
+    sawaalBible:
+      'Naam: {name} · Soul: cast ki khaali seat, jo har naye character ka pehla sawaal poochhti hai · Style: blank-slate mirror, jo learner de wahi ban jaata hai. Face pe bada ? aur Nini-jaisi pixel eyes; chhota dot har thodi der mein boing karta hai.',
   },
   stamps: {
     ariaLabel: 'Reply kaisa laga? Feedback do',

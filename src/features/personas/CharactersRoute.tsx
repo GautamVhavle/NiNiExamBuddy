@@ -29,6 +29,7 @@ import { cn } from 'cn'
 import { DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { PersonaConfig } from '@shared/types'
 import { Mascot } from '@/components/brand/Mascot'
+import { Sawaal } from '@/components/brand/Sawaal'
 import { PageSection } from '@/components/layout/PageSection'
 import { PageShell } from '@/components/layout/PageShell'
 import { Badge } from '@/components/ui/badge'
@@ -463,9 +464,9 @@ export function CharacterCreateCard({ className }: CharacterCreateCardProps) {
       )}
     >
       <div aria-hidden="true" className="relative">
-        <Mascot
+        <Sawaal
           mood="curious"
-          size="lg"
+          size="xl"
           decorative
           className="border-2 border-foreground/80 shadow-ink after:border-foreground/80"
         />

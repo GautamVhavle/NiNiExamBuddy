@@ -119,6 +119,7 @@ import {
 import { NiniCatShowcase } from '@/features/dev/NiniCatShowcase'
 import { PersonaPixelShowcase } from '@/features/dev/PersonaPixelShowcase'
 import { PixelBuddyShowcase } from '@/features/dev/PixelBuddyShowcase'
+import { SawaalShowcase } from '@/features/dev/SawaalShowcase'
 import { AppHeader } from '@/features/shell/AppHeader'
 import { NotFoundScene } from '@/features/shell/NotFoundRoute'
 import { ShortcutsDialog } from '@/features/shell/ShortcutsDialog'
@@ -9441,6 +9442,14 @@ export function KitchenSink() {
                 description={copy.kitchen.niniCatDescription}
               >
                 <NiniCatShowcase />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Brand"
+                title={copy.kitchen.sawaalTitle}
+                description={copy.kitchen.sawaalDescription}
+              >
+                <SawaalShowcase />
               </PageSection>
 
               <PageSection
