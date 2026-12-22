@@ -1,8 +1,9 @@
 // src/features/chat/MessageList.tsx, the thread (docs/ai-elements.md §4.1).
-// AI Elements Chat = MessageScroller*: opens at the last anchor without a flash,
-// follows the reply while pinned at the bottom, and shows "jump to latest" when
-// the reader scrolls up mid-stream. Completed turns are memoised.
-import { Fragment, Suspense, lazy, memo, useEffect, useMemo, useRef, useState } from 'react'
+// AI Elements Chat = MessageScroller*: opens a long reply at its top, keeps a
+// newly streamed reply pinned to its first line (never chasing the bottom), and
+// shows "jump to latest" when the reader wants the end (following the rest of
+// a live stream once tapped). Completed turns are memoised.
+import { Fragment, Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowDownIcon } from 'lucide-react'
@@ -45,6 +46,7 @@ function UserTurnFallback() {
   return (
     <div
       aria-hidden="true"
+      data-slot="user-turn-fallback"
       className="ml-auto h-12 w-2/3 max-w-sm rounded-lg border border-border bg-sticky/50"
     />
   )
@@ -54,6 +56,7 @@ function AssistantTurnFallback() {
   return (
     <div
       aria-hidden="true"
+      data-slot="assistant-turn-fallback"
       className="min-h-24 w-full rounded-lg border border-border bg-paper/60"
     />
   )
@@ -351,7 +354,6 @@ const UserRow = memo(function UserRow({
   return (
     <MotionMessageScrollerItem
       messageId={message.id}
-      scrollAnchor
       className="[content-visibility:visible]!"
       variants={presets.slap}
       initial={animate && !reduced ? 'hidden' : false}
@@ -574,6 +576,272 @@ export function MessageList({
   )
   const hapticIdRef = useRef<string | null>(null)
 
+  const lastMessage = messages.at(-1)
+  const lastMessageId = lastMessage?.id
+  // AssistantTurn already renders its own streaming thought line when
+  // reasoning details are on; the pending row only fills the gap before any
+  // assistant row exists (or when those details are hidden).
+  const showPending =
+    busy &&
+    (lastMessage === undefined ||
+      lastMessage.role === 'user' ||
+      (!showReasoning && !hasVisibleAssistantContent(lastMessage)))
+
+  // --- Transcript scroll controller -----------------------------------------
+  // Reading flow: open a reply at its first line, keep a newly streamed reply
+  // pinned to the top once it outgrows the viewport (never chasing the bottom),
+  // and still let the learner scroll freely at any moment. The primitive stays
+  // for layout, visibility and the jump-to-latest button; bottom-following
+  // `autoScroll` is intentionally not enabled.
+  const latestAssistantRowId =
+    lastAssistantRowIndex >= 0 && rows[lastAssistantRowIndex]?.kind === 'assistant'
+      ? (() => {
+          const assistantRow = rows[lastAssistantRowIndex]
+          if (assistantRow?.kind !== 'assistant') return null
+          return assistantRow.messages.at(-1)?.id ?? null
+        })()
+      : null
+  const latestUserRowId =
+    lastUserRowIndex >= 0 && rows[lastUserRowIndex]?.kind === 'user'
+      ? (() => {
+          const userRow = rows[lastUserRowIndex]
+          return userRow?.kind === 'user' ? userRow.message.id : null
+        })()
+      : null
+  const latestAssistantRowIdRef = useRef(latestAssistantRowId)
+  const latestUserRowIdRef = useRef(latestUserRowId)
+  const busyRef = useRef(busy)
+  useLayoutEffect(() => {
+    latestAssistantRowIdRef.current = latestAssistantRowId
+    latestUserRowIdRef.current = latestUserRowId
+    busyRef.current = busy
+  }, [latestAssistantRowId, latestUserRowId, busy])
+  const viewportElRef = useRef<HTMLDivElement | null>(null)
+  const contentElRef = useRef<HTMLDivElement | null>(null)
+  const viewportRefCallback = useCallback((node: HTMLDivElement | null) => {
+    viewportElRef.current = node
+  }, [])
+  const contentRefCallback = useCallback((node: HTMLDivElement | null) => {
+    contentElRef.current = node
+  }, [])
+  const initialScrollPendingRef = useRef(true)
+  const initialScrollInitialisedRef = useRef(false)
+  const seenUserIdRef = useRef<string | null>(null)
+  const seenAssistantIdRef = useRef<string | null>(null)
+  /** Assistant row currently pinned to the viewport top while streaming. */
+  const pinnedResponseIdRef = useRef<string | null>(null)
+  /** Set after an explicit jump to latest during a stream: follow new lines. */
+  const followBottomRef = useRef(false)
+  /** Last scrollTop written by this controller, so its own scroll events are ignored. */
+  const expectedScrollTopRef = useRef<number | null>(null)
+  const prevShowPendingRef = useRef(false)
+  const responseInset = 16 + scrollMargin
+
+  const findScrollRow = useCallback((id: string | null): HTMLElement | null => {
+    const viewport = viewportElRef.current
+    if (!viewport || !id) return null
+    const rows = viewport.querySelectorAll<HTMLElement>('[data-slot="message-scroller-item"]')
+    for (const row of rows) {
+      if (row.dataset.messageId === id) return row
+    }
+    return null
+  }, [])
+
+  const hasPendingFallback = useCallback(() => {
+    const viewport = viewportElRef.current
+    if (!viewport) return false
+    return (
+      viewport.querySelector(
+        '[data-slot="assistant-turn-fallback"], [data-slot="user-turn-fallback"]',
+      ) !== null
+    )
+  }, [])
+
+  const setScrollTop = useCallback((target: number) => {
+    const viewport = viewportElRef.current
+    if (!viewport) return
+    viewport.scrollTop = target
+    expectedScrollTopRef.current = viewport.scrollTop
+  }, [])
+
+  /**
+   * Scrolls a row's top edge to the viewport's top inset. When the row is
+   * shorter than the viewport the browser clamps to the transcript end, so the
+   * whole reply stays visible; once it outgrows the viewport it locks to the
+   * first line.
+   */
+  const scrollRowToTop = useCallback(
+    (id: string | null): boolean => {
+      const viewport = viewportElRef.current
+      const row = findScrollRow(id)
+      if (!viewport || !row || viewport.clientHeight === 0) return false
+      if (row.offsetHeight <= 0) return false
+      // `offsetTop` ignores the row's entrance transform, so an animating
+      // reply lands on its true first line instead of a shifted one.
+      const rowTop =
+        row.offsetParent === viewport
+          ? row.offsetTop
+          : row.getBoundingClientRect().top -
+            viewport.getBoundingClientRect().top +
+            viewport.scrollTop
+      setScrollTop(Math.max(0, rowTop - responseInset))
+      return true
+    },
+    [findScrollRow, responseInset, setScrollTop],
+  )
+
+  const scrollToBottom = useCallback(() => {
+    const viewport = viewportElRef.current
+    if (!viewport) return
+    setScrollTop(viewport.scrollHeight)
+  }, [setScrollTop])
+
+  const pinResponseToTop = useCallback(() => {
+    const id = pinnedResponseIdRef.current
+    if (!id) return
+    scrollRowToTop(id)
+  }, [scrollRowToTop])
+
+  const applyInitialScroll = useCallback(() => {
+    const viewport = viewportElRef.current
+    if (!viewport || viewport.clientHeight === 0) return
+    const assistantId = latestAssistantRowIdRef.current
+    if (assistantId) {
+      scrollRowToTop(assistantId)
+      return
+    }
+    const userId = latestUserRowIdRef.current
+    if (userId && findScrollRow(userId)) scrollToBottom()
+  }, [findScrollRow, scrollRowToTop, scrollToBottom])
+
+  // A ResizeObserver keeps the initial position stable through lazy row chunks
+  // and keeps a streaming reply pinned to its top as its content grows.
+  useLayoutEffect(() => {
+    const viewport = viewportElRef.current
+    const content = contentElRef.current
+    if (!viewport || !content) return
+    const releaseScroll = () => {
+      initialScrollPendingRef.current = false
+      pinnedResponseIdRef.current = null
+      followBottomRef.current = false
+    }
+    const onScroll = () => {
+      const current = viewport.scrollTop
+      const expected = expectedScrollTopRef.current
+      if (expected !== null && Math.abs(current - expected) <= 2) return
+      expectedScrollTopRef.current = current
+      initialScrollPendingRef.current = false
+      pinnedResponseIdRef.current = null
+      // An explicit "jump to latest" keeps following the stream; manual
+      // scrolling clears `followBottomRef` through the intent listeners.
+    }
+    const frame = viewport.closest('[data-slot="message-scroller"]')
+    const onFrameClick = (event: Event) => {
+      const target = event.target
+      if (!(target instanceof Element) || !target.closest('[data-jump-to-latest]')) {
+        return
+      }
+      initialScrollPendingRef.current = false
+      pinnedResponseIdRef.current = null
+      followBottomRef.current = true
+    }
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            if (initialScrollPendingRef.current) {
+              applyInitialScroll()
+              return
+            }
+            if (pinnedResponseIdRef.current && busyRef.current) pinResponseToTop()
+            else if (followBottomRef.current) scrollToBottom()
+          })
+    observer?.observe(content)
+    observer?.observe(viewport)
+    viewport.addEventListener('wheel', releaseScroll, { passive: true })
+    viewport.addEventListener('touchstart', releaseScroll, { passive: true })
+    viewport.addEventListener('pointerdown', releaseScroll, { passive: true })
+    viewport.addEventListener('keydown', releaseScroll)
+    viewport.addEventListener('scroll', onScroll, { passive: true })
+    frame?.addEventListener('click', onFrameClick)
+    let settleTimer = 0
+    const settleInitialScroll = () => {
+      if (!initialScrollPendingRef.current) return
+      // Keep waiting while a lazy turn is still showing its fallback, so a slow
+      // chunk still lands the saved reply on its first line.
+      if (hasPendingFallback()) {
+        settleTimer = window.setTimeout(settleInitialScroll, 150)
+        return
+      }
+      initialScrollPendingRef.current = false
+    }
+    settleTimer = window.setTimeout(settleInitialScroll, 800)
+    return () => {
+      observer?.disconnect()
+      viewport.removeEventListener('wheel', releaseScroll)
+      viewport.removeEventListener('touchstart', releaseScroll)
+      viewport.removeEventListener('pointerdown', releaseScroll)
+      viewport.removeEventListener('keydown', releaseScroll)
+      viewport.removeEventListener('scroll', onScroll)
+      frame?.removeEventListener('click', onFrameClick)
+      window.clearTimeout(settleTimer)
+    }
+  }, [
+    applyInitialScroll,
+    hasPendingFallback,
+    pinResponseToTop,
+    scrollToBottom,
+  ])
+
+  useLayoutEffect(() => {
+    const viewport = viewportElRef.current
+    if (!viewport) return
+    if (!initialScrollInitialisedRef.current) {
+      initialScrollInitialisedRef.current = true
+      seenUserIdRef.current = latestUserRowId
+      seenAssistantIdRef.current = latestAssistantRowId
+      prevShowPendingRef.current = showPending
+      if (messages.length > 0) applyInitialScroll()
+      return
+    }
+    if (latestUserRowId !== seenUserIdRef.current) {
+      seenUserIdRef.current = latestUserRowId
+      if (latestUserRowId && !initialIds.has(latestUserRowId)) {
+        initialScrollPendingRef.current = false
+        pinnedResponseIdRef.current = null
+        followBottomRef.current = busyRef.current
+        scrollToBottom()
+      }
+    }
+    if (latestAssistantRowId !== seenAssistantIdRef.current) {
+      seenAssistantIdRef.current = latestAssistantRowId
+      if (latestAssistantRowId && !initialIds.has(latestAssistantRowId)) {
+        initialScrollPendingRef.current = false
+        followBottomRef.current = false
+        pinnedResponseIdRef.current = busyRef.current ? latestAssistantRowId : null
+        scrollRowToTop(latestAssistantRowId)
+      }
+    }
+    if (
+      showPending &&
+      !prevShowPendingRef.current &&
+      pinnedResponseIdRef.current === null
+    ) {
+      followBottomRef.current = busyRef.current
+      scrollToBottom()
+    }
+    prevShowPendingRef.current = showPending
+  }, [
+    messages,
+    latestAssistantRowId,
+    latestUserRowId,
+    showPending,
+    initialIds,
+    applyInitialScroll,
+    scrollRowToTop,
+    scrollToBottom,
+  ])
+
   // Only a marker inserted during this mount session announces, once, through
   // one persistent polite live region. Historical markers (initialIds) stay
   // silent and no marker row carries role="status" itself.
@@ -626,31 +894,22 @@ export function MessageList({
     haptic('tap')
   }, [messages, initialIds])
 
-  const lastMessage = messages.at(-1)
-  const lastMessageId = lastMessage?.id
-  // AssistantTurn already renders its own streaming thought line when
-  // reasoning details are on; the pending row only fills the gap before any
-  // assistant row exists (or when those details are hidden).
-  const showPending =
-    busy &&
-    (lastMessage === undefined ||
-      lastMessage.role === 'user' ||
-      (!showReasoning && !hasVisibleAssistantContent(lastMessage)))
 
   return (
     <MessageScrollerProvider
-      autoScroll
-      defaultScrollPosition="last-anchor"
+      defaultScrollPosition="start"
       scrollMargin={scrollMargin}
     >
       <MessageScroller
         className={cn('min-h-0 min-w-0 data-pending-scroll:opacity-0', className)}
       >
         <MessageScrollerViewport
+          ref={viewportRefCallback}
           aria-label={copy.chat.transcriptLabel}
           className="scroll-fade-none"
         >
           <MessageScrollerContent
+            ref={contentRefCallback}
             aria-busy={busy}
             data-transcript-busy={busy ? 'true' : undefined}
             className="mx-auto w-full max-w-(--chat-width) gap-6 px-4 py-4 sm:px-6"

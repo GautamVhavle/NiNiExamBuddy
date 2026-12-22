@@ -54,12 +54,12 @@ CSS (`src/index.css`, in this order): `@import "tailwindcss";` → `@import "sha
 
 ### 4.1 MessageList (Chat)
 ```tsx
-<MessageScrollerProvider autoScroll defaultScrollPosition="last-anchor" scrollMargin={headerHeight}>
+<MessageScrollerProvider defaultScrollPosition="start" scrollMargin={headerHeight}>
   <MessageScroller className="data-pending-scroll:opacity-0">
     <MessageScrollerViewport aria-label={copy.chat.transcriptLabel} className="scroll-fade-none">
       <MessageScrollerContent aria-busy={busy} className="mx-auto w-full max-w-(--chat-width) gap-6 px-4 sm:px-6">
         {messages.map((m) => m.role === 'user'
-          ? <MotionMessageScrollerItem key={m.id} messageId={m.id} scrollAnchor variants={presets.slap} …><UserTurn message={m} /></MotionMessageScrollerItem>
+          ? <MotionMessageScrollerItem key={m.id} messageId={m.id} variants={presets.slap} …><UserTurn message={m} /></MotionMessageScrollerItem>
           : <MotionMessageScrollerItem key={m.id} messageId={m.id} variants={presets.listItem} initial={isNewTurn ? 'hidden' : false} animate="visible"><AssistantTurn message={m} streaming={busy && m === messages.at(-1)} /></MotionMessageScrollerItem>)}
       </MessageScrollerContent>
     </MessageScrollerViewport>
@@ -74,6 +74,7 @@ CSS (`src/index.css`, in this order): `@import "tailwindcss";` → `@import "sha
 - Rows whose only part is `data-marker` render `<ThreadMarker>` (§4.9) inside a plain `MessageScrollerItem` instead of `AssistantTurn`; markers are inserted with `setMessages` so `useChat` and Dexie stay the single source of truth.
 - `MotionMessageScrollerItem = motion.create(MessageScrollerItem)`; user notes keep `presets.slap`; assistant rows use `presets.listItem` (opacity + 6px rise) with `initial={isNewTurn && !reduced ? 'hidden' : false}` where `isNewTurn` means the row's message ids were not present at mount (`initialIds`). History on thread load uses `initial={false}`, streaming updates never re-mount the row (key = first message id) and scrolling never replays it.
 - Edge fades: the primitives mirror `data-scrollable` (`start` / `end`) on the frame; the two overlay gradients toggle opacity through CSS only (`src/index.css`), so each fade shows only when the transcript can scroll in that direction, with no extra scroll listeners or layout reads. The viewport passes `scroll-fade-none` to opt out of the stock bottom mask.
+- Scroll flow (`MessageList` controller, no `autoScroll`): a saved thread opens on the latest reply's first line when that reply is taller than the viewport (short replies clamp to the transcript end so the whole reply is visible), and keeps re-aligning through lazy `AssistantTurn`/`UserTurn` fallbacks. A newly streamed reply is pinned to its first line once it outgrows the viewport while shorter replies stay bottom-clamped; wheel, touch, pointer, keyboard or scrollbar scrolling releases the pin so the reader keeps their place. Tapping jump-to-latest returns to the live edge and follows the rest of the stream until the reader scrolls again.
 - Hide the viewport while `data-pending-scroll` is present (no jump on reload). `useMessageScroller().scrollToMessage` powers "jump to sources" and search hits.
 - Jump-to-latest keeps the primitive's `data-slot="message-scroller-button"` and `data-active`; it is skinned with the paper `tab` variant (44 px, `ArrowDownIcon` + `copy.chat.jumpToLatest`, `aria-label` `copy.chat.jumpToLatestAria`) and becomes inert out of the tab order while at the live edge. `useMessageScrollerScrollable` returns only `{ start, end }`, so there is no unread count to display and no counter or dot is invented.
 
