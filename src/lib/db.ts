@@ -4,6 +4,7 @@ import { LIMITS } from '@shared/limits'
 import { SoulSchema } from '@shared/schemas'
 import { isNotebookColorIndex, type NotebookColorIndex } from '@/lib/notebook-style'
 import type {
+  LearnNote,
   MemoryItem,
   NiniUIMessage,
   CheatSheetData,
@@ -50,6 +51,10 @@ export type Thread = {
   tier: TierId
   pinned: boolean
   memory?: ThreadMemory
+  /** Last user turn when a self-learning probe was actually shown (pacing). */
+  learnProbeTurn?: number
+  /** Total self-learning probes shown in this chat (pacing cap). */
+  learnProbeCount?: number
   userTurns: number
   createdAt: number
   updatedAt: number
@@ -217,6 +222,7 @@ export class NiniDatabase extends Dexie {
   quizzes!: Table<QuizRecord, string>
   soul!: Table<StoredSoul, string>
   memories!: Table<MemoryItem, string>
+  learnNotes!: Table<LearnNote, string>
   concepts!: Table<ConceptRecord, string>
   progress!: Table<ProgressEvent, string>
   studioFolders!: Table<StudioFolder, string>
@@ -261,6 +267,10 @@ export class NiniDatabase extends Dexie {
     // v5: Flashcards decks (structured flip cards) live beside the HTML studio artifacts.
     this.version(5).stores({
       flashcards: 'id, folderId, createdAt, updatedAt',
+    })
+    // v6: Scoped self-learning notes (chat, folder or everywhere). Existing rows stay.
+    this.version(6).stores({
+      learnNotes: 'id, scope, scopeId, kind, pinned, lastUsedAt, updatedAt',
     })
   }
 }
@@ -481,6 +491,7 @@ export type ExportTableName =
   | 'quizzes'
   | 'soul'
   | 'memories'
+  | 'learnNotes'
   | 'concepts'
   | 'progress'
   | 'studioFolders'
@@ -499,6 +510,7 @@ export type NiniExportTables = {
   quizzes: QuizRecord[]
   soul: StoredSoul[]
   memories: MemoryItem[]
+  learnNotes: LearnNote[]
   concepts: ConceptRecord[]
   progress: ProgressEvent[]
   studioFolders: StudioFolder[]
@@ -632,6 +644,8 @@ const isThread = (value: unknown): value is Thread =>
   isOneOf(value.tier, TIER_IDS) &&
   isBoolean(value.pinned) &&
   (value.memory === undefined || isThreadMemory(value.memory)) &&
+  (value.learnProbeTurn === undefined || isNumber(value.learnProbeTurn)) &&
+  (value.learnProbeCount === undefined || isNumber(value.learnProbeCount)) &&
   isNumber(value.userTurns) &&
   isNumber(value.createdAt) &&
   isNumber(value.updatedAt) &&
@@ -751,6 +765,22 @@ const isMemoryItem = (value: unknown): value is MemoryItem =>
   isString(value.text) &&
   isOneOf(value.kind, MEMORY_KINDS) &&
   isOneOf(value.source, MEMORY_SOURCES) &&
+  isBoolean(value.pinned) &&
+  isNumber(value.createdAt) &&
+  isNumber(value.updatedAt) &&
+  (value.lastUsedAt === undefined || isNumber(value.lastUsedAt))
+
+const LEARN_SCOPES = ['global', 'folder', 'thread'] as const
+const LEARN_SOURCES = ['probe', 'user'] as const
+
+const isLearnNote = (value: unknown): value is LearnNote =>
+  isRecord(value) &&
+  isString(value.id) &&
+  isString(value.text) &&
+  isOneOf(value.kind, MEMORY_KINDS) &&
+  isOneOf(value.scope, LEARN_SCOPES) &&
+  (value.scopeId === undefined || isString(value.scopeId)) &&
+  isOneOf(value.source, LEARN_SOURCES) &&
   isBoolean(value.pinned) &&
   isNumber(value.createdAt) &&
   isNumber(value.updatedAt) &&
@@ -926,6 +956,7 @@ export async function exportAll(): Promise<Blob> {
         db.quizzes,
         db.soul,
         db.memories,
+        db.learnNotes,
         db.concepts,
         db.progress,
         db.studioFolders,
@@ -945,6 +976,7 @@ export async function exportAll(): Promise<Blob> {
           quizzes,
           soul,
           memories,
+          learnNotes,
           concepts,
           progress,
           studioFolders,
@@ -962,6 +994,7 @@ export async function exportAll(): Promise<Blob> {
           db.quizzes.toArray(),
           db.soul.toArray(),
           db.memories.toArray(),
+          db.learnNotes.toArray(),
           db.concepts.toArray(),
           db.progress.toArray(),
           db.studioFolders.toArray(),
@@ -980,6 +1013,7 @@ export async function exportAll(): Promise<Blob> {
           quizzes,
           soul,
           memories,
+          learnNotes,
           concepts,
           progress,
           studioFolders,
@@ -1031,6 +1065,7 @@ function parseImportTables(rawTables: Record<string, unknown>): NiniExportTables
     quizzes: readTable(rawTables, 'quizzes', isQuizRecord),
     soul: readTable(rawTables, 'soul', isStoredSoul),
     memories: readTable(rawTables, 'memories', isMemoryItem),
+    learnNotes: readTable(rawTables, 'learnNotes', isLearnNote),
     concepts: readTable(rawTables, 'concepts', isConceptRecord),
     progress: readTable(rawTables, 'progress', isProgressEvent),
     studioFolders: readTable(rawTables, 'studioFolders', isStudioFolder),
@@ -1085,6 +1120,7 @@ export async function importAll(file: File): Promise<ImportSummary> {
         db.quizzes,
         db.soul,
         db.memories,
+        db.learnNotes,
         db.concepts,
         db.progress,
         db.studioFolders,
@@ -1103,6 +1139,7 @@ export async function importAll(file: File): Promise<ImportSummary> {
         if (tables.quizzes.length > 0) await db.quizzes.bulkPut(tables.quizzes)
         if (tables.soul.length > 0) await db.soul.bulkPut(tables.soul)
         if (tables.memories.length > 0) await db.memories.bulkPut(tables.memories)
+        if (tables.learnNotes.length > 0) await db.learnNotes.bulkPut(tables.learnNotes)
         if (tables.concepts.length > 0) await db.concepts.bulkPut(tables.concepts)
         if (tables.progress.length > 0) await db.progress.bulkPut(tables.progress)
         if (tables.studioFolders.length > 0) await db.studioFolders.bulkPut(tables.studioFolders)
@@ -1128,6 +1165,7 @@ export async function importAll(file: File): Promise<ImportSummary> {
       quizzes: tables.quizzes.length,
       soul: tables.soul.length,
       memories: tables.memories.length,
+      learnNotes: tables.learnNotes.length,
       concepts: tables.concepts.length,
       progress: tables.progress.length,
       studioFolders: tables.studioFolders.length,
@@ -1154,6 +1192,7 @@ export async function wipeAll(): Promise<boolean> {
         db.quizzes,
         db.soul,
         db.memories,
+        db.learnNotes,
         db.concepts,
         db.progress,
         db.studioFolders,
@@ -1172,6 +1211,7 @@ export async function wipeAll(): Promise<boolean> {
         await db.quizzes.clear()
         await db.soul.clear()
         await db.memories.clear()
+        await db.learnNotes.clear()
         await db.concepts.clear()
         await db.progress.clear()
         await db.studioFolders.clear()

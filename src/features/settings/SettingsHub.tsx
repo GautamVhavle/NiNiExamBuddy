@@ -13,6 +13,7 @@ import {
   InfoIcon,
   MessageSquareIcon,
   PaletteIcon,
+  SparklesIcon,
   TargetIcon,
   UserIcon,
 } from 'lucide-react'
@@ -25,6 +26,7 @@ import { cn } from 'cn'
 import { copy } from '@/copy'
 import { getStorageHealth, subscribeStorage } from '@/lib/db'
 import type { StorageHealth } from '@/lib/db'
+import { useLearnNotes } from '@/lib/repos/learnings'
 import { useMemories } from '@/lib/repos/memories'
 import { useSoul } from '@/lib/repos/soul'
 import { useActivePersona } from '@/features/personas/usePersonas'
@@ -33,6 +35,7 @@ import { useSettings } from '@/stores/settings'
 const SETTINGS_SECTION_IDS = [
   'profile',
   'memory',
+  'learnings',
   'levels',
   'goals',
   'chat',
@@ -54,6 +57,7 @@ export function isSettingsSectionId(value: string): value is SettingsSectionId {
 const SECTION_ICONS: Record<SettingsSectionId, LucideIcon> = {
   profile: UserIcon,
   memory: BrainIcon,
+  learnings: SparklesIcon,
   levels: GaugeIcon,
   goals: TargetIcon,
   chat: MessageSquareIcon,
@@ -68,7 +72,7 @@ type SectionGroupDef = {
 }
 
 const SECTION_GROUPS: readonly SectionGroupDef[] = [
-  { id: 'intro', sections: ['profile', 'memory'] },
+  { id: 'intro', sections: ['profile', 'memory', 'learnings'] },
   { id: 'study', sections: ['levels', 'goals', 'chat'] },
   { id: 'look', sections: ['appearance'] },
   { id: 'system', sections: ['data', 'about'] },
@@ -163,8 +167,10 @@ export function useSettingsHub(): SettingsHubModel {
   const gamification = useSettings((state) => state.gamification)
   const defaultTier = useSettings((state) => state.defaultTier)
   const memoryEnabled = useSettings((state) => state.memoryEnabled)
+  const selfLearnEnabled = useSettings((state) => state.selfLearnEnabled)
   const soul = useSoul()
   const memories = useMemories()
+  const learnNotes = useLearnNotes()
   const persona = useActivePersona()
   const resolvedThemeLabel = useResolvedThemeLabel(theme)
   const storageHealth = useStorageHealth()
@@ -183,6 +189,11 @@ export function useSettingsHub(): SettingsHubModel {
       : memoryCount > 0
         ? summaries.memory.replace('{count}', String(memoryCount))
         : summaries.memoryEmpty,
+    learnings: !selfLearnEnabled
+      ? summaries.learningsPaused.replace('{count}', String(learnNotes.length))
+      : learnNotes.length > 0
+        ? summaries.learnings.replace('{count}', String(learnNotes.length))
+        : summaries.learningsEmpty,
     levels: summaries.levels.replace('{tier}', TIERS[defaultTier].label),
     goals: (gamification ? summaries.goals : summaries.goalsOff).replace(
       '{goal}',

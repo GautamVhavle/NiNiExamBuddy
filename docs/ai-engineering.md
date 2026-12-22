@@ -1,6 +1,6 @@
 # AI Engineering Guide — prompts, characters, context, memory
 
-Authoritative "how" for everything under `server/ai/**` and the client context code (`src/features/{chat,memory,soul,study,quiz}`). `PLAN.md` says *what/when*; this file says *how*. Types referenced here are defined in `PLAN.md` §4.2 (`shared/types.ts`).
+Authoritative "how" for everything under `server/ai/**` and the client context code (`src/features/{chat,memory,learnings,soul,study,quiz}`). `PLAN.md` says *what/when*; this file says *how*. Types referenced here are defined in `PLAN.md` §4.2 (`shared/types.ts`).
 
 ## 1. Principles
 
@@ -10,6 +10,7 @@ Authoritative "how" for everything under `server/ai/**` and the client context c
 4. **The main reply never fails because of a side-call.** Titles, suggestions, compaction and memory are best-effort.
 5. **Correctness beats comedy; safety beats persona.** Precedence: safety & format rules → learner preferences (soul) → persona → turn intent.
 6. **Transparent memory.** Anything NiNi remembers about the learner is visible, editable and deletable by them.
+7. **Self-learning is scoped and occasional.** NiNi asks a tiny question only when the moment is worth it, saves one scoped note per answer, and sends only a small ranked slice of notes within its own budget.
 
 ## 2. Context architecture
 
@@ -21,6 +22,7 @@ What the model sees, in order:
 | L1 | Persona card | system | when character changes | `PersonaConfig` → `prompts/persona.ts` |
 | L2 | Learner soul (profile + selected memories + shaky concepts) | system | rarely | `SoulPayload` → `prompts/soul.ts` |
 | L2b | Folder brief (optional folder study context) | system, after soul before thread memory | when the folder brief changes | `Notebook.brief` → `folderBrief` |
+| L2c | Self-learning notes (scoped teaching preferences) | system, after folder brief before thread memory | when the learner answers a probe or edits notes | `SelfLearnPayload` → `prompts/soul.ts` |
 | L3 | Thread memory (rolling summary) | system (last block) | after compaction | `ThreadMemory` |
 | L4 | History window | messages | every turn (append-only) | `messages` |
 | L5 | Turn context: intent + study material | **prepended to the last user message, server-side, never persisted** | every turn | `intent`, `context[]` |
@@ -47,6 +49,19 @@ Folder brief is the learner's own study context for this folder. Follow it for s
 
 Omitted when the folder has no brief (old clients and chats outside a folder send no field). It is part of the cached stable prefix.
 
+L2c self-learning block (optional, stable per thread/folder notes): the client sends `selfLearn.notes` (at most `LIMITS.learn.maxPayload` = 10 notes, each ≤ `LIMITS.learn.text` = 140 chars, scoped `global` | `folder` | `thread`) selected by `selectSelfLearnPayload` (§6.6). The server sanitises each note again (strips `<` and `>` and caps length) and places it after `<folder_brief>` and before `<thread_memory>`:
+
+```
+<self_learning>
+The learner told NiNi directly how they like to learn. Follow these when they fit; the latest message, safety rules and tone rules always win.
+- (everywhere · preference) Formula yaad karne se pehle ek real-life example chahiye
+- (this folder · preference) Physics mein pehle diagram ya picture, phir steps
+- (this chat · preference) Is chapter mein numerical steps ek-ek line mein chahiye
+</self_learning>
+```
+
+`learnFolderName` (the folder's name, sanitised and capped at `LIMITS.soul.name`) travels with the request for the probe prompt only; it never enters L0. The block is omitted when empty or when self-learning is paused.
+
 L5 block (first text content of the last user message):
 
 ```
@@ -63,17 +78,17 @@ L5 block (first text content of the last user message):
 
 ## 3. Budgets (tokens; `estimateTokens` = ceil(chars / 3.5); an image counts as 1 000)
 
-| Level | soul | threadMemory | folder brief | study context | history | output |
-| --- | --- | --- | --- | --- | --- | --- |
-| chhota | 400 | 500 | 240 | 4 000 | 8 000 | 2 000 |
-| medium | 600 | 800 | 240 | 12 000 | 24 000 | 6 000 |
-| bada | 800 | 1 000 | 240 | 16 000 | 32 000 | 8 000 |
-| xl | 800 | 1 200 | 240 | 24 000 | 48 000 | 12 000 |
-| baahubali | 1 000 | 1 500 | 240 | 48 000 | 96 000 | 16 000 |
+| Level | soul | threadMemory | folder brief | self-learning | study context | history | output |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| chhota | 400 | 500 | 240 | 120 | 4 000 | 8 000 | 2 000 |
+| medium | 600 | 800 | 240 | 160 | 12 000 | 24 000 | 6 000 |
+| bada | 800 | 1 000 | 240 | 200 | 16 000 | 32 000 | 8 000 |
+| xl | 800 | 1 200 | 240 | 220 | 24 000 | 48 000 | 12 000 |
+| baahubali | 1 000 | 1 500 | 240 | 260 | 48 000 | 96 000 | 16 000 |
 
-L0 + L1 are fixed (~1.8k tokens including the style example). The optional folder brief is counted in the L3/system budget (`folderBriefTokens`, 240 tokens: 600 chars plus wrapper and rule).
+L0 + L1 are fixed (~1.8k tokens including the style example). The optional folder brief is counted in the L3/system budget (`folderBriefTokens`, 240 tokens: 600 chars plus wrapper and rule). Self-learning has its own small budget (`selfLearnTokens`, 120 to 260 tokens depending on level); the selector counts the block wrapper and header too, and the server's `fitPlan` adds `selfLearnTokens` to its system budget.
 
-**Trim priority when over budget** (first → last): folder brief block → older images → oldest history messages (never fewer than the last 2) → lowest-scoring study chunks → unpinned memories (least recently used first) → thread-memory `concepts` list. **Never trimmed:** L0, L1, the last user message.
+**Trim priority when over budget** (first → last): folder brief block → self-learning block (last note line first, then the whole block) → older images → oldest history messages (never fewer than the last 2) → lowest-scoring study chunks → unpinned memories (least recently used first) → thread-memory `concepts` list. **Never trimmed:** L0, L1, the last user message.
 
 ## 4. Client request building (`src/features/chat/build-request.ts`)
 
@@ -84,8 +99,9 @@ L0 + L1 are fixed (~1.8k tokens including the style example). The optional folde
 5. **Compaction set:** `overflow` = messages after `thread.memory.upToMessageId` (or from the start) that are *not* in the window. If `estimateTokens(overflow) > max(1500, 0.15 × history)` **or** `overflow.length ≥ 12` → `compact` = oldest-first slice of overflow, capped at `LIMITS.compactMaxMessages` and 0.5 × history tokens. Bigger backlogs drain over successive turns.
 6. **Soul:** `selectSoulPayload({ query, budget })` (§6.4).
 7. **Study context:** `searchStudyMaterial()` (§7) within the study budget.
-8. **Folder brief:** if the thread's `notebookId` points to a folder with a non-empty `brief`, include it trimmed as `folderBrief` (≤ `LIMITS.folderBriefChars`); empty folders send no field.
-9. **Flags:** `wantTitle = thread.titleStatus === 'pending'`; `wantMemoryOps` per §6.3 cadence and `settings.memoryEnabled`.
+8. **Folder brief:** if the thread's `notebookId` points to a folder with a non-empty `brief`, include it trimmed as `folderBrief` (≤ `LIMITS.folderBriefChars`); empty folders send no field. The folder name also travels as `learnFolderName` for the probe prompt.
+8b. **Self-learning:** `selectSelfLearnPayload({ query, threadId, notebookId, budget })` (§6.6) picks the scoped notes within `TIERS[tier].budgets.selfLearnTokens`; omitted when empty or when `settings.selfLearnEnabled` is false.
+9. **Flags:** `wantTitle = thread.titleStatus === 'pending'`; `wantMemoryOps` per §6.3 cadence and `settings.memoryEnabled`; `wantLearnProbe` per the self-learning cadence in §6.6.
 10. **Byte cap:** serialise; if > `LIMITS.requestMaxBytes`, drop the oldest remaining image and retry; still too big → throw `ApiError('PAYLOAD_TOO_LARGE')`.
 
 The server's `fitToBudget()` re-estimates with the same priorities (defence against bugs/old clients) and emits `data-notice { kind: 'context-trimmed' }` when it had to trim.
@@ -142,6 +158,19 @@ Things you remember about them:
 
 If `profile` is null: `<learner_soul>New learner, no profile yet. Use gender-neutral Hinglish.</learner_soul>`.
 
+### 6.6 Self-learning notes (scoped teaching preferences)
+
+`LearnNote = { id, text (≤ 140 chars), kind: MemoryKind, scope: 'global' | 'folder' | 'thread', scopeId?, source: 'probe' | 'user', pinned, createdAt, updatedAt, lastUsedAt? }`, stored in the `learnNotes` Dexie table (v6, indexed by `scope`, `scopeId`, `kind`, `pinned`, `lastUsedAt`, `updatedAt`). Scope ids: `folder` uses the notebook id, `thread` uses the thread id, `global` has none. Folder deletion removes that folder's notes; thread purge removes that thread's notes; backup export, import and wipe include the table.
+
+- **Why separate from `MemoryItem`:** memories are global learner facts managed by the memory-ops side-call; self-learning notes are scoped teaching preferences answered by the learner and editable per scope. Mixing them would blur both UIs and every eviction/selection path.
+- **Caps:** 60 notes total per account; when full the unpinned note with the oldest `lastUsedAt ?? updatedAt` is evicted; manual duplicate text in the same scope is rejected, probe duplicates return the existing note.
+- **Safety:** every write (server `normaliseLearnProbe` and client `addLearnNote` / `updateLearnNote`) passes `isDeniedMemoryText` and strips angle brackets; scope is limited to learning preferences. Settings cannot create folder/thread notes manually (manual notes are `global` only); probe answers choose their scope.
+- **Probe side-call (`learn-probe`, `server/ai/side-calls.ts`):** runs after the reply in parallel with the other side-calls when `wantLearnProbe` is true; input is persona name, learner text, reply text, recent history, thread memory, folder name (if any), existing scoped notes (`selfLearn.notes`, up to 10) and the last up to 3 feedback stamps (`got-it` / `simpler` / `lost` derived from message metadata). It uses structured output (`functionCalling`, retrying once with `jsonMode`, flash, effort `none`, temperature 0.75, 600 output tokens, 8 s). The prompt says most turns return `{ "probe": null }`; ask one short Hinglish question (≤ 120 chars) about how the learner likes to learn, offer 2 to 4 tappable options (≤ 60 chars) each with a third-person Hinglish insight (≤ 140 chars) to save, choose `scope` (`thread`, `folder` only when a folder exists, or `global` sparingly) and `kind` (usually `preference`). Return null for stress/emotional exchanges, greetings, thin context, already-covered notes, or anything personal/sensitive (health, religion, caste, sexuality, family, money, location, school, contacts, other people). `normaliseLearnProbe` sanitises, strips em dashes, drops denied insights, dedupes labels, requires at least 2 options, maps `folder` to `thread` when there is no folder and defaults unknown kind to `preference`. The probe is emitted before `finish` as the transient `data-learnProbe` part (`{ question, options: [{ id, label, insight }], scope, kind }`).
+- **Client cadence (`src/features/learnings/trigger.ts`, `shouldWantLearnProbe`):** never when `settings.selfLearnEnabled` is false, never before the 3rd user turn, never when the previous reply was interrupted, never while the app-wide cooldown key (`nini:learn-probe-cooldown`, scoped per account) is younger than `LIMITS.learn.cooldownMs` (20 minutes), never on consecutive turns. Per thread, the client stores `learnProbeTurn` and `learnProbeCount` on the `Thread`: at most `LIMITS.learn.maxProbesPerThread` (4) probes. The first probe needs turn 3 or later on a deterministic 45% seeded chance (`learnProbeChance(threadId, turn)`, FNV-1a) or immediately after a feedback stamp; after a probe, the next one needs a 2-turn gap when a feedback stamp is present, otherwise a 4-turn gap plus the same 45% chance. When `data-learnProbe` arrives, ChatView marks the thread (`markLearnProbeShown`: bump `learnProbeTurn`, increment `learnProbeCount`, write the cooldown). A probe that the model declines does not count. The card shows only when `status === 'ready'`, the latest conversation message is a completed assistant reply, and the probe belongs to this thread.
+- **Answering:** one tap saves `option.insight` as a `LearnNote` (source `probe`, scope from the probe, `scopeId` from the current thread/folder, falling back to `thread` if the folder is missing). No second LLM call runs. The card shows `Yaad rakh liya`, the insight, the scope, *Bhool ja* (deletes the note with `removeLearnNote`), and a Settings link; the confirmation clears after 6 s. Choosing `Abhi nahi` dismisses without saving. The user can also see, edit, pin, delete, add global notes, pause or wipe everything in Settings › Self-learning (`src/features/settings/sections/Learnings.tsx`, `LearnManager`, `LearnBoard`).
+- **Selection (`src/features/learnings/select.ts`, `selectSelfLearnPayload`):** skip when `settings.selfLearnEnabled` is false; load all notes and keep `global`, `folder` matching this thread's folder and `thread` matching this thread; dedupe by normalised text keeping the most specific scope (`thread` > `folder` > `global`); score `pin (10) + 0.55 × keyword overlap(query, text) + 0.25 × 30-day recency + specificity weight` (`thread` 0.12, `folder` 0.07, `global` 0.02); select within caps (`thread` 3, `folder` 3, `global` 2, total 10) and the tier `selfLearnTokens` budget (wrapper/header counted); order most specific first; touch `lastUsedAt` for selected notes (fire and forget). Returns `{ notes }` or undefined; never throws.
+- **Settings hub subtitle:** `useLearnNotes()` count with paused/empty fallback; the intro group lists Apna intro, Yaadein, Self-learning.
+
 ## 7. Study-material retrieval (`src/features/study/search.ts`)
 
 - Chunks: `LIMITS.chunkChars` with `chunkOverlap`, split on paragraph → sentence boundaries, locator `p.N`.
@@ -165,6 +194,7 @@ If `profile` is null: `<learner_soul>New learner, no profile yet. Use gender-neu
 | compaction | flash | none | 0.2 | 900 | 10 s |
 | memory ops | flash | none | 0.1 | 400 | 8 s |
 | meme (occasional side-call) | flash | none | 0.85 | 300 | 7 s total (first attempt 4.5 s + one correction) |
+| learn-probe (occasional side-call) | flash | none | 0.75 | 600 | 8 s |
 | quiz | flash (chhota/medium) · pro (bada+) | none (chhota/medium) · high (bada+) | 0.7 | 16 000 | 270 s |
 | studio-build | flash (chhota/medium) · pro (bada+) | none | 0.8 | 14 000 | 230 s |
 | studio-repair | flash (pro if the user picked pro) | none | 0.3 | 18 000 | 150 s |
@@ -356,6 +386,7 @@ Inputs: persona name, learner's last message, the reply (truncated to 3k chars).
 - **Digest** (`DigestSchema = { suggestions: [string, string, string]; concept: { name: string; subject?: string } | null }`): input includes `<recent_conversation>` (last 6 earlier turns, sanitised) and `<thread_memory>` (summary + concepts + open loops, sanitised) alongside the latest exchange. System prompt: ground every suggestion in the latest exchange and that context; each must continue the exact concept, example, question or next step in `<assistant_reply>`; if the reply asked a question or offered options, one suggestion answers it or picks an option; never switch topics, repeat answered questions or use generic study prompts outside greeting/chit-chat. Then: "Suggest exactly 3 distinct short follow-ups (≤ 70 chars each) the learner might tap next, in the learner's voice in Hinglish: 1) one level deeper, 2) exam-practical (a question type, trap or PYQ angle), 3) a spicy/funny one still about that exact topic. Also name the single main concept the reply taught (≤ 4 words) and its subject, or null for chit-chat." Output rule: no em dashes or en dashes (use commas, colons or simple hyphens).
 - **Compaction** (`ThreadMemorySchema` without `upToMessageId`): "Update the running memory of this study chat. Merge PREVIOUS MEMORY with NEW MESSAGES. Keep: what was taught, how well the learner understood (got it / confused), their misconceptions, preferences they expressed, and open loops (unanswered questions, promised follow-ups). Drop chit-chat and resolved items. summary ≤ 250 words, Hinglish; lists ≤ 8 items of ≤ 80 chars."
 - **Memory ops** (`MemoryOpsSchema`): "You maintain long-term notes about a learner, used by every character in the app. Given EXISTING NOTES (with ids) and the LATEST EXCHANGE, return add/update/remove operations. Only durable, learning-relevant facts the learner stated or clearly demonstrated: preferences, struggles, strengths, goals, interests. Update an existing note instead of adding a near-duplicate. Remove notes the learner contradicted. NEVER store: health or mental health, religion, caste, ethnicity, sexuality, politics, family matters, money, location, school, contact details, anything about other people, or temporary states. Notes are ≤ 120 chars of Hinglish. Usually return nothing."
+- **Self-learning probe** (`LearnProbe = { question, options: [{ id, label, insight }], scope, kind }`, draft `{ probe: { question, scope?, kind?, options: [{ label, insight }] } | null }`): "You are the self-learning side-call inside NiNiExamBuddy... Once in a while, after a reply, NiNi asks ONE tiny question about how the learner likes to learn... Most turns should return `{ probe: null }`." Input includes `<chat_context>`, `<folder_context>`, `<recent_feedback>`, `<recent_conversation>`, `<thread_memory>`, `<existing_learnings>`, and the latest exchange. Rules: one warm Hinglish question ≤ 120 chars; 2 to 4 short tappable options ≤ 60 chars in the learner's voice; each option has a third-person insight ≤ 140 chars; `scope` `thread` / `folder` (only with a folder) / `global` (sparingly, general style); `kind` usually `preference`; return null for stress/emotional replies, greetings, thin context, already-covered notes or generic/personal/subject-fact questions; never ask sensitive categories. See §6.6 for normalisation, cadence and storage.
 - **Meme** (`MemeData = { template, lines, url }`, draft `{ template: string | null, lines: string[] }`; `server/ai/memes.ts` + `shared/memes.ts`): one optional, curated memegen.link meme taped to a reply. Runs only when the client sends `wantMeme: true` (`shouldWantMeme` in `build-request.ts`: Masti copy tone, `settings.memes` on, not the automatic `welcome` turn, and no meme on either of the last two assistant replies), the reply is at least `MEME_MIN_REPLY_CHARS` (240) and `looksLikeDistress(learnerText)` is false (regex guard against stress/safety words, defense in depth behind the prompt). Input: persona, compact learner context (`stage`, up to 4 interests, up to 3 scary subjects, Hinglish mix), the latest exchange and the 40-template catalog from `MEME_TEMPLATES` (id, name, line count, per-line char budget, slot meanings, when to use). System prompt: default `{ "template": null, "lines": [] }`; pick a meme only when the template's meaning matches the core idea, step, mistake or feeling of the reply (not a shared word), the captions are specific to this exact exchange, it adds a laugh or memory hook, and it stays kind (roast the concept, exam, trap or habit, never the learner's intelligence, looks, body, family, money, identity or feelings; no profanity, adult humour, real people or current events). Never on stress/emotional support/safety replies, greetings, chit-chat, short facts or when no template fits tightly. Captions: exact template id, exact line count in slot order, each within `lineMax`, Hinglish Roman matching the learner's mix (English when English-heavy), no hashtags, quotes, emojis or trailing periods, never repeat text already printed on the template, real facts only. `parseMemeDraft` re-validates template id, line count, non-empty lines and `lineMax`; an invalid pick gets one correction attempt within the 7 s task budget (first attempt capped at 4.5 s) with `<previous_attempt_error>` stating the exact violation, while a valid `null` is final. Valid picks become the image through `createMeme` (`POST https://api.memegen.link/images` with `{ template_id, text, extension: "jpg" }`, 4.5 s timeout), returning memegen's canonical URL after `isSafeMemeImageUrl`; any failure, timeout or abort drops the meme silently (logs only `[meme]` / `[side-calls] meme` status, never captions). The result is written as a non-transient `data-meme` part after `data-memoryOps`, before `finish`, so it persists on the reply and survives reloads. All side-calls run in parallel and the meme task is bounded so the stream `finish` is never held longer than the digest call.
 
 ### 10.5 Quiz prompt — `prompts/quiz.ts`
@@ -372,7 +403,7 @@ Inputs: persona card, soul block, difficulty, count, topic, `focusConcepts`, tra
 
 ## 11. Safety & abuse
 
-- Untrusted inputs: user text, study material, custom persona fields, memory items. All are delimited, length-capped, and subordinate to `<tone_and_safety>`.
+- Untrusted inputs: user text, study material, custom persona fields, memory items, self-learning notes and probe insights. All are delimited, length-capped, and subordinate to `<tone_and_safety>`; self-learning writes also pass the memory deny-list (`isDeniedMemoryText`).
 - Strip `<` and `>` from persona and memory text server-side.
 - Never log message text, attachments or soul data; log only ids, tier, persona id, token counts, latency, error codes.
 - Abuse protection: request body cap (`LIMITS.requestMaxBytes`) + zod validation at the boundary; edge rate limiting for `/api/*` and BotID status are documented in [`docs/operations.md`](operations.md#abuse-protection).

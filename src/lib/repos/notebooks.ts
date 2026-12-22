@@ -121,7 +121,7 @@ export async function deleteNotebook(id: string): Promise<boolean> {
   return withStorage(async () => {
     return db.transaction(
       'rw',
-      [db.notebooks, db.threads, db.docs, db.chunks],
+      [db.notebooks, db.threads, db.docs, db.chunks, db.learnNotes],
       async (): Promise<boolean> => {
         const existing = await db.notebooks.get(id)
         if (!existing) return false
@@ -148,6 +148,12 @@ export async function deleteNotebook(id: string): Promise<boolean> {
             .modify({ notebookId: null, threadId: null })
         }
         await db.chunks.where('notebookId').equals(id).modify({ notebookId: null, threadId: null })
+        // Self-learning notes scoped to this folder go with the folder; global and thread notes stay.
+        await db.learnNotes
+          .where('scope')
+          .equals('folder')
+          .and((note) => note.scopeId === id)
+          .delete()
         await db.notebooks.delete(id)
         return true
       },

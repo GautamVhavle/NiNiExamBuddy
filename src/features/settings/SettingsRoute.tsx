@@ -19,6 +19,7 @@ import AppearanceSection from './sections/Appearance'
 import ChatBehaviourSection from './sections/ChatBehaviour'
 import DataSection from './sections/Data'
 import GoalsSection from './sections/Goals'
+import LearningsSection from './sections/Learnings'
 import LevelsSection from './sections/Levels'
 import MemorySection from './sections/Memory'
 import ProfileSection from './sections/Profile'
@@ -35,6 +36,7 @@ import { useIsDesktop } from './use-is-desktop'
 const SECTION_COMPONENTS: Record<SettingsSectionId, ComponentType> = {
   profile: ProfileSection,
   memory: MemorySection,
+  learnings: LearningsSection,
   levels: LevelsSection,
   goals: GoalsSection,
   chat: ChatBehaviourSection,

@@ -40,6 +40,8 @@ import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import { RANKS } from '@shared/progress'
 import type {
   AppliedMemoryOps,
+  LearnNote,
+  LearnProbe,
   Feedback,
   MemoryItem,
   MemoryKind,
@@ -141,8 +143,11 @@ import { IdleNudgeBubble } from '@/features/chat/IdleNudge'
 import { NotificationAskNote } from '@/features/chat/NotificationAsk'
 import { Markdown } from '@/features/chat/Markdown'
 import { MasteryCue } from '@/features/chat/MasteryCue'
+import { LearnProbeCard } from '@/features/chat/LearnProbeCard'
+import type { LearnProbeSaved } from '@/features/chat/LearnProbeCard'
 import { MemeCard } from '@/features/chat/MemeCard'
 import { MemoryChip } from '@/features/chat/MemoryChip'
+import { LearnBoard, LearnPausedNote } from '@/features/learnings/LearnBoard'
 import { MemoryManager } from '@/features/memory/MemoryManager'
 import {
   MemoryAddNoteForm,
@@ -4460,6 +4465,7 @@ function MemorySamples() {
         </span>
         <WorkTrace message={KS_MEMORY_TRACE_MESSAGE} memories={KS_TRACE_MEMORIES} />
       </div>
+      <LearnSamples />
     </div>
   )
 }
@@ -5610,6 +5616,293 @@ function SavedIndicatorSample() {
   )
 }
 
+const KS_LEARN_PROBE: LearnProbe = {
+  question: 'Physics ke sawaalon mein tujhe kaise samajhna sabse aasan lagta hai?',
+  scope: 'folder',
+  kind: 'preference',
+  options: [
+    {
+      id: 'opt-1',
+      label: 'Pehle diagram ya picture',
+      insight: 'Physics mein pehle diagram ya picture se samajhna pasand hai, phir steps.',
+    },
+    {
+      id: 'opt-2',
+      label: 'Seedha formula, phir steps',
+      insight: 'Formula pehle chahiye, phir usko step-by-step todna pasand hai.',
+    },
+    {
+      id: 'opt-3',
+      label: 'Roz ke real-life example',
+      insight: 'Roz ke real-life examples se concept jaldi yaad rehta hai.',
+    },
+  ],
+}
+
+const KS_LEARN_FOLDER_NAMES: Record<string, string> = { 'ks-folder-physics': 'Physics' }
+const KS_LEARN_THREAD_TITLES: Record<string, string> = { 'ks-thread-newton': 'Newton ke laws' }
+
+const sortPreviewLearnNotes = (items: readonly LearnNote[]): LearnNote[] =>
+  [...items].sort(
+    (a, b) =>
+      Number(b.pinned) - Number(a.pinned) ||
+      b.updatedAt - a.updatedAt ||
+      a.id.localeCompare(b.id),
+  )
+
+const KS_LEARN_NOTES: readonly LearnNote[] = sortPreviewLearnNotes([
+  {
+    id: 'ks-learn-1',
+    text: 'Physics mein pehle diagram ya picture se samajhna pasand hai, phir steps.',
+    kind: 'preference',
+    scope: 'folder',
+    scopeId: 'ks-folder-physics',
+    source: 'probe',
+    pinned: true,
+    createdAt: KS_TIME,
+    updatedAt: KS_TIME,
+  },
+  {
+    id: 'ks-learn-2',
+    text: 'Formula yaad karne se pehle ek chhota real-life example chahiye.',
+    kind: 'preference',
+    scope: 'global',
+    source: 'probe',
+    pinned: false,
+    createdAt: KS_TIME,
+    updatedAt: KS_TIME,
+  },
+  {
+    id: 'ks-learn-3',
+    text: 'Is chapter mein numerical steps ek-ek line mein chahiye.',
+    kind: 'preference',
+    scope: 'thread',
+    scopeId: 'ks-thread-newton',
+    source: 'probe',
+    pinned: false,
+    createdAt: KS_TIME,
+    updatedAt: KS_TIME,
+  },
+  {
+    id: 'ks-learn-4',
+    text: 'Exam se ek hafta pehle sirf trap aur PYQ wale sawaal chahiye.',
+    kind: 'goal',
+    scope: 'global',
+    source: 'user',
+    pinned: false,
+    createdAt: KS_TIME,
+    updatedAt: KS_TIME,
+  },
+])
+
+function useLearnBoardPreview(initial: readonly LearnNote[], withToast: boolean) {
+  const [notes, setNotes] = useState<LearnNote[]>(() => sortPreviewLearnNotes(initial))
+  const nextIdRef = useRef(1)
+  const manager = copy.settings.learnings.manager
+  const sampleToast = (action: string) => {
+    if (!withToast) return
+    toast(copy.kitchen.learnBoardSampleToast.replace('{action}', action))
+  }
+
+  return {
+    notes,
+    onAdd: async (input: { text: string; kind: MemoryKind }): Promise<LearnNote | null> => {
+      const now = Date.now()
+      const note: LearnNote = {
+        id: `ks-learn-new-${nextIdRef.current++}`,
+        text: input.text,
+        kind: input.kind,
+        scope: 'global',
+        source: 'user',
+        pinned: false,
+        createdAt: now,
+        updatedAt: now,
+      }
+      setNotes((previous) => sortPreviewLearnNotes([...previous, note]))
+      sampleToast(manager.addDone)
+      return note
+    },
+    onUpdateText: async (id: string, text: string): Promise<LearnNote | null> => {
+      const existing = notes.find((note) => note.id === id)
+      if (!existing) return null
+      const updated: LearnNote = { ...existing, text, updatedAt: Date.now() }
+      setNotes((previous) =>
+        sortPreviewLearnNotes(previous.map((note) => (note.id === id ? updated : note))),
+      )
+      return updated
+    },
+    onTogglePin: async (note: LearnNote): Promise<LearnNote | null> => {
+      const existing = notes.find((entry) => entry.id === note.id)
+      if (!existing) return null
+      const updated: LearnNote = {
+        ...existing,
+        pinned: !existing.pinned,
+        updatedAt: Date.now(),
+      }
+      setNotes((previous) =>
+        sortPreviewLearnNotes(previous.map((entry) => (entry.id === note.id ? updated : entry))),
+      )
+      return updated
+    },
+    onDelete: async (note: LearnNote): Promise<boolean> => {
+      setNotes((previous) => previous.filter((entry) => entry.id !== note.id))
+      sampleToast(manager.deleted)
+      return true
+    },
+    onWipe: async (): Promise<number | null> => {
+      const count = notes.length
+      setNotes([])
+      sampleToast(manager.wiped)
+      return count
+    },
+  }
+}
+
+function LearnProbePreview() {
+  const [saved, setSaved] = useState<LearnProbeSaved | null>(null)
+  return (
+    <LearnProbeCard
+      probe={KS_LEARN_PROBE}
+      folderName="Physics"
+      saved={saved}
+      onPick={(option) => {
+        setSaved({
+          noteId: 'ks-learn-preview',
+          optionId: option.id,
+          insight: option.insight,
+          scope: KS_LEARN_PROBE.scope,
+        })
+        toast(copy.kitchen.learnProbeSavedToast)
+      }}
+      onDismiss={() => toast(copy.kitchen.learnProbeDismissToast)}
+      onUndo={() => {
+        setSaved(null)
+        toast(copy.learn.undone)
+      }}
+      animateIn
+    />
+  )
+}
+
+function LearnSamples() {
+  const sample = useLearnBoardPreview(KS_LEARN_NOTES, true)
+  const empty = useLearnBoardPreview([], true)
+  const longProbe: LearnProbe = {
+    ...KS_LEARN_PROBE,
+    scope: 'thread',
+    options: [
+      {
+        ...KS_LEARN_PROBE.options[0]!,
+        label: 'Pehle ek chhota diagram ya picture dikhao, phir formula ke steps',
+      },
+      {
+        ...KS_LEARN_PROBE.options[2]!,
+        label: 'Roz ke real-life example se shuru karo, phir exam wala sawaal',
+      },
+    ],
+  }
+
+  return (
+    <div data-slot="learn-samples" className="flex min-w-0 flex-col gap-5">
+      <div className="flex min-w-0 flex-col gap-1">
+        <h3 className="font-hand text-sm font-bold text-muted-foreground">
+          {copy.kitchen.learnTitle}
+        </h3>
+        <p className="min-w-0 text-xs leading-relaxed text-muted-foreground wrap-break-word">
+          {copy.kitchen.learnDescription}
+        </p>
+      </div>
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.learnProbeLabel}
+          </span>
+          <LearnProbePreview />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.learnProbeSavedLabel}
+          </span>
+          <LearnProbeCard
+            probe={KS_LEARN_PROBE}
+            folderName="Physics"
+            saved={{
+              noteId: 'ks-learn-saved',
+              optionId: 'opt-1',
+              insight: KS_LEARN_PROBE.options[0]?.insight ?? '',
+              scope: 'folder',
+            }}
+            onUndo={() => toast(copy.learn.undone)}
+            animateIn={false}
+          />
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.learnProbeLongLabel}
+        </span>
+        <div className="w-[320px] max-w-full min-w-0">
+          <LearnProbeCard
+            probe={longProbe}
+            saved={{
+              noteId: 'ks-learn-long',
+              optionId: 'opt-1',
+              insight: 'Physics mein pehle diagram ya picture se samajhna pasand hai, phir steps.',
+              scope: 'thread',
+            }}
+            onUndo={() => toast(copy.learn.undone)}
+            animateIn={false}
+          />
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="font-hand text-xs font-bold text-muted-foreground">
+          {copy.kitchen.learnBoardLabel}
+        </span>
+        <div className="w-full max-w-[760px] min-w-0">
+          <LearnBoard
+            notes={sample.notes}
+            folderNames={KS_LEARN_FOLDER_NAMES}
+            threadTitles={KS_LEARN_THREAD_TITLES}
+            onAdd={sample.onAdd}
+            onUpdateText={sample.onUpdateText}
+            onTogglePin={sample.onTogglePin}
+            onDelete={sample.onDelete}
+            onWipe={sample.onWipe}
+          />
+        </div>
+      </div>
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.learnBoardEmptyLabel}
+          </span>
+          <div className="w-full max-w-md min-w-0">
+            <LearnBoard
+              notes={empty.notes}
+              folderNames={KS_LEARN_FOLDER_NAMES}
+              threadTitles={KS_LEARN_THREAD_TITLES}
+              onAdd={empty.onAdd}
+              onUpdateText={empty.onUpdateText}
+              onTogglePin={empty.onTogglePin}
+              onDelete={empty.onDelete}
+              onWipe={empty.onWipe}
+            />
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.learnPausedLabel}
+          </span>
+          <div className="w-full max-w-md min-w-0">
+            <LearnPausedNote />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 const KS_IMPORT_RECEIPT: ImportSummary = {
   schemaVersion: 1,
   importedAt: 0,
@@ -5623,6 +5916,7 @@ const KS_IMPORT_RECEIPT: ImportSummary = {
     quizzes: 2,
     soul: 1,
     memories: 4,
+    learnNotes: 3,
     concepts: 3,
     progress: 9,
     studioFolders: 1,

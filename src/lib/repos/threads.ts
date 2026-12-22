@@ -36,6 +36,8 @@ export async function createThread(init: CreateThreadInit = {}): Promise<Thread>
     updatedAt: init.updatedAt ?? now,
   }
   if (init.memory !== undefined) thread.memory = init.memory
+  if (init.learnProbeTurn !== undefined) thread.learnProbeTurn = init.learnProbeTurn
+  if (init.learnProbeCount !== undefined) thread.learnProbeCount = init.learnProbeCount
   if (init.deletedAt !== undefined) thread.deletedAt = init.deletedAt
   await persist(() => db.threads.put(thread))
   return thread
@@ -88,7 +90,7 @@ export async function restoreThread(id: string, updatedAt?: number): Promise<boo
   }, false)
 }
 
-const PURGE_TABLES = [db.threads, db.messages, db.docs, db.chunks, db.quizzes]
+const PURGE_TABLES = [db.threads, db.messages, db.docs, db.chunks, db.quizzes, db.learnNotes]
 
 /**
  * Deletes the thread rows and their cascade. Must run inside a rw transaction
@@ -125,6 +127,12 @@ async function cascadeDeleteThreads(ids: string[]): Promise<void> {
 
   await db.quizzes.where('threadId').anyOf(ids).delete()
   await db.messages.where('threadId').anyOf(ids).delete()
+  // Self-learning notes scoped to these chats die with them; global and folder notes stay.
+  await db.learnNotes
+    .where('scopeId')
+    .anyOf(ids)
+    .and((note) => note.scope === 'thread')
+    .delete()
   await db.threads.bulkDelete(ids)
 }
 

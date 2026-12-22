@@ -14,6 +14,8 @@ import type {
 } from '@shared/types'
 import { copy } from '@/copy'
 import { selectSoulPayload } from '@/features/memory/select'
+import { selectSelfLearnPayload } from '@/features/learnings/select'
+import { shouldWantLearnProbe } from '@/features/learnings/trigger'
 import { getPersona } from '@/lib/repos/personas'
 import { getThread } from '@/lib/repos/threads'
 import { getNotebook } from '@/lib/repos/notebooks'
@@ -541,8 +543,9 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
   const compact = selectCompactionMessages(capped, windowMessages, thread?.memory, tier)
 
   // Step 6: soul profile + memories within the soul budget (docs/ai-engineering §6.4).
+  const soulQuery = latestUserText(windowMessages)
   const soul = await selectSoulPayload({
-    query: latestUserText(windowMessages),
+    query: soulQuery,
     budget: TIERS[tier].budgets.soulTokens,
   })
 
@@ -588,11 +591,30 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
   }
 
   let folderBrief: string | undefined
+  let folderName: string | undefined
   if (notebookId) {
     const folder = await getNotebook(notebookId)
     const brief = folder?.brief?.trim()
     if (brief) folderBrief = brief.slice(0, LIMITS.folderBriefChars)
+    const name = folder?.name?.trim()
+    if (name) folderName = name.slice(0, LIMITS.soul.name)
   }
+
+  // Step 7b: scoped self-learning notes within the tier's small budget (§6.6).
+  const selfLearn = await selectSelfLearnPayload({
+    query: soulQuery,
+    threadId: input.threadId,
+    notebookId,
+    budget: TIERS[tier].budgets.selfLearnTokens,
+  })
+  const wantLearnProbe = shouldWantLearnProbe({
+    enabled: settings.selfLearnEnabled !== false,
+    userTurns: thread?.userTurns ?? 0,
+    messages: input.messages,
+    thread: thread ?? null,
+    threadId: input.threadId,
+  })
+
   const body: ChatRequestBody = {
     id: input.threadId,
     messages: windowMessages,
@@ -601,6 +623,8 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
     soul,
     intent: input.intent,
     ...(folderBrief ? { folderBrief } : {}),
+    ...(selfLearn ? { selfLearn } : {}),
+    ...(folderName ? { learnFolderName: folderName } : {}),
     context,
     // Step 8: a pending-titled thread asks for a title (first exchange);
     // memory-ops cadence from docs/ai-engineering §6.3 + settings.memoryEnabled.
@@ -610,6 +634,7 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
       userTurns: thread?.userTurns ?? 0,
       messages: input.messages,
     }),
+    wantLearnProbe,
     wantMeme: shouldWantMeme({
       memes: settings.memes !== false,
       copyTone: settings.copyTone,

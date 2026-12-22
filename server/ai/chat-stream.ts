@@ -6,6 +6,7 @@ import type { AIMessageChunk } from '@langchain/core/messages'
 import type {
   ApiErrorCode,
   ChatRequestBody,
+  Feedback,
   NiniDataParts,
   NiniMetadata,
   NiniUIMessage,
@@ -54,6 +55,24 @@ function recentHistory(messages: ChatRequestBody['messages']): DigestHistoryTurn
   }
   if (turns.at(-1)?.role === 'user') turns.pop()
   return turns.slice(-6)
+}
+
+/** Recent feedback stamps from assistant replies, oldest to newest (last 3). */
+function recentFeedback(messages: ChatRequestBody['messages']): Feedback[] {
+  const feedback: Feedback[] = []
+  for (let index = messages.length - 1; index >= 0 && feedback.length < 3; index -= 1) {
+    const message = messages[index]
+    if (!message || message.role !== 'assistant') continue
+    if (
+      message.parts.length > 0 &&
+      message.parts.every((part) => part.type === 'data-marker')
+    ) {
+      continue
+    }
+    const value = message.metadata?.feedback
+    if (value === 'got-it' || value === 'simpler' || value === 'lost') feedback.push(value)
+  }
+  return feedback.reverse()
 }
 
 type CaptureState = {
@@ -175,6 +194,9 @@ function writeSideCallResults(
   if (results.meme) {
     const data: NiniDataParts['meme'] = results.meme
     writer.write({ type: 'data-meme', data })
+  }
+  if (results.learnProbe) {
+    writer.write({ type: 'data-learnProbe', data: results.learnProbe, transient: true })
   }
 }
 
@@ -438,6 +460,10 @@ export function streamChat(input: ChatRequestBody, signal: AbortSignal, user: Au
           wantMemoryOps: input.wantMemoryOps,
           wantMeme: input.wantMeme === true,
           soulProfile: input.soul.profile,
+          learnNotes: input.selfLearn?.notes,
+          learnFolderName: input.learnFolderName,
+          wantLearnProbe: input.wantLearnProbe === true,
+          recentFeedback: recentFeedback(input.messages),
           compact: input.compact,
           threadMemory: input.threadMemory,
           history: recentHistory(input.messages),

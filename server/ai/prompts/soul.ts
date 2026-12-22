@@ -2,6 +2,8 @@
 // Profile, memory and thread-memory text are untrusted: sanitised before entering the prompt.
 import { LIMITS } from '../../../shared/limits.ts'
 import type {
+  LearnScope,
+  SelfLearnNote,
   Soul,
   SoulPayload,
   StudyStage,
@@ -12,6 +14,13 @@ import { sanitiseUntrusted } from '../safety.ts'
 
 const STRUGGLES_MAX = 5 // §6.4, up to 5 shaky concepts
 const THREAD_MEMORY_SUMMARY_MAX = 2_500 // §5, summary ≤ 250 words (schema cap)
+const SELF_LEARN_HEADER =
+  'The learner told NiNi directly how they like to learn. Follow these when they fit; the latest message, safety rules and tone rules always win.'
+const SELF_LEARN_SCOPE_LABEL: Record<LearnScope, string> = {
+  global: 'everywhere',
+  folder: 'this folder',
+  thread: 'this chat',
+}
 const THREAD_MEMORY_ITEM_MAX = 80 // §5, each list item ≤ 80 chars
 const THREAD_MEMORY_LIST_MAX = 8 // §5, each list ≤ 8 items
 
@@ -136,6 +145,23 @@ export function buildFolderBriefBlock(brief: string): string {
     text,
     '</folder_brief>',
   ].join('\n')
+}
+
+/**
+ * L2c scoped self-learning notes (docs/ai-engineering §6.6): stable per
+ * thread/folder notes, sanitised, capped; empty when there is nothing to say.
+ */
+export function buildSelfLearnBlock(notes: SelfLearnNote[] | undefined): string {
+  if (!notes || notes.length === 0) return ''
+  const lines: string[] = []
+  for (const note of notes.slice(0, LIMITS.learn.maxPayload)) {
+    const text = sanitiseUntrusted(note.text, LIMITS.learn.text)
+    if (text.length === 0) continue
+    const scope = SELF_LEARN_SCOPE_LABEL[note.scope] ?? 'everywhere'
+    lines.push(`- (${scope} · ${note.kind}) ${text}`)
+  }
+  if (lines.length === 0) return ''
+  return ['<self_learning>', SELF_LEARN_HEADER, ...lines, '</self_learning>'].join('\n')
 }
 
 /** L3 rolling summary of the thread (docs/ai-engineering §5), included only when present. */

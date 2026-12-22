@@ -255,6 +255,8 @@ export type MessageListProps = {
   suggestionsSlot?: ReactNode
   /** Live mastery cue slot rendered under the latest reply's stamps. */
   masteryCueSlot?: ReactNode
+  /** Occasional self-learning probe slot rendered under the latest reply. */
+  learnProbeSlot?: ReactNode
   /**
    * Transient re-explain bridge label (Task 4.4): rendered right above the
    * active follow-up explanation turn, never as a persisted marker.
@@ -550,6 +552,7 @@ export function MessageList({
   onMemoryForgotten,
   suggestionsSlot,
   masteryCueSlot,
+  learnProbeSlot,
   bridge = null,
   scrollMargin = 0,
   empty,
@@ -1021,6 +1024,15 @@ export function MessageList({
                 className="[content-visibility:visible]!"
               >
                 {suggestionsSlot}
+              </MessageScrollerItem>
+            ) : null}
+
+            {learnProbeSlot ? (
+              <MessageScrollerItem
+                messageId="learn-probe-slot"
+                className="[content-visibility:visible]!"
+              >
+                {learnProbeSlot}
               </MessageScrollerItem>
             ) : null}
 

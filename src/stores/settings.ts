@@ -28,6 +28,7 @@ export type Settings = {
   memes: boolean
   idleNudges: boolean
   memoryEnabled: boolean
+  selfLearnEnabled: boolean
   gamification: boolean
   dailyGoal: DailyGoal
   copyTone: CopyTone
@@ -56,6 +57,7 @@ export const DEFAULT_SETTINGS: SettingsData = {
   memes: true,
   idleNudges: true,
   memoryEnabled: true,
+  selfLearnEnabled: true,
   gamification: false,
   dailyGoal: 20,
   copyTone: 'masti',
@@ -80,6 +82,7 @@ const toData = (state: Settings): SettingsData => ({
   memes: state.memes,
   idleNudges: state.idleNudges,
   memoryEnabled: state.memoryEnabled,
+  selfLearnEnabled: state.selfLearnEnabled,
   gamification: state.gamification,
   dailyGoal: state.dailyGoal,
   copyTone: state.copyTone,
@@ -136,6 +139,7 @@ const sanitizeSettings = (persisted: unknown): SettingsData => {
     memes: boolOr(raw.memes, DEFAULT_SETTINGS.memes),
     idleNudges: boolOr(raw.idleNudges, DEFAULT_SETTINGS.idleNudges),
     memoryEnabled: boolOr(raw.memoryEnabled, DEFAULT_SETTINGS.memoryEnabled),
+    selfLearnEnabled: boolOr(raw.selfLearnEnabled, DEFAULT_SETTINGS.selfLearnEnabled),
     gamification: boolOr(raw.gamification, DEFAULT_SETTINGS.gamification),
     dailyGoal: oneOf(raw.dailyGoal, DAILY_GOALS, DEFAULT_SETTINGS.dailyGoal),
     copyTone: oneOf(raw.copyTone, COPY_TONES, DEFAULT_SETTINGS.copyTone),
@@ -157,7 +161,7 @@ export const useSettings = create<Settings>()(
     {
       name: 'nini:settings',
       storage: createJSONStorage(createScopedStateStorage),
-      version: 5,
+      version: 6,
       partialize: toData,
       migrate: (persisted, version) => {
         const next = sanitizeSettings(persisted)
@@ -169,6 +173,7 @@ export const useSettings = create<Settings>()(
         if (version < 4 && next.theme === 'system') next.theme = 'rough-copy'
         // v5: Wide is the default chat column; the old default Focused follows.
         if (version < 5 && next.chatWidth === 'focused') next.chatWidth = 'wide'
+        // v6: self-learning defaults on (sanitize already fills missing keys with true).
         return next
       },
       merge: (persisted, current) => ({ ...current, ...sanitizeSettings(persisted) }),

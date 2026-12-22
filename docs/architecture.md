@@ -26,10 +26,10 @@ flowchart LR
 ## Chat request lifecycle
 
 1. **Composer**: `sendMessage({ text, files })`. Images become `file` parts with compressed data URLs. Documents are extracted and stored in IndexedDB, then referenced through `metadata.attachments`.
-2. **Transport**: `buildChatRequest()` assembles the request from `docs/ai-engineering.md` §4: clean history window, `compact` overflow candidates, `soul` via `selectSoulPayload`, `threadMemory`, `context` via `searchStudyMaterial`, `wantTitle`, `wantMemoryOps` and the byte cap (≤ 3.8 MB, under Vercel's 4.5 MB limit).
-3. **`POST /api/chat`**: byte cap, JSON content-type and same-origin guard, zod validation, `resolveModelChoice` (tier routing plus vision fallback), `assembleMessages()` (stable system prefix L0 to L3, history, and L5 turn context prepended to the last user message), `fitToBudget()`, then `ChatDeepSeek.stream()` with `x-opencode-session`.
-4. **Server stream**: writes one `source-document` part per context chunk first (so Sources and inline citations render immediately), then forwards reasoning and text UI chunks. After the text completes, side-calls run in parallel and emit `data-suggestions`, `data-concept` (persisted), `data-title`, `data-threadMemory` and `data-memoryOps` before `finish`, whose `messageMetadata` carries token usage. Side-call failures are swallowed; the main reply never fails because of a side-call.
-5. **Client**: `onData` saves title, thread memory and memory ops (showing the memory chip). `onFinish` persists messages (also on abort or error, marked interrupted) and records progress points.
+2. **Transport**: `buildChatRequest()` assembles the request from `docs/ai-engineering.md` §4: clean history window, `compact` overflow candidates, `soul` via `selectSoulPayload`, `threadMemory`, `context` via `searchStudyMaterial`, `selfLearn` via `selectSelfLearnPayload` (§6.6), `learnFolderName`, `wantTitle`, `wantMemoryOps`, `wantLearnProbe` and the byte cap (≤ 3.8 MB, under Vercel's 4.5 MB limit).
+3. **`POST /api/chat`**: byte cap, JSON content-type and same-origin guard, zod validation, `resolveModelChoice` (tier routing plus vision fallback), `assembleMessages()` (stable system prefix L0 to L3, including the optional L2c self-learning block, history, and L5 turn context prepended to the last user message), `fitToBudget()`, then `ChatDeepSeek.stream()` with `x-opencode-session`.
+4. **Server stream**: writes one `source-document` part per context chunk first (so Sources and inline citations render immediately), then forwards reasoning and text UI chunks. After the text completes, side-calls run in parallel and emit `data-suggestions`, `data-concept` (persisted), `data-title`, `data-threadMemory`, `data-memoryOps` and, when the client asked with `wantLearnProbe`, the transient `data-learnProbe` before `finish`, whose `messageMetadata` carries token usage. Side-call failures are swallowed; the main reply never fails because of a side-call.
+5. **Client**: `onData` saves title, thread memory and memory ops (showing the memory chip), and shows the one-tap self-learning probe under the latest reply (saving one scoped note on tap, no second model call). `onFinish` persists messages (also on abort or error, marked interrupted) and records progress points.
 
 ## Context layers
 
@@ -40,6 +40,8 @@ What the model sees, in order (`docs/ai-engineering.md` §2):
 | L0 | Core rules: role, language, NiNi Ladder teaching method, formatting, safety, style example | system | per `PROMPT_VERSION` |
 | L1 | Persona card: character soul, voice, catchphrases, accent | system | when the character changes |
 | L2 | Learner soul: profile, selected memories, shaky concepts | system | rarely |
+| L2b | Folder brief: learner-authored study context for the folder | system, after soul before self-learning | when the folder brief changes |
+| L2c | Self-learning notes: scoped teaching preferences the learner chose | system, after folder brief before thread memory | when a probe is answered or notes are edited |
 | L3 | Thread memory: rolling summary | system, last block | after compaction |
 | L4 | History window | messages | every turn (append-only) |
 | L5 | Turn context: intent and study material | prepended to the last user message server-side, never persisted | every turn |
@@ -51,21 +53,21 @@ The prompt is ordered stable-prefix to volatile-suffix so provider prefix cachin
 
 Per-tier token budgets (`shared/tiers.ts`, `docs/ai-engineering.md` §3). The client fits to them and the server re-checks with `fitToBudget`:
 
-| Level | Soul | Thread memory | Study context | History | Output |
-| --- | --- | --- | --- | --- | --- |
-| Chhota Recharge (`chhota`) | 400 | 500 | 4,000 | 8,000 | 2,000 |
-| Medium Masala (`medium`) | 600 | 800 | 12,000 | 24,000 | 6,000 |
-| Bada Packet (`bada`) | 800 | 1,000 | 16,000 | 32,000 | 8,000 |
-| Topper Mode (`xl`) | 800 | 1,200 | 24,000 | 48,000 | 12,000 |
-| Baahubali Brain (`baahubali`) | 1,000 | 1,500 | 48,000 | 96,000 | 16,000 |
+| Level | Soul | Thread memory | Folder brief | Self-learning | Study context | History | Output |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Chhota Recharge (`chhota`) | 400 | 500 | 240 | 120 | 4,000 | 8,000 | 2,000 |
+| Medium Masala (`medium`) | 600 | 800 | 240 | 160 | 12,000 | 24,000 | 6,000 |
+| Bada Packet (`bada`) | 800 | 1,000 | 240 | 200 | 16,000 | 32,000 | 8,000 |
+| Topper Mode (`xl`) | 800 | 1,200 | 240 | 220 | 24,000 | 48,000 | 12,000 |
+| Baahubali Brain (`baahubali`) | 1,000 | 1,500 | 240 | 260 | 48,000 | 96,000 | 16,000 |
 
-- **Fit to budget** trims, in order: older images, oldest history messages (never fewer than the last two), lowest-scoring study chunks, unpinned memories, thread-memory concepts. L0, L1 and the last user message are never trimmed. If the server trims, it emits `data-notice { kind: 'context-trimmed' }`.
+- **Fit to budget** trims, in order: folder brief, self-learning block (last note line then whole block), older images, oldest history messages (never fewer than the last two), lowest-scoring study chunks, unpinned memories, thread-memory concepts. L0, L1 and the last user message are never trimmed. If the server trims, it emits `data-notice { kind: 'context-trimmed' }`.
 - **Compaction** is incremental and anchored. Messages outside the window are offered as `compact` input, and the compaction side-call merges them into the previous `ThreadMemory` (`summary`, `concepts`, `struggles`, `openLoops`, `upToMessageId`). If compaction fails, the overflow is offered again on the next turn.
 - **Retrieval**: chunks are indexed lazily per scope with MiniSearch (fuzzy, prefix), queried with the newest user text, previous user text and last concept name, boosted for recently attached or pinned docs, deduplicated and merged for adjacent chunks from the same document, then emitted with `S1...` refs in order. With no docs in scope, search is skipped.
 
 ## Side-calls, routing and endpoints
 
-Side-calls (`server/ai/side-calls.ts`) use `deepseek-v4.1-flash` with reasoning off (`effort: 'none'`) and short timeouts: digest (suggestions + concept, 8 s), title (8 s), compaction (10 s), memory ops (8 s). Quiz uses flash for Chhota and Medium, and pro for Bada and up (high effort, 270 s). Studio uses one streamed build call (flash for Chhota/Medium, pro for Bada+, no reasoning, 14,000 output tokens, 230 s) with direct mechanic/style selection from prompt menus, plus an optional repair call (flash or the learner's pro pick, 150 s). Structured output tries `functionCalling`, retries once with `jsonMode`, then either drops the side-call or returns `UPSTREAM_ERROR`. Quiz drafts are zod-validated (including exactly one correct option) and regenerated once.
+Side-calls (`server/ai/side-calls.ts`) use `deepseek-v4.1-flash` with reasoning off (`effort: 'none'`) and short timeouts: digest (suggestions + concept, 8 s), title (8 s), compaction (10 s), memory ops (8 s), self-learning probe (8 s; only when the client asks with `wantLearnProbe`). Quiz uses flash for Chhota and Medium, and pro for Bada and up (high effort, 270 s). Studio uses one streamed build call (flash for Chhota/Medium, pro for Bada+, no reasoning, 14,000 output tokens, 230 s) with direct mechanic/style selection from prompt menus, plus an optional repair call (flash or the learner's pro pick, 150 s). Structured output tries `functionCalling`, retries once with `jsonMode`, then either drops the side-call or returns `UPSTREAM_ERROR`. Quiz drafts are zod-validated (including exactly one correct option) and regenerated once.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -82,10 +84,10 @@ Errors are returned as typed `ApiErrorBody` `{ error: { code, message } }` with 
 
 ## Data and privacy
 
-- **Local-first by design:** IndexedDB (Dexie: notebooks, threads, messages, study docs and chunks, quizzes, concepts, progress events, memories, personas, soul, cheat sheets, games, visuals, studio folders) plus `localStorage` for settings. There is no server database. Sign-in is handled by Auth0 (Universal Login, Authorization Code + PKCE, refresh token rotation); the first account on a browser keeps the legacy `nini` database and unscoped keys, and every other account gets its own database and key prefix (`src/lib/user-scope.ts`, `docs/operations.md`).
-- **Export, import and wipe:** Settings › Data & privacy exports a JSON backup (`DATA_SCHEMA_VERSION = 1`), imports with a validated merge, deletes chats, docs or memories, and wipes everything behind a typed confirmation. If storage is full or blocked (private mode), the app keeps working in memory and shows a persistent banner with an export shortcut instead of white-screening.
-- **What leaves the device:** the Auth0 access token on every API call, and the request body of model routes (`/api/chat`, `/api/quiz`, `/api/studio/*`): the current history window, soul payload, selected memories, retrieved study chunks and attachments needed for that turn. Nothing is stored server-side. Auth0 handles login (the app never sees your password). When LangSmith tracing is enabled, run metadata includes the account id, email and name, while inputs and outputs stay hidden. Vercel Web Analytics records cookieless page-view events for the public site; it never receives chats, documents, memories or soul data.
-- **Memory hygiene:** the prompt forbids storing sensitive categories, the server runs a deny-list regex over memory `add` and `update` text, and learners can view, edit, pin, pause, delete or wipe everything NiNi remembers. The app never asks for age, school, location, contact details or sensitive categories.
+- **Local-first by design:** IndexedDB (Dexie: notebooks, threads, messages, study docs and chunks, quizzes, concepts, progress events, memories, self-learning notes, personas, soul, cheat sheets, games, visuals, studio folders) plus `localStorage` for settings. There is no server database. Sign-in is handled by Auth0 (Universal Login, Authorization Code + PKCE, refresh token rotation); the first account on a browser keeps the legacy `nini` database and unscoped keys, and every other account gets its own database and key prefix (`src/lib/user-scope.ts`, `docs/operations.md`).
+- **Export, import and wipe:** Settings › Data & privacy exports a JSON backup (`DATA_SCHEMA_VERSION = 1`) including self-learning notes, imports with a validated merge, deletes chats, docs, memories or self-learning notes (and folder/thread deletion cascades to scoped notes), and wipes everything behind a typed confirmation. If storage is full or blocked (private mode), the app keeps working in memory and shows a persistent banner with an export shortcut instead of white-screening.
+- **What leaves the device:** the Auth0 access token on every API call, and the request body of model routes (`/api/chat`, `/api/quiz`, `/api/studio/*`): the current history window, soul payload, selected memories, selected self-learning notes (and the folder name for a probe), retrieved study chunks and attachments needed for that turn. Nothing is stored server-side. Auth0 handles login (the app never sees your password). When LangSmith tracing is enabled, run metadata includes the account id, email and name, while inputs and outputs stay hidden. Vercel Web Analytics records cookieless page-view events for the public site; it never receives chats, documents, memories or soul data.
+- **Memory hygiene:** the prompt forbids storing sensitive categories, the server runs a deny-list regex over memory `add`/`update` text and over self-learning probe insights (the client repo checks the same list before writing), and learners can view, edit, pin, pause, delete or wipe everything NiNi remembers, including self-learning notes in Settings › Self-learning. The app never asks for age, school, location, contact details or sensitive categories.
 - **Tracing is off by default** and, when enabled, hides inputs and outputs so message content is not captured.
 
 See [`docs/ai-engineering.md`](ai-engineering.md) for prompt architecture and budgets, [`docs/operations.md`](operations.md) for setup, security headers, rate limiting and deployment, and [`docs/design-system.md`](design-system.md) for UI contracts.

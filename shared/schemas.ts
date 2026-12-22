@@ -60,6 +60,7 @@ const STUDY_STAGES = [
 ] as const
 const ADDRESS_AS = ['bhai', 'behen', 'dost', 'naam'] as const
 const MEMORY_KINDS = ['preference', 'struggle', 'strength', 'goal', 'interest', 'fact'] as const
+const LEARN_SCOPES = ['global', 'folder', 'thread'] as const
 const QUIZ_DIFFICULTIES = ['aasan', 'theek-thaak', 'dimaag-hila-de'] as const
 
 const LevelZeroToFiveSchema = z.union([
@@ -122,6 +123,16 @@ export const SoulPayloadSchema = z.object({
   profile: SoulSchema.nullable(),
   memories: z.array(SoulMemorySchema).max(LIMITS.memory.maxItems),
   struggles: z.array(z.string().min(1).max(SOUL_LIST_ITEM_MAX)).max(SOUL_STRUGGLES_MAX),
+})
+
+export const SelfLearnNoteSchema = z.object({
+  text: z.string().min(1).max(LIMITS.learn.text),
+  kind: MemoryKindSchema,
+  scope: z.enum(LEARN_SCOPES),
+})
+
+export const SelfLearnPayloadSchema = z.object({
+  notes: z.array(SelfLearnNoteSchema).max(LIMITS.learn.maxPayload),
 })
 
 export const MemoryOpsSchema = z.object({
@@ -261,12 +272,15 @@ export const ChatRequestSchema = z.object({
   soul: SoulPayloadSchema,
   intent: z.enum(CHAT_INTENTS),
   folderBrief: z.string().max(LIMITS.folderBriefChars).optional(),
+  selfLearn: SelfLearnPayloadSchema.optional(),
+  learnFolderName: z.string().max(LIMITS.soul.name).optional(),
   threadMemory: ThreadMemorySchema.optional(),
   compact: z.array(ChatMessageSchema).max(LIMITS.compactMaxMessages).optional(),
   context: z.array(ContextChunkSchema).max(CONTEXT_MAX_CHUNKS),
   notesInScope: z.boolean().optional(),
   wantTitle: z.boolean(),
   wantMemoryOps: z.boolean(),
+  wantLearnProbe: z.boolean().optional(),
   wantMeme: z.boolean().optional(),
 })
 

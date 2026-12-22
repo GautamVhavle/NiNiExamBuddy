@@ -28,6 +28,22 @@ export const LIMITS = {
   /** Optional folder brief (Notebook.brief) shown in the system prompt. */
   folderBriefChars: 600,
   memory: { text: 120, maxItems: 60 },
+  /** Self-learning notes (docs/ai-engineering §6.6): scoped teaching preferences. */
+  learn: {
+    text: 140,
+    maxItems: 60,
+    maxPayload: 10,
+    maxGlobalNotes: 2,
+    maxFolderNotes: 3,
+    maxThreadNotes: 3,
+    maxProbesPerThread: 4,
+    questionChars: 120,
+    optionLabelChars: 60,
+    optionInsightChars: 140,
+    optionCount: { min: 2, max: 4 },
+    cooldownMs: 20 * 60 * 1000,
+    probeGapTurns: 4,
+  },
   quizCount: { min: 3, max: 10, default: 5 },
   quizPromptChars: 200,
   quizTopicChars: 60,

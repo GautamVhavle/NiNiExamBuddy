@@ -339,6 +339,7 @@ const RECEIPT_ORDER: readonly ReceiptKey[] = [
   'personas',
   'soul',
   'memories',
+  'learnNotes',
   'quizzes',
   'concepts',
   'progress',

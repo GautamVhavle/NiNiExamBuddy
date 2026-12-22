@@ -82,6 +82,51 @@ export type MemoryOps = {
   remove: string[]
 }
 
+/** Self-learning notes (docs/ai-engineering §6.6): scoped teaching preferences. */
+export type LearnScope = 'global' | 'folder' | 'thread'
+
+export type LearnSource = 'probe' | 'user'
+
+export type LearnNote = {
+  id: string
+  text: string
+  kind: MemoryKind
+  scope: LearnScope
+  /** notebookId when scope is `folder`, threadId when `thread`; absent for `global`. */
+  scopeId?: string
+  source: LearnSource
+  pinned: boolean
+  createdAt: number
+  updatedAt: number
+  lastUsedAt?: number
+}
+
+/** One self-learning note as sent in a chat request (no ids needed in the prompt). */
+export type SelfLearnNote = {
+  text: string
+  kind: MemoryKind
+  scope: LearnScope
+}
+
+export type SelfLearnPayload = {
+  notes: SelfLearnNote[]
+}
+
+/** One tappable answer to a self-learning probe; picking it saves `insight`. */
+export type LearnProbeOption = {
+  id: string
+  label: string
+  insight: string
+}
+
+/** Occasional side-call question about how the learner likes to learn. */
+export type LearnProbe = {
+  question: string
+  options: LearnProbeOption[]
+  scope: LearnScope
+  kind: MemoryKind
+}
+
 /**
  * Result of applying a `MemoryOps` batch on the client (Task 7.4). The first
  * three fields are the public contract; `previous` carries the snapshots
@@ -137,6 +182,7 @@ export type NiniDataParts = {
   threadMemory: ThreadMemory // transient
   memoryOps: MemoryOps // transient
   memoryChip: AppliedMemoryOps // client-only: persisted chip + undo snapshot for one turn
+  learnProbe: LearnProbe // transient
   notice: { kind: 'tier-fallback' | 'context-trimmed'; text: string }
   marker: { kind: 'compaction' | 'character-switch' | 'level-switch' | 'quiz-done' | 'rewind'; text: string } // client-only thread markers
 }
@@ -154,6 +200,12 @@ export type ChatRequestBody = {
   intent: ChatIntent
   /** Optional folder brief (stable per thread); learner-authored study context. */
   folderBrief?: string
+  /** Scoped self-learning notes selected client-side within the tier budget. */
+  selfLearn?: SelfLearnPayload
+  /** Folder name (sanitised server-side) for scoped self-learning prompt labels and probes. */
+  learnFolderName?: string
+  /** True only when the client cadence allows one occasional self-learning probe. */
+  wantLearnProbe?: boolean
   threadMemory?: ThreadMemory
   compact?: NiniUIMessage[]
   context: ContextChunk[]

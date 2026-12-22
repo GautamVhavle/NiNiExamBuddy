@@ -10,6 +10,7 @@ import { z } from 'zod'
 import { LIMITS } from '../../shared/limits.ts'
 import { cleanMemeLine, cleanMemeLines, getMemeTemplate } from '../../shared/memes.ts'
 import type { MemeTemplate } from '../../shared/memes.ts'
+import { isDeniedMemoryText } from '../../shared/memory-safety.ts'
 import { stripEmDashes } from '../../shared/text.ts'
 import {
   MemoryOpsSchema,
@@ -17,10 +18,16 @@ import {
   TitleSchema,
 } from '../../shared/schemas.ts'
 import type {
+  Feedback,
+  LearnProbe,
+  LearnProbeOption,
+  LearnScope,
   MemeData,
+  MemoryKind,
   MemoryOps,
   NiniUIMessage,
   PersonaConfig,
+  SelfLearnNote,
   Soul,
   SoulPayload,
   ThreadMemory,
@@ -33,6 +40,7 @@ import type { ModelPurpose } from './models.ts'
 import {
   buildCompactionPrompt,
   buildDigestPrompt,
+  buildLearnProbePrompt,
   buildMemePrompt,
   buildMemoryOpsPrompt,
   buildTitlePrompt,
@@ -55,6 +63,7 @@ const SUGGESTION_MAX = 70 // §10.4, ≤ 70 chars each
 // suggestions; drop those runs instead of showing garbled chips.
 const FOREIGN_SCRIPT_RUNS = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]+/g
 const CONCEPT_TEXT_MAX = LIMITS.soul.examGoal // matches DigestSchema
+const LEARN_KINDS: readonly MemoryKind[] = ['preference', 'struggle', 'strength', 'goal', 'interest', 'fact']
 const THREAD_MEMORY_SUMMARY_MAX = 2_500 // §5, summary ≤ 250 words (schema cap)
 const THREAD_MEMORY_ITEM_MAX = 80 // §5, each list item ≤ 80 chars
 const THREAD_MEMORY_LIST_MAX = 8 // §5, each list ≤ 8 items
@@ -82,6 +91,25 @@ const DigestDraftSchema = z.object({
 const MemeDraftSchema = z.object({
   template: z.string().trim().max(64).nullable().optional(),
   lines: z.array(z.string().max(140)).max(6).optional(),
+})
+
+const LearnProbeDraftSchema = z.object({
+  probe: z
+    .object({
+      question: z.string().trim().max(240),
+      scope: z.string().trim().max(16).optional(),
+      kind: z.string().trim().max(24).optional(),
+      options: z
+        .array(
+          z.object({
+            label: z.string().trim().max(120),
+            insight: z.string().trim().max(240),
+          }),
+        )
+        .max(6),
+    })
+    .nullable()
+    .optional(),
 })
 
 type MemeDraftParse =
@@ -140,6 +168,14 @@ export type SideCallArgs = {
   soulProfile?: Soul | null
   /** True only when the client settings and cadence allow a meme this turn. */
   wantMeme?: boolean
+  /** Scoped self-learning notes already on file for this chat/folder. */
+  learnNotes?: SelfLearnNote[]
+  /** Folder name when the chat lives in a folder (probe scope hints). */
+  learnFolderName?: string
+  /** True only when client cadence allows one occasional self-learning probe. */
+  wantLearnProbe?: boolean
+  /** Recent feedback stamps, oldest to newest (probe context). */
+  recentFeedback?: Feedback[]
   memories: SoulPayload['memories']
   signal: AbortSignal
   /** Verified caller identity, carried into LangSmith run metadata. */
@@ -153,6 +189,7 @@ export type SideCallResults = {
   threadMemory?: ThreadMemory
   memoryOps?: MemoryOps
   meme?: MemeData
+  learnProbe?: LearnProbe
 }
 
 type DigestResult = {
@@ -586,6 +623,98 @@ async function runMemeTask(args: SideCallArgs): Promise<MemeData | undefined> {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Self-learning probe, one occasional question about learning preferences (§6.6, §10.4)
+// ---------------------------------------------------------------------------------------------
+
+function normaliseLearnProbe(raw: unknown, hasFolder: boolean): LearnProbe | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const record = raw as {
+    question?: unknown
+    scope?: unknown
+    kind?: unknown
+    options?: unknown
+  }
+  if (typeof record.question !== 'string' || !Array.isArray(record.options)) return undefined
+
+  const question = stripEmDashes(
+    sanitiseUntrusted(record.question, LIMITS.learn.questionChars),
+  ).trim()
+  if (question.length === 0) return undefined
+
+  const options: LearnProbeOption[] = []
+  const seenLabels = new Set<string>()
+  for (const rawOption of record.options.slice(0, LIMITS.learn.optionCount.max + 2)) {
+    if (options.length >= LIMITS.learn.optionCount.max) break
+    if (!rawOption || typeof rawOption !== 'object') continue
+    const option = rawOption as { label?: unknown; insight?: unknown }
+    if (typeof option.label !== 'string' || typeof option.insight !== 'string') continue
+    const label = stripEmDashes(
+      sanitiseUntrusted(option.label, LIMITS.learn.optionLabelChars),
+    ).trim()
+    const insight = stripEmDashes(
+      sanitiseUntrusted(option.insight, LIMITS.learn.optionInsightChars),
+    ).trim()
+    if (label.length === 0 || insight.length === 0) continue
+    if (isDeniedMemoryText(insight)) continue
+    const key = label.toLowerCase()
+    if (seenLabels.has(key)) continue
+    seenLabels.add(key)
+    options.push({ id: `opt-${options.length + 1}`, label, insight })
+  }
+  if (options.length < LIMITS.learn.optionCount.min) return undefined
+
+  const scope: LearnScope =
+    record.scope === 'global'
+      ? 'global'
+      : record.scope === 'folder' && hasFolder
+        ? 'folder'
+        : 'thread'
+  const kind: MemoryKind =
+    typeof record.kind === 'string' && LEARN_KINDS.includes(record.kind as MemoryKind)
+      ? (record.kind as MemoryKind)
+      : 'preference'
+  return { question, options, scope, kind }
+}
+
+async function runLearnProbeTask(args: SideCallArgs): Promise<LearnProbe | undefined> {
+  if (!args.wantLearnProbe) return undefined
+  if (args.signal.aborted) return undefined
+  const hasFolder = Boolean(args.learnFolderName?.trim())
+
+  const raw = await callStructured(
+    'learn-probe',
+    args.threadId,
+    args.persona.id,
+    args.signal,
+    args.user,
+    async (model, method, callOptions) => {
+      const prompt = buildLearnProbePrompt({
+        personaName: args.persona.name,
+        learnerText: args.learnerText,
+        replyText: args.replyText,
+        history: args.history,
+        threadMemory: args.threadMemory,
+        folderName: args.learnFolderName,
+        existing: args.learnNotes,
+        recentFeedback: args.recentFeedback,
+        format: method,
+      })
+      const structured = model.withStructuredOutput(LearnProbeDraftSchema, {
+        method,
+        name: 'learn_probe',
+      })
+      return structured.invoke(toMessages(prompt), callOptions)
+    },
+  )
+
+  const parsed = LearnProbeDraftSchema.safeParse(raw)
+  if (!parsed.success) return undefined
+  const probe = parsed.data.probe
+  if (!probe) return undefined
+  return normaliseLearnProbe(probe, hasFolder)
+}
+
+// ---------------------------------------------------------------------------------------------
 // Public entry point
 // ---------------------------------------------------------------------------------------------
 
@@ -597,16 +726,23 @@ async function runMemeTask(args: SideCallArgs): Promise<MemeData | undefined> {
 export async function runSideCalls(args: SideCallArgs): Promise<SideCallResults> {
   if (args.signal.aborted) return {}
 
-  const [digestResult, titleResult, compactionResult, memoryResult, memeResult] =
-    await Promise.allSettled([
-      runDigestTask(args),
-      args.wantTitle ? runTitleTask(args) : Promise.resolve(undefined),
-      args.compact && args.compact.length > 0
-        ? runCompactionTask(args)
-        : Promise.resolve(undefined),
-      args.wantMemoryOps ? runMemoryOpsTask(args) : Promise.resolve(undefined),
-      runMemeTask(args),
-    ])
+  const [
+    digestResult,
+    titleResult,
+    compactionResult,
+    memoryResult,
+    memeResult,
+    learnProbeResult,
+  ] = await Promise.allSettled([
+    runDigestTask(args),
+    args.wantTitle ? runTitleTask(args) : Promise.resolve(undefined),
+    args.compact && args.compact.length > 0
+      ? runCompactionTask(args)
+      : Promise.resolve(undefined),
+    args.wantMemoryOps ? runMemoryOpsTask(args) : Promise.resolve(undefined),
+    runMemeTask(args),
+    runLearnProbeTask(args),
+  ])
 
   const results: SideCallResults = {}
 
@@ -625,6 +761,9 @@ export async function runSideCalls(args: SideCallArgs): Promise<SideCallResults>
   }
   if (memeResult.status === 'fulfilled' && memeResult.value) {
     results.meme = memeResult.value
+  }
+  if (learnProbeResult.status === 'fulfilled' && learnProbeResult.value) {
+    results.learnProbe = learnProbeResult.value
   }
 
   return results

@@ -24,6 +24,7 @@ import { LandingDemoProvider } from './LandingDemoProvider'
 import { BackToTop, ScrollProgress } from './LandingFx'
 import { ToolsSection } from './LandingBento'
 import { LandingDayScene } from './LandingScenes'
+import { SelfLearnSection } from './SelfLearnSection'
 import { GithubStarLink, PixelFlower, PixelSparkle, SquiggleDoodle } from './LandingBits'
 import {
   AudienceSection,
@@ -70,6 +71,7 @@ function LandingWordmark() {
 const NAV_LINKS = [
   { href: '#kaise', label: copy.landing.nav.howItWorks },
   { href: '#tools', label: copy.landing.nav.tools },
+  { href: '#self-learning', label: copy.landing.nav.selfLearn },
   { href: '#teachers', label: copy.landing.nav.teachers },
   { href: '#faq', label: copy.landing.nav.faq },
 ] as const
@@ -487,6 +489,7 @@ function LandingFooter() {
             links={[
               { label: f.explore.how, href: '#kaise' },
               { label: f.explore.tools, href: '#tools' },
+              { label: f.explore.selfLearn, href: '#self-learning' },
               { label: f.explore.teachers, href: '#teachers' },
               { label: f.explore.privacy, href: '#privacy' },
               { label: f.explore.faq, href: '#faq' },
@@ -553,6 +556,7 @@ export default function LandingRoute() {
           <HeroSection startTo={startTo} startLabel={startLabel} />
           <StatementSection />
           <ToolsSection />
+          <SelfLearnSection />
           <TeachersSection />
           <AudienceSection />
           <ModesSection />

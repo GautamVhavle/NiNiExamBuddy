@@ -20,6 +20,9 @@ import type {
   ChatIntent,
   ChatRequestBody,
   Feedback,
+  LearnNote,
+  LearnProbe,
+  LearnProbeOption,
   MemoryOps,
   NiniDataParts,
   NiniMetadata,
@@ -31,7 +34,7 @@ import { copy, pickLine } from '@/copy'
 import { useAfterPaint } from '@/hooks/use-after-paint'
 import { useScrollChildFlag } from '@/hooks/use-scrolled-flag'
 import { celebrate } from '@/lib/celebrate'
-import { useMotionPrefs } from '@/lib/motion'
+import { haptic, useMotionPrefs } from '@/lib/motion'
 import { showToast } from '@/lib/toast'
 import { scopedKey } from '@/lib/user-scope'
 import { applyMemoryOps, hasMemoryChanges } from '@/features/memory/apply-ops'
@@ -144,12 +147,17 @@ import {
   setFeedback,
   upsertMessage,
 } from '@/lib/repos/messages'
+import { addLearnNote, removeLearnNote } from '@/lib/repos/learnings'
 import { useSoul } from '@/lib/repos/soul'
 import { getThread, updateThread, useThread } from '@/lib/repos/threads'
 import { useNotebooks } from '@/lib/repos/notebooks'
 import type { NotebookColorIndex } from '@/lib/notebook-style'
 import type { Thread } from '@/lib/repos/threads'
 import type { FeedbackBridgeKind } from './FeedbackBridge'
+import { learnScopeIdFor } from '@/features/learnings/scope'
+import { markLearnProbeShown } from '@/features/learnings/trigger'
+import { LearnProbeCard } from './LearnProbeCard'
+import type { LearnProbeSaved } from './LearnProbeCard'
 import { useSettings } from '@/stores/settings'
 import { DropOverlay } from './AttachmentChips'
 import { Composer } from './Composer'
@@ -202,6 +210,7 @@ const THROTTLE_MS = 50
 const CHECKPOINT_INTERVAL_MS = 900
 const REWIND_UNDO_MS = 5_000
 const FIRST_CHAT_FLAG = 'nini:exp:first-chat-after-1am'
+const LEARN_PROBE_SAVED_MS = 6_000
 
 // In-memory companion to the scoped sessionStorage flag so the first-chat
 // toast still fires at most once when storage is blocked.
@@ -611,6 +620,14 @@ export function ChatView({
     liveThread?.notebookId !== null && liveThread?.notebookId !== undefined
       ? (notebooks.find((notebook) => notebook.id === liveThread.notebookId) ?? null)
       : null
+  const liveFolderRef = useRef<{ id: string; name: string } | null>(
+    liveFolder ? { id: liveFolder.id, name: liveFolder.name } : null,
+  )
+  useEffect(() => {
+    liveFolderRef.current = liveFolder
+      ? { id: liveFolder.id, name: liveFolder.name }
+      : null
+  }, [liveFolder])
   const defaultPersonaId = useSettings((state) => state.defaultPersonaId)
   const defaultTier = useSettings((state) => state.defaultTier)
   const suggestionsEnabled = useSettings((state) => state.suggestions)
@@ -633,6 +650,17 @@ export function ChatView({
   const [quizHighlight, setQuizHighlight] = useState(false)
   // Transient re-explain bridge label above the auto follow-up explanation.
   const [feedbackBridge, setFeedbackBridge] = useState<FeedbackBridgeKind | null>(null)
+  // Occasional self-learning probe (transient): shown under the latest reply,
+  // one tap saves a scoped note, then the confirmation clears after a few s.
+  const [learnProbe, setLearnProbe] = useState<LearnProbe | null>(null)
+  const [learnProbeThreadId, setLearnProbeThreadId] = useState<string | null>(null)
+  const [learnProbeFolder, setLearnProbeFolder] = useState<{
+    id: string | null
+    name: string | null
+  }>({ id: null, name: null })
+  const [learnProbeSaved, setLearnProbeSaved] = useState<LearnProbeSaved | null>(null)
+  const [learnProbePending, setLearnProbePending] = useState(false)
+  const learnProbeTimerRef = useRef<number | null>(null)
   const [composerHasDraft, setComposerHasDraft] = useState(false)
   // Live-region text for reply completion/stop, updated once at finish, never
   // per streamed token (docs/design-system.md §3, web-design-guidelines).
@@ -702,6 +730,18 @@ export function ChatView({
     const next = persistQueueRef.current.then(task, task)
     persistQueueRef.current = next.catch(() => undefined)
     return next
+  }, [])
+
+  const clearLearnProbe = useCallback(() => {
+    if (learnProbeTimerRef.current !== null) {
+      window.clearTimeout(learnProbeTimerRef.current)
+      learnProbeTimerRef.current = null
+    }
+    setLearnProbe(null)
+    setLearnProbeThreadId(null)
+    setLearnProbeFolder({ id: null, name: null })
+    setLearnProbeSaved(null)
+    setLearnProbePending(false)
   }, [])
 
   const buildCheckpoint = useCallback((): { turn: InFlightTurn; checkpoint: NiniUIMessage } | null => {
@@ -798,6 +838,27 @@ export function ChatView({
             // so the reply and persistence are never blocked (Review Focus 4).
             pendingMemoryApplyRef.current = applyMemoryOps(ops, threadId).catch(
               () => null,
+            )
+            break
+          }
+          case 'data-learnProbe': {
+            if (useSettings.getState().selfLearnEnabled === false) break
+            const probe = dataPart.data
+            if (!probe || typeof probe.question !== 'string') break
+            if (!Array.isArray(probe.options) || probe.options.length < 2) break
+            if (learnProbeTimerRef.current !== null) {
+              window.clearTimeout(learnProbeTimerRef.current)
+              learnProbeTimerRef.current = null
+            }
+            setLearnProbe(probe)
+            setLearnProbeThreadId(threadId)
+            setLearnProbeSaved(null)
+            setLearnProbePending(false)
+            const folder = liveFolderRef.current
+            setLearnProbeFolder({ id: folder?.id ?? null, name: folder?.name ?? null })
+            void markLearnProbeShown(
+              threadId,
+              Math.max(1, countUserTurns(messagesRef.current)),
             )
             break
           }
@@ -924,6 +985,7 @@ export function ChatView({
   useEffect(
     () => () => {
       if (announceTimerRef.current !== null) window.clearTimeout(announceTimerRef.current)
+      if (learnProbeTimerRef.current !== null) window.clearTimeout(learnProbeTimerRef.current)
     },
     [],
   )
@@ -1162,6 +1224,7 @@ export function ChatView({
       setSuggestionsAnimateIn(false)
       setQuizHighlight(false)
       setLocalSendError(null)
+      clearLearnProbe()
 
       const parts: NiniUIMessage['parts'] = [...files]
       if (text) parts.push({ type: 'text', text })
@@ -1250,7 +1313,15 @@ export function ChatView({
         sendInFlightRef.current = false
       }
     },
-    [enqueuePersist, onEnsureThread, sendMessage, startCheckpointTimer, threadId, copyTone],
+    [
+      clearLearnProbe,
+      enqueuePersist,
+      onEnsureThread,
+      sendMessage,
+      startCheckpointTimer,
+      threadId,
+      copyTone,
+    ],
   )
 
   const handleQuickSend = useCallback(
@@ -1390,6 +1461,7 @@ export function ChatView({
       sentMemoryIdsRef.current = null
       pendingMemoryApplyRef.current = null
       setLocalSendError(null)
+      clearLearnProbe()
       startCheckpointTimer()
       messagesRef.current = trimmed
       setSuggestions([])
@@ -1407,7 +1479,15 @@ export function ChatView({
         persistTurnStart({ threadId, messages: trimmed, assistant: placeholder }),
       )
     },
-    [clearError, enqueuePersist, regenerate, startCheckpointTimer, stopCheckpointTimer, threadId],
+    [
+      clearError,
+      clearLearnProbe,
+      enqueuePersist,
+      regenerate,
+      startCheckpointTimer,
+      stopCheckpointTimer,
+      threadId,
+    ],
   )
 
   const handleRetryError = useCallback(() => {
@@ -1492,6 +1572,7 @@ export function ChatView({
       setSuggestionsAnimateIn(false)
       setQuizHighlight(false)
       setEditPrefill(null)
+      clearLearnProbe()
 
       void enqueuePersist(async () => {
         const thread = await getThread(threadId)
@@ -1530,7 +1611,76 @@ export function ChatView({
         })
       })
     },
-    [enqueuePersist, threadId],
+    [clearLearnProbe, enqueuePersist, threadId],
+  )
+
+  const handleLearnPick = useCallback(
+    async (option: LearnProbeOption) => {
+      if (!learnProbe || learnProbePending || learnProbeSaved) return
+      setLearnProbePending(true)
+      const folder = learnProbeFolder
+      const scope =
+        learnProbe.scope === 'folder' && folder.id === null ? 'thread' : learnProbe.scope
+      const scopeId = learnScopeIdFor(scope, threadId, folder.id)
+      let note: LearnNote | null = null
+      try {
+        note = await addLearnNote({
+          text: option.insight,
+          kind: learnProbe.kind,
+          scope,
+          scopeId,
+          source: 'probe',
+        })
+      } catch {
+        note = null
+      }
+      if (!mountedRef.current) return
+      setLearnProbePending(false)
+      if (!note) {
+        showToast(copy.learn.saveFailed)
+        return
+      }
+      haptic('tap')
+      setLearnProbeSaved({
+        noteId: note.id,
+        optionId: option.id,
+        insight: note.text,
+        scope: note.scope,
+      })
+      if (learnProbeTimerRef.current !== null) {
+        window.clearTimeout(learnProbeTimerRef.current)
+      }
+      learnProbeTimerRef.current = window.setTimeout(() => {
+        learnProbeTimerRef.current = null
+        if (!mountedRef.current) return
+        setLearnProbe(null)
+        setLearnProbeThreadId(null)
+        setLearnProbeSaved(null)
+        setLearnProbeFolder({ id: null, name: null })
+      }, LEARN_PROBE_SAVED_MS)
+    },
+    [learnProbe, learnProbeFolder, learnProbePending, learnProbeSaved, threadId],
+  )
+
+  const handleLearnUndo = useCallback(
+    (noteId: string) => {
+      void (async () => {
+        let ok = false
+        try {
+          ok = await removeLearnNote(noteId)
+        } catch {
+          ok = false
+        }
+        if (!mountedRef.current) return
+        if (!ok) {
+          showToast(copy.learn.undoFailed)
+          return
+        }
+        clearLearnProbe()
+        showToast(copy.learn.undone)
+      })()
+    },
+    [clearLearnProbe],
   )
 
   const lastConversation = useMemo(
@@ -1572,6 +1722,27 @@ export function ChatView({
     lastConversation?.role === 'assistant' &&
     lastConversation.metadata?.interrupted !== true &&
     (suggestions.length > 0 || quizHighlight)
+  const showLearnProbe =
+    learnProbe !== null &&
+    learnProbeThreadId === threadId &&
+    status === 'ready' &&
+    !preparingThread &&
+    lastConversation?.role === 'assistant' &&
+    lastConversation.metadata?.interrupted !== true
+  const learnProbeSlot =
+    showLearnProbe && learnProbe ? (
+      <LearnProbeCard
+        probe={learnProbe}
+        folderName={learnProbeFolder.name}
+        saved={learnProbeSaved}
+        pending={learnProbePending}
+        onPick={(option) => {
+          void handleLearnPick(option)
+        }}
+        onDismiss={clearLearnProbe}
+        onUndo={handleLearnUndo}
+      />
+    ) : null
 
   const lastMessage = messages.at(-1)
   const hasInterruptedTurn =
@@ -1700,6 +1871,7 @@ export function ChatView({
           onMemoryForgotten={handleMemoryForgotten}
           bridge={feedbackBridge}
           masteryCueSlot={masteryCueSlot}
+          learnProbeSlot={learnProbeSlot}
           suggestionsSlot={
             canShowSuggestions ? (
               <SuggestionChips

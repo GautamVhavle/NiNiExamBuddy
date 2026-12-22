@@ -240,6 +240,7 @@ export async function assembleMessages(
     persona: input.persona,
     soul: input.soul,
     ...(folderBrief ? { folderBrief } : {}),
+    ...(input.selfLearn ? { selfLearn: input.selfLearn } : {}),
     threadMemory: input.threadMemory,
     teachMode,
   })
@@ -316,6 +317,34 @@ function trimFolderBrief(systemText: string): string | null {
   const tail = block.after.slice(closeTag.length).replace(/^\n+/, '')
   const after = tail.trim().length > 0 ? `\n\n${tail}` : ''
   return `${before}${after}`
+}
+
+/** Drops the last note line from `<self_learning>`, then the whole block (trimmed before history). */
+function trimSelfLearnBlock(systemText: string): string | null {
+  const openTag = '<self_learning>'
+  const closeTag = '</self_learning>'
+  const block = splitTaggedBlock(systemText, openTag, closeTag)
+  if (!block) return null
+
+  const lines = block.inner.split('\n')
+  let lastNoteIndex = -1
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    if (lines[index].startsWith('- (')) {
+      lastNoteIndex = index
+      break
+    }
+  }
+  if (lastNoteIndex === -1) return null
+
+  lines.splice(lastNoteIndex, 1)
+  const stillHasNotes = lines.some((line) => line.startsWith('- ('))
+  if (!stillHasNotes) {
+    const before = block.before.slice(0, -openTag.length).replace(/\n+$/, '')
+    const tail = block.after.slice(closeTag.length).replace(/^\n+/, '')
+    const after = tail.trim().length > 0 ? `\n\n${tail}` : ''
+    return `${before}${after}`
+  }
+  return `${block.before}${lines.join('\n')}${block.after}`
 }
 
 /** Removes the last memory line from `<learner_soul>` (unpinned/least-recently-used first). */
@@ -403,7 +432,11 @@ function fitPlan(plan: BudgetPlan, tier: TierId): FitToBudgetResult {
   const historyBudget = budgets.historyTokens
   const contextBudget = budgets.contextTokens
   const systemBudget =
-    FIXED_SYSTEM_TOKENS + budgets.soulTokens + budgets.threadMemoryTokens + budgets.folderBriefTokens
+    FIXED_SYSTEM_TOKENS +
+    budgets.soulTokens +
+    budgets.threadMemoryTokens +
+    budgets.folderBriefTokens +
+    budgets.selfLearnTokens
   const totalBudget = systemBudget + historyBudget + contextBudget
 
   let systemText = plan.systemText
@@ -423,6 +456,15 @@ function fitPlan(plan: BudgetPlan, tier: TierId): FitToBudgetResult {
   // 0. Optional folder brief block (counted in the L3/system budget; trimmed before history).
   while (systemOver()) {
     const next = trimFolderBrief(systemText)
+    if (next === null) break
+    systemText = next
+    trimmed = true
+    refresh()
+  }
+
+  // 0b. Optional self-learning block (counted in the L3/system budget; trimmed before history).
+  while (systemOver()) {
+    const next = trimSelfLearnBlock(systemText)
     if (next === null) break
     systemText = next
     trimmed = true
@@ -508,7 +550,11 @@ function estimateMessageTokens(message: BaseMessage): number {
 function fitGeneric(messages: BaseMessage[], tier: TierId): FitToBudgetResult {
   const budgets = TIERS[tier].budgets
   const systemBudget =
-    FIXED_SYSTEM_TOKENS + budgets.soulTokens + budgets.threadMemoryTokens + budgets.folderBriefTokens
+    FIXED_SYSTEM_TOKENS +
+    budgets.soulTokens +
+    budgets.threadMemoryTokens +
+    budgets.folderBriefTokens +
+    budgets.selfLearnTokens
   const historyBudget = budgets.historyTokens
   const totalBudget = systemBudget + historyBudget + budgets.contextTokens
 
@@ -538,8 +584,8 @@ function fitGeneric(messages: BaseMessage[], tier: TierId): FitToBudgetResult {
 }
 
 /**
- * Enforces docs/ai-engineering §3 budgets. Trim order: folder brief → older images →
- * oldest history → low-score study chunks → unpinned memories → thread-memory concepts.
+ * Enforces docs/ai-engineering §3 budgets. Trim order: folder brief → self-learning →
+ * older images → oldest history → low-score study chunks → unpinned memories → thread-memory concepts.
  * Never trims L0, L1, the last user message text, or the last 2 history messages.
  */
 export function fitToBudget(messages: BaseMessage[], tier: TierId): FitToBudgetResult {
