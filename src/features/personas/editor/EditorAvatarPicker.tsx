@@ -78,7 +78,7 @@ export function EditorAvatarPicker({
   return (
     <div
       data-slot="editor-avatar-picker"
-      className={cn('flex min-w-0 flex-col gap-3', className)}
+      className={cn('@container flex min-w-0 flex-col gap-3', className)}
     >
       <div
         role="group"
@@ -90,11 +90,11 @@ export function EditorAvatarPicker({
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         className={cn(
-          'stash-inbox flex min-w-0 cursor-pointer flex-col gap-3 rounded-xl border-2 border-dashed border-foreground/35 bg-card/40 p-3 sm:flex-row sm:items-center',
+          'stash-inbox flex min-w-0 cursor-pointer flex-col gap-3 rounded-xl border-2 border-dashed border-foreground/35 bg-card/40 p-3 @md:flex-row @md:items-center',
           invalid && 'border-destructive/60',
         )}
       >
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
           <span
             role="img"
             aria-label={copy.characters.editor.avatarCurrent}
@@ -113,7 +113,7 @@ export function EditorAvatarPicker({
             </p>
           </div>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2 sm:ml-auto">
+        <div className="flex flex-wrap items-center gap-2 @md:ml-auto">
           <input
             ref={fileRef}
             id={inputId}
@@ -159,7 +159,7 @@ export function EditorAvatarPicker({
           role="group"
           aria-labelledby={presetsLabelId}
           data-slot="editor-avatar-presets"
-          className="grid min-w-0 grid-cols-4 gap-2 sm:grid-cols-8"
+          className="grid min-w-0 grid-cols-4 gap-2 @md:grid-cols-8"
         >
           {PERSONA_AVATAR_PRESETS.map((src, index) => {
             const selected = avatar === src
