@@ -204,7 +204,7 @@ export const MEME_TEMPLATES = [
     height: 777,
     slots: ['the mistake or setup (top)', 'trap punchline (bottom)'],
     useWhen:
-      'a classic exam trap, misleading option, unit trap or exception. Bottom line usually lands "It\'s a trap!" or a Hinglish twist.',
+      "ONLY when the reply's main point is a deceptive exam trap, misleading option, unit trap or exception where the wrong answer looks tempting. Do not use it just because the reply has a Trap heading, a common mistake or a warning; prefer the more specific template for that hook. Bottom line usually lands \"It's a trap!\" or a Hinglish twist.",
   },
   {
     id: 'mordor',
