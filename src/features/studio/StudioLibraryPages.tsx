@@ -411,7 +411,7 @@ export function CheatSheetCard({
         </div>
       </div>
       {hook ? (
-        <p className="min-w-0 line-clamp-3 rounded-md border-l-4 border-margin bg-hl-1/35 px-2 py-1.5 text-xs leading-snug font-medium text-foreground wrap-break-word">
+        <p className="min-w-0 line-clamp-3 rounded-md border-l-4 border-margin bg-hl-1/30 px-2 py-1.5 text-xs leading-snug font-medium text-foreground wrap-break-word">
           {hook}
         </p>
       ) : null}
@@ -670,7 +670,7 @@ export function FlashcardDeckCard({
         data-slot="flashcard-first-question"
         data-empty={firstQuestion ? undefined : 'true'}
         title={firstQuestionLabel}
-        className="min-w-0 rounded-md border-l-4 border-margin bg-hl-1/35 px-2 py-1.5"
+        className="min-w-0 rounded-md border-l-4 border-margin bg-hl-1/30 px-2 py-1.5"
       >
         {firstQuestion ? (
           <>

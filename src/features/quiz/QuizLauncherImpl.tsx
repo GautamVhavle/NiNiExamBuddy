@@ -1212,7 +1212,7 @@ export function QuizLauncher({
                           checked={chitsEnabled}
                           onCheckedChange={setChitsEnabled}
                           aria-label={copy.quiz.chitsLabel}
-                          className="mt-1 shrink-0"
+                          className="mt-1 shrink-0 after:-inset-x-3 after:-inset-y-3.5"
                         />
                       </div>
 
@@ -1230,7 +1230,7 @@ export function QuizLauncher({
                             checked={focusWeak}
                             onCheckedChange={setFocusWeak}
                             aria-label={copy.quiz.focusWeakLabel}
-                            className="mt-1 shrink-0"
+                            className="mt-1 shrink-0 after:-inset-x-3 after:-inset-y-3.5"
                           />
                         </div>
                       ) : null}

@@ -152,7 +152,7 @@ export function StorageMeterCard({
         <Button
           type="button"
           variant="outline"
-          className="min-h-11 shrink-0 border-foreground/60 bg-paper text-foreground"
+          className="min-h-11 min-w-11 shrink-0 border-foreground/60 bg-paper text-foreground"
           aria-label={refreshing ? section.storageRefreshing : section.storageRefreshAria}
           aria-busy={busy}
           disabled={busy}

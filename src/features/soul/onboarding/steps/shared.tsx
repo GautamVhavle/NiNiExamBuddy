@@ -42,7 +42,7 @@ export const CHIP_CHOICE_CLASS = cn(
 /** Shared base for choice cards (stage, style, buddy, address). */
 export const CARD_CHOICE_CLASS = cn(
   'min-h-11 touch-manipulation items-start rounded-lg border-2 border-foreground/80 bg-background p-3 text-left text-foreground shadow-ink',
-  'hover:bg-muted/40 data-checked:border-primary data-checked:bg-hl-1/40',
+  'hover:bg-muted/40 data-checked:border-primary data-checked:bg-accent/50',
   'data-invalid:border-foreground/80 data-checked:data-invalid:border-primary',
   'max-sm:[&_[data-slot=questionnaire-choice-shortcut]]:hidden',
   '[&_[data-slot=questionnaire-choice-indicator]]:hidden',

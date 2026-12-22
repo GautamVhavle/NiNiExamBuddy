@@ -10,9 +10,9 @@
  * --hl-ink is the ink used on highlighter swipes (hl-1..3): the theme ink in
  * light themes, dark ink in dark themes, keeps highlighted text >= 4.5:1.
  *
- * Every exposed text token pair (foreground, primary, success, destructive and
- * muted-foreground on background/card/paper, *_foreground on its fill, and
- * hl-ink on hl-1..3) is verified >= 4.5:1 WCAG AA in all six themes.
+ * Every exposed text token pair (foreground, primary, success, destructive,
+ * margin and muted-foreground on background/card/paper, *_foreground on its
+ * fill, and hl-ink on hl-1..3) is verified >= 4.5:1 WCAG AA in all six themes.
  */
 
 :root {
@@ -129,7 +129,7 @@
   /* Rough Copy paper objects */
   --paper: oklch(0.976 0.011 269.6);
   --rule: oklch(0.82 0.07 255);
-  --margin: oklch(0.626 0.193 23);
+  --margin: oklch(0.52 0.193 23);
   --hl-1: oklch(0.909 0.163 97.5);
   --hl-2: oklch(0.777 0.154 351.2);
   --hl-3: oklch(0.836 0.148 150.2);
@@ -303,7 +303,7 @@
   /* Rough Copy paper objects */
   --paper: oklch(0.969 0.019 347.4);
   --rule: oklch(0.83 0.06 320);
-  --margin: oklch(0.74 0.144 294.4);
+  --margin: oklch(0.48 0.144 294.4);
   --hl-1: oklch(0.91 0.144 95.1);
   --hl-2: oklch(0.83 0.116 347.6);
   --hl-3: oklch(0.856 0.141 147.8);
@@ -361,7 +361,7 @@
   /* Rough Copy paper objects */
   --paper: oklch(0.98 0.025 89.2);
   --rule: oklch(0.84 0.06 80);
-  --margin: oklch(0.617 0.162 146.4);
+  --margin: oklch(0.48 0.162 146.4);
   --hl-1: oklch(0.883 0.165 92.2);
   --hl-2: oklch(0.817 0.103 19.5);
   --hl-3: oklch(0.856 0.141 147.8);

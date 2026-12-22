@@ -55,7 +55,6 @@ export function BuddyStep({
                   className={cn(
                     CARD_CHOICE_CLASS,
                     'h-full w-full flex-col items-stretch',
-                    'data-checked:border-primary data-checked:bg-hl-1/30',
                   )}
                 >
                   <span className="flex min-w-0 flex-col gap-2">

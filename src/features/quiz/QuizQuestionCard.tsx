@@ -614,7 +614,7 @@ function QuizQuestionCardBody({
                 ) : null}
 
                 {showNudge ? (
-                  <p className="min-w-0 rounded-md border-2 border-dashed border-foreground/50 bg-hl-1/40 px-3 py-2 font-hand text-sm leading-snug text-foreground wrap-break-word">
+                  <p className="min-w-0 rounded-md border-2 border-dashed border-foreground/50 bg-hl-1/30 px-3 py-2 font-hand text-sm leading-snug text-foreground wrap-break-word">
                     <span className="font-bold">{copy.quiz.nudgeLabel}: </span>
                     {question.nudge}
                   </p>

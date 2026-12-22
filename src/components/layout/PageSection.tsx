@@ -38,7 +38,7 @@ export function PageSection({
             data-slot="page-section-eyebrow"
             className={cn(
               'font-hand text-sm leading-snug font-bold tracking-wide text-muted-foreground',
-              hideEyebrowOnMobile && 'max-lg:hidden',
+              hideEyebrowOnMobile && 'sr-only lg:not-sr-only',
             )}
           >
             {eyebrow}
@@ -48,7 +48,7 @@ export function PageSection({
           data-slot="page-section-title"
           className={cn(
             'min-w-0 font-sans text-lg leading-snug font-semibold tracking-tight text-balance wrap-break-word text-foreground',
-            hideTitleOnMobile && 'max-lg:hidden',
+            hideTitleOnMobile && 'sr-only lg:not-sr-only',
           )}
         >
           {title}

@@ -143,7 +143,7 @@ export function ProfileChoiceCards<T extends string>({
             data-checked={checked ? 'true' : undefined}
             className={cn(
               'flex h-auto min-h-11 w-full min-w-0 flex-col items-stretch justify-start gap-1.5 rounded-lg border-2 border-foreground/80 bg-background p-3 text-left font-normal whitespace-normal text-foreground shadow-ink outline-none',
-              'data-pressed:border-primary data-pressed:bg-hl-1/40',
+              'data-pressed:border-primary data-pressed:bg-accent/50',
               'focus-visible:ring-3 focus-visible:ring-ring',
             )}
           >
@@ -406,7 +406,7 @@ export function ProfileBuddyGrid({
             data-default={checked ? 'true' : undefined}
             className={cn(
               'flex h-auto min-h-11 w-full min-w-0 flex-col items-stretch justify-start gap-2 rounded-lg border-2 border-foreground/80 bg-background p-3 text-left font-normal whitespace-normal text-foreground shadow-ink outline-none',
-              'data-pressed:border-primary data-pressed:bg-hl-1/40',
+              'data-pressed:border-primary data-pressed:bg-accent/50',
               'focus-visible:ring-3 focus-visible:ring-ring',
             )}
           >

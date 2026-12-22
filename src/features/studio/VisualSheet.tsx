@@ -119,7 +119,7 @@ export function VisualSheet({ visual, className }: VisualSheetProps) {
         className={cn(
           'flex min-w-0 shrink-0 items-start gap-[0.55cqw] rounded-lg border px-[0.9cqw] py-[0.5cqw]',
           isNini
-            ? 'border-foreground/70 bg-hl-1/40'
+            ? 'border-foreground/70 bg-hl-1/30'
             : 'border-primary/30 bg-primary/5',
         )}
       >
@@ -160,7 +160,7 @@ export function VisualSheet({ visual, className }: VisualSheetProps) {
                   <span
                     className={cn(
                       isNini &&
-                        'box-decoration-clone bg-hl-2/70 px-[0.2cqw] text-hl-ink',
+                        'box-decoration-clone bg-hl-2 px-[0.2cqw] text-hl-ink',
                     )}
                   >
                     {section.heading}
@@ -252,7 +252,7 @@ export function VisualSheet({ visual, className }: VisualSheetProps) {
             <section
               className={cn(
                 'flex min-w-0 shrink-0 flex-col gap-[0.25cqw] rounded-lg px-[0.75cqw] py-[0.45cqw]',
-                isNini ? 'border-2 border-foreground/75 bg-hl-3/35' : 'border border-border bg-muted/40',
+                isNini ? 'border-2 border-foreground/75 bg-accent/50' : 'border border-border bg-muted/40',
               )}
             >
               <h3
@@ -310,7 +310,7 @@ export function VisualSheet({ visual, className }: VisualSheetProps) {
             <p
               className={cn(
                 'mt-auto min-w-0 rounded-md px-[0.45cqw] py-[0.2cqw] font-bold leading-snug wrap-break-word visual-sheet-small',
-                isNini ? 'bg-hl-2/50 text-hl-ink' : 'bg-primary/10 text-primary',
+                isNini ? 'bg-hl-2 text-hl-ink' : 'bg-primary/10 text-primary',
               )}
             >
               {t.answerLabel}: {data.example.answer}

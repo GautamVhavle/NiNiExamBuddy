@@ -142,7 +142,7 @@ export function DailyMissionsCard({ state, className }: DailyMissionsCardProps) 
               data-done={mission.done ? 'true' : undefined}
               className={cn(
                 'flex min-w-0 items-start gap-2 rounded-lg border px-2.5 py-2.5',
-                mission.done ? 'border-success/60 bg-hl-3/30' : 'border-border bg-background/40',
+                mission.done ? 'border-success/60 bg-accent/50' : 'border-border bg-background/40',
               )}
             >
               <span className="relative mt-0.5 inline-flex size-6 shrink-0 items-center justify-center">
@@ -230,7 +230,7 @@ export function DailyMissionsCard({ state, className }: DailyMissionsCardProps) 
         className={cn(
           'min-w-0 rounded-lg border px-3 py-2 font-hand text-xs leading-snug font-bold wrap-break-word',
           allDone && bonusClaimed
-            ? 'border-success/60 bg-hl-3/40 text-foreground'
+            ? 'border-success/60 bg-accent/50 text-foreground'
             : 'border-dashed border-border bg-background/40 text-muted-foreground',
         )}
       >

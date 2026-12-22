@@ -21,7 +21,7 @@ export function AuthConfigMissing() {
         <Link
           to="/"
           aria-label={copy.common.logoLabel}
-          className="inline-flex min-w-0 items-baseline gap-1 rounded-lg outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          className="inline-flex min-h-11 min-w-0 items-center gap-1 rounded-lg outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
         >
           <span className="font-display text-xl leading-none text-foreground">NiNi</span>
           <span className="font-sans text-base leading-none font-extrabold tracking-[-0.055em] text-foreground">

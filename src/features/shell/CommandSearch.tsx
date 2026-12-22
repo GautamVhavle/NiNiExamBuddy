@@ -212,7 +212,7 @@ function QuickActionsGroup({
               data-slot="command-quick-action"
               value={action.value}
               onSelect={() => onNavigate(action.to)}
-              className="min-h-11 w-full min-w-0 gap-2 rounded-lg border border-border/70 bg-card/60 px-2 py-1.5 text-left text-sm font-medium data-selected:border-foreground/70 data-selected:bg-hl-1/30 data-selected:text-foreground [&>svg:last-child]:hidden"
+              className="min-h-11 w-full min-w-0 gap-2 rounded-lg border border-border/70 bg-card/60 px-2 py-1.5 text-left text-sm font-medium data-selected:border-foreground/70 data-selected:bg-accent/70 data-selected:text-foreground [&>svg:last-child]:hidden"
             >
               <span
                 aria-hidden="true"
@@ -259,7 +259,7 @@ function RecentChatsGroup({
             data-slot="command-thread"
             value={`${title} ${thread.id}`}
             onSelect={() => onNavigate(`/c/${thread.id}`)}
-            className="min-h-11 min-w-0 gap-2.5 rounded-lg px-2 py-1.5 data-selected:bg-hl-1/25 [&>svg:last-child]:hidden"
+            className="min-h-11 min-w-0 gap-2.5 rounded-lg px-2 py-1.5 data-selected:bg-accent/70 [&>svg:last-child]:hidden"
           >
             <PersonaAvatar persona={persona} size="sm" className="size-7" />
             <span

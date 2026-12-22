@@ -4207,7 +4207,7 @@ export const copy = {
       exportIncludesTitle: 'Backup mein kya hota hai',
       exportIncludes: [
         'Chats, messages aur folders',
-        'Mera Stash docs aur unke chunks',
+        'Mera Stash docs aur unke text hisse',
         'Apna intro (soul) aur yaadein',
         'Custom characters',
         'Quiz records, progress aur mastery concepts',
@@ -4236,7 +4236,7 @@ export const copy = {
         threads: 'chats',
         messages: 'messages',
         docs: 'docs',
-        chunks: 'chunks',
+        chunks: 'doc ke hisse',
         personas: 'characters',
         quizzes: 'quizzes',
         soul: 'Apna intro',

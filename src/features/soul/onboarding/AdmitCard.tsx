@@ -163,7 +163,7 @@ export function AdmitCard({ draft, activeStepId, onJump, reduced = false, classN
             const active = field.stepId === activeStepId
             const rowClass = cn(
               'grid min-h-11 w-full min-w-0 grid-cols-[3.75rem_minmax(0,1fr)_auto] items-center gap-1.5 rounded-md px-1 py-1 text-left',
-              active && 'bg-hl-1/30',
+              active && 'bg-accent/50',
             )
             const content = (
               <>
@@ -216,7 +216,7 @@ export function AdmitCard({ draft, activeStepId, onJump, reduced = false, classN
                   onClick={() => onJump(index)}
                   className={cn(
                     rowClass,
-                    'cursor-pointer transition-colors hover:bg-hl-1/40 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
+                    'cursor-pointer transition-colors hover:bg-accent/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
                   )}
                 >
                   {content}

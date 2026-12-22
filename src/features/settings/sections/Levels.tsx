@@ -143,7 +143,7 @@ export function TierShopCards({ value, onChange, className }: TierShopCardsProps
         options={options}
         ariaLabel={section.listAria}
         layout="list"
-        className="min-w-0 [&_[data-slot=toggle-group-item]]:rounded-xl [&_[data-slot=toggle-group-item]]:border-2 [&_[data-slot=toggle-group-item]]:border-foreground/80 [&_[data-slot=toggle-group-item]]:bg-paper [&_[data-slot=toggle-group-item]]:p-3 [&_[data-slot=toggle-group-item]]:shadow-ink [&_[data-slot=toggle-group-item][data-pressed]]:border-primary [&_[data-slot=toggle-group-item][data-pressed]]:bg-hl-1/25"
+        className="min-w-0 [&_[data-slot=toggle-group-item]]:rounded-xl [&_[data-slot=toggle-group-item]]:border-2 [&_[data-slot=toggle-group-item]]:border-foreground/80 [&_[data-slot=toggle-group-item]]:bg-paper [&_[data-slot=toggle-group-item]]:p-3 [&_[data-slot=toggle-group-item]]:shadow-ink [&_[data-slot=toggle-group-item][data-pressed]]:border-primary [&_[data-slot=toggle-group-item][data-pressed]]:bg-accent/50"
       />
     </div>
   )

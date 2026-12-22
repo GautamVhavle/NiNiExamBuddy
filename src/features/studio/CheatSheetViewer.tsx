@@ -140,7 +140,7 @@ export function CheatSheetSheet({
             Chit notes
           </Badge>
         </div>
-        <p className="min-w-0 rounded-md border-l-4 border-margin bg-hl-1/40 px-2.5 py-1.5 text-sm leading-snug font-medium text-foreground wrap-break-word">
+        <p className="min-w-0 rounded-md border-l-4 border-margin bg-hl-1/30 px-2.5 py-1.5 text-sm leading-snug font-medium text-foreground wrap-break-word">
           {data.hook}
         </p>
         {data.metaphor ? (
@@ -171,7 +171,7 @@ export function CheatSheetSheet({
           {data.formulas.length > 0 ? (
             <section className="flex min-w-0 flex-col gap-2 rounded-lg border-2 border-foreground/80 bg-card p-2.5 shadow-ink">
               <h3 className="font-hand text-sm font-bold text-foreground">
-                <span className="box-decoration-clone bg-hl-2/70 px-0.5 text-hl-ink">
+                <span className="box-decoration-clone bg-hl-2 px-0.5 text-hl-ink">
                   {t.formulasLabel}
                 </span>
               </h3>
@@ -267,7 +267,7 @@ export function CheatSheetSheet({
                     </li>
                   ))}
                 </ol>
-                <p className="min-w-0 rounded-md bg-hl-2/40 px-2 py-1 text-xs leading-snug font-bold wrap-break-word">
+                <p className="min-w-0 rounded-md bg-hl-2/40 px-2 py-1 text-xs leading-snug font-bold text-foreground wrap-break-word">
                   {t.answerLabel}: {example.answer}
                 </p>
               </div>

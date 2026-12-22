@@ -22,6 +22,7 @@ import type { MascotMood } from '@/components/brand/Mascot'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/features/settings/ConfirmDialog'
 import { copy } from '@/copy'
+import { usePageTitle } from '@/hooks/use-page-title'
 import { errorMessage, requestQuiz } from '@/lib/api'
 import { duration, ease, spring, useMotionPrefs } from '@/lib/motion'
 import { upsertMessage } from '@/lib/repos/messages'
@@ -782,6 +783,7 @@ function ExamSession({ draft, quiz, onAnotherRound }: ExamSessionProps) {
 }
 
 export default function QuizPlayRoute() {
+  usePageTitle(copy.a11y.routeNames.quiz)
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const draftId = searchParams.get('draft') ?? ''

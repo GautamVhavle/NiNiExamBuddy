@@ -814,7 +814,7 @@ function CharacterEditorInner({
                 key={style}
                 value={style}
                 variant="outline"
-                className="h-auto min-h-14 w-full min-w-0 flex-col items-start justify-start gap-1 rounded-xl border-2 border-foreground/30 bg-paper px-3 py-2.5 text-left whitespace-normal text-foreground shadow-none transition-[background-color,border-color,box-shadow] duration-150 ease-out aria-pressed:border-foreground/80 aria-pressed:bg-hl-1/45 aria-pressed:shadow-ink motion-reduce:transition-none"
+                className="h-auto min-h-14 w-full min-w-0 flex-col items-start justify-start gap-1 rounded-xl border-2 border-foreground/30 bg-paper px-3 py-2.5 text-left whitespace-normal text-foreground shadow-none transition-[background-color,border-color,box-shadow] duration-150 ease-out aria-pressed:border-foreground/80 aria-pressed:bg-accent/50 aria-pressed:shadow-ink motion-reduce:transition-none"
               >
                 <span className="flex w-full min-w-0 items-center justify-between gap-2">
                   <span className="min-w-0 text-sm font-semibold wrap-break-word">
@@ -1371,10 +1371,10 @@ function CharacterEditorInner({
                 aria-label={copy.characters.editor.viewsAria}
                 className="grid h-auto! min-h-11 w-full grid-cols-2"
               >
-                <TabsTrigger value="build" className="h-auto! min-h-11">
+                <TabsTrigger value="build" className="h-auto! min-h-11 text-muted-foreground data-active:text-foreground">
                   {copy.characters.editor.viewBuild}
                 </TabsTrigger>
-                <TabsTrigger value="test" className="h-auto! min-h-11">
+                <TabsTrigger value="test" className="h-auto! min-h-11 text-muted-foreground data-active:text-foreground">
                   {copy.characters.editor.viewTest}
                 </TabsTrigger>
               </TabsList>

@@ -130,7 +130,7 @@ export function FolderBrowser({
             onClick={() => enterFolder(null)}
             aria-current={validFolderId === null ? 'page' : undefined}
             className={cn(
-              'min-h-11 min-w-0 rounded-md px-2 font-hand text-sm font-bold outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring',
+              'min-h-11 min-w-11 rounded-md px-2 font-hand text-sm font-bold outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring',
               validFolderId === null
                 ? 'text-foreground'
                 : 'text-muted-foreground hover:bg-muted hover:text-foreground',
@@ -151,7 +151,7 @@ export function FolderBrowser({
                   onClick={() => enterFolder(folder.id)}
                   aria-current={isCurrent ? 'page' : undefined}
                   className={cn(
-                    'min-h-11 min-w-0 max-w-44 rounded-md px-2 font-hand text-sm font-bold outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring',
+                    'min-h-11 min-w-11 max-w-44 rounded-md px-2 font-hand text-sm font-bold outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring',
                     isCurrent
                       ? 'text-foreground'
                       : 'text-muted-foreground hover:bg-muted hover:text-foreground',

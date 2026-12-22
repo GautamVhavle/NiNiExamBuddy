@@ -169,9 +169,9 @@ export function QuizResultScreen({
               <p className="font-hand text-xs font-bold tracking-wide text-margin uppercase">
                 {copy.quiz.resultEyebrow}
               </p>
-              <h1 className="min-w-0 font-display text-2xl leading-tight wrap-break-word sm:text-3xl">
+              <h2 className="min-w-0 font-display text-2xl leading-tight wrap-break-word sm:text-3xl">
                 {title}
-              </h1>
+              </h2>
               <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
                 {copy.quiz.examCentre} · {quiz.title}
               </p>
@@ -239,8 +239,8 @@ export function QuizResultScreen({
             className={cn(
               'min-w-0 rounded-lg border-2 px-4 py-3 font-hand text-base leading-snug wrap-break-word',
               passed
-                ? 'border-success/50 bg-hl-3/60 text-foreground'
-                : 'border-margin/40 bg-hl-1/60 text-foreground',
+                ? 'border-success/50 bg-hl-3/60 text-hl-ink'
+                : 'border-margin/40 bg-hl-1/60 text-hl-ink',
             )}
           >
             {line}

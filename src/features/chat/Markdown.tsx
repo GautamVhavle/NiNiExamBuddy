@@ -429,7 +429,7 @@ function MarkdownCodeBlock({ code, language }: { code: string; language: string 
   const languageLabel = language.trim().toLowerCase() || copy.markdown.plainCode
 
   return (
-    <CodeBlock className="not-typeset max-w-full border-rule/70 bg-card/70">
+    <CodeBlock className="not-typeset max-w-full border-rule/70 bg-background dark:bg-background">
       <CodeBlockHeader>
         <CodeBlockTitle className="font-hand text-xs font-bold tracking-wide text-muted-foreground">
           {languageLabel}

@@ -206,7 +206,7 @@ function FilterChip({
       className={cn(
         'min-h-11 max-w-56 shrink-0 gap-1.5 rounded-full px-3 font-hand text-sm leading-none font-bold whitespace-nowrap',
         !active &&
-          'border-2 border-transparent bg-hl-1/35 text-foreground hover:bg-hl-1/55 motion-reduce:transition-none',
+          'border-2 border-transparent bg-accent/60 text-foreground hover:bg-accent motion-reduce:transition-none',
       )}
     >
       {accent ? (

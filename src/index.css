@@ -608,6 +608,32 @@
   }
 }
 
+/* Forced colours (Windows High Contrast): the Tailwind ring utilities are
+   box-shadow based and vanish in forced-colors mode, so keyboard focus needs a
+   system-colour outline on every interactive control. Questionnaire cards draw
+   their ring on the label while the hidden radio input receives focus. */
+@media (forced-colors: active) {
+  :where(
+      a,
+      button,
+      input:not([type='hidden']),
+      select,
+      textarea,
+      summary,
+      [tabindex]:not([tabindex='-1']),
+      [role='button'],
+      [role='radio'],
+      [role='switch'],
+      [role='tab'],
+      [role='link']
+    ):focus-visible,
+  :where(label, [role='radio'], [role='button']):has(> input:focus-visible),
+  [data-slot='slider-thumb']:has(input:focus-visible) {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
 /* Paper chips (citations, source chips, Dimaag meter): hover and press shifts
    are movement, so the in-app reduced-motion setting and the OS preference
    keep them still while colour and shadow changes stay. */

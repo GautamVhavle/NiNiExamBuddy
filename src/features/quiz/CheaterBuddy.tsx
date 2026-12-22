@@ -763,7 +763,7 @@ export function CheaterBuddy({
                       >
                         <BuddyAvatar className="size-3.5" />
                       </span>
-                      <p className="min-w-0 flex-1 rounded-lg rounded-tl-sm border-2 border-rule/70 bg-hl-3/70 px-2.5 py-1.5 font-hand text-xs leading-snug text-foreground wrap-break-word">
+                      <p className="min-w-0 flex-1 rounded-lg rounded-tl-sm border-2 border-rule/70 bg-hl-3/70 px-2.5 py-1.5 font-hand text-xs leading-snug text-hl-ink wrap-break-word">
                         {copy.quiz.buddyIdle}
                       </p>
                     </div>
@@ -791,13 +791,13 @@ export function CheaterBuddy({
                           <p
                             data-role="buddy"
                             data-streaming={message.streaming ? 'true' : undefined}
-                            className="min-w-0 rounded-lg rounded-tl-sm border-2 border-rule/70 bg-hl-3/70 px-2.5 py-1.5 font-hand text-sm leading-snug text-foreground wrap-break-word"
+                            className="min-w-0 rounded-lg rounded-tl-sm border-2 border-rule/70 bg-hl-3/70 px-2.5 py-1.5 font-hand text-sm leading-snug text-hl-ink wrap-break-word"
                           >
                             {message.text}
                             {message.streaming ? (
                               <span
                                 aria-hidden="true"
-                                className="buddy-caret ml-0.5 inline-block h-[1em] w-[0.45ch] translate-y-[0.15em] bg-foreground"
+                                className="buddy-caret ml-0.5 inline-block h-[1em] w-[0.45ch] translate-y-[0.15em] bg-hl-ink"
                               />
                             ) : null}
                           </p>

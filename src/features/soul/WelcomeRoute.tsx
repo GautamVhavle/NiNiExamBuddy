@@ -19,6 +19,7 @@ import { usePersonas } from '@/features/personas/usePersonas'
 import { useOnboardingStatus } from './onboarding-gate'
 import { OnboardingFlow } from './OnboardingFlow'
 import { RouteLoadingScene } from '@/components/experience/RouteLoadingScene'
+import { usePageTitle } from '@/hooks/use-page-title'
 
 type SeedMemory = { text: string; kind: MemoryKind }
 
@@ -77,6 +78,7 @@ function buildWelcomeText(soul: Soul): string {
 }
 
 export default function WelcomeRoute() {
+  usePageTitle(copy.a11y.routeNames.welcome)
   const navigate = useNavigate()
   const personas = usePersonas()
   const onboarding = useOnboardingStatus()
@@ -150,16 +152,17 @@ export default function WelcomeRoute() {
   if (onboarding === 'checking') return <RouteLoadingScene />
 
   return (
-    <div
+    <main
       data-slot="welcome-route"
       className="flex h-dvh min-h-0 w-full flex-col bg-background text-foreground"
     >
+      <h1 className="sr-only">{copy.a11y.routeNames.welcome}</h1>
       <OnboardingFlow
         personas={personas.all}
         onDone={handleDone}
         onFinished={handleFinished}
         onSkip={handleSkip}
       />
-    </div>
+    </main>
   )
 }
