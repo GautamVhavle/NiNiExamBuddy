@@ -4,7 +4,7 @@ import { cn } from 'cn'
 import { copy } from '@/copy'
 import { Mascot } from '@/components/brand/Mascot'
 import { ThemeDoodles } from '@/components/experience/ThemeDoodles'
-import { presets } from '@/lib/motion'
+import { presets, useMotionPrefs } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
 
 export type AuthLoadingProps = {
@@ -21,19 +21,22 @@ const LINE_INTERVAL_MS = 2600
  */
 export function AuthLoading({ status = copy.auth.loading.aria, className }: AuthLoadingProps) {
   const copyTone = useSettings((state) => state.copyTone)
+  const { reduced } = useMotionPrefs()
   const lines = copy.auth.experience.loadingLines
   const [lineIndex, setLineIndex] = useState(0)
 
   useEffect(() => {
-    if (copyTone === 'seedha' || lines.length < 2) return
+    if (copyTone === 'seedha' || reduced || lines.length < 2) return
     const timer = window.setInterval(() => {
       setLineIndex((current) => (current + 1) % lines.length)
     }, LINE_INTERVAL_MS)
     return () => window.clearInterval(timer)
-  }, [copyTone, lines.length])
+  }, [copyTone, reduced, lines.length])
 
   const line =
-    copyTone === 'seedha' ? (lines[0] ?? '') : (lines[lineIndex % lines.length] ?? lines[0] ?? '')
+    copyTone === 'seedha' || reduced
+      ? (lines[0] ?? '')
+      : (lines[lineIndex % lines.length] ?? lines[0] ?? '')
 
   return (
     <div

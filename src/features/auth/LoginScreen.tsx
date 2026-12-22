@@ -59,10 +59,10 @@ export function LoginScreen({ returnTo }: LoginScreenProps) {
         <Link
           to="/"
           aria-label={copy.common.logoLabel}
-          className="inline-flex min-h-11 min-w-0 items-center gap-1 rounded-lg outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-lg outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
         >
-          <span className="font-display text-xl leading-none text-foreground">NiNi</span>
-          <span className="font-sans text-base leading-none font-extrabold tracking-[-0.055em] text-foreground">
+          <span className="font-display text-2xl leading-none text-foreground">NiNi</span>
+          <span className="font-sans text-lg leading-none font-extrabold tracking-tight text-foreground">
             ExamBuddy
           </span>
         </Link>

@@ -1,50 +1,29 @@
-// Remix source note (taped sticky paper) and new-character tip, styled as
-// build-room desk notes. Existing copy and slots stay intact.
-import { SparklesIcon } from 'lucide-react'
+// Remix source note (taped sticky paper), styled as a build-room desk note.
 import { cn } from 'cn'
 import type { PersonaConfig } from '@shared/types'
 import { Badge } from '@/components/ui/badge'
 import { copy } from '@/copy'
 import { PersonaAvatar } from '../PersonaAvatar'
 
-export type EditorSourceNoteProps =
-  | {
-      mode: 'new'
-      className?: string
-    }
-  | {
-      mode: 'remix'
-      base: PersonaConfig
-      sourceName?: string
-      builtInRoute?: boolean
-      className?: string
-    }
+export type EditorSourceNoteProps = {
+  base: PersonaConfig
+  sourceName?: string
+  builtInRoute?: boolean
+  className?: string
+}
 
-export function EditorSourceNote(props: EditorSourceNoteProps) {
-  if (props.mode === 'new') {
-    return (
-      <div
-        data-slot="new-character-banner"
-        className={cn(
-          'flex min-w-0 items-start gap-2 rounded-xl border-2 border-dashed border-foreground/40 bg-card/50 px-3 py-2.5',
-          props.className,
-        )}
-      >
-        <SparklesIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
-        <p className="min-w-0 text-xs leading-relaxed text-muted-foreground wrap-break-word">
-          {copy.characters.editor.newBanner}
-        </p>
-      </div>
-    )
-  }
-
-  const { base, sourceName, builtInRoute } = props
+export function EditorSourceNote({
+  base,
+  sourceName,
+  builtInRoute,
+  className,
+}: EditorSourceNoteProps) {
   return (
     <div
       data-slot="remix-source-banner"
       className={cn(
         'relative flex min-w-0 flex-wrap items-start gap-3 rounded-xl border-2 border-foreground/80 bg-sticky p-3 pt-4 text-foreground shadow-ink',
-        props.className,
+        className,
       )}
     >
       <span

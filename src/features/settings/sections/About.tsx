@@ -206,7 +206,7 @@ export default function AboutSection() {
         <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="min-w-0 font-display text-lg wrap-break-word">
-              {copy.common.logoLabel}
+              {section.creditsBrand}
             </CardTitle>
             <CardDescription className="min-w-0 wrap-break-word">
               {section.creditsBody}

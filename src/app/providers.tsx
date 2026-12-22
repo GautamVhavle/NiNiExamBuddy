@@ -3,6 +3,7 @@ import { Suspense, lazy, useEffect, useState } from 'react'
 import { MotionConfig } from 'motion/react'
 import type { ThemeId } from '@shared/types'
 import { initThemeRuntime, isDarkTheme, resolveTheme } from '@/app/theme'
+import { SplashGate } from '@/components/experience/SplashScreen'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useAfterRoutePaint } from '@/hooks/use-after-route-paint'
 import { useMotionPrefs } from '@/lib/motion'
@@ -69,32 +70,34 @@ export function AppProviders({ children }: AppProvidersProps) {
 
   return (
     <MotionConfig reducedMotion={reduced ? 'always' : 'user'}>
-      {children}
-      <QuizStatusBridge />
-      {toastReady ? (
-        <Suspense fallback={null}>
-          <StudioViewerHost />
-        </Suspense>
-      ) : null}
-      {toastReady ? (
-        <Suspense fallback={null}>
-          <Toaster
-            theme={toasterTheme}
-            position={isMobile ? 'bottom-center' : 'bottom-right'}
-            className="toaster group z-toast!"
-            // Long Hinglish wraps inside a viewport-capped width (sonner already
-            // sets overflow-wrap: anywhere); phones use sonner's full-width
-            // calc(100% - 2 * mobile offset) rule below 600 px.
-            style={{ '--width': 'min(24rem, calc(100vw - 2rem))' } as React.CSSProperties}
-            // Bottom offsets always clear the home indicator and the chat
-            // composer bar (`--toast-lift`, written by ChatView, cleared on unmount).
-            offset={{ bottom: 'calc(env(safe-area-inset-bottom) + 1rem + var(--toast-lift, 0px))' }}
-            mobileOffset={{
-              bottom: 'calc(env(safe-area-inset-bottom) + 0.75rem + var(--toast-lift, 0px))',
-            }}
-          />
-        </Suspense>
-      ) : null}
+      <SplashGate>
+        {children}
+        <QuizStatusBridge />
+        {toastReady ? (
+          <Suspense fallback={null}>
+            <StudioViewerHost />
+          </Suspense>
+        ) : null}
+        {toastReady ? (
+          <Suspense fallback={null}>
+            <Toaster
+              theme={toasterTheme}
+              position={isMobile ? 'bottom-center' : 'bottom-right'}
+              className="toaster group z-toast!"
+              // Long Hinglish wraps inside a viewport-capped width (sonner already
+              // sets overflow-wrap: anywhere); phones use sonner's full-width
+              // calc(100% - 2 * mobile offset) rule below 600 px.
+              style={{ '--width': 'min(24rem, calc(100vw - 2rem))' } as React.CSSProperties}
+              // Bottom offsets always clear the home indicator and the chat
+              // composer bar (`--toast-lift`, written by ChatView, cleared on unmount).
+              offset={{ bottom: 'calc(env(safe-area-inset-bottom) + 1rem + var(--toast-lift, 0px))' }}
+              mobileOffset={{
+                bottom: 'calc(env(safe-area-inset-bottom) + 0.75rem + var(--toast-lift, 0px))',
+              }}
+            />
+          </Suspense>
+        ) : null}
+      </SplashGate>
     </MotionConfig>
   )
 }

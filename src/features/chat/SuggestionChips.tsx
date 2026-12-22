@@ -64,7 +64,7 @@ const TAB_CLASS =
   "relative h-auto min-h-11 max-w-64 shrink-0 justify-start gap-1.5 px-3 pt-1.5 pb-2.5 text-left text-sm leading-snug after:pointer-events-none after:absolute after:inset-x-2 after:bottom-1 after:h-1 after:rounded-full after:bg-hl-1/60 after:content-['']"
 
 const QUIZ_TAB_CLASS =
-  "relative h-auto min-h-11 max-w-64 shrink-0 justify-start gap-1.5 rounded-md border-2 border-foreground/80 px-3 pt-1.5 pb-2.5 text-left font-hand text-sm font-bold leading-snug whitespace-normal text-primary-foreground shadow-ink hover:bg-primary/80 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none motion-reduce:transform-none motion-reduce:transition-none after:pointer-events-none after:absolute after:inset-x-2 after:bottom-1 after:h-1 after:rounded-full after:bg-hl-1/70 after:content-['']"
+  "relative h-auto min-h-11 max-w-64 shrink-0 justify-start gap-1.5 rounded-md border-2 border-foreground/80 px-3 pt-1.5 pb-2.5 text-left font-hand text-sm font-bold leading-snug whitespace-normal text-primary-foreground shadow-ink pointer-fine:hover:bg-primary/80 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none motion-reduce:transform-none motion-reduce:transition-none after:pointer-events-none after:absolute after:inset-x-2 after:bottom-1 after:h-1 after:rounded-full after:bg-hl-1/70 after:content-['']"
 
 const ARROW_CLASS =
   'size-3.5 shrink-0 -translate-x-0.5 opacity-0 transition-[opacity,transform] duration-150 ease-out group-active/button:translate-x-0 group-active/button:opacity-100 motion-reduce:translate-x-0 motion-reduce:transition-none'

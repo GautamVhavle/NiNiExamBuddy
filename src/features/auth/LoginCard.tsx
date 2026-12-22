@@ -35,7 +35,7 @@ export type LoginCardProps = {
 
 const inkButtonClass = cn(
   'min-h-11 w-full justify-center gap-2.5 rounded-xl border-2 border-foreground/80 px-4 py-2 text-sm font-semibold whitespace-normal',
-  'shadow-ink hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none',
+  'shadow-ink pointer-fine:hover:translate-x-[2px] pointer-fine:hover:translate-y-[2px] pointer-fine:hover:shadow-none',
   'active:translate-x-0.5 active:translate-y-0.5 active:shadow-none',
   'motion-reduce:transform-none motion-reduce:transition-none',
 )

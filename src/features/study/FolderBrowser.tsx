@@ -185,7 +185,7 @@ export function FolderBrowser({
                       aria-label={copy.library.openFolderAria.replace('{name}', folder.name)}
                       data-slot="folder-browser-folder"
                       data-motion-still="true"
-                      className="relative flex min-h-12 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-xl border-2 border-foreground/70 bg-paper py-2 pr-2.5 pl-4 text-left text-foreground shadow-ink outline-none transition-[translate,border-color,background-color] duration-150 ease-out hover:border-primary/70 hover:bg-card focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring motion-safe:active:translate-y-px motion-safe:active:shadow-none motion-safe:pointer-fine:hover:-translate-y-0.5 motion-reduce:transition-none"
+                      className="relative flex min-h-12 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-xl border-2 border-foreground/70 bg-paper py-2 pr-2.5 pl-4 text-left text-foreground shadow-ink outline-none transition-[translate,border-color,background-color] duration-150 ease-out pointer-fine:hover:border-primary/70 pointer-fine:hover:bg-card focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring motion-safe:active:translate-y-px motion-safe:active:shadow-none motion-safe:pointer-fine:hover:-translate-y-0.5 motion-reduce:transition-none"
                     >
                       <span
                         aria-hidden="true"

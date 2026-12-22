@@ -66,18 +66,18 @@ export function StashPaperInbox({
         className,
       )}
     >
-      <div className="relative flex min-w-0 flex-col items-center justify-center gap-2.5 overflow-hidden rounded-xl border-2 border-foreground/70 bg-paper px-4 py-6 text-center shadow-ink sm:py-8">
+      <div className="relative flex min-w-0 flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-foreground/70 bg-paper px-4 py-5 text-center shadow-ink sm:py-6">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-hl-1/35 opacity-0 transition-opacity duration-150 ease-out group-data-[dragover=true]/stash-inbox:opacity-100 motion-reduce:transition-none"
         />
         <span
           aria-hidden="true"
-          className="relative flex size-12 shrink-0 items-center justify-center rounded-xl border-2 border-foreground/80 bg-hl-1 text-hl-ink shadow-ink"
+          className="relative flex size-10 shrink-0 items-center justify-center rounded-xl border-2 border-foreground/80 bg-hl-1 text-hl-ink shadow-ink"
         >
-          <UploadIcon className="size-6" />
+          <UploadIcon className="size-5" />
         </span>
-        <p className="relative min-w-0 max-w-md font-display text-xl leading-snug text-foreground wrap-break-word [overflow-wrap:anywhere] sm:text-2xl">
+        <p className="relative min-w-0 max-w-md font-display text-lg leading-snug text-foreground wrap-break-word [overflow-wrap:anywhere] sm:text-xl">
           {copy.library.inbox.line}
         </p>
         <p className="relative min-w-0 max-w-sm font-hand text-sm leading-snug font-bold text-muted-foreground wrap-break-word [overflow-wrap:anywhere]">

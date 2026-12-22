@@ -63,6 +63,7 @@ import { StickyNote } from '@/components/brand/StickyNote'
 import { AppFrame } from '@/components/layout/AppFrame'
 import { OfflineNotice } from '@/components/experience/OfflineNotice'
 import { RouteLoadingScene } from '@/components/experience/RouteLoadingScene'
+import { SplashScreen } from '@/components/experience/SplashScreen'
 import { ShareCardDialog, ShareCardErrorState } from '@/components/experience/ShareCardDialog'
 import { ThemeDoodles } from '@/components/experience/ThemeDoodles'
 import { DeskNote } from '@/components/experience/DeskNote'
@@ -5439,7 +5440,6 @@ function CharacterEditorSamples() {
           <div className="flex min-w-0 flex-col gap-2">
             <span className={labelClass}>{copy.characters.kitchenEditorNoteLabel}</span>
             <EditorSourceNote
-              mode="remix"
               base={remixBase}
               sourceName={remixBase.name}
               builtInRoute
@@ -6178,7 +6178,6 @@ function MemoryBoardSamples() {
           <ul className="w-[320px] max-w-full min-w-0 rounded-xl border border-border bg-background p-3">
             <MemoryNoteCard
               item={editNote}
-              kindLabel={manager.kindLabels[editNote.kind]}
               tapeSide="left"
               editing
               editText={editDraft}
@@ -8674,12 +8673,22 @@ const KS_WELCOME_MESSAGES: NiniUIMessage[] = [
 function BootSamples() {
   return (
     <div data-slot="boot-samples" className="flex min-w-0 flex-col gap-4">
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
-          {copy.kitchen.routeLoadingLabel}
-        </span>
-        <div className="h-80 min-w-0 overflow-hidden rounded-xl border border-border [&_[data-slot=route-loading]]:min-h-full">
-          <RouteLoadingScene />
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.routeLoadingLabel}
+          </span>
+          <div className="h-80 min-w-0 overflow-hidden rounded-xl border border-border [&_[data-slot=route-loading]]:min-h-full">
+            <RouteLoadingScene />
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <span className="min-w-0 font-hand text-xs font-bold text-muted-foreground">
+            {copy.kitchen.splashLabel}
+          </span>
+          <div className="relative h-[440px] min-w-0 overflow-hidden rounded-xl border border-border bg-background">
+            <SplashScreen className="absolute inset-0 z-base min-h-full" />
+          </div>
         </div>
       </div>
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">

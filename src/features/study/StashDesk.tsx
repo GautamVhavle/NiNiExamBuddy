@@ -4,7 +4,7 @@
 // Stash copy, one upload CTA and the drag/chat hint. The hero character is the
 // active cast persona from settings (NiNi fallback), never both at once.
 // Presentation only: grouping, docs and callbacks stay in LibraryRoute.
-import type { ReactNode } from 'react'
+import type { DragEvent, ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { ChevronRightIcon, FolderIcon, UploadIcon } from 'lucide-react'
 import { cn } from 'cn'
@@ -191,6 +191,10 @@ export type StashDeskEmptyProps = {
   onUpload: () => void
   /** Active character from settings; NiNi is used when omitted or default. */
   persona?: PersonaConfig | null
+  dragging?: boolean
+  onDragOver?: (event: DragEvent<HTMLDivElement>) => void
+  onDragLeave?: (event: DragEvent<HTMLDivElement>) => void
+  onDrop?: (event: DragEvent<HTMLDivElement>) => void
   className?: string
 }
 
@@ -207,6 +211,10 @@ export function StashDeskEmpty({
   uploading = false,
   onUpload,
   persona,
+  dragging = false,
+  onDragOver,
+  onDragLeave,
+  onDrop,
   className,
 }: StashDeskEmptyProps) {
   const { reduced } = useMotionPrefs()
@@ -216,8 +224,12 @@ export function StashDeskEmpty({
       data-slot="empty-state"
       data-doodles="true"
       data-character={character?.id}
+      data-dragover={dragging ? 'true' : undefined}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
       className={cn(
-        'relative isolate min-w-0 overflow-hidden border border-dashed border-border/70 bg-card/40 px-4 py-8',
+        'stash-inbox relative isolate min-w-0 overflow-hidden border border-dashed border-border/70 bg-card/40 px-4 py-8',
         className,
       )}
     >

@@ -314,7 +314,7 @@ export function SourcesLine({
                                 .replace('{ref}', meta.ref)
                                 .replace('{title}', heading)}
                               aria-haspopup="dialog"
-                              className="flex min-h-11 w-full max-w-full min-w-0 items-center rounded-md border border-rule/80 bg-paper px-2 py-1.5 text-left text-foreground outline-none transition-[background-color,border-color,translate] duration-150 ease-out hover:border-foreground/50 hover:bg-sticky focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring active:bg-sticky motion-safe:active:translate-y-px motion-safe:pointer-fine:hover:-translate-y-px motion-reduce:transition-none sm:min-h-9 sm:w-auto"
+                              className="flex min-h-11 w-full max-w-full min-w-0 items-center rounded-md border border-rule/80 bg-paper px-2 py-1.5 text-left text-foreground outline-none transition-[background-color,border-color,translate] duration-150 ease-out pointer-fine:hover:border-foreground/50 pointer-fine:hover:bg-sticky focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring active:bg-sticky motion-safe:active:translate-y-px motion-safe:pointer-fine:hover:-translate-y-px motion-reduce:transition-none sm:min-h-9 sm:w-auto"
                               onClick={() => openSource(source)}
                             />
                           }

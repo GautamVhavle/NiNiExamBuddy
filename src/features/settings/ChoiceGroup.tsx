@@ -97,7 +97,7 @@ export function ChoiceGroup<T extends string>({
                     <CheckIcon
                       data-slot="choice-check"
                       aria-hidden="true"
-                      className="size-4 shrink-0"
+                      className="ms-auto size-4 shrink-0"
                     />
                   ) : null}
                 </span>

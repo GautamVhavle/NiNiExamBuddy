@@ -401,8 +401,7 @@ export default function ChatRoute() {
             )
           : copy.nav.chat
   const titlePending =
-    routeThreadId === undefined ||
-    (liveThread !== undefined && !deleted && liveThread.titleStatus === 'pending')
+    liveThread !== undefined && !deleted && liveThread.titleStatus === 'pending'
   const meterTier = liveThread?.tier ?? defaultTier
 
   // Chat owns its own tab title through ChatRoute (single owner for `/chat`,

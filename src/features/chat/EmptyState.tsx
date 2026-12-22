@@ -258,7 +258,7 @@ function ContinueCard({ thread }: { thread: Thread }) {
     BUILT_IN_PERSONAS.find((item) => item.id === DEFAULT_PERSONA_ID)
 
   return (
-    <Card size="sm" className="min-w-0 gap-0 py-0">
+    <Card data-slot="continue-card" size="sm" className="w-full max-w-full min-w-0 gap-0 py-0">
       <Link
         to={`/c/${thread.id}`}
         aria-label={copy.empty.continue.ariaLabel.replace('{title}', title)}

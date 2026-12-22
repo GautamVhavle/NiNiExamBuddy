@@ -21,6 +21,13 @@ const CHAT_ACTIONS = {
 } as const
 
 export const copy = {
+  splash: {
+    aria: 'NiNiExamBuddy khul raha hai',
+    brandLead: 'NiNi',
+    brandTail: 'ExamBuddy',
+    tagline: 'Padhai, but make it a roast.',
+    line: 'Tera desk set ho raha hai…',
+  },
   common: {
     back: 'Wapas',
     close: 'Band kar',
@@ -369,7 +376,7 @@ export const copy = {
           subtitle: 'Exam mein kaam aayega',
           message: 'Teacher chale gaye. Buddy wapas hai.',
           chitMessage: 'Hint: a = F / m. Mass se divide karo, multiply mat karo.',
-          placeholder: 'Buddy se poochh...',
+          placeholder: 'Buddy se poochh…',
           ask: 'Buddy se poochho',
           reply: 'Ssshh… pehle khud try kar, phir bataunga.',
           aria: 'Cheater Buddy ka chhota dock',
@@ -1158,10 +1165,10 @@ export const copy = {
     },
   },
   library: {
-    eyebrow: 'Mera Stash',
+    eyebrow: 'Teri study desk',
     sectionTitle: 'Teri files, ek jagah',
     description:
-      'Tere PDFs, DOCX aur text files ek jagah. Kisi bhi chat mein "Stash se" attach kar sakta hai.',
+      'Tere PDFs, DOCX aur text files ek jagah. Kisi bhi chat mein Stash se file attach kar sakta hai.',
     upload: 'Document daal',
     uploadAria: 'Stash mein document daal',
     privateNote: 'Sirf tere device pe, tere account mein.',
@@ -1189,7 +1196,7 @@ export const copy = {
     emptyDoc: 'Is file mein koi text nahi mila. Doosri file daal de.',
     readFailed: 'Ye file khul nahi payi. Doosri copy bhej de.',
     emptyDescription:
-      'PDF, DOCX ya TXT daal de, phir kisi bhi chat mein "Stash se" attach kar lena.',
+      'PDF, DOCX ya TXT daal de, phir kisi bhi chat mein Stash se file attach kar lena.',
     loading: 'Stash load ho raha hai…',
     folderFilesLoading: 'Folder ki files load ho rahi hain…',
     storageErrorTitle: 'Stash load nahi ho paya',
@@ -1213,7 +1220,7 @@ export const copy = {
     folderEmptyTitle: 'Is folder mein abhi kuch nahi',
     folderEmptyDescription: 'File daal de, ya kisi aur folder mein ja.',
     rootEmptyDescription:
-      'PDF, DOCX ya TXT daal de, phir kisi bhi chat mein "Stash se" attach kar lena.',
+      'PDF, DOCX ya TXT daal de, phir kisi bhi chat mein Stash se file attach kar lena.',
     looseInRoot: 'Bina folder',
     subfolders: '{n} subfolder',
     folderTreeAria: 'Stash ke folders',
@@ -1272,7 +1279,7 @@ export const copy = {
     selectedMoreHint: 'Ek se zyada files chun sakta hai; chip hata ke doosri chun le.',
     alreadyInChat: 'Pehle se lagi hai',
     removeChipAria: '{name} ko list se hata de',
-    pickedNote: 'Chat mein daalne ke baad "Stash se" phir khol ke aur files jod sakta hai.',
+    pickedNote: 'Chat mein daalne ke baad Stash se phir khol ke aur files jod sakta hai.',
   },
   characters: {
     eyebrow: 'Apna character bana',
@@ -1481,8 +1488,6 @@ export const copy = {
         'Original character waisa hi rahega. Save karte hi tera naya version ban jayega.',
       remixOriginalSafe: 'Original safe hai',
       remixNameHint: 'Naam badalna ho toh Basics mein kar le.',
-      newBanner:
-        'Char tabs: Basics, Soul, Teaching aur Signature. Jaise bharoge, upar card preview live badalega. Save karte hi character studio mein aa jayega.',
       editDescription: 'Changes save karne ke baad character update ho jayega.',
       builtInNote:
         'Built-in seedha edit nahi hota, isliye iska remix khula hai. Save karne pe naya custom copy banega.',
@@ -1729,6 +1734,7 @@ export const copy = {
     bootDescription:
       'RouteLoading paper page scene (ThemeDoodles, quiet header rule, three skeleton lines, live NiNi sm + rotating route lines), ChatSkeleton for a loading thread and the empty desk, and the welcome thinking row.',
     routeLoadingLabel: 'RouteLoading, paper page skeleton + live NiNi',
+    splashLabel: 'Splash screen, ruled paper desk + live NiNi',
     chatSkeletonLabel: 'Chat skeleton, thread shape (sticky note + ruled sheet)',
     chatEmptySkeletonLabel:
       'Chat skeleton, empty desk shape (props + desk note + continue card)',
@@ -2993,13 +2999,13 @@ export const copy = {
       'Theek hai, thoda aur practice kar.',
       'Koi na, ab galtiyon se dosti karte hain.',
       'Theek hai, par aur ho sakta hai.',
-      'Bas thoda aur aur tu legend.',
+      'Bas thoda aur, tu legend.',
       'Ghar pe frame karwa le ye score.',
     ],
     rankBandLines: {
       backbencher: ['Theek hai, thoda aur practice kar.', 'Koi na, ab galtiyon se dosti karte hain.'],
       average: ['Theek hai, aur practice kar.', 'Theek hai, par aur ho sakta hai.'],
-      topper: ['Bahut badhiya score.', 'Bas thoda aur aur tu legend.'],
+      topper: ['Bahut badhiya score.', 'Bas thoda aur, tu legend.'],
       sharma: ['Zabardast score.', 'Ghar pe frame karwa le ye score.'],
     },
     missedHeading: 'Galtiyan',
@@ -3460,7 +3466,7 @@ export const copy = {
       admitted: 'ADMITTED',
       success: 'Admission pakka, {name}! Ab bhaagne ka option nahi hai.',
       cta: 'Chal padhte hain',
-      saving: 'Form jama ho raha hai...',
+      saving: 'Form jama ho raha hai…',
       share: 'Share kar',
       shareAria: 'Admit card share kar',
     },
@@ -3945,7 +3951,7 @@ export const copy = {
           onboarding: 'Intro se',
           chat: 'Chat se',
           quiz: 'Quiz se',
-          user: 'Tere se',
+          user: 'Tujhse',
         },
         pinnedBadge: 'Pinned',
         pinAria: 'Pin kar: {text}',
@@ -4111,14 +4117,6 @@ export const copy = {
         notificationsHint: 'Background mein kab bulaun.',
       },
       consequences: {
-        showReasoningOn: 'On: jawab se pehle thinking trace dikhega.',
-        showReasoningOff: 'Off: seedha jawab, thinking trace chhupi rahegi.',
-        enterToSendOn: 'On: Enter se send, Shift+Enter se nayi line.',
-        enterToSendOff: 'Off: Enter se nayi line, send button se bhejo.',
-        suggestionsOn: 'On: jawab ke baad follow-up chips dikhengi.',
-        suggestionsOff: 'Off: jawab ke baad follow-up chips nahi dikhengi.',
-        idleNudgesOn: 'On: 25 second chup rehne pe NiNi halka nudge karegi.',
-        idleNudgesOff: 'Off: chup rehne pe NiNi nudge nahi karegi.',
         browserNotificationsOn:
           'On: background mein jawab ya quiz ready hone pe notification aayegi.',
         browserNotificationsOff: 'Off: background mein notification nahi aayegi.',
@@ -4327,6 +4325,7 @@ export const copy = {
       promptVersionLabel: 'Prompt version',
       promptVersionHelper: 'Jab bhi prompts badalte hain, ye number badhta hai.',
       creditsTitle: 'Credits',
+      creditsBrand: 'NiNi ExamBuddy',
       creditsBody:
         'NiNiExamBuddy ek local-first study buddy hai, Hinglish, sarcastic par kind. Tere device pe bana, tere liye bana.',
       builtWithTitle: 'Kis cheez se bana',
@@ -4707,7 +4706,7 @@ export const copy = {
     },
     games: {
       eyebrow: 'Khel ke padho',
-      title: 'Mini games',
+      title: 'Tere mini games',
       description: 'Apne concept ke chhote interactive games. Folders se organize kar aur khel ke samajh.',
       action: 'Naya game',
       actionAria: 'Naya mini game banao',
@@ -4726,7 +4725,7 @@ export const copy = {
     },
     cheatSheets: {
       eyebrow: 'Chit pe notes',
-      title: 'Cheat sheets',
+      title: 'Tere cheat sheets',
       description: 'Compact chit-style notes jo exam se pehle ek nazar mein poora concept revise kara dein.',
       action: 'Nayi cheat sheet',
       actionAria: 'Nayi cheat sheet banao',
@@ -4741,7 +4740,7 @@ export const copy = {
     },
     visuals: {
       eyebrow: 'Ek page, poora concept',
-      title: 'Visualisations',
+      title: 'Tere visualisations',
       description: 'One-page visual posters: flow, formulas, examples aur traps, sab ek nazar mein.',
       action: 'Naya visual',
       actionAria: 'Naya visual banao',
@@ -4755,7 +4754,7 @@ export const copy = {
     },
     flashcards: {
       eyebrow: 'Flip karke yaad karo',
-      title: 'Flashcards',
+      title: 'Tere flashcards',
       description: 'Thick, colorful cards: sawaal ek taraf, jawaab doosri taraf. Flip karo, khud ko test karo.',
       action: 'Naye flashcards',
       actionAria: 'Naye flashcards banao',

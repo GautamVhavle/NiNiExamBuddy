@@ -82,7 +82,6 @@ export function MemoryPausedNote({ className }: MemoryPausedNoteProps) {
 
 export type MemoryNoteCardProps = {
   item: MemoryItem
-  kindLabel: string
   tapeSide?: 'left' | 'right'
   editing: boolean
   editText: string
@@ -99,7 +98,6 @@ export type MemoryNoteCardProps = {
 /** One sticky note on the board: meta tags, text, 44 px pin/edit/delete. */
 export function MemoryNoteCard({
   item,
-  kindLabel,
   tapeSide = 'left',
   editing,
   editText,
@@ -197,12 +195,6 @@ export function MemoryNoteCard({
         <>
           <ItemContent className="min-w-0 gap-1.5">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <Badge
-                variant="outline"
-                className="shrink-0 border-foreground/40 bg-paper text-foreground"
-              >
-                {kindLabel}
-              </Badge>
               {item.pinned ? (
                 <Badge variant="hand" className="shrink-0 gap-1">
                   <PinIcon aria-hidden="true" />
@@ -772,7 +764,6 @@ export function MemoryBoard({
                         >
                           <MemoryNoteCard
                             item={item}
-                            kindLabel={manager.kindLabels[item.kind]}
                             tapeSide={index % 2 === 0 ? 'left' : 'right'}
                             editing={visibleEditingId === item.id}
                             editText={editText}

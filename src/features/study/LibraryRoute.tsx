@@ -699,14 +699,30 @@ export default function LibraryRoute() {
           </span>
         }
       >
-        <StashPaperInbox
-          dragging={dragActive}
-          uploading={uploading}
-          onPick={openPicker}
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
-        />
+        {loaded && !storageBlocked && showEmpty ? (
+          <StashDeskEmpty
+            title={copy.empty.library}
+            description={copy.library.emptyDescription}
+            hint={dragActive ? copy.library.inbox.activeHint : copy.library.emptyHint}
+            cta={copy.library.upload}
+            uploading={uploading}
+            onUpload={openPicker}
+            persona={activePersona}
+            dragging={dragActive}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+          />
+        ) : loaded && !storageBlocked ? (
+          <StashPaperInbox
+            dragging={dragActive}
+            uploading={uploading}
+            onPick={openPicker}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+          />
+        ) : null}
         {currentFolder ? (
           <p className="min-w-0 font-hand text-xs text-muted-foreground wrap-break-word">
             {copy.library.uploadInto.replace('{name}', currentFolder.name)}
@@ -749,17 +765,7 @@ export default function LibraryRoute() {
             </Button>
           }
         />
-      ) : showEmpty ? (
-        <StashDeskEmpty
-          title={copy.empty.library}
-          description={copy.library.emptyDescription}
-          hint={copy.library.emptyHint}
-          cta={copy.library.upload}
-          uploading={uploading}
-          onUpload={openPicker}
-          persona={activePersona}
-        />
-      ) : (
+      ) : showEmpty ? null : (
         <div
           data-slot="library-explorer"
           className="grid min-w-0 items-start gap-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-6"

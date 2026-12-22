@@ -50,6 +50,29 @@
     />
     <meta name="twitter:image" content="https://niniexambuddy.vercel.app/assets/og.png" />
     <meta name="twitter:image:alt" content="NiNiExamBuddy landing preview with NiNi the pixel cat and the tagline padhai, but make it a roast." />
+    <style>
+      /* Pre-paint canvas color: matches each theme's --background token so the
+         first frame never flashes white or shifts color before the bundled CSS
+         and splash mount. */
+      html {
+        background-color: oklch(0.94 0.018 268);
+      }
+      html[data-theme='raat-2-baje'] {
+        background-color: oklch(0.15 0.032 276);
+      }
+      html[data-theme='chalk-duster'] {
+        background-color: oklch(0.26 0.034 167);
+      }
+      html[data-theme='bubblegum'] {
+        background-color: oklch(0.94 0.025 340);
+      }
+      html[data-theme='mango-lassi'] {
+        background-color: oklch(0.945 0.035 88);
+      }
+      html[data-theme='diwali-dhamaka'] {
+        background-color: oklch(0.14 0.025 350);
+      }
+    </style>
     <script>
       (function () {
         var root = document.documentElement
@@ -97,6 +120,20 @@
         root.dataset.chatWidth =
           state.chatWidth === 'focused' && settingsVersion >= 5 ? 'focused' : 'wide'
         root.dataset.paperStyle = state.paperStyle === 'plain' ? 'plain' : 'ruled'
+        var motion = state.motion === 'reduced' ? 'reduced' : 'full'
+        if (state.motion !== 'reduced') {
+          try {
+            if (
+              (state.motion === undefined || state.motion === 'system') &&
+              window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            ) {
+              motion = 'reduced'
+            }
+          } catch (err) {
+            /* default full */
+          }
+        }
+        root.dataset.motion = motion
         var themeMeta = document.querySelector('meta[name="theme-color"]')
         if (themeMeta) themeMeta.setAttribute('content', meta.paper)
       })()

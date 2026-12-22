@@ -1343,13 +1343,10 @@ function CharacterEditorInner({
         >
           {mode === 'remix' && base ? (
             <EditorSourceNote
-              mode="remix"
               base={base}
               sourceName={sourceName}
               builtInRoute={builtInRoute}
             />
-          ) : mode === 'new' ? (
-            <EditorSourceNote mode="new" />
           ) : null}
 
           {isDesktop ? (

@@ -37,6 +37,7 @@ import {
 } from '@/components/ui/hover-card'
 import { copy } from '@/copy'
 import { useHighlightedCode } from '@/hooks/use-highlighted-code'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { readSourceMeta, SourceCardBody } from './SourcesLine'
 import type { SourceDocumentPart } from './SourcesLine'
 
@@ -426,6 +427,7 @@ function MarkdownCodeBlock({ code, language }: { code: string; language: string 
   // True while the closing fence has not arrived yet.
   const incomplete = useIsCodeFenceIncomplete()
   const lines = useHighlightedCode(code, language)
+  const isMobile = useIsMobile()
   const languageLabel = language.trim().toLowerCase() || copy.markdown.plainCode
 
   return (
@@ -442,7 +444,7 @@ function MarkdownCodeBlock({ code, language }: { code: string; language: string 
           />
         </CodeBlockActions>
       </CodeBlockHeader>
-      <CodeBlockContent>
+      <CodeBlockContent wrap={isMobile}>
         {lines.map((line, index) => (
           <CodeBlockLine key={index}>{line}</CodeBlockLine>
         ))}

@@ -25,7 +25,7 @@ import {
   TargetIcon,
   TrendingUpIcon,
   TrophyIcon,
-  XIcon,
+  MinusIcon,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from 'cn'
@@ -287,7 +287,7 @@ type StreakDayPillState = 'done' | 'today' | 'missed' | 'upcoming'
 const STREAK_DAY_PILL_CLASS: Record<StreakDayPillState, string> = {
   done: 'border-success bg-success text-paper',
   today: 'border-primary bg-paper text-primary',
-  missed: 'border-destructive/80 bg-paper text-destructive',
+  missed: 'border-dashed border-foreground/30 bg-paper text-muted-foreground',
   upcoming: 'border-dashed border-foreground/35 bg-paper text-muted-foreground',
 }
 
@@ -323,7 +323,7 @@ function streakDayStateLabel(day: DayStatus, state: StreakDayPillState): string 
 function StreakDayIcon({ state }: { state: StreakDayPillState }) {
   if (state === 'done') return <CheckIcon className="size-3.5" strokeWidth={3} />
   if (state === 'today') return <ClockIcon className="size-3.5" strokeWidth={2.5} />
-  if (state === 'missed') return <XIcon className="size-3.5" strokeWidth={3} />
+  if (state === 'missed') return <MinusIcon className="size-3.5" strokeWidth={2.5} />
   return <CircleDashedIcon className="size-3.5" strokeWidth={2.5} />
 }
 

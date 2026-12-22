@@ -33,17 +33,6 @@ import { useSavedFlash } from '../SavedNotice'
 const NOTIFICATIONS_SWITCH_ID = 'settings-browser-notifications'
 const TONE_ORDER: readonly CopyTone[] = ['masti', 'seedha']
 
-function ToggleConsequence({ helper, consequence }: { helper: string; consequence: string }) {
-  return (
-    <span className="flex min-w-0 flex-col gap-0.5">
-      <span className="min-w-0 wrap-break-word">{helper}</span>
-      <span className="min-w-0 font-hand text-xs leading-snug font-bold text-primary wrap-break-word">
-        {consequence}
-      </span>
-    </span>
-  )
-}
-
 function ChatGroup({
   title,
   hint,
@@ -350,16 +339,7 @@ export default function ChatBehaviourSection() {
               <SettingRow
                 icon={<BrainIcon />}
                 title={section.showReasoningTitle}
-                description={
-                  <ToggleConsequence
-                    helper={pickLine(helpers.showReasoning, 'settings-show-reasoning')}
-                    consequence={
-                      showReasoning
-                        ? section.consequences.showReasoningOn
-                        : section.consequences.showReasoningOff
-                    }
-                  />
-                }
+                description={pickLine(helpers.showReasoning, 'settings-show-reasoning')}
                 htmlFor="settings-show-reasoning"
                 actions={
                   <Switch
@@ -405,16 +385,7 @@ export default function ChatBehaviourSection() {
               <SettingRow
                 icon={<MessageSquareIcon />}
                 title={section.enterToSendTitle}
-                description={
-                  <ToggleConsequence
-                    helper={pickLine(helpers.enterToSend, 'settings-enter-to-send-0')}
-                    consequence={
-                      enterToSend
-                        ? section.consequences.enterToSendOn
-                        : section.consequences.enterToSendOff
-                    }
-                  />
-                }
+                description={pickLine(helpers.enterToSend, 'settings-enter-to-send-0')}
                 htmlFor="settings-enter-to-send"
                 actions={
                   <Switch
@@ -429,16 +400,7 @@ export default function ChatBehaviourSection() {
               <SettingRow
                 icon={<SparklesIcon />}
                 title={section.suggestionsTitle}
-                description={
-                  <ToggleConsequence
-                    helper={pickLine(helpers.suggestions, 'settings-suggestions-0')}
-                    consequence={
-                      suggestions
-                        ? section.consequences.suggestionsOn
-                        : section.consequences.suggestionsOff
-                    }
-                  />
-                }
+                description={pickLine(helpers.suggestions, 'settings-suggestions-0')}
                 htmlFor="settings-suggestions"
                 actions={
                   <Switch
@@ -453,16 +415,7 @@ export default function ChatBehaviourSection() {
               <SettingRow
                 icon={<BellIcon />}
                 title={section.idleNudgesTitle}
-                description={
-                  <ToggleConsequence
-                    helper={pickLine(helpers.idleNudges, 'settings-idle-nudges')}
-                    consequence={
-                      idleNudges
-                        ? section.consequences.idleNudgesOn
-                        : section.consequences.idleNudgesOff
-                    }
-                  />
-                }
+                description={pickLine(helpers.idleNudges, 'settings-idle-nudges')}
                 htmlFor="settings-idle-nudges"
                 actions={
                   <Switch
