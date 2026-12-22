@@ -13,7 +13,7 @@ applyTo: "README.md,docs/assets/readme/**"
 - If your change touches a user-facing feature, screen, route, character, theme, keyboard shortcut, script, env var, stack dependency or architecture detail, update `README.md` in the same change.
 - Run `npm run check:readme`. Fix every reported failure; it covers relative links and images, in-page anchors, alt text, AUTO blocks, theme coverage, `og.png` metadata, env docs, em dashes and size budgets.
 - If you changed `shared/personas.ts`, run `npm run sync:readme` to refresh the cast table. If you changed key dependency versions in `package.json`, run it for the stack table too.
-- Refresh `docs/assets/readme/hero-light.png`, `hero-dark.png`, `crew.png`, `loop-light.png`, `loop-dark.png`, `flow-light.png`, `flow-dark.png`, `social-preview.png` or the three screenshots whenever their content becomes wrong (renamed characters, new mascot art, changed flows or screens). Keep the same filenames so README links do not churn.
+- Refresh `docs/assets/readme/hero-light.png`, `hero-dark.png`, `crew.png`, `loop-light.png`, `loop-dark.png`, `flow-light.png`, `flow-dark.png`, `social-preview.png` or the five screenshots (`chat.png`, `characters.png`, `quiz.png`, `stash.png`, `appearance.png`) whenever their content becomes wrong (renamed characters, new mascot art, changed flows or screens). Keep the same filenames so README links do not churn.
 
 ## Copy rules
 

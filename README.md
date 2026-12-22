@@ -2,7 +2,7 @@
   <a href="https://niniexambuddy.vercel.app">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/hero-dark.png">
-      <img src="docs/assets/readme/hero-light.png" alt="NiNi, a ginger pixel cat, on a ruled rough copy notebook page with the title NiNiExamBuddy and the tagline Padhai, but make it a roast." width="100%">
+      <img src="docs/assets/readme/hero-light.png" alt="NiNi, a ginger pixel cat, on a ruled rough copy notebook page with the title NiNiExamBuddy, the tagline Padhai, but make it a roast and notes about local-first login and memory." width="100%">
     </picture>
   </a>
 </p>
@@ -23,74 +23,93 @@
 <p align="center">
   <a href="https://niniexambuddy.vercel.app"><b>Try it live</b></a> &nbsp;·&nbsp;
   <a href="#see-it-in-action">See it in action</a> &nbsp;·&nbsp;
-  <a href="#meet-the-cast">Meet the cast</a> &nbsp;·&nbsp;
+  <a href="#try-these-questions">Try these questions</a> &nbsp;·&nbsp;
   <a href="#what-you-get">What you get</a> &nbsp;·&nbsp;
-  <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
+  <a href="#faq">FAQ</a> &nbsp;·&nbsp;
   <a href="#run-it-locally">Run it locally</a>
 </p>
 
 > [!NOTE]
-> **Local-first by design.** Sign in once with Google or email, then your chats, documents, learner soul, memories, quizzes and progress live in your browser's IndexedDB, scoped to your account. No server database.
+> **Local-first by design.** Sign in once with Google or email and password on Auth0's hosted page, then your chats, documents, learner soul, memories, quizzes and progress live in your browser's IndexedDB, scoped to your account. No server database, no password in app code.
 
-Open a doubt and NiNi, the ginger pixel cat, teaches it with the **NiNi Ladder**: a desi analogy from your own interests, a step-by-step breakdown, a mnemonic you will actually remember, and one check question. Photo doubts, PDFs and DOCX files work out of the box. Feedback stamps reshape the next explanation, long-term memory remembers what tripped you up, and quizzes hunt down misconceptions. Six built-in characters, a character studio, six Rough Copy themes and a full-screen exam centre keep the whole thing feeling like a rough copy at 11 pm, not a form.
+Open a doubt and NiNi, the ginger pixel cat, teaches it with the **NiNi Ladder**: a desi analogy from your own interests, a step-by-step breakdown, a mnemonic you will actually remember, and one check question. Photo doubts, PDFs, DOCX and notes work out of the box. Feedback stamps reshape the next explanation, long-term memory remembers what tripped you up, and quizzes hunt down misconceptions. Six built-in teachers, a character studio, six Rough Copy themes, a full exam centre and a small studio of games, chit notes and visual posters keep the whole thing feeling like a rough copy at 11 pm, not a form.
 
-The live link opens on the public landing page at `/`, with an interactive product demo you can click around. **Login**, **Chat kholo** or **Intro shuru karo** take you through `/login` for a quick Auth0 sign in (Google or email and password), then into the app at `/chat`. Signed-in visitors skip the gate and the footer badge says it straight: Google or email login, data on your device per account.
+The live app is at [niniexambuddy.vercel.app](https://niniexambuddy.vercel.app): the public landing page opens at `/`, with an interactive product demo you can click around. **Login**, **Chat kholo** or **Intro shuru karo** take you through `/login` for the quick Auth0 sign in, then into the app at `/chat`.
 
 > **Riya:** Newton ka second law cricket analogy se samjha de, formula bhi dikha, aur ek quick check question bhi pooch.
 >
 > **NiNi:** Bat marte hi ball boundary pe, aur bowler ka mooh utar jaata hai. Bas yahi Newton ka second law hai, bas matching jersey pehna ke.
 >
-> *From a real chat in the app. Run it on a topic from your own interests.*
+> *A real chat from the app. Run it on a topic from your own interests.*
 
 ## See it in action
 
 <p align="center">
-  <a href="docs/assets/readme/chat.png"><img src="docs/assets/readme/chat.png" alt="Desktop chat in the Rough Copy theme: NiNi answers a Newton's second law question with KaTeX formulas, highlighter marks, feedback stamps, a quiz score marker and follow-up suggestions." width="100%"></a>
+  <a href="docs/assets/readme/chat.png"><img src="docs/assets/readme/chat.png" alt="Desktop chat in the Rough Copy theme with the current sidebar: NiNi answers a Newton's third law question using a cricket analogy, highlighter marks, a KaTeX formula, an exam trap note, feedback stamps and follow-up chips." width="100%"></a>
 </p>
-<p align="center"><sub><b>Chat</b>: streamed reasoning, math, highlighter marks, stamps and suggestions in a Rough Copy ruled sheet.</sub></p>
+<p align="center"><sub><b>Chat</b>: the NiNi Ladder with desi analogy, formula, exam trap, stamps and follow-up chips in a ruled sheet.</sub></p>
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/assets/readme/characters.png"><img src="docs/assets/readme/characters.png" alt="Characters studio in the Raat 2 Baje dark theme with NiNi and five built-in pixel characters, each with Remix and Export actions." width="100%"></a>
-      <br><sub><b>Characters studio</b>: remix a built-in or build your own, with live pixel avatars.</sub>
+      <a href="docs/assets/readme/characters.png"><img src="docs/assets/readme/characters.png" alt="Characters studio in the Raat 2 Baje dark theme showing the create card, NiNi as the default pixel cat, Sharma Ji Ka Beta, Kota Wale Bhaiya, Dadi Maa, Jugaadu Senior and Filmy Director with Remix and Export actions." width="100%"></a>
+      <br><sub><b>Characters studio</b>: remix a built-in, or build your own teacher from scratch.</sub>
     </td>
     <td width="50%" valign="top">
-      <a href="docs/assets/readme/quiz.png"><img src="docs/assets/readme/quiz.png" alt="Full-screen exam centre with a hall ticket, OMR sheet, Newton's second law question, four options and Cheater Buddy." width="100%"></a>
-      <br><sub><b>Quiz le mera</b>: a full-screen exam centre with hall ticket, OMR sheet, chits and Cheater Buddy.</sub>
+      <a href="docs/assets/readme/quiz.png"><img src="docs/assets/readme/quiz.png" alt="Full-screen exam centre with a hall ticket, OMR bubbles, Newton's third law question with four options and an open Cheater Buddy panel." width="100%"></a>
+      <br><sub><b>Exam centre</b>: hall ticket, OMR, hints, chits and a Cheater Buddy who only gets caught if you leave him open.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/readme/stash.png"><img src="docs/assets/readme/stash.png" alt="Mera Stash study desk with a paper upload inbox, folder tree and PDF document cards that can start a chat or a quiz." width="100%"></a>
+      <br><sub><b>Mera Stash</b>: PDFs, DOCX and notes in folders, ready to become a chat or a quiz.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/readme/appearance.png"><img src="docs/assets/readme/appearance.png" alt="Settings Look and feel page in the Rough Copy theme with the Tera desk index, live chat preview, and six theme cards including Raat 2 Baje, Chalk and Duster, Bubblegum Backbencher, Mango Lassi and Diwali Dhamaka." width="100%"></a>
+      <br><sub><b>Look &amp; feel</b>: six themes, live preview and a Tera desk index that keeps Settings easy to scan.</sub>
     </td>
   </tr>
 </table>
 
-<p align="center"><sub>Screenshots are from the live app with a sample learner profile.</sub></p>
+<p align="center"><sub>Screenshots are from the current app with a sample learner profile. Ask your own question at <a href="https://niniexambuddy.vercel.app">niniexambuddy.vercel.app</a>.</sub></p>
 
-## Why it hits different
+## Try these questions
 
-- **It teaches, it does not just answer.** Every reply climbs the NiNi Ladder with a cricket, Bollywood, anime, chai or hostel analogy picked from your interests, then checks if the concept actually landed.
-- **It remembers like a friend.** "Pehle intro" writes a learner soul shared by every character. Transparent memory chips, **Bhool ja**, pin, pause and wipe keep you in control of what is remembered.
-- **It stays on your device.** After a quick Google or email login, everything is saved in this browser per account. No server database. Export a JSON backup, import it on another device, or wipe everything behind a typed confirmation.
+Every reply starts from your question, your exam goal and your interests. Here are prompts that show what the app can do, and what comes back:
+
+| You want | Ask NiNi like this | What comes back |
+| --- | --- | --- |
+| A concept that finally clicks | `Newton ka third law cricket ke example se samjha de, formula bhi dikha aur ek quick check question pooch.` | Desi analogy, step-by-step explanation, highlighted terms, formula, an exam trap and one check question. Then stamps (`Samajh aa gaya`, `Thoda simple karo`, `Bouncer gaya`) and follow-up chips. |
+| A photo doubt solved | Attach `question.jpg` and write `Is question ko solve kar, steps dikha aur bata ye kis concept ka hai.` | The question is read from the photo and explained with steps, the concept is named, and a quiz can follow in one tap. |
+| Notes turned into a quiz | Add your PDF to Mera Stash, then ask `Is PDF ke Newton laws chapter se 5 tricky MCQs bana, options mein common mistakes rakh.` | A full-screen exam centre quiz with 3 to 10 MCQs, hints, OMR bubbles, per-option explanations and a shareable report card. |
+| Flashcards that stick | `Thermodynamics ke 8 flashcards banao: laws, formulas aur common traps.` | A flip deck with tags and hints, `Yaad hai` and `Dobara` rounds, and weak cards re-queued. |
+| A mini game | `Fractions ko pizza delivery game bana de, 3 levels ke saath.` | A playable HTML game saved under Mini games, playable full-screen and exportable as a standalone file. |
+| A chit for the exam hall | `Photosynthesis ke saare formulas, traps aur examples ek compact chit pe.` | A verified chit-style cheat sheet with sections, formulas, traps and quick recall, saved under Cheat sheets. |
+| One-page revision poster | `Integration ke saare methods aur steps ek 16:9 poster mein.` | A verified one-page visual poster with flow, formulas and examples, saved under Visualisations. |
+| A folder that behaves your way | Set a Folder brief: `Har chat mein pehle simple analogy, phir exam-level question.` | Every chat started in that folder follows the brief, with a removable composer chip showing where it came from. |
+| Plain talk, no jokes | Switch Copy tone to `Seedha`, or ask `Yaar ye topic samajh nahi aa raha, ekdum simple words mein samjha de.` | The same teaching ladder without the sarcasm or roast lines, for days when you just want the concept. |
 
 ## What you get
 
 | Feature | What it does |
 | --- | --- |
-| **Login and accounts** | Auth0 sign-in at `/login` with **Google se aage badho** or email and password (the password is entered on Auth0's hosted page, never in app code). Every app route and model API needs a signed-in session; guests are sent to `/login` and return to the page they wanted. Sessions survive reloads with refresh token rotation, the profile menu shows the account email and has **Log out**, and each account gets its own local IndexedDB and settings on a shared browser (the first account keeps existing local data). |
-| **Landing page** | Public home at `/` with a giant Hinglish headline and an app-shell live preview: sidebar and header chrome, six tabs (Doubt, Quiz, Mini game, Cheat sheet, 1-page visual, Flashcards) with ruled-sheet chat, copyable formulas, reveal answers and stamps, full exam-centre hall ticket and OMR question card with Cheater Buddy, fraction pizza player, tickable chit sheet, selectable poster laws and 3D flip cards. Bento tool cards (including a full-width flashcards flip card) jump straight into their demo tab; floating paper header with scroll-spy nav, **Login** and **Chat kholo** CTAs, **GitHub pe star do**, hover highlights, scroll progress, back-to-top that hides near the footer, animated teacher roster, creator credit and original pixel day and dusk scenes with drifting clouds. The privacy section (with a data-flow diagram) and FAQ spell out the one-time Google or email login and per-account local data, and a dark night-desk footer closes the page with auth and local-first badges, Product, Explore and Account links, GitHub and creator pills. Responsive down to 320 px. |
-| **NiNi Ladder chat** | Streams reasoning and answers built as desi analogy, steps, mnemonic and one check question. Markdown renders KaTeX math, Shiki code (wrapping on phones, scrolling on desktop), GFM tables and Mermaid diagrams; bold terms get a highlighter swipe. Threads auto-title, long chats compact into a rolling summary with rewind markers, and a Dimaag meter shows context use. Empty chats open on NiNi's desk with a daily desk note and a quiet exam countdown ribbon when a goal has a date; optional idle nudges and a non-blocking chai-break reminder share one slot above the composer, and rare easter eggs stay silent in Seedha mode. |
-| **Feedback stamps** | *Samajh aa gaya*, *Thoda simple karo* and *Bouncer gaya* re-explain in a new way, update mastery and feed progress. Partial or aborted replies stay saved and marked interrupted. |
-| **Photos and study material** | Camera, gallery, paste or drag-and-drop up to four compressed photos per message. PDF, DOCX, TXT and MD files are parsed in the browser, chunked and searched for per-turn retrieval with inline `[S#]` citations. Scanned PDFs get a one-tap "pages ko photo bana ke bhej" shortcut. |
-| **Mera Stash** | The study library: uploaded documents with pages and chunk counts, notebook folders, preview, chat-about-it and quiz-from-it actions. An empty Stash opens one drag-and-drop surface with the active character and one **Document daal** CTA; once docs land, the compact paper inbox takes over. |
-| **Folder workspaces** | Every folder opens at `/f/:id` with its own Chats, Files and Brief tabs, subfolder cards, a one-tap **Is folder mein naya chat** button (lands the chat in that folder on first send, with a removable composer chip), folder breadcrumb in the chat header, folder edit, subfolder create and delete with unfiled chats, plus an optional Folder brief (up to 600 characters) NiNi follows in every chat of that folder. Sidebar folder rows link to the workspace, show a separate expand chevron, a `+` new chat shortcut (hover on desktop, always on touch) and stay drop targets for dragging chats. |
-| **Saari chats and sidebar** | One page for every chat at `/chats`: search, folder filter chips, sort by newest, oldest or name, selection mode with bulk move to folder, pin or delete (one undo restores a whole bulk delete), inline rename and the same `⋯` menu as the sidebar. On desktop mouse, drag a chat row onto a sidebar folder to file it or onto Recent to unfile. Sidebar sections (pinned, folders, Recent capped at 30 with a Saari chats dekh link) stay as you left them, with Settings and Shortcuts in the profile menu. The `⌘K` / `Ctrl K` **Doubt launcher** palette is a paper panel with quick action tiles (Naya chat, Settings, Progress, Mera Stash, Flashcards, Characters, Studio pages, Saari chats), recent chats with character avatars, relative time and pin markers, folders with new-chat shortcuts, a desktop key legend, a NiNi empty state and a full-height phone drawer. |
-| **Soul, onboarding and memory** | A 9-step admission interview with NiNi (*Pehle intro*, full screen on `/welcome`) creates your learner soul and starter memories. NiNi asks each question in a sticky-note bubble with a sarcastic aside that reacts to your answers (a **Seedha** chip in the top bar swaps asides, reactions and nudges to plain, joke-free lines any time, saved with your copy tone), and fills a live Admit card (side panel on desktop, ribbon plus drawer on phones) that gets stamped ADMITTED at the end, with a share button that opens the Admit card PNG for download or share (also in the Settings rerun). Progress resumes after a reload, **Baad mein** asks before skipping, and the intro never asks again once finished. Long-term memories are saved with visible chips and can be edited, pinned, paused or wiped in Settings › Yaadein, with a shared deny-list for sensitive info on both chat memories and intro seed memories. |
-| **Characters studio** | NiNi the interactive pixel cat plus five built-in pixel teachers. Remix a built-in or create a character from scratch with soul, teaching style, sarcasm, analogy worlds, catchphrases, greeting and accent. Live preview and portable `nini-character` import/export cards. |
-| **Quiz le mera** | 3 to 10 misconception-hunting MCQs (default 5) from the current chat or study material. Opens in a full-screen exam centre with a compact Cheater Buddy launcher (open the panel to chat; replies stream and a patrolling teacher only catches an open buddy, so hide it in time or it is confiscated briefly), hall ticket, OMR sheet, hints, chits, per-option explanations and a report card that updates mastery, with a shareable 1080x1350 PNG report card (red-pen score circle, pixel rank stamp, missed-concept chips) for download or share. |
-| **Studio artifacts** | One prompt creates a sandboxed HTML **cheat sheet**, playable **mini game** or one-page **visualisation**. Cheat sheets and visuals are built in a verified pipeline: streamed build, a separate AI verification pass, a feedback-driven AI fix when anything is incomplete or broken, then immediate rendering in a full-screen viewer. They ship with the injected NiNi Studio Kit design system for consistent, responsive, print-ready layouts, runtime layout auditing and automatic self-repair, live progress and stage feedback, fullscreen, open in a new tab, export standalone `.html`, and library pages with folders. |
-| **Flashcards** | A prompt or the current chat becomes a deck of 4 to 12 thick, colorful flip cards (question on the front, answer on the back) with tags and hints. Cards flip in 3D, step with arrows or keys, shuffle, and a `Yaad hai` / `Dobara` pass counts what stuck and re-queues what did not. Decks save to `/flashcards` with folders, open in a full-screen window, have their own tab link and ride along in backup export and import. |
-| **Progress that celebrates** | Optional gamification with live pixel flame (streak) and brain (Dimaag Points), daily three-mission set with a +15 Dimaag Points bonus, five ranks (Backbencher, Class Monitor, Topper, Sharma Ji Ka Beta Level, Aryabhatta Mode), a daily goal ring, a concept mastery map and quiz history. A **Poster banao** button in the progress header builds a shareable 1080x1350 progress poster (rank stamp, streak, points, daily goal and solid/learning mastery chips) to download or share, hidden when gamification is off. Gamification is off by default. |
-| **Look, feel and themes** | Six themes: Rough Copy, Raat 2 Baje, Chalk & Duster, Bubblegum Backbencher, Mango Lassi and Diwali Dhamaka. Starts in light Rough Copy; System follows the OS only after you pick it. Font size, density, chat width (Wide default, Focused optional), ruled or plain paper, highlighter toggle, motion (respects reduced motion), haptics and copy tone (Masti or Seedha). Settings is a `Tera desk` hub with live previews: mini theme pages plus the live appearance preview (theme, paper style, chat width), an exam countdown preview from your exam month, the level ladder and character card, the soul editor and the memory board, all saving instantly with a Saved tick. A first-load paper splash with live NiNi, the brand lockup, tagline and pencil progress fades into the first screen while the app stays inert behind it (static under reduced motion), and Settings › Chat keeps one plain helper per switch instead of repeating On/Off lines. |
-| **Phones first and keyboard friendly** | 44 px touch targets, safe areas, phone bottom sheets and responsive layouts down to 320 px. The shortcuts cheat sheet (`?`, or the profile menu on touch) fingerprints the device and shows only what applies as grouped paper cards with Kalam headings, a platform badge, two columns on desktop and inline gesture diagrams on touch: ⌘ keys on Mac, Ctrl on Windows and Linux, and tap and swipe gestures on phones and tablets. Desktop also gets a `⌘K` / `Ctrl K` command palette, `⌘B` / `Ctrl B` sidebar toggle, `⌘,` / `Ctrl ,` settings and quiz keys `1` to `4`, `H` and `Enter`. |
-| **Privacy and backup** | IndexedDB is the only store for study data, scoped per signed-in account; Auth0 handles login and Vercel Web Analytics collects only cookieless page views, never chat or study content. When LangSmith tracing is enabled, runs carry the account id, email and name while inputs and outputs stay hidden. Settings › Data & privacy shows a desk-space meter, a backup card listing what the JSON includes (no API keys, Auth0 credentials, passwords or settings), validated merge import with a receipt, a data route strip, delete chats, docs or memories, and a typed-confirmation wipe. If storage fills or is blocked, the app keeps working in memory and shows a banner with an export shortcut. |
+| **Login and accounts** | Auth0 sign-in at `/login` with **Google se aage badho** or email and password on Auth0's hosted page. Every app route and model API needs a signed-in session; guests return to the page they wanted after login. Sessions survive reloads, the profile menu shows the account email, and each account gets its own local IndexedDB and settings on a shared browser. |
+| **Landing page** | Public home at `/` with a Hinglish headline, an interactive app-shell demo (chat, exam centre, mini game, cheat sheet, visual and flashcards tabs), bento tool cards, animated pixel teachers, a data-flow diagram, FAQ, callback-ready Login and Chat kholo CTAs, and a dark footer. Responsive down to 320 px. |
+| **NiNi Ladder chat** | Streams reasoning and answers built as analogy, steps, mnemonic and a check question. Markdown renders KaTeX math, Shiki code (wraps on phones, scrolls on desktop), GFM tables and Mermaid diagrams. Threads auto-title, long chats compact into a rolling summary, and a Dimaag meter shows context use. Empty chats show a daily desk note and an exam countdown ribbon; idle nudges, a chai-break reminder and rare easter eggs share one quiet slot above the composer. |
+| **Feedback stamps** | **Samajh aa gaya**, **Thoda simple karo** and **Bouncer gaya** re-explain in a new way, update mastery and feed progress. Partial or aborted replies stay saved and marked interrupted. |
+| **Photos and study material** | Up to four compressed photos per message from camera, gallery, paste or drag-and-drop. PDF, DOCX, TXT and MD files are parsed in the browser, chunked and searched with per-turn `[S#]` citations; scanned PDFs get a one-tap "pages ko photo bana ke bhej" shortcut. |
+| **Mera Stash and folders** | Your study desk: an empty Stash shows one combined drop surface with the active character and one **Document daal** CTA; once files land, a compact paper inbox takes over. Folders hold documents and subfolders, doc previews open with chat-about-it and quiz-from-it actions, and every folder at `/f/:id` has Chats, Files and Brief tabs plus a one-tap **Is folder mein naya chat** button. |
+| **Saari chats and sidebar** | The sidebar starts with **Naya chat**, doubt search, **Mera Stash**, a collapsible **Studio** group (Mini games, Cheat sheets, Visualisations, Flashcards), **Characters** and **Progress**, then pinned chats, folders and recent chats. The profile menu at the bottom holds account email, Settings, Shortcuts, Pehle intro, Backup and Log out. Thread rows rename inline, pin, move to a folder or delete with undo, and drag onto folders on desktop. `/chats` adds search, folder filter chips, sort, bulk select, move, pin and delete. Collapsed desktop rail and phone sheet share the same rows. |
+| **Pehle intro, soul and memory** | A 9-step admission interview with NiNi builds your learner soul and starter memories, with a sarcastic aside that reacts to each answer and a live Admit card that gets stamped ADMITTED and can be shared as a PNG. Progress resumes after reload, **Baad mein** asks before skipping, and the intro never asks again once done. Settings › Yaadein shows what NiNi remembers on a sticky-note board; edit, pin, pause or wipe memories, with a shared deny-list for sensitive info. |
+| **Characters studio** | NiNi plus five built-in pixel teachers, each with their own teaching style, analogy worlds and voice. Remix a built-in or create a character from scratch with live preview, custom avatar or pixel preset, import and export `nini-character` cards. NiNi and the pixel buddies breathe, blink, fidget, look around and react to taps and pokes. |
+| **Exam centre** | 3 to 10 misconception-hunting MCQs (default 5) from a chat, a Stash file or a topic. Opens in a full-screen exam centre with hall ticket, OMR sheet, hints, chits and per-option explanations. Cheater Buddy opens in a compact panel only while you hold him open; a patrolling teacher catches him (never you) if you leave him out, so hide him in time. Finished runs get a report card and a shareable 1080x1350 PNG. |
+| **Studio artifacts** | One prompt makes a sandboxed HTML **cheat sheet**, **mini game** or one-page **visual**. Cheat sheets and visuals pass through a verified pipeline: streamed build, AI verification, a feedback-driven fix pass when needed, then a full-screen viewer. Lives under `/games`, `/cheatsheets` and `/visualisations` with folders, fullscreen, open in a new tab and standalone `.html` export. |
+| **Flashcards** | A prompt or the current chat becomes a deck of 4 to 12 flip cards with tags and hints. Cards flip in 3D, step with arrows or keys, shuffle, and `Yaad hai` / `Dobara` rounds count what stuck and re-queue what did not. Decks live under `/flashcards` with folders and ride along in backup export and import. |
+| **Progress that celebrates** | Optional gamification with a pixel flame streak, Dimaag Points, three daily missions with a +15 bonus, five ranks (Backbencher, Class Monitor, Topper, Sharma Ji Ka Beta Level, Aryabhatta Mode), a daily goal ring, concept mastery map and quiz history. **Poster banao** builds a shareable 1080x1350 progress poster. Gamification is off by default. |
+| **Look, feel and themes** | Six themes: Rough Copy, Raat 2 Baje, Chalk & Duster, Bubblegum Backbencher, Mango Lassi and Diwali Dhamaka. Starts in light Rough Copy; System follows the OS only after you pick it. Adjust font size, density, chat width (Wide or Focused), ruled or plain paper, highlighter, motion (respects reduced motion), haptics and Copy tone (Masti or Seedha). Settings is a **Tera desk** hub with live previews: themes, paper style, chat width, exam countdown, level ladder, character card, soul editor and memory board. First load opens on a ruled-paper splash with live NiNi, then fades into the app. |
+| **Phones first and keyboard friendly** | 44 px touch targets, safe areas, bottom sheets and layouts down to 320 px. The shortcuts cheat sheet (`?`, or the profile menu on touch) detects the device and shows only what applies: two columns on desktop, inline gesture cards on touch, Mac/Windows/Linux key labels. Desktop gets `⌘K` / `Ctrl K` doubt search, `⌘B` / `Ctrl B` sidebar toggle, `⌘,` / `Ctrl ,` settings and quiz keys `1` to `4`, `H` and `Enter`. |
+| **Privacy and backup** | IndexedDB is the only study-data store, scoped per signed-in account. Auth0 handles login and Vercel Web Analytics collects only cookieless page views. If LangSmith tracing is enabled, runs carry the account id, email and name while inputs and outputs stay hidden. Settings › Data & privacy has a desk-space meter, JSON backup export, validated merge import with a receipt, per-area deletes, a data-route diagram and a typed-confirmation wipe. If storage fills or is blocked, the app keeps working in memory and offers an export shortcut. |
 
 <p align="center">
   <picture>
@@ -116,20 +135,66 @@ The live link opens on the public landing page at `/`, with an interactive produ
 | **Filmy Director** | Har concept ek blockbuster. Popcorn ready rakh. | *Lights, camera, concept!* |
 <!-- AUTO:cast:end -->
 
-Every built-in can be remixed, and **Apna character bana** opens a two-pane editor (form on the left, live preview chat on the right, or tabs on phones). NiNi's canvas is alive at 60 fps: she breathes, blinks (sometimes twice), twitches her ears, glances around and fidgets when you pause, and follows your cursor with her eyes leading and her head tilt trailing. Tap her for tricks with fish, yarn, butterflies, lasers and sparkles. Every pixel teacher does the same: idle looks, little hops, double blinks, cursor leans and heart eyes when poked.
+Every built-in can be remixed, and **Apna character bana** opens a two-pane editor (form on the left, live preview chat on the right, tabs on phones). NiNi and every pixel teacher are alive at 60 fps: they breathe, blink, twitch ears, glance around, fidget when you pause, follow your cursor with their eyes and tilt toward it, and react with little hops and heart eyes when poked. Tap NiNi for tricks with fish, yarn, butterflies, lasers and sparkles.
 
 ## How it works
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/flow-dark.png">
-    <img src="docs/assets/readme/flow-light.png" alt="How NiNiExamBuddy works on a ruled rough copy page: the local-first browser runs the React 19 SPA with IndexedDB via Dexie; POST /api/* sends context and history to one stateless Vercel Function built with Hono and zod, which calls OpenCode Go running DeepSeek via LangChain.js and streams reasoning and text back, plus UI message stream and data parts to the browser. LangSmith tracing is optional and off by default." width="100%">
+    <img src="docs/assets/readme/flow-light.png" alt="How NiNiExamBuddy works on a ruled rough copy page: Google or email Auth0 login opens the React 19 browser SPA with IndexedDB via Dexie, scoped per account; POST /api/* sends context and history to one stateless Vercel Function built with Hono and zod that verifies the Auth0 JWT and calls OpenCode Go running DeepSeek via LangChain.js, streaming reasoning and text back plus UI message stream and data parts. LangSmith tracing is optional and off by default." width="100%">
   </picture>
 </p>
 
-- **One stateless API.** `api/index.ts` is the Vercel Function entry and `server/run.ts` serves the same Hono app on Cloud Run (`Dockerfile`). The browser owns all data; `/api/chat` receives a budgeted context and streams reasoning, text, sources, suggestions, title, memory ops and compaction updates back. Side-calls can never fail the main reply.
-- **Stable-prefix prompts, tiered budgets.** Rules, persona, soul and thread memory sit before the history window, and per-turn study context is attached server-side. Five levels from Chhota Recharge to Baahubali Brain set token budgets and model routing, with automatic compaction and retrieval in the browser via MiniSearch.
+- **One stateless API, Auth0 at the gate.** `api/index.ts` is the Vercel Function entry and `server/run.ts` serves the same Hono app on Cloud Run (`Dockerfile`). Auth0 handles Google and email login; the browser sends its Auth0 access token and the API verifies the JWT. The browser owns all study data, and `/api/chat` receives a budgeted context and streams reasoning, text, sources, suggestions, titles, memory ops and compaction updates back. Side calls never fail the main reply.
+- **Stable-prefix prompts, tiered budgets.** Rules, persona, soul and thread memory sit before the history window, while per-turn study context is attached server-side. Five levels from Chhota Recharge to Baahubali Brain set token budgets and model routing, with automatic compaction and browser-side retrieval via MiniSearch.
 - **Full details.** [`docs/architecture.md`](docs/architecture.md) covers the chat lifecycle, context layers, trim order, side-call timeouts and API table. [`docs/ai-engineering.md`](docs/ai-engineering.md) has every prompt rule and routing decision.
+
+## Run it locally
+
+**Prerequisites:** Node.js `^20.19.0 || >=22.12.0`, npm, and the [Vercel CLI](https://vercel.com/docs/cli) for full-stack local dev.
+
+```bash
+npm install
+cp .env.example .env.local   # then add OPENCODE_API_KEY and VITE_AUTH0_CLIENT_ID
+set -a; . ./.env.local; set +a
+vercel dev --yes --listen 3000
+```
+
+Open <http://localhost:3000>. For frontend-only work use `npm run dev` (API routes will not exist). Vercel CLI does not read `.env.local` itself, so export the variables as shown or copy the file to `.env`. `npm run server` starts the same Hono API on port 8080 for Cloud Run parity; point `VITE_API_BASE_URL` at it when using `npm run dev`.
+
+```bash
+npm run typecheck
+npm run lint
+npm run build
+npm run check:readme
+SMOKE_AUTH_TOKEN="<access token>" npx tsx scripts/smoke-chat.ts --matrix
+```
+
+The Auth0 domain and audience defaults ship in `.env.example`; `VITE_AUTH0_CLIENT_ID` is the public client id of the `NiNiExamBuddy Web` Auth0 SPA application. Full Auth0 tenant setup, every environment variable, deployment, rate limiting, security headers, CSP and optional LangSmith tracing live in [`docs/operations.md`](docs/operations.md).
+
+## FAQ
+
+**Is NiNiExamBuddy free?**
+Yes. All features are free right now, with no paywall, trial timer or card.
+
+**Do I need an account?**
+Yes, one quick Auth0 sign in with Google or email and password. The password is typed on Auth0's hosted page and never reaches app code. App routes and model APIs require a signed-in session, and each account gets its own local data in your browser.
+
+**Which classes and exams does it support?**
+Class 6 to 8, Class 9 to 10, Class 11 to 12 Science, Commerce and Arts, JEE, NEET, CAT, GATE and other government exams, college, working professionals and general curious learners. General learners can skip subjects.
+
+**Does it work without internet?**
+Your saved chats, documents, memories and settings live on your device and are still readable offline. New AI replies, quizzes and studio artifacts need an internet connection; the app shows a polite offline strip when the network drops.
+
+**Can I use my own notes and photos?**
+Yes. Add PDF, DOCX, TXT or MD files to Mera Stash, or send up to four photos with a question. You can chat about a file, turn it into a quiz, organize it in folders and set a Folder brief.
+
+**What happens to my data?**
+Study data stays in your browser's IndexedDB per account. Export a JSON backup any time, import it on another device, or wipe areas behind a typed confirmation. Auth0 handles login, and Vercel Web Analytics collects only cookieless page views. No server database stores your study content.
+
+**Can I change how teachers teach?**
+Yes. Remix any built-in teacher, create your own in Characters studio, import or export character cards, and switch between Masti (sarcastic) and Seedha (plain, joke-free) copy tone at any time.
 
 ## Built with
 
@@ -144,29 +209,6 @@ Every built-in can be remixed, and **Apna character bana** opens a two-pane edit
 | Local data and retrieval | Dexie 4.4 (IndexedDB) · Zustand 5.1 · MiniSearch 7.2 · unpdf 3.1 · mammoth 1.13 · browser-image-compression 2.0 |
 <!-- AUTO:stack:end -->
 
-## Run it locally
-
-**Prerequisites:** Node.js `^20.19.0 || >=22.12.0`, npm, and the [Vercel CLI](https://vercel.com/docs/cli) for full-stack local dev.
-
-```bash
-npm install
-cp .env.example .env.local   # then add OPENCODE_API_KEY and VITE_AUTH0_CLIENT_ID
-set -a; . ./.env.local; set +a
-vercel dev --yes --listen 3000
-```
-
-Open <http://localhost:3000>. For frontend-only work use `npm run dev` (API routes will not exist). Vercel CLI 53.x does not read `.env.local` itself, so export the variables as shown or copy the file to `.env`. `npm run server` starts the same Hono API on port 8080 for Cloud Run parity; point `VITE_API_BASE_URL` at it when using `npm run dev`.
-
-```bash
-npm run typecheck
-npm run lint
-npm run build
-npm run check:readme
-SMOKE_AUTH_TOKEN="<access token>" npx tsx scripts/smoke-chat.ts --matrix
-```
-
-`VITE_AUTH0_DOMAIN`, `VITE_AUTH0_AUDIENCE`, `AUTH0_DOMAIN` and `AUTH0_AUDIENCE` already ship with working defaults in `.env.example`; `VITE_AUTH0_CLIENT_ID` is the public id of the `NiNiExamBuddy Web` Auth0 SPA application. Full setup, Auth0 tenant resources, every environment variable, deployment, abuse protection, security headers, CSP and optional LangSmith tracing live in [`docs/operations.md`](docs/operations.md).
-
 ## Docs
 
 | Doc | What is inside |
@@ -180,12 +222,12 @@ SMOKE_AUTH_TOKEN="<access token>" npx tsx scripts/smoke-chat.ts --matrix
 | [`docs/ai-elements.md`](docs/ai-elements.md) | Mandatory AI Elements and shadcn composition contract for chat surfaces |
 | [`docs/repository-guide.md`](docs/repository-guide.md) | Repository layout, asset replacement guide, agents and skills map, testing policy |
 | [`docs/README-MAINTENANCE.md`](docs/README-MAINTENANCE.md) | How this README and its artwork stay in sync with the app |
-| [`PLAN.md`](PLAN.md) | Product spec, 10-phase implementation plan, follow-ups and asset prompts |
+| [`PLAN.md`](PLAN.md) | Product spec, implementation plan, follow-ups and asset prompts |
 
 ## Working on this repo
 
-- **Keep the README fresh.** `npm run check:readme` validates relative links and images, in-page anchors, image alt text and sizes, AUTO blocks, theme coverage, `og.png` metadata and env docs. `npm run sync:readme` regenerates the cast and stack tables from `shared/personas.ts` and `package.json`. The source map for every README section is in [`docs/README-MAINTENANCE.md`](docs/README-MAINTENANCE.md).
-- **Testing is intentionally deferred.** Verification is `npm run typecheck && npm run lint && npm run build`, the manual prompt smoke checks (`scripts/smoke-chat.ts`, `scripts/smoke-studio.ts`), `npm run check:readme`, and screen checks across themes and widths (360 to 390 px and 1440 px) under `vercel dev`.
+- **Keep the README fresh.** `npm run check:readme` validates relative links and images, in-page anchors, alt text, asset sizes, AUTO blocks, theme coverage, `og.png` metadata and env docs. `npm run sync:readme` regenerates the cast and stack tables from `shared/personas.ts` and `package.json`. The source map for every README section is in [`docs/README-MAINTENANCE.md`](docs/README-MAINTENANCE.md).
+- **Testing is intentionally deferred.** Verification is `npm run typecheck && npm run lint && npm run build`, the manual prompt smoke checks (`scripts/smoke-chat.ts`, `scripts/smoke-studio.ts`), `npm run check:readme`, and screen checks across themes and widths (320 to 390 px and 1440 px).
 - **Agent rules.** Start with [`.github/copilot-instructions.md`](.github/copilot-instructions.md); file-scoped rules live in [`.github/instructions/`](.github/instructions/) and reviewer checklists in [`.github/agents/`](.github/agents/).
 
 ## Credits

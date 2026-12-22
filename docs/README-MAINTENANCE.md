@@ -9,8 +9,10 @@
 | Hero banner | `docs/assets/readme/hero-light.png`, `hero-dark.png`; sprite grids in `src/lib/nini-cat/` and `src/lib/pixel-buddies/` | Regenerate both banners if the mascot, wordmark, tagline or brand palette changes |
 | Badges and link row | `https://niniexambuddy.vercel.app`, `package.json` majors | Update stack badge when React or AI SDK majors move |
 | Intro and quote | `docs/copy-deck.md`, `shared/personas.ts`, real live replies | Keep the product pitch and real quote current |
-| See it in action | `docs/assets/readme/chat.png`, `characters.png`, `quiz.png` | Retake screenshots when those screens change visibly |
+| See it in action | `docs/assets/readme/chat.png`, `characters.png`, `quiz.png`, `stash.png`, `appearance.png` | Retake screenshots when those screens change visibly |
+| Try these questions | `src/features/**`, `docs/copy-deck.md`, `shared/limits.ts` | Refresh example prompts when capabilities, counts or copy change |
 | What you get | `src/features/**`, `shared/limits.ts`, `src/app/theme.ts`, `src/features/shell/ShortcutsList.tsx` | Update the feature table and theme list when features, themes or shortcuts change |
+| FAQ | `docs/operations.md`, `src/features/auth/**`, `shared/limits.ts`, privacy and storage docs | Keep answers truthful when auth, storage, providers or limits change |
 | Learning loop diagram | `docs/architecture.md`, `src/features/study/**`, `docs/assets/readme/loop-light.png`, `loop-dark.png` | Regenerate both loop diagrams when the learn, stamp, remember, quiz and mastery cycle changes |
 | Meet the cast | `shared/personas.ts` and `docs/pixel-characters.md` | Run `npm run sync:readme`; refresh `docs/assets/readme/crew.png` when names or sprites change |
 | How it works | `docs/architecture.md`, `server/ai/models.ts`, `shared/tiers.ts`, `docs/assets/readme/flow-light.png`, `flow-dark.png` | Regenerate both flow diagrams and update the bullets when the system shape changes |
@@ -41,12 +43,12 @@ All README art is original and lives in `docs/assets/readme/` (never in `public/
 
 | File | Size | How it is made |
 | --- | --- | --- |
-| `hero-light.png`, `hero-dark.png` | 1640x600 | VectorCraft CLI composition on a ruled paper card using the app fonts (Bagel Fat One, Kalam, Figtree) and pixel sprites rendered from `src/lib/nini-cat` and `src/lib/pixel-buddies` |
+| `hero-light.png`, `hero-dark.png` | 1640x600 | Ruled-paper HTML/CSS composition using the app fonts (Bagel Fat One, Kalam, Figtree), the live pixel cat rasteriser from `src/lib/nini-cat` and Playwright capture with transparent corners |
 | `crew.png` | 1600x332 | VectorCraft CLI sticky-note cards with the six pixel sprites and names |
 | `loop-light.png`, `loop-dark.png` | 1640x600 | VectorCraft CLI ruled-paper learning-loop diagram with sticky cards and NiNi |
-| `flow-light.png`, `flow-dark.png` | 1640x600 | VectorCraft CLI ruled-paper architecture diagram with sticky cards and NiNi |
-| `social-preview.png` | 1280x640 | VectorCraft CLI social card; the same file also powers `public/assets/og.png` and the `og:image` meta in `index.html` |
-| `chat.png`, `characters.png`, `quiz.png` | 1440 px wide | Screenshots from the live app at <https://niniexambuddy.vercel.app> using a sample learner profile; downscaled from a 2x capture |
+| `flow-light.png`, `flow-dark.png` | 1640x600 | Ruled-paper HTML/CSS architecture diagram with sticky cards, Auth0 login and JWT verification, live NiNi raster and Playwright capture |
+| `social-preview.png` | 1280x640 | HTML/CSS social card built around the current `chat.png`, app fonts and live NiNi raster; the same file also powers `public/assets/og.png` and the `og:image` meta in `index.html` |
+| `chat.png`, `characters.png`, `quiz.png`, `stash.png`, `appearance.png` | 1440 px wide | Screenshots from the current app using the sample learner profile; downscaled from a 2x capture |
 
 When a character sprite, brand colour, tagline or theme list changes:
 
@@ -54,7 +56,7 @@ When a character sprite, brand colour, tagline or theme list changes:
 2. Re-render the pixel sprite PNGs on transparent backgrounds at integer scale (nearest-neighbour, no smoothing).
 3. Rebuild the hero, crew and both diagrams with the app fonts (Bagel Fat One, Kalam, Figtree) and keep the same filenames so README links do not churn.
 4. Rebuild `social-preview.png`, copy it over `public/assets/og.png`, and keep `index.html` `og:image:width` and `og:image:height` in sync with the actual PNG (the check script fails if they drift).
-5. Retake `chat.png`, `characters.png` and `quiz.png` if the screens they show changed, downsample to 1440 px wide and keep each file under 1 MB.
+5. Retake `chat.png`, `characters.png`, `quiz.png`, `stash.png` and `appearance.png` if the screens they show changed, downsample to 1440 px wide and keep each file under 1 MB.
 6. Run `npm run sync:readme` and `npm run check:readme`.
 
 GitHub's social preview image on the repository page is set manually: Settings › General › Social preview › upload `docs/assets/readme/social-preview.png` (1280x640, under 1 MB). GitHub's markdown renderer does not allow inline `<style>`, `<script>`, `<iframe>` or repository-relative `<video>`, so keep README media to PNG, SVG, GIF, WebP or JPEG. README diagrams are these custom PNGs on purpose: GitHub's interactive Mermaid viewer adds a pan and zoom toolbar that covers wide diagrams on the right edge.
