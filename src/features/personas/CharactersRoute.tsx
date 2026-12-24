@@ -28,6 +28,7 @@ import { toast } from 'sonner'
 import { cn } from 'cn'
 import { DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { PersonaConfig } from '@shared/types'
+import { personaSampleSrc, voiceIdForPersona } from '@shared/voices'
 import { Mascot } from '@/components/brand/Mascot'
 import { Sawaal } from '@/components/brand/Sawaal'
 import { PageSection } from '@/components/layout/PageSection'
@@ -67,6 +68,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { copy } from '@/copy'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { duration, ease, useMotionPrefs } from '@/lib/motion'
+import { SampleVoiceButton } from '@/features/voice/SampleVoiceButton'
 import { deletePersona, savePersona } from '@/lib/repos/personas'
 import { updateThread, useThreads } from '@/lib/repos/threads'
 import { useSettings } from '@/stores/settings'
@@ -367,14 +369,30 @@ export function CharacterCard({
         >
           {tagline || copy.characters.noTagline}
         </p>
-        <div className="mt-auto flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="font-hand text-xs leading-none font-bold text-muted-foreground">
-            {copy.characters.roastLabel}
-          </span>
-          <RoastMeter level={persona.sarcasm} />
-          <span className="font-hand text-xs leading-none text-muted-foreground tabular-nums">
-            {copy.characters.roastValue.replace('{level}', String(persona.sarcasm))}
-          </span>
+        <div className="mt-auto flex min-w-0 flex-col gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-hand text-xs leading-none font-bold text-muted-foreground">
+              {copy.characters.roastLabel}
+            </span>
+            <RoastMeter level={persona.sarcasm} />
+            <span className="font-hand text-xs leading-none text-muted-foreground tabular-nums">
+              {copy.characters.roastValue.replace('{level}', String(persona.sarcasm))}
+            </span>
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <p className="min-w-0 font-hand text-xs leading-snug text-muted-foreground wrap-break-word">
+              {copy.characters.voiceLine.replace(
+                '{voice}',
+                copy.voice.presets[voiceIdForPersona(persona)].label,
+              )}
+            </p>
+            <SampleVoiceButton
+              playKey={`sample:${persona.id}`}
+              src={personaSampleSrc(persona)}
+              personaName={persona.name}
+              className="min-h-11 px-2.5 text-xs"
+            />
+          </div>
         </div>
       </div>
       <footer className="mt-auto flex min-w-0 flex-wrap items-center gap-2 border-t-2 border-foreground/60 bg-card/60 px-4 py-3">

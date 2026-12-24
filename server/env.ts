@@ -32,3 +32,20 @@ export function getEnv(): ServerEnv {
     APP_VERSION: getAppVersion(),
   }
 }
+
+export type ElevenLabsEnv = {
+  ELEVENLABS_API_KEY: string
+}
+
+/**
+ * ElevenLabs key for character voices. Lazy so chat keeps working when voice
+ * is not configured; never log or return the key.
+ */
+export function getElevenLabsEnv(): ElevenLabsEnv {
+  const apiKey = process.env.ELEVENLABS_API_KEY?.trim()
+  if (!apiKey) {
+    console.error('[env] ELEVENLABS_API_KEY is not set')
+    throw new ApiError('UPSTREAM_ERROR', 'Awaaz ka setup abhi adhoora hai. Baad mein try kar.')
+  }
+  return { ELEVENLABS_API_KEY: apiKey }
+}

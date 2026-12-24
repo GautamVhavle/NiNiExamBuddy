@@ -32,7 +32,7 @@
 > [!NOTE]
 > **Local-first by design.** Sign in once with Google or email and password on Auth0's hosted page, then your chats, documents, learner soul, memories, quizzes and progress live in your browser's IndexedDB, scoped to your account. No server database, no password in app code.
 
-Open a doubt and NiNi, the ginger pixel cat, teaches it with the **NiNi Ladder**: a desi analogy from your own interests, a step-by-step breakdown, a mnemonic you will actually remember, and one check question. Photo doubts, PDFs, DOCX and notes work out of the box. Feedback stamps reshape the next explanation, long-term memory remembers what tripped you up, and quizzes hunt down misconceptions. Six built-in teachers, a character studio, six Rough Copy themes, a full exam centre and a small studio of quizzes, games, flashcards, chit notes and visual posters keep the whole thing feeling like a rough copy at 11 pm, not a form.
+Open a doubt and NiNi, the ginger pixel cat, teaches it with the **NiNi Ladder**: a desi analogy from your own interests, a step-by-step breakdown, a mnemonic you will actually remember, and one check question. Photo doubts, PDFs, DOCX and notes work out of the box. Feedback stamps reshape the next explanation, long-term memory remembers what tripped you up, and quizzes hunt down misconceptions. Six built-in teachers with Hinglish voices, a character studio, six Rough Copy themes, a full exam centre and a small studio of quizzes, games, flashcards, chit notes and visual posters keep the whole thing feeling like a rough copy at 11 pm, not a form.
 
 The live app is at [niniexambuddy.vercel.app](https://niniexambuddy.vercel.app): the public landing page opens at `/`, with an interactive product demo you can click around. **Chat kholo**, **Intro shuru karo** or the footer **Login** link take you through `/login` for the quick Auth0 sign in, then into the app at `/chat`.
 
@@ -96,21 +96,22 @@ Every reply starts from your question, your exam goal and your interests. Here a
 | --- | --- |
 | **Login and accounts** | Auth0 sign-in at `/login` with **Google se aage badho** or email and password on Auth0's page. Every app route and model API needs a signed-in session; guests return to the page they wanted. Sessions survive reloads, the profile menu shows the email, and each account gets its own local IndexedDB and settings on a shared browser. |
 | **Landing page** | Public home at `/`: Hinglish headline, interactive demo (chat, exam centre, mini game, cheat sheet, visual and flashcards tabs), bento tool cards, pixel teachers, a self-learning demo, data flow, FAQ, one **Chat kholo** CTA (guests via `/login`) and a dark footer. Works to 320 px. |
-| **NiNi Ladder chat** | Streams reasoning and answers built as analogy, steps, mnemonic and a check question; long replies open at their first line. Markdown renders KaTeX math, Shiki code (wraps on phones, scrolls on desktop), GFM tables and Mermaid diagrams. Threads auto-title, chats compact into a rolling summary, a Dimaag meter shows context use, the Model picker uses pixel-art emblems, and some replies get a taped exam meme (memegen.link; off in Seedha). Every chat keeps its own context: memory, shaky concepts, attached files and quiz focus stay in that chat; only folder Files and the folder brief are shared across a folder's chats. Empty chats show a desk note and exam countdown; a chai-break reminder and rare easter eggs share one quiet slot above the composer. |
+| **NiNi Ladder chat** | Streams reasoning and answers built as analogy, steps, mnemonic and a check question; long replies open at their first line. Markdown renders KaTeX math, Shiki code, GFM tables and Mermaid diagrams. Threads auto-title, chats compact into a rolling summary, a Dimaag meter shows context use, and some replies get a taped exam meme (off in Seedha). Every chat keeps its own context; only folder Files and the folder brief are shared across a folder's chats. Empty chats show a desk note and exam countdown; a chai-break reminder and easter eggs share one quiet slot above the composer. |
 | **Feedback stamps** | **Samajh aa gaya**, **Thoda simple karo** and **Bouncer gaya** re-explain in a new way, update mastery and feed progress. Partial or aborted replies stay saved and marked interrupted. |
 | **Photos and study material** | Up to four compressed photos per message from camera, gallery, paste or drag-and-drop. PDF, DOCX, TXT and MD files are parsed in the browser, chunked and searched with per-turn `[S#]` citations; scanned PDFs get a one-tap "pages ko photo bana ke bhej" shortcut. |
 | **Mera Stash and folders** | Your study desk: an empty Stash shows one drop surface with the active character and one **Document daal** CTA; once files land, a compact paper inbox takes over. Folders hold documents and subfolders, doc previews open with chat-about-it and quiz-from-it actions, and every folder at `/f/:id` has Chats, Files and Brief tabs plus **Is folder mein naya chat**. |
-| **Saari chats and sidebar** | The sidebar starts with **Naya chat**, doubt search, **Mera Stash**, a collapsible **Studio** group (Quiz, Mini games, Cheat sheets, Visualisations, Flashcards), **Characters** and **Progress**, then pinned chats, folders and recent chats. The profile menu at the bottom holds account email, Settings, Shortcuts, Pehle intro, Backup and Log out. Thread rows rename inline, pin, move to a folder or delete with undo, and drag onto folders on desktop. `/chats` adds search, folder filter chips, sort, bulk select, move, pin and delete. Collapsed desktop rail and phone sheet share the same rows. |
+| **Saari chats and sidebar** | The sidebar starts with **Naya chat**, doubt search, **Mera Stash**, a collapsible **Studio** group (Quiz, Mini games, Cheat sheets, Visualisations, Flashcards), **Characters** and **Progress**, then pinned chats, folders and recent chats. The profile menu holds account email, Settings, Shortcuts, Pehle intro, Backup and Log out. Thread rows rename inline, pin, move or delete with undo, and drag onto folders on desktop. `/chats` adds search, filters, sort, bulk actions and delete. |
 | **Pehle intro, soul and memory** | A 9-step admission interview with NiNi builds your learner soul and starter memories, with a sarcastic aside that reacts to each answer and a live Admit card that gets stamped ADMITTED and can be shared as a PNG. Progress resumes after reload, **Baad mein** asks before skipping, and the intro never asks again once done. Settings › Yaadein shows what NiNi remembers on a sticky-note board; edit, pin, pause or wipe memories, with a shared deny-list for sensitive info. |
 | **Self-learning** | One-tap questions save notes for this chat, folder or everywhere; edit, pin, pause or wipe in Settings. |
-| **Characters studio** | NiNi plus five built-in pixel teachers, each with their own teaching style, analogy worlds and voice. Remix a built-in or create a character from scratch with live preview, custom avatar or pixel preset, import and export `nini-character` cards. NiNi and the pixel buddies breathe, blink, fidget, look around and react to taps and pokes. |
-| **Exam centre** | 3 to 10 misconception-hunting MCQs (default 5) from a chat, a Stash file or a topic. A quiz opened from a chat only uses that chat's transcript, attached files and shaky concepts, so another chat's chapter never sneaks into the paper. Opens in a full-screen exam centre with hall ticket, OMR sheet, hints, chits and per-option explanations. Cheater Buddy opens in a compact panel only while you hold him open; a patrolling teacher catches him (never you) if you leave him out, so hide him in time. Finished runs get a report card and a shareable 1080x1350 PNG. Past report cards live in the Studio **Quiz** library at `/quizzes`, which also starts the next quiz from a topic, chat or Stash file. |
+| **Characters studio** | NiNi plus five built-in pixel teachers, each with their own teaching style, analogy worlds and voice. Tap **Awaaz suno** on a cast card for a sample, remix a built-in or build your own with a voice picker, live preview, custom avatar, import and export. NiNi and the pixel buddies breathe, blink, fidget, look around and react to taps and pokes. |
+| **Character voices** | Replies have a **Suno** action that reads them in the active character's Hinglish voice; turn on **Jawab khud suno** in Settings › Chat ka mood to auto-play replies. Cast cards and editor play samples, clips cache per account, and ElevenLabs runs server-side via `/api/voice`. |
+| **Exam centre** | 3 to 10 misconception-hunting MCQs (default 5) from a chat, a Stash file or a topic; a quiz opened from a chat only uses that chat's transcript, files and shaky concepts. Full-screen exam centre with hall ticket, OMR sheet, hints, chits and per-option explanations. Cheater Buddy stays open only while you hold him; a patrolling teacher catches him (never you) if you leave him out. Finished runs get a report card, a shareable 1080x1350 PNG and a place in the Studio **Quiz** library at `/quizzes`. |
 | **Studio artifacts** | One prompt makes a sandboxed HTML **cheat sheet**, **mini game** or one-page **visual**. Cheat sheets and visuals pass through a verified pipeline: streamed build, AI verification, a feedback-driven fix pass when needed, then a full-screen viewer. Lives under `/games`, `/cheatsheets` and `/visualisations` with folders, fullscreen, open in a new tab and standalone `.html` export. |
 | **Flashcards** | A prompt or the current chat becomes a deck of 4 to 12 flip cards with tags and hints. Cards flip in 3D, step with arrows or keys, shuffle, and `Yaad hai` / `Dobara` rounds count what stuck and re-queue what did not. Decks live under `/flashcards` with folders and ride along in backup export and import. |
 | **Progress that celebrates** | Optional gamification with a pixel flame streak, Dimaag Points, three daily missions with a +15 bonus, five ranks (Backbencher, Class Monitor, Topper, Sharma Ji Ka Beta Level, Aryabhatta Mode), a daily goal ring and concept mastery map. **Poster banao** builds a shareable 1080x1350 progress poster. Gamification is off by default. |
-| **Look, feel and themes** | Six themes: Rough Copy, Raat 2 Baje, Chalk & Duster, Bubblegum Backbencher, Mango Lassi and Diwali Dhamaka. Starts in light Rough Copy; System follows the OS only after you pick it. Adjust font size, density, chat width (Wide or Focused), ruled or plain paper, highlighter, motion (respects reduced motion), haptics, Copy tone (Masti or Seedha) and Exam memes. Settings is a **Tera desk** hub with live previews: themes, paper style, chat width, exam countdown, level ladder, character card, soul editor and memory board. First load opens on a ruled-paper splash with live NiNi, then fades into the app. |
-| **Phones first and keyboard friendly** | 44 px touch targets, safe areas, bottom sheets and layouts down to 320 px. The shortcuts cheat sheet (`?`, or the profile menu on touch) detects the device and shows only what applies: two columns on desktop, gesture cards on touch, Mac/Windows/Linux key labels. Desktop gets `⌘K` / `Ctrl K` doubt search, `⌘B` / `Ctrl B` sidebar toggle, `⌘,` / `Ctrl ,` settings and quiz keys `1` to `4`, `H` and `Enter`. |
-| **Privacy and backup** | IndexedDB is the only study-data store, scoped per signed-in account. Auth0 handles login; Vercel Web Analytics counts cookieless page views. Optional LangSmith tracing keeps inputs and outputs hidden. Settings › Data & privacy has a desk-space meter, JSON backup export, validated merge import with a receipt, per-area deletes, a data-route diagram and a typed-confirmation wipe. If storage fills or is blocked, the app works in memory and offers an export shortcut. |
+| **Look, feel and themes** | Six themes: Rough Copy, Raat 2 Baje, Chalk & Duster, Bubblegum Backbencher, Mango Lassi and Diwali Dhamaka. Adjust font size, density, chat width (Wide or Focused), ruled or plain paper, highlighter, motion, haptics, Copy tone (Masti or Seedha) and Exam memes. Settings is a **Tera desk** hub with live previews: themes, paper style, chat width, exam countdown, level ladder, character card, soul editor and memory board. First load opens on a ruled-paper splash with live NiNi, then fades into the app. |
+| **Phones first and keyboard friendly** | 44 px touch targets, safe areas, bottom sheets and layouts down to 320 px. The shortcuts sheet (`?`, or the profile menu on touch) shows only what applies to the device. Desktop gets `⌘K` / `Ctrl K` doubt search, `⌘B` / `Ctrl B` sidebar toggle, `⌘,` / `Ctrl ,` settings and quiz keys `1` to `4`, `H` and `Enter`. |
+| **Privacy and backup** | IndexedDB is the only study-data store, scoped per signed-in account. Auth0 handles login; Vercel Web Analytics counts cookieless page views; optional LangSmith tracing keeps inputs and outputs hidden. Settings › Data & privacy has a desk-space meter, JSON backup export, validated merge import with a receipt, per-area deletes, a data-route diagram and a typed-confirmation wipe. If storage fills or is blocked, the app works in memory and offers an export shortcut. |
 
 <p align="center">
   <picture>
@@ -136,7 +137,7 @@ Every reply starts from your question, your exam goal and your interests. Here a
 | **Filmy Director** | Har concept ek blockbuster. Popcorn ready rakh. | *Lights, camera, concept!* |
 <!-- AUTO:cast:end -->
 
-Remix a built-in or press **Apna character bana** for a two-pane editor (form left, live chat right, phone tabs). NiNi and every pixel teacher are alive at 60 fps: they breathe, blink, twitch ears, glance around, fidget when idle, follow your cursor, tilt toward it and hop with heart eyes when poked. Tap NiNi for fish, yarn, butterfly, laser and sparkle tricks. The create card stars **Sawaal**, a faceless question-mark draft whose eyes track your cursor.
+Remix a built-in or press **Apna character bana** for a two-pane editor (form left, live chat right, phone tabs). Tap **Awaaz suno** on any teacher card to hear its Hinglish sample. NiNi and every pixel teacher are alive at 60 fps: they breathe, blink, twitch ears, glance around, fidget when idle, follow your cursor, tilt toward it and hop with heart eyes when poked. Tap NiNi for fish, yarn, butterfly, laser and sparkle tricks. The create card stars **Sawaal**, a faceless question-mark draft whose eyes track your cursor.
 
 ## How it works
 
@@ -148,6 +149,7 @@ Remix a built-in or press **Apna character bana** for a two-pane editor (form le
 </p>
 
 - **One stateless API, Auth0 at the gate.** `api/index.ts` is the Vercel Function entry and `server/run.ts` serves the same Hono app on Cloud Run (`Dockerfile`). Auth0 handles Google and email login; the browser sends its Auth0 access token and the API verifies the JWT. The browser owns all study data, and `/api/chat` receives a budgeted context and streams reasoning, text, sources, titles, memory ops and compaction updates back. Side calls never fail the main reply.
+- **Character voices, server-side key.** `/api/voice` streams Hinglish audio from ElevenLabs (Flash v2.5) for allowlisted presets using `ELEVENLABS_API_KEY`; clips cache per account in IndexedDB, bundled samples live in `public/assets/voices/`.
 - **Stable-prefix prompts, tiered budgets.** Rules, persona, soul and thread memory sit before the history window, while per-turn study context is attached server-side. Five levels from Chhota Recharge to Baahubali Brain set token budgets and model routing, with automatic compaction and browser-side retrieval via MiniSearch.
 - **Full details.** [`docs/architecture.md`](docs/architecture.md) covers the chat lifecycle, context layers, trim order, side-call timeouts and API table. [`docs/ai-engineering.md`](docs/ai-engineering.md) has every prompt rule and routing decision.
 
@@ -157,12 +159,12 @@ Remix a built-in or press **Apna character bana** for a two-pane editor (form le
 
 ```bash
 npm install
-cp .env.example .env.local   # then add OPENCODE_API_KEY and VITE_AUTH0_CLIENT_ID
+cp .env.example .env.local   # then add OPENCODE_API_KEY, ELEVENLABS_API_KEY and VITE_AUTH0_CLIENT_ID
 set -a; . ./.env.local; set +a
 vercel dev --yes --listen 3000
 ```
 
-Open <http://localhost:3000>. For frontend-only work use `npm run dev` (API routes will not exist). Vercel CLI does not read `.env.local` itself, so export the variables as shown or copy the file to `.env`. `npm run server` starts the same Hono API on port 8080 for Cloud Run parity; point `VITE_API_BASE_URL` at it when using `npm run dev`.
+Open <http://localhost:3000>. For frontend-only work use `npm run dev` (API routes will not exist). Vercel CLI does not read `.env.local` itself, so export the variables as shown or copy the file to `.env`. `npm run server` starts the same Hono API on port 8080 for Cloud Run parity; point `VITE_API_BASE_URL` at it when using `npm run dev`. Without `ELEVENLABS_API_KEY` chat still works; voices show a calm setup message.
 
 ```bash
 npm run typecheck
@@ -180,19 +182,19 @@ The Auth0 domain and audience defaults ship in `.env.example`; `VITE_AUTH0_CLIEN
 Yes. All features are free right now, with no paywall, trial timer or card.
 
 **Do I need an account?**
-Yes, one quick Auth0 sign in with Google or email and password. The password is typed on Auth0's hosted page and never reaches app code. App routes and model APIs require a signed-in session, and each account gets its own local data in your browser.
+Yes, one quick Auth0 sign in with Google or email and password. The password stays on Auth0's hosted page. App routes and model APIs need a signed-in session, and each account gets its own local data.
 
 **Which classes and exams does it support?**
-Class 6 to 8, Class 9 to 10, Class 11 to 12 Science, Commerce and Arts, JEE, NEET, CAT, GATE and other government exams, college, working professionals and general curious learners. General learners can skip subjects.
+Class 6 to 8, Class 9 to 10, Class 11 to 12 Science, Commerce and Arts, JEE, NEET, CAT, GATE and other government exams, college, working professionals and curious learners.
 
 **Does it work without internet?**
-Your saved chats, documents, memories and settings live on your device and are still readable offline. New AI replies, quizzes and studio artifacts need an internet connection; the app shows a polite offline strip when the network drops.
+Saved chats, documents, memories and settings live on your device and stay readable offline. New AI replies, quizzes and studio artifacts need the internet; the app shows a polite offline strip when the network drops.
 
 **Can I use my own notes and photos?**
-Yes. Add PDF, DOCX, TXT or MD files to Mera Stash, or send up to four photos with a question. You can chat about a file, turn it into a quiz, organize it in folders and set a Folder brief.
+Yes. Add PDF, DOCX, TXT or MD files to Mera Stash, or send up to four photos with a question. You can chat about a file, turn it into a quiz, organize folders and set a Folder brief.
 
 **What happens to my data?**
-Study data stays in your browser's IndexedDB per account. Export a JSON backup any time, import it on another device, or wipe areas behind a typed confirmation. Auth0 handles login, and Vercel Web Analytics collects only cookieless page views. No server database stores your study content.
+Study data stays in your browser's IndexedDB. Export a JSON backup any time, import it on another device, or wipe areas behind a typed confirmation. No server database stores your study content.
 
 **Can I change how teachers teach?**
 Yes. Remix any built-in teacher, create your own in Characters studio, import or export character cards, and switch between Masti (sarcastic) and Seedha (plain, joke-free) copy tone at any time.
@@ -236,6 +238,7 @@ Yes. Remix any built-in teacher, create your own in Characters studio, import or
 - Built by [Gautam Vhavle](https://gautamvhavle.xyz/) ([GitHub](https://github.com/GautamVhavle)).
 - Typefaces: Bagel Fat One, Figtree, Kalam and JetBrains Mono (SIL Open Font License).
 - NiNi and every pixel buddy are original art drawn for this project. The grid, palette and animation notes are in [`docs/pixel-characters.md`](docs/pixel-characters.md).
+- Character voices: ElevenLabs (Flash v2.5); mapping and samples in [`shared/voices.ts`](shared/voices.ts) and `public/assets/voices/`.
 - Product direction and art prompts: [`PLAN.md`](PLAN.md), [`docs/design-system.md`](docs/design-system.md) and [`docs/copy-deck.md`](docs/copy-deck.md).
 
 ## License

@@ -26,6 +26,7 @@ import { cn } from 'cn'
 import { LIMITS } from '@shared/limits'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import type { PersonaConfig, TeachingStyle } from '@shared/types'
+import { VOICE_IDS, VOICE_PRESETS } from '@shared/voices'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { PageSection } from '@/components/layout/PageSection'
 import { PageShell } from '@/components/layout/PageShell'
@@ -46,6 +47,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { copy } from '@/copy'
+import { SampleVoiceButton } from '@/features/voice/SampleVoiceButton'
 import { isPixelPersonaId } from '@/lib/pixel-buddies/buddies'
 import { pixelAvatarValue } from '@/lib/pixel-buddies/avatar'
 import {
@@ -721,6 +723,77 @@ function CharacterEditorInner({
             {copy.characters.editor.avatarHint.replace('{kb}', String(AVATAR_KB))}
           </FieldDescription>
         )}
+      </Field>
+
+      <Field className="min-w-0">
+        <FieldLabel className={PAPER_LABEL_CLASS}>
+          {copy.characters.editor.voiceLabel}
+        </FieldLabel>
+        <FieldDescription>{copy.characters.editor.voiceHint}</FieldDescription>
+        <div
+          role="radiogroup"
+          aria-label={copy.characters.editor.voiceGroupAria}
+          className="grid min-w-0 gap-2 sm:grid-cols-2"
+        >
+          {VOICE_IDS.map((voiceId) => {
+            const selected = draft.voiceId === voiceId
+            const presetCopy = copy.voice.presets[voiceId]
+            return (
+              <div
+                key={voiceId}
+                data-voice-id={voiceId}
+                data-selected={selected ? 'true' : undefined}
+                className={cn(
+                  'flex min-w-0 items-center gap-1.5 rounded-xl border-2 bg-paper pe-2 transition-[background-color,border-color,box-shadow] duration-150 ease-out motion-reduce:transition-none',
+                  selected
+                    ? 'border-foreground/80 bg-hl-1/40 shadow-ink'
+                    : 'border-foreground/30',
+                )}
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  aria-label={copy.characters.editor.voiceSelectAria.replace(
+                    '{voice}',
+                    presetCopy.label,
+                  )}
+                  onClick={() => update({ voiceId })}
+                  className="flex min-h-14 min-w-0 flex-1 items-start gap-2 rounded-xl px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border-2',
+                      selected
+                        ? 'border-primary bg-primary'
+                        : 'border-foreground/40 bg-paper',
+                    )}
+                  >
+                    {selected ? (
+                      <span className="size-1.5 rounded-full bg-primary-foreground" />
+                    ) : null}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="min-w-0 text-sm font-semibold wrap-break-word">
+                      {presetCopy.label}
+                    </span>
+                    <span className="min-w-0 text-xs leading-snug text-muted-foreground wrap-break-word">
+                      {presetCopy.description}
+                    </span>
+                  </span>
+                </button>
+                <SampleVoiceButton
+                  playKey={`preset:${voiceId}`}
+                  src={VOICE_PRESETS[voiceId].sampleSrc}
+                  personaName={presetCopy.label}
+                  iconOnly
+                  className="shrink-0"
+                />
+              </div>
+            )
+          })}
+        </div>
       </Field>
     </FieldGroup>
   )

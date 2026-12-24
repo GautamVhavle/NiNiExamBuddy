@@ -18,6 +18,7 @@ import type {
   StudioArtifactKind,
   StudioStreamEvent,
 } from '@shared/types'
+import type { VoiceId } from '@shared/voices'
 import { copy } from '@/copy'
 import { authFetch } from '@/features/auth/token'
 import { apiUrl } from '@/lib/api-base'
@@ -211,6 +212,48 @@ export async function requestQuiz(
   signal?: AbortSignal,
 ): Promise<Quiz> {
   return postJson('/api/quiz', body, isQuizResponse, signal)
+}
+
+// ---------------------------------------------------------------------------
+// Character voices: POST /api/voice -> MP3 audio blob
+// ---------------------------------------------------------------------------
+
+/**
+ * Turns cleaned Hinglish reply text into character-voice audio via
+ * `POST /api/voice`. Throws `ApiError` with safe Hinglish copy.
+ */
+export async function requestVoice(
+  body: { text: string; voiceId: VoiceId },
+  signal?: AbortSignal,
+): Promise<Blob> {
+  let response: Response
+  try {
+    response = await authFetch(apiUrl('/api/voice'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+      body: JSON.stringify(body),
+      signal,
+    })
+  } catch (error) {
+    throw toApiError(error)
+  }
+  if (!response.ok) {
+    let payload: unknown = null
+    try {
+      payload = await response.json()
+    } catch {
+      payload = null
+    }
+    throw parseApiError(payload, response.status)
+  }
+  try {
+    const blob = await response.blob()
+    if (blob.size === 0) throw new ApiError('UPSTREAM_ERROR', response.status)
+    return blob
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    throw toApiError(error)
+  }
 }
 
 // ---------------------------------------------------------------------------

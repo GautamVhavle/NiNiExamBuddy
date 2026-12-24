@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { ASSISTANT_TEXT_MAX, CONTEXT_MAX_CHUNKS, LIMITS } from './limits.ts'
 import { BUILT_IN_PERSONAS } from './personas.ts'
 import type { NiniUIMessage } from './types.ts'
+import { VOICE_IDS } from './voices.ts'
 
 // Caps that LIMITS does not name directly; values come from docs/ai-engineering.md.
 const ID_MAX = 128 // opaque nanoid / slug ids
@@ -88,6 +89,7 @@ export const PersonaConfigSchema = z.object({
   catchphrases: z.array(z.string().min(1).max(CATCHPHRASE_MAX)).max(LIMITS.persona.catchphrases),
   greeting: z.string().max(LIMITS.persona.greeting),
   accent: AccentSchema,
+  voiceId: z.enum(VOICE_IDS).optional(),
   builtIn: z.boolean(),
   createdAt: z.number().optional(),
   updatedAt: z.number().optional(),
@@ -430,4 +432,15 @@ export const FlashcardDeckDataSchema = z.object({
     .array(FlashcardCardSchema)
     .min(LIMITS.flashcardCount.min)
     .max(LIMITS.flashcardCount.max),
+})
+
+// ---------------------------------------------------------------------------
+// Character voices: POST /api/voice { text, voiceId }
+// ---------------------------------------------------------------------------
+
+export const VoiceIdSchema = z.enum(VOICE_IDS)
+
+export const VoiceRequestSchema = z.object({
+  text: z.string().trim().min(1).max(LIMITS.voice.textMax),
+  voiceId: VoiceIdSchema,
 })

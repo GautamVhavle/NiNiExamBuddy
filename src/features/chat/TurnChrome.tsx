@@ -10,6 +10,8 @@ import { copy } from '@/copy'
 
 export type TurnActionButtonProps = {
   label: string
+  /** Optional visible tooltip title when it should differ from the aria label. */
+  title?: string
   onClick?: () => void
   disabled?: boolean
   children: ReactNode
@@ -22,6 +24,7 @@ export type TurnActionButtonProps = {
  */
 export function TurnActionButton({
   label,
+  title,
   onClick,
   disabled,
   children,
@@ -48,7 +51,7 @@ export function TurnActionButton({
         {children}
       </TooltipTrigger>
       <TooltipContent>
-        <p>{label}</p>
+        <p>{title ?? label}</p>
       </TooltipContent>
     </Tooltip>
   )

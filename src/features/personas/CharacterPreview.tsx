@@ -34,6 +34,7 @@ import type {
   PersonaConfig,
   SoulPayload,
 } from '@shared/types'
+import { personaSampleSrc } from '@shared/voices'
 import { RuledSheet } from '@/components/brand/RuledSheet'
 import { StickyNote } from '@/components/brand/StickyNote'
 import { Badge } from '@/components/ui/badge'
@@ -53,6 +54,8 @@ import { copy, pickLine, thinkingLabelsFor } from '@/copy'
 import { ErrorTurn } from '@/features/chat/ErrorTurn'
 import { Markdown } from '@/features/chat/Markdown'
 import { WorkTrace } from '@/features/chat/WorkTrace'
+import { ReplyVoiceButton } from '@/features/voice/ReplyVoiceButton'
+import { SampleVoiceButton } from '@/features/voice/SampleVoiceButton'
 import { selectSoulPayload } from '@/features/memory/select'
 import { presets, useMotionPrefs } from '@/lib/motion'
 import {
@@ -373,25 +376,33 @@ export function CharacterPreview({
               >
                 {tagline || copy.characters.noTagline}
               </p>
-              <span
-                role="img"
-                aria-label={copy.composer.persona.roastAria.replace(
-                  '{level}',
-                  String(previewPersona.sarcasm),
-                )}
-                className="inline-flex w-fit shrink-0 items-center gap-1"
-              >
-                {[1, 2, 3, 4, 5].map((step) => (
-                  <span
-                    key={step}
-                    aria-hidden="true"
-                    className={cn(
-                      'size-1.5 rounded-full',
-                      step <= previewPersona.sarcasm ? 'bg-margin' : 'bg-border',
-                    )}
-                  />
-                ))}
-              </span>
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <span
+                  role="img"
+                  aria-label={copy.composer.persona.roastAria.replace(
+                    '{level}',
+                    String(previewPersona.sarcasm),
+                  )}
+                  className="inline-flex w-fit shrink-0 items-center gap-1"
+                >
+                  {[1, 2, 3, 4, 5].map((step) => (
+                    <span
+                      key={step}
+                      aria-hidden="true"
+                      className={cn(
+                        'size-1.5 rounded-full',
+                        step <= previewPersona.sarcasm ? 'bg-margin' : 'bg-border',
+                      )}
+                    />
+                  ))}
+                </span>
+                <SampleVoiceButton
+                  playKey={`sample-preview:${previewId}:${previewPersona.voiceId ?? ''}`}
+                  src={personaSampleSrc(previewPersona)}
+                  personaName={previewPersona.name}
+                  className="min-h-11 px-2.5 text-xs"
+                />
+              </div>
             </div>
           </div>
 
@@ -529,6 +540,16 @@ export function CharacterPreview({
                                     streaming={streaming}
                                     accent={activePersona.accent}
                                   />
+                                ) : null}
+                                {!streaming && replyText ? (
+                                  <div className="flex justify-end">
+                                    <ReplyVoiceButton
+                                      messageId={`${previewId}-${runKey}`}
+                                      text={replyText}
+                                      persona={activePersona}
+                                      disabled={streaming}
+                                    />
+                                  </div>
                                 ) : null}
                                 {waitingForFirstContent ? (
                                   <div

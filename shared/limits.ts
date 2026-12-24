@@ -25,6 +25,14 @@ export const LIMITS = {
     avatarBytes: 200_000,
   },
   soul: { name: 30, examGoal: 60, listItems: 8 },
+  /** Character voices (ElevenLabs, server-only key). */
+  voice: {
+    textMax: 2800,
+    requestMaxBytes: 16_000,
+    timeoutMs: 60_000,
+    cacheMaxClips: 48,
+    cacheMaxBytes: 32_000_000,
+  },
   /** Optional folder brief (Notebook.brief) shown in the system prompt. */
   folderBriefChars: 600,
   memory: { text: 120, maxItems: 60 },

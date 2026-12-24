@@ -1,5 +1,6 @@
 // shared/types.ts
 import type { UIMessage } from 'ai'
+import type { VoiceId } from './voices.ts'
 
 export type TierId = 'chhota' | 'medium' | 'bada' | 'xl' | 'baahubali'
 /** Abstract model speed/quality choice for studio generators; provider ids stay server-side. */
@@ -23,6 +24,8 @@ export type PersonaConfig = {
   catchphrases: string[]
   greeting: string
   accent: 0 | 1 | 2
+  /** Optional ElevenLabs voice preset; built-ins resolve through shared/voices. */
+  voiceId?: VoiceId
   builtIn: boolean
   createdAt?: number
   updatedAt?: number

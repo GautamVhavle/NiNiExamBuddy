@@ -9,8 +9,9 @@ flowchart LR
     DB[("IndexedDB / Dexie<br/>localStorage settings")]
     UI <--> DB
   end
-  UI -->|"POST /api/chat, /api/quiz, /api/studio/*"| FN["Hono 5 API<br/>Vercel Function or Cloud Run"]
+  UI -->|"POST /api/chat, /api/quiz, /api/studio/*, /api/voice"| FN["Hono 5 API<br/>Vercel Function or Cloud Run"]
   FN -->|"LangChain.js + AI SDK 7"| MODEL["OpenCode Go<br/>DeepSeek"]
+  FN -->|"ElevenLabs Flash v2.5"| VOICE["ElevenLabs TTS<br/>premade Hinglish voices"]
   FN -.->|"optional traces"| LS["LangSmith"]
 ```
 
@@ -21,7 +22,8 @@ flowchart LR
 - Provider details are isolated in `server/ai/models.ts` plus `OPENCODE_BASE_URL`, so switching providers is a one-file change. Models: `deepseek-v4.1-flash` (text + images, effort `none | low | high | max`) and `deepseek-v4-pro` (text only, effort `high | max`). Every provider request carries a `User-Agent` and `x-opencode-session: <threadId>`; reasoning arrives in `reasoning_content`.
 - `server/ai/chat-stream.ts` maps LangChain stream chunks directly to the AI SDK UI message stream. The optional `@langchain/langgraph` peer of `@ai-sdk/langchain` is not installed, so `toUIMessageStream` is not used.
 - `server/http/` owns the boundary: `readJsonBody` byte cap, typed `ApiErrorBody` errors, JSON content-type and same-origin/CORS allowlist guards.
-- `shared/` holds types, zod schemas, tiers, built-in personas, limits, progress rules, prompt version and token helpers used by both sides.
+- `server/routes/voice.ts` streams Hinglish character speech from ElevenLabs (`eleven_flash_v2_5`, MP3; the low-cost model in `shared/voices.ts`) using `ELEVENLABS_API_KEY` server-side. The client sends cleaned reply text plus an allowlisted preset id from `shared/voices.ts`; raw provider voice ids, voice settings and the key never reach the browser.
+- `shared/` holds types, zod schemas, tiers, built-in personas, limits, progress rules, prompt version, voice presets and token helpers used by both sides.
 
 ## Chat request lifecycle
 
@@ -77,6 +79,7 @@ Side-calls (`server/ai/side-calls.ts`) use `deepseek-v4.1-flash` with reasoning 
 | `POST` | `/api/studio/generate` | Streams SSE events for a cheat sheet, mini game or one-page visualisation: `progress`, `done` (artifact with HTML) or `error`. Same auth. |
 | `POST` | `/api/studio/revise` | Streams a revised artifact from a follow-up instruction. Same auth. |
 | `POST` | `/api/studio/repair` | Streams a repaired artifact after the static check or the in-frame runtime reports a bug. Same auth. |
+| `POST` | `/api/voice` | Streams `audio/mpeg` Hinglish speech for an allowlisted character voice preset (`{ text, voiceId }`, cleaned text capped at 2,800 chars). Same auth and origin guard; maps provider limits, busy and timeouts to safe Hinglish errors. |
 
 Every model route calls `requireUser` (`server/auth.ts`) before reading the body: it verifies the `Authorization: Bearer <token>` Auth0 access token against the tenant JWKS (`RS256`, issuer and audience), reads the namespaced `email` and `name` claims and returns `{ sub, email, name }`. Missing or invalid tokens answer `401 UNAUTHORIZED`; the verified user travels into every model call and LangSmith run metadata.
 
@@ -84,9 +87,9 @@ Errors are returned as typed `ApiErrorBody` `{ error: { code, message } }` with 
 
 ## Data and privacy
 
-- **Local-first by design:** IndexedDB (Dexie: notebooks, threads, messages, study docs and chunks, quizzes, concepts, progress events, memories, self-learning notes, personas, soul, cheat sheets, games, visuals, studio folders) plus `localStorage` for settings. There is no server database. Sign-in is handled by Auth0 (Universal Login, Authorization Code + PKCE, refresh token rotation); the first account on a browser keeps the legacy `nini` database and unscoped keys, and every other account gets its own database and key prefix (`src/lib/user-scope.ts`, `docs/operations.md`).
-- **Export, import and wipe:** Settings › Data & privacy exports a JSON backup (`DATA_SCHEMA_VERSION = 1`) including self-learning notes, imports with a validated merge, deletes chats, docs, memories or self-learning notes (and folder/thread deletion cascades to scoped notes), and wipes everything behind a typed confirmation. If storage is full or blocked (private mode), the app keeps working in memory and shows a persistent banner with an export shortcut instead of white-screening.
-- **What leaves the device:** the Auth0 access token on every API call, and the request body of model routes (`/api/chat`, `/api/quiz`, `/api/studio/*`): the current history window, soul payload, selected memories, selected self-learning notes (and the folder name for a probe), retrieved study chunks and attachments needed for that turn. Nothing is stored server-side. Auth0 handles login (the app never sees your password). When LangSmith tracing is enabled, run metadata includes the account id, email and name, while inputs and outputs stay hidden. Vercel Web Analytics records cookieless page-view events for the public site; it never receives chats, documents, memories or soul data.
+- **Local-first by design:** IndexedDB (Dexie: notebooks, threads, messages, study docs and chunks, quizzes, concepts, progress events, memories, self-learning notes, personas, soul, cheat sheets, games, visuals, studio folders, plus an account-scoped `voiceClips` audio cache) plus `localStorage` for settings. There is no server database. Sign-in is handled by Auth0 (Universal Login, Authorization Code + PKCE, refresh token rotation); the first account on a browser keeps the legacy `nini` database and unscoped keys, and every other account gets its own database and key prefix (`src/lib/user-scope.ts`, `docs/operations.md`).
+- **Export, import and wipe:** Settings › Data & privacy exports a JSON backup (`DATA_SCHEMA_VERSION = 1`) including self-learning notes, imports with a validated merge, deletes chats, docs, memories or self-learning notes (and folder/thread deletion cascades to scoped notes), and wipes everything behind a typed confirmation. Generated voice clips are excluded from backups and cleared by the full wipe. If storage is full or blocked (private mode), the app keeps working in memory and shows a persistent banner with an export shortcut instead of white-screening.
+- **What leaves the device:** the Auth0 access token on every API call, the request body of model routes (`/api/chat`, `/api/quiz`, `/api/studio/*`): the current history window, soul payload, selected memories, selected self-learning notes (and the folder name for a probe), retrieved study chunks and attachments needed for that turn, and the cleaned reply text on `/api/voice` (sent to ElevenLabs for speech generation). Nothing is stored server-side; generated clips are cached only in the browser's IndexedDB. Auth0 handles login (the app never sees your password). When LangSmith tracing is enabled, run metadata includes the account id, email and name, while inputs and outputs stay hidden. Vercel Web Analytics records cookieless page-view events for the public site; it never receives chats, documents, memories or soul data.
 - **Memory hygiene:** the prompt forbids storing sensitive categories, the server runs a deny-list regex over memory `add`/`update` text and over self-learning probe insights (the client repo checks the same list before writing), and learners can view, edit, pin, pause, delete or wipe everything NiNi remembers, including self-learning notes in Settings › Self-learning. The app never asks for age, school, location, contact details or sensitive categories.
 - **Tracing is off by default** and, when enabled, hides inputs and outputs so message content is not captured.
 

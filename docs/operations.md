@@ -14,10 +14,10 @@ Everything needed to run NiNiExamBuddy locally, ship the frontend to Vercel, run
 ```bash
 npm install
 cp .env.example .env.local
-# open .env.local and fill in OPENCODE_API_KEY
+# open .env.local and fill in OPENCODE_API_KEY, ELEVENLABS_API_KEY and VITE_AUTH0_CLIENT_ID
 ```
 
-`.env.local` is gitignored. Never commit it or paste the key anywhere else. `OPENCODE_API_KEY` and `VITE_AUTH0_CLIENT_ID` need real local values (the Auth0 client id is a public SPA identifier, not a secret); the other variables in `.env.example` already have safe defaults for the `lightningzzz.us.auth0.com` tenant and the `https://niniexambuddy.vercel.app/api` audience.
+`.env.local` is gitignored. Never commit it or paste the key anywhere else. `OPENCODE_API_KEY`, `ELEVENLABS_API_KEY` and `VITE_AUTH0_CLIENT_ID` need real local values (the Auth0 client id is a public SPA identifier, not a secret); the other variables in `.env.example` already have safe defaults for the `lightningzzz.us.auth0.com` tenant and the `https://niniexambuddy.vercel.app/api` audience. `ELEVENLABS_API_KEY` powers character voices; without it chat still works and voice buttons show a calm Hinglish setup message. On the ElevenLabs Free plan only the premade voices mapped in `shared/voices.ts` are available via the API; upgrading lets you swap in Voice Library Hinglish voices by editing that one file (keep the bundled samples in sync).
 
 ## Run locally
 
@@ -84,6 +84,7 @@ Set these in `.env.local` for local dev, in Vercel project settings for Vercel d
 | --- | --- | --- | --- |
 | `OPENCODE_API_KEY` | Yes (server) | none | Provider key for OpenCode Go. Read lazily in `server/env.ts`; never logged or sent to the client. |
 | `OPENCODE_BASE_URL` | No | `https://opencode.ai/inference/go/openai/v1` | OpenAI-compatible base URL (OpenCode Go). Change it to swap providers. |
+| `ELEVENLABS_API_KEY` | Yes for voices (server) | none | ElevenLabs key for `POST /api/voice` (character reply playback and previews). Read lazily in `server/env.ts`; never logged or sent to the client. The Free plan uses the premade voices in `shared/voices.ts`; library voices need a paid plan. |
 | `APP_VERSION` | No | `0.1.0` | Version returned by `/api/health` and shown in Settings › About. |
 | `LANGSMITH_TRACING` | No | `false` | Set to `true` (with an API key) to enable LangSmith tracing. Any of `LANGSMITH_TRACING`, `LANGSMITH_TRACING_V2`, `LANGCHAIN_TRACING` or `LANGCHAIN_TRACING_V2` being truthy enables it. |
 | `LANGSMITH_API_KEY` | No | none | LangSmith API key. |
@@ -180,7 +181,7 @@ The backend can run as a stateless Cloud Run service while the frontend stays on
 - Project: **`nini-exam-buddy`**. Suggested region: **`asia-south1`** (Mumbai). Suggested service: **`nini-api`**.
 - Billing must be enabled on the project (an **open** Cloud Billing account linked to the project). Cloud Run, Cloud Build, Artifact Registry, Secret Manager and Billing Budgets APIs must be enabled.
 - Keep Auth0 unchanged: the API audience remains the identifier `https://niniexambuddy.vercel.app/api` (it is not the endpoint URL), so existing tokens and callback URLs keep working.
-- Store `OPENCODE_API_KEY` and `LANGSMITH_API_KEY` in Secret Manager (or as Cloud Run env vars if you accept them being visible in service config); set `OPENCODE_BASE_URL`, `LANGSMITH_*`, `AUTH0_DOMAIN`, `AUTH0_AUDIENCE`, `APP_VERSION` and `CORS_ORIGINS=https://niniexambuddy.vercel.app` as env vars. Never put secrets in `VITE_*`.
+- Store `OPENCODE_API_KEY`, `ELEVENLABS_API_KEY` and `LANGSMITH_API_KEY` in Secret Manager (or as Cloud Run env vars if you accept them being visible in service config); set `OPENCODE_BASE_URL`, `LANGSMITH_*`, `AUTH0_DOMAIN`, `AUTH0_AUDIENCE`, `APP_VERSION` and `CORS_ORIGINS=https://niniexambuddy.vercel.app` as env vars. Never put secrets in `VITE_*`.
 
 Build and deploy from the repo root:
 
@@ -213,9 +214,11 @@ gcloud run deploy nini-api \
   ```bash
   vercel env add OPENCODE_API_KEY production
   vercel env add OPENCODE_API_KEY preview
+  vercel env add ELEVENLABS_API_KEY production
+  vercel env add ELEVENLABS_API_KEY preview
   ```
 
-  `vercel env ls` lists variable names and their environments, not values. Add optional variables (`OPENCODE_BASE_URL`, `LANGSMITH_*`, `APP_VERSION`) the same way.
+  `vercel env ls` lists variable names and their environments, not values. Add optional variables (`OPENCODE_BASE_URL`, `LANGSMITH_*`, `APP_VERSION`) the same way. Character voices fail with a calm Hinglish toast when `ELEVENLABS_API_KEY` is missing; chat, quiz and studio keep working.
 - Auth0 envs (public SPA identifiers plus server verification) must exist for **both** production and preview or login fails closed:
 
   ```bash

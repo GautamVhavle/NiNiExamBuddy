@@ -25,6 +25,7 @@ export type Settings = {
   showReasoning: boolean
   enterToSend: boolean
   memes: boolean
+  autoVoice: boolean
   memoryEnabled: boolean
   selfLearnEnabled: boolean
   gamification: boolean
@@ -52,6 +53,7 @@ export const DEFAULT_SETTINGS: SettingsData = {
   showReasoning: true,
   enterToSend: true,
   memes: true,
+  autoVoice: false,
   memoryEnabled: true,
   selfLearnEnabled: true,
   gamification: false,
@@ -75,6 +77,7 @@ const toData = (state: Settings): SettingsData => ({
   showReasoning: state.showReasoning,
   enterToSend: state.enterToSend,
   memes: state.memes,
+  autoVoice: state.autoVoice,
   memoryEnabled: state.memoryEnabled,
   selfLearnEnabled: state.selfLearnEnabled,
   gamification: state.gamification,
@@ -130,6 +133,7 @@ const sanitizeSettings = (persisted: unknown): SettingsData => {
     showReasoning: boolOr(raw.showReasoning, DEFAULT_SETTINGS.showReasoning),
     enterToSend: boolOr(raw.enterToSend, DEFAULT_SETTINGS.enterToSend),
     memes: boolOr(raw.memes, DEFAULT_SETTINGS.memes),
+    autoVoice: boolOr(raw.autoVoice, DEFAULT_SETTINGS.autoVoice),
     memoryEnabled: boolOr(raw.memoryEnabled, DEFAULT_SETTINGS.memoryEnabled),
     selfLearnEnabled: boolOr(raw.selfLearnEnabled, DEFAULT_SETTINGS.selfLearnEnabled),
     gamification: boolOr(raw.gamification, DEFAULT_SETTINGS.gamification),
@@ -153,7 +157,7 @@ export const useSettings = create<Settings>()(
     {
       name: 'nini:settings',
       storage: createJSONStorage(createScopedStateStorage),
-      version: 6,
+      version: 7,
       partialize: toData,
       migrate: (persisted, version) => {
         const next = sanitizeSettings(persisted)
@@ -166,6 +170,8 @@ export const useSettings = create<Settings>()(
         // v5: Wide is the default chat column; the old default Focused follows.
         if (version < 5 && next.chatWidth === 'focused') next.chatWidth = 'wide'
         // v6: self-learning defaults on (sanitize already fills missing keys with true).
+        // v7: auto-voice is opt-in so existing users start with manual reply playback.
+        if (version < 7) next.autoVoice = false
         return next
       },
       merge: (persisted, current) => ({ ...current, ...sanitizeSettings(persisted) }),

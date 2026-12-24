@@ -30,6 +30,7 @@ import type {
   TierId,
 } from '@shared/types'
 import { TIERS } from '@shared/tiers'
+import { voiceIdForPersona } from '@shared/voices'
 import { copy, pickLine } from '@/copy'
 import { useAfterPaint } from '@/hooks/use-after-paint'
 import { useScrollChildFlag } from '@/hooks/use-scrolled-flag'
@@ -44,6 +45,7 @@ import type { QuizLauncherHandle } from '@/features/quiz/QuizLauncher'
 import { QUIZ_BROADCAST_CHANNEL } from '@/features/quiz/complete-run'
 import type { QuizCompleteMessage } from '@/features/quiz/complete-run'
 import { announceProgress } from '@/features/progress/notify'
+import { useVoicePlayer } from '@/features/voice/player'
 import {
   LEARN_TURN_MIN_CHARS,
   claimGotIt,
@@ -836,6 +838,20 @@ export function ChatView({
               body: copy.notifications.chatDoneBody,
               tag: `nini-chat-${threadId}`,
               onClick: () => window.focus(),
+            })
+          }
+        }
+        // Auto-play the fresh reply in its character's voice when enabled.
+        // Triggered from the finish event (not a mount effect), so history
+        // never replays and a fast reply still speaks.
+        if (!isAbort && !isError && useSettings.getState().autoVoice) {
+          const voiceSource = messageText(message)
+          if (voiceSource.trim().length > 0) {
+            const turnPersona = getPersona(message.metadata?.personaId ?? latestPersonaRef.current)
+            useVoicePlayer.getState().toggleReply({
+              key: `reply:${message.id}`,
+              text: voiceSource,
+              voiceId: voiceIdForPersona(turnPersona),
             })
           }
         }

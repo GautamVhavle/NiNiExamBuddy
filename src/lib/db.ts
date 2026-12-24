@@ -2,6 +2,7 @@ import { LIMITS } from '@shared/limits'
 // src/lib/db.ts, Dexie database (v1), storage resilience bus, live-query helper
 // and JSON backup / restore. Repositories in src/lib/repos/* own table-specific reads.
 import { SoulSchema } from '@shared/schemas'
+import { isVoiceId } from '@shared/voices'
 import { isNotebookColorIndex, type NotebookColorIndex } from '@/lib/notebook-style'
 import type {
   LearnNote,
@@ -62,6 +63,13 @@ export type Thread = {
 }
 
 export type StoredMessage = NiniUIMessage & { threadId: string; seq: number }
+
+/** Cached ElevenLabs reply audio, keyed by voice preset + text hash. */
+export type VoiceClipRecord = {
+  key: string
+  createdAt: number
+  blob: Blob
+}
 
 export type StudyDoc = {
   id: string
@@ -238,6 +246,7 @@ export class NiniDatabase extends Dexie {
   cheatsheets!: Table<CheatSheetRecord, string>
   visuals!: Table<VisualRecord, string>
   flashcards!: Table<FlashcardDeckRecord, string>
+  voiceClips!: Table<VoiceClipRecord, string>
 
   constructor() {
     // Active DB name is resolved per signed-in account (src/lib/user-scope.ts);
@@ -279,6 +288,10 @@ export class NiniDatabase extends Dexie {
     // v6: Scoped self-learning notes (chat, folder or everywhere). Existing rows stay.
     this.version(6).stores({
       learnNotes: 'id, scope, scopeId, kind, pinned, lastUsedAt, updatedAt',
+    })
+    // v7: Local cache of generated character-voice clips (excluded from backups).
+    this.version(7).stores({
+      voiceClips: 'key, createdAt',
     })
   }
 }
@@ -706,6 +719,7 @@ const isPersona = (value: unknown): value is PersonaConfig =>
   isStringArray(value.catchphrases) &&
   isString(value.greeting) &&
   (value.accent === 0 || value.accent === 1 || value.accent === 2) &&
+  (value.voiceId === undefined || isVoiceId(value.voiceId)) &&
   isBoolean(value.builtIn) &&
   (value.createdAt === undefined || isNumber(value.createdAt)) &&
   (value.updatedAt === undefined || isNumber(value.updatedAt))
@@ -1209,6 +1223,7 @@ export async function wipeAll(): Promise<boolean> {
         db.cheatsheets,
         db.visuals,
         db.flashcards,
+        db.voiceClips,
       ],
       async () => {
         await db.notebooks.clear()
@@ -1228,6 +1243,7 @@ export async function wipeAll(): Promise<boolean> {
         await db.cheatsheets.clear()
         await db.visuals.clear()
         await db.flashcards.clear()
+        await db.voiceClips.clear()
       },
     )
   })

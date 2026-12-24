@@ -14,6 +14,7 @@ import { Message, MessageAvatar, MessageFooter } from '@/components/ui/message'
 import { copy } from '@/copy'
 import { hasMemoryChanges } from '@/features/memory/apply-ops'
 import { PersonaAvatar } from '@/features/personas/PersonaAvatar'
+import { ReplyVoiceButton } from '@/features/voice/ReplyVoiceButton'
 import { presets, useMotionPrefs } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
 import { ErrorTurn } from './ErrorTurn'
@@ -283,34 +284,44 @@ function AssistantTurnImpl({
                 className="min-w-0"
               />
             ) : null}
-            <TurnActions copied={copied} className="ms-auto">
-              <TurnActionButton
-                label={copied ? copy.chat.actions.copied : copy.chat.actions.copyReply}
-                onClick={handleCopy}
-                disabled={!replyText}
-              >
-                {copied ? (
-                  <CheckIcon aria-hidden="true" />
-                ) : (
-                  <CopyIcon aria-hidden="true" />
-                )}
-              </TurnActionButton>
-              {onRegenerate ? (
-                <TurnActionButton
-                  label={copy.chat.actions.retry}
-                  onClick={() => onRegenerate(message.id)}
-                  disabled={streaming}
-                >
-                  <RefreshCcwIcon aria-hidden="true" />
-                </TurnActionButton>
-              ) : null}
-              {onRewind ? (
-                <AssistantTurnMenu
-                  onRewind={() => onRewind(message.id)}
+            <div className="ms-auto flex min-w-0 items-center gap-1">
+              {replyText ? (
+                <ReplyVoiceButton
+                  messageId={message.id}
+                  text={replyText}
+                  persona={activePersona}
                   disabled={streaming}
                 />
               ) : null}
-            </TurnActions>
+              <TurnActions copied={copied}>
+                <TurnActionButton
+                  label={copied ? copy.chat.actions.copied : copy.chat.actions.copyReply}
+                  onClick={handleCopy}
+                  disabled={!replyText}
+                >
+                  {copied ? (
+                    <CheckIcon aria-hidden="true" />
+                  ) : (
+                    <CopyIcon aria-hidden="true" />
+                  )}
+                </TurnActionButton>
+                {onRegenerate ? (
+                  <TurnActionButton
+                    label={copy.chat.actions.retry}
+                    onClick={() => onRegenerate(message.id)}
+                    disabled={streaming}
+                  >
+                    <RefreshCcwIcon aria-hidden="true" />
+                  </TurnActionButton>
+                ) : null}
+                {onRewind ? (
+                  <AssistantTurnMenu
+                    onRewind={() => onRewind(message.id)}
+                    disabled={streaming}
+                  />
+                ) : null}
+              </TurnActions>
+            </div>
           </MessageFooter>
         ) : null}
 

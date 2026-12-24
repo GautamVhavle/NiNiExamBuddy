@@ -14,6 +14,8 @@ import { nanoid } from 'nanoid'
 import { LIMITS } from '@shared/limits'
 import { PersonaConfigSchema } from '@shared/schemas'
 import type { PersonaConfig, TeachingStyle } from '@shared/types'
+import { DEFAULT_VOICE_ID, voiceIdForPersona } from '@shared/voices'
+import type { VoiceId } from '@shared/voices'
 import { copy } from '@/copy'
 import { pixelAvatarValue, pixelCharacterIdFromAvatar } from '@/lib/pixel-buddies/avatar'
 import { BUDDY_IDS } from '@/lib/pixel-buddies/types'
@@ -74,6 +76,7 @@ export type PersonaDraft = {
   catchphrases: string[]
   greeting: string
   accent: PersonaConfig['accent']
+  voiceId: VoiceId
 }
 
 export type PersonaDraftErrors = Partial<
@@ -128,6 +131,7 @@ const FIELD_LABELS: Record<string, string> = {
   catchphrases: copy.characters.card.fieldCatchphrases,
   greeting: copy.characters.card.fieldGreeting,
   accent: copy.characters.card.fieldAccent,
+  voiceId: copy.characters.card.fieldVoice,
   id: copy.characters.card.fieldId,
 }
 
@@ -177,6 +181,7 @@ export function createBlankPersonaDraft(): PersonaDraft {
     catchphrases: [],
     greeting: '',
     accent: 0,
+    voiceId: DEFAULT_VOICE_ID,
   }
 }
 
@@ -201,6 +206,7 @@ export function personaToDraft(persona: PersonaConfig): PersonaDraft {
     ),
     greeting: persona.greeting,
     accent: persona.accent,
+    voiceId: voiceIdForPersona(persona),
   }
   if (persona.avatar !== undefined) draft.avatar = persona.avatar
   return draft
@@ -230,6 +236,7 @@ export function buildPersonaFromDraft(
       .filter((phrase) => phrase.length > 0),
     greeting: draft.greeting.trim(),
     accent: draft.accent,
+    voiceId: draft.voiceId,
     builtIn: false,
     createdAt: init.createdAt ?? now,
     updatedAt: now,
@@ -268,6 +275,7 @@ export function previewPersonaFromDraft(draft: PersonaDraft, id: string): Person
       .filter((phrase) => phrase.length > 0),
     greeting: clampPreviewText(base.greeting, caps.greeting),
     accent: base.accent,
+    voiceId: base.voiceId ?? DEFAULT_VOICE_ID,
     builtIn: false,
   }
   if (base.avatar !== undefined && validateAvatar(base.avatar) === null) {
@@ -392,6 +400,7 @@ export function exportCharacter(p: PersonaConfig): string {
       catchphrases: [...p.catchphrases],
       greeting: p.greeting,
       accent: p.accent,
+      voiceId: p.voiceId ?? voiceIdForPersona(p),
       builtIn: p.builtIn,
       ...(p.createdAt !== undefined ? { createdAt: p.createdAt } : {}),
       ...(p.updatedAt !== undefined ? { updatedAt: p.updatedAt } : {}),

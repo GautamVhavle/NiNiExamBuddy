@@ -9,6 +9,7 @@ import {
   MessageSquareIcon,
   PaletteIcon,
   StickerIcon,
+  Volume2Icon,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from 'cn'
@@ -256,6 +257,7 @@ export default function ChatBehaviourSection() {
   const showReasoning = useSettings((state) => state.showReasoning)
   const enterToSend = useSettings((state) => state.enterToSend)
   const memes = useSettings((state) => state.memes)
+  const autoVoice = useSettings((state) => state.autoVoice)
   const copyTone = useSettings((state) => state.copyTone)
   const browserNotifications = useSettings((state) => state.browserNotifications)
   const setSettings = useSettings((state) => state.set)
@@ -372,6 +374,30 @@ export default function ChatBehaviourSection() {
                 <ToneSamplePair value={copyTone} />
               </Field>
             </FieldGroup>
+          </ChatGroup>
+
+          <ChatGroup
+            title={copy.voice.settingsGroupTitle}
+            hint={copy.voice.settingsGroupHint}
+            swipeClass="bg-hl-2"
+          >
+            <ItemGroup className="gap-2.5">
+              <SettingRow
+                icon={<Volume2Icon />}
+                title={copy.voice.autoPlayTitle}
+                description={pickLine(copy.voice.autoPlayHelper, 'settings-auto-voice')}
+                htmlFor="settings-auto-voice"
+                actions={
+                  <Switch
+                    className="after:-inset-x-3 after:-inset-y-3.5"
+                    id="settings-auto-voice"
+                    aria-label={copy.voice.autoPlayAria}
+                    checked={autoVoice}
+                    onCheckedChange={(checked) => update({ autoVoice: checked })}
+                  />
+                }
+              />
+            </ItemGroup>
           </ChatGroup>
 
           <ChatGroup

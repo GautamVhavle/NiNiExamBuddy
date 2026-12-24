@@ -16,6 +16,7 @@ import { RouteLoadingScene } from '@/components/experience/RouteLoadingScene'
 import { buttonVariants } from '@/components/ui/button'
 import { SidebarProvider } from '@/components/ui/sidebar-core'
 import { copy } from '@/copy'
+import { useVoicePlayer } from '@/features/voice/player'
 import { useAfterRoutePaint } from '@/hooks/use-after-route-paint'
 import { duration, ease, useMotionPrefs } from '@/lib/motion'
 import {
@@ -118,6 +119,13 @@ function ShellLayout() {
   const lastFocusPath = useRef(pathname)
   const lastFocusedRef = useRef<Element | null>(null)
   const providerStyle = { '--sidebar-width-icon': '3.75rem' } as CSSProperties
+
+  // Leaving a route stops any playing character voice or cached sample.
+  useEffect(() => {
+    return () => {
+      useVoicePlayer.getState().stop()
+    }
+  }, [pathname])
 
   // Remember the last focused control so we can tell whether the learner was
   // typing when the focused node got detached by a route change.
