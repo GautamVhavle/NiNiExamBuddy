@@ -1,12 +1,15 @@
 // src/features/mic/MicButton.tsx, composer mic with in-button download progress:
-// the ring and percentage live inside the 44 px mic control; hover/focus
-// tooltip explains every background stage without exposing model internals.
+// the ring and percentage sit inside the 44 px mic control and align to its
+// circle; hover/focus tooltip explains every background stage without exposing
+// model internals. While listening, the circle expands into a pill with six
+// symmetric live wave bars on the left and a dedicated stop button on the right.
 import { useEffect } from 'react'
 import { MicIcon, SquareIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Spinner } from '@/components/ui/spinner'
 import { copy } from '@/copy'
+import { useMotionPrefs } from '@/lib/motion'
 import { stopListening, toggleMic } from './dictation'
 import { refreshModelCacheState } from './engine'
 import {
@@ -18,8 +21,10 @@ import {
 } from './model'
 import { useMic } from './micStore'
 
-const RADIUS = 19
+const RADIUS = 20.5
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
+const PILL_WIDTH = 140
+const WAVE_BARS = [0.38, 0.62, 1, 1, 0.62, 0.38] as const
 
 export type MicButtonProps = {
   disabled?: boolean
@@ -35,7 +40,9 @@ export function MicButton({ disabled = false, className }: MicButtonProps) {
   const rateBytesPerSec = useMic((state) => state.rateBytesPerSec)
   const cached = useMic((state) => state.cached)
   const micStatus = useMic((state) => state.micStatus)
+  const level = useMic((state) => state.level)
   const supported = isMicHardwareSupported()
+  const { reduced } = useMotionPrefs()
 
   useEffect(() => {
     if (useMic.getState().cached === null) void refreshModelCacheState()
@@ -114,83 +121,143 @@ export function MicButton({ disabled = false, className }: MicButtonProps) {
         ? 'ready'
         : engineStatus
 
+  const waveScale = (base: number): number => {
+    if (reduced) return base * 0.55
+    return Math.max(0.14, Math.min(1, base * (0.42 + level * 0.9)))
+  }
+
   const icon = showSpinner ? (
     <Spinner className="relative size-4" aria-hidden="true" />
   ) : ringPercent !== null ? (
     <span className="relative text-[10px] leading-none font-bold tabular-nums">
       {ringPercent}%
     </span>
-  ) : listening ? (
-    <SquareIcon aria-hidden="true" className="size-3.5 fill-current" />
   ) : (
     <MicIcon aria-hidden="true" className="size-4" />
   )
 
   return (
     <>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <button
-              type="button"
-              data-slot="mic-button"
-              data-mic-state={visualState}
-              data-engine-status={engineStatus}
-              data-mic-status={micStatus}
-              aria-label={tooltip}
-              aria-pressed={listening}
-              aria-busy={busy || undefined}
-              aria-disabled={!supported || disabled || undefined}
-              disabled={disabled}
-              onClick={() => {
-                if (disabled) return
-                void toggleMic()
-              }}
-              className={cn(
-                'relative inline-flex size-11 shrink-0 items-center justify-center rounded-full border-2 outline-none transition-[background-color,border-color,color,box-shadow] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none',
-                listening
-                  ? 'border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground'
-                  : 'border-border bg-background text-foreground hover:bg-accent hover:text-accent-foreground',
-                !supported && 'text-muted-foreground',
-                className,
-              )}
-            />
-          }
-        >
-          {ringPercent !== null ? (
-            <svg
+      <span
+        data-slot="mic-button"
+        data-mic-state={visualState}
+        data-engine-status={engineStatus}
+        data-mic-status={micStatus}
+        style={listening ? { width: PILL_WIDTH } : undefined}
+        className={cn(
+          'relative inline-flex h-11 shrink-0 items-center overflow-hidden rounded-full align-middle transition-[width,background-color,color] duration-200 ease-out motion-reduce:transition-none',
+          listening
+            ? 'bg-primary text-primary-foreground'
+            : 'w-11 bg-transparent',
+          className,
+        )}
+      >
+        {listening ? (
+          <span
+            data-slot="mic-listening"
+            className="flex h-11 shrink-0 items-center"
+            style={{ width: PILL_WIDTH }}
+          >
+            <span
               aria-hidden="true"
-              viewBox="0 0 44 44"
-              className="absolute inset-0 size-11 -rotate-90"
+              data-slot="mic-waves"
+              className="flex h-11 min-w-0 flex-1 items-center justify-center gap-[4px] pl-3"
             >
-              <circle
-                cx="22"
-                cy="22"
-                r={RADIUS}
-                fill="none"
-                strokeWidth="3"
-                style={{ stroke: 'var(--border)' }}
-              />
-              <circle
-                cx="22"
-                cy="22"
-                r={RADIUS}
-                fill="none"
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeDasharray={CIRCUMFERENCE}
-                strokeDashoffset={CIRCUMFERENCE * (1 - ringPercent / 100)}
-                style={{ stroke: 'var(--primary)' }}
-                className="transition-[stroke-dashoffset] duration-150 ease-out motion-reduce:transition-none"
-              />
-            </svg>
-          ) : null}
-          {icon}
-        </TooltipTrigger>
-        <TooltipContent side="top" className="max-w-72">
-          <p className="min-w-0 wrap-break-word [overflow-wrap:anywhere]">{tooltip}</p>
-        </TooltipContent>
-      </Tooltip>
+              {WAVE_BARS.map((base, index) => (
+                <span
+                  key={index}
+                  data-slot="mic-wave-bar"
+                  style={{ transform: `scaleY(${waveScale(base).toFixed(3)})` }}
+                  className={cn(
+                    'h-5 w-[3px] shrink-0 origin-center rounded-full bg-current',
+                    !reduced && 'transition-transform duration-100 ease-out',
+                  )}
+                />
+              ))}
+            </span>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    data-slot="mic-stop"
+                    aria-label={copy.mic.stopButton}
+                    title={copy.mic.stopButton}
+                    onClick={() => void stopListening()}
+                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-primary-foreground outline-none transition-colors hover:bg-primary-foreground/15 focus-visible:ring-2 focus-visible:ring-primary-foreground focus-visible:ring-inset motion-reduce:transition-none"
+                  />
+                }
+              >
+                <SquareIcon aria-hidden="true" className="size-3.5 fill-current" />
+              </TooltipTrigger>
+              <TooltipContent side="top" className="max-w-72">
+                <p className="min-w-0 wrap-break-word [overflow-wrap:anywhere]">
+                  {copy.mic.listeningHover}
+                </p>
+              </TooltipContent>
+            </Tooltip>
+          </span>
+        ) : (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label={tooltip}
+                  aria-busy={busy || undefined}
+                  aria-disabled={!supported || disabled || undefined}
+                  disabled={disabled}
+                  onClick={() => {
+                    if (disabled) return
+                    void toggleMic()
+                  }}
+                  className={cn(
+                    'relative inline-flex size-11 shrink-0 items-center justify-center rounded-full border-2 outline-none transition-[background-color,border-color,color,box-shadow] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none',
+                    ringPercent !== null
+                      ? 'border-transparent bg-background text-foreground'
+                      : 'border-border bg-background text-foreground hover:bg-accent hover:text-accent-foreground',
+                    !supported && 'text-muted-foreground',
+                  )}
+                />
+              }
+            >
+              {ringPercent !== null ? (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 left-1/2 size-11 -translate-x-1/2 -translate-y-1/2"
+                >
+                  <svg viewBox="0 0 44 44" className="size-11 -rotate-90">
+                    <circle
+                      cx="22"
+                      cy="22"
+                      r={RADIUS}
+                      fill="none"
+                      strokeWidth="3"
+                      style={{ stroke: 'var(--border)' }}
+                    />
+                    <circle
+                      cx="22"
+                      cy="22"
+                      r={RADIUS}
+                      fill="none"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      strokeDasharray={CIRCUMFERENCE}
+                      strokeDashoffset={CIRCUMFERENCE * (1 - ringPercent / 100)}
+                      style={{ stroke: 'var(--primary)' }}
+                      className="transition-[stroke-dashoffset] duration-150 ease-out motion-reduce:transition-none"
+                    />
+                  </svg>
+                </span>
+              ) : null}
+              {icon}
+            </TooltipTrigger>
+            <TooltipContent side="top" className="max-w-72">
+              <p className="min-w-0 wrap-break-word [overflow-wrap:anywhere]">{tooltip}</p>
+            </TooltipContent>
+          </Tooltip>
+        )}
+      </span>
       <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {announcement}
       </span>

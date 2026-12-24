@@ -23,6 +23,18 @@ let workletNode: AudioWorkletNode | null = null
 let sessionActive = false
 let startToken = 0
 let stopPromise: Promise<void> | null = null
+let smoothedLevel = 0
+
+function resetLevel(): void {
+  smoothedLevel = 0
+  if (useMic.getState().level !== 0) useMic.setState({ level: 0 })
+}
+
+function readRms(data: unknown): number | null {
+  if (typeof data !== 'object' || data === null) return null
+  const rms = (data as { rms?: unknown }).rms
+  return typeof rms === 'number' && Number.isFinite(rms) ? rms : null
+}
 
 function handleWorkerEvent(event: MicWorkerEvent): void {
   if (event.event === 'live') {
@@ -92,7 +104,14 @@ export async function startListening(): Promise<void> {
 
   const token = startToken + 1
   startToken = token
-  useMic.setState({ micStatus: 'starting', finals: [], partial: '', error: null })
+  resetLevel()
+  useMic.setState({
+    micStatus: 'starting',
+    finals: [],
+    partial: '',
+    level: 0,
+    error: null,
+  })
 
   let stream: MediaStream | null = null
   let ctx: AudioContext | null = null
@@ -158,6 +177,14 @@ export async function startListening(): Promise<void> {
     })
     const channel = new MessageChannel()
     node.port.postMessage({ enginePort: channel.port1 }, [channel.port1])
+    node.port.onmessage = (event: MessageEvent<unknown>) => {
+      if (token !== startToken) return
+      const rms = readRms(event.data)
+      if (rms === null) return
+      const raw = Math.min(1, Math.max(0, Math.sqrt(rms) * 2.6))
+      smoothedLevel = smoothedLevel * 0.55 + raw * 0.45
+      useMic.setState({ level: smoothedLevel })
+    }
     sessionActive = true
     await rpc('liveStart', { port: channel.port2 }, [channel.port2])
     liveStarted = true
@@ -176,10 +203,11 @@ export async function startListening(): Promise<void> {
     useMic.setState({ micStatus: 'listening' })
   } catch (error) {
     sessionActive = false
+    resetLevel()
     if (liveStarted) await rpc('liveStop').catch(() => undefined)
     cleanupLocal()
     removeLifecycleListeners()
-    if (token === startToken) useMic.setState({ micStatus: 'idle', partial: '' })
+    if (token === startToken) useMic.setState({ micStatus: 'idle', partial: '', level: 0 })
     if (error instanceof MicError) throw error
     const name = error instanceof Error ? error.name : ''
     if (name === 'NotAllowedError' || name === 'SecurityError') {
@@ -202,7 +230,8 @@ export function stopListening(): Promise<void> {
     startToken += 1
     removeLifecycleListeners()
     if (useMic.getState().micStatus === 'starting') {
-      useMic.setState({ micStatus: 'idle', partial: '' })
+      resetLevel()
+      useMic.setState({ micStatus: 'idle', partial: '', level: 0 })
       return
     }
     const wasLive = sessionActive
@@ -217,6 +246,8 @@ export function stopListening(): Promise<void> {
     audioContext = null
     sourceNode = null
     workletNode = null
+    if (node) node.port.onmessage = null
+    resetLevel()
     try {
       source?.disconnect()
       node?.disconnect()
@@ -233,11 +264,12 @@ export function stopListening(): Promise<void> {
       }
     }
     sessionActive = false
+    resetLevel()
     const current = useMic.getState()
     if (current.micStatus !== 'idle') {
-      useMic.setState({ micStatus: 'idle', partial: '' })
-    } else if (current.partial) {
-      useMic.setState({ partial: '' })
+      useMic.setState({ micStatus: 'idle', partial: '', level: 0 })
+    } else if (current.partial || current.level !== 0) {
+      useMic.setState({ partial: '', level: 0 })
     }
   })()
 

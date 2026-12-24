@@ -22,6 +22,8 @@ export type MicState = {
   micStatus: MicStatus
   finals: string[]
   partial: string
+  /** Smoothed microphone input level (0..1) for the listening waveform. */
+  level: number
   error: string | null
 }
 
@@ -37,6 +39,7 @@ export const initialMicState: MicState = {
   micStatus: 'idle',
   finals: [],
   partial: '',
+  level: 0,
   error: null,
 }
 

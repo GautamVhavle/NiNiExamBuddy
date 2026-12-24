@@ -982,6 +982,7 @@ export const copy = {
     cacheHover: 'Voice input model browser cache se khul raha hai…',
     warmingHover: 'Voice input background mein taiyaar ho raha hai…',
     listeningHover: 'Sun raha hoon… bolna band karne ke liye dabao',
+    stopButton: 'Sunna band kar',
     startingHover: 'Mic chalu ho raha hai…',
     stoppingHover: 'Sunna band ho raha hai…',
     unsupportedHover: 'Is browser mein mic support nahi hai.',
