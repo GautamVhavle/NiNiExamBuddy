@@ -7,6 +7,8 @@ export const MIC_MODEL_URL =
 export const MIC_MODEL_CACHE = 'nini-phonon-2-model-v1'
 export const MIC_MODEL_APPROX_BYTES = 163_515_201
 export const MIC_MODEL_SIZE_LABEL = '163 MB'
+export const MIC_DOWNLOAD_CONCURRENCY = 6
+export const MIC_DOWNLOAD_PART_BYTES = 8 * 1024 * 1024
 export const MIC_BACKEND_STORAGE_KEY = 'nini:phonon-backend:v1'
 
 export const PHONON_WORKER_URL = '/phonon/phonon-worker.js'
