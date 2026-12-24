@@ -1,13 +1,19 @@
 import { createContext, useContext } from 'react'
+import type { ThemeId } from '@shared/types'
 
 export type DemoTab = 'chat' | 'quiz' | 'game' | 'cheatsheet' | 'visual' | 'flashcards'
 
 export type LandingDemoContextValue = {
   activeTab: DemoTab
   setActiveTab: (tab: DemoTab) => void
-  /** Selects a demo tab, scrolls the hero stage into view and focuses the tab. */
+  /** Selects a demo view (tool or chat), scrolls the hero stage into view and focuses it. */
   openTab: (tab: DemoTab) => void
   pulse: number
+  /** Theme applied only to the homepage dashboard window (never saved to app settings). */
+  demoTheme: ThemeId
+  setDemoTheme: (theme: ThemeId) => void
+  /** Bumps whenever a bento CTA wants the dashboard to announce its state. */
+  themePulse: number
 }
 
 export const LandingDemoContext = createContext<LandingDemoContextValue | null>(null)

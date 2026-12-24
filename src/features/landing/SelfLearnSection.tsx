@@ -16,6 +16,7 @@ import { cn } from 'cn'
 import { copy } from '@/copy'
 import { Mascot } from '@/components/brand/Mascot'
 import { haptic, useMotionPrefs } from '@/lib/motion'
+import { SparkBurst } from './LandingFx'
 import { PixelFlower, PixelSparkle } from './LandingBits'
 import { Reveal, SectionHead } from './LandingSections'
 
@@ -172,6 +173,7 @@ export function SelfLearnSection() {
                     data-state={picked ? 'saved' : 'asking'}
                     className="relative mt-1 rounded-[12px] border-2 border-ld-ink bg-ld-lemon p-3.5 text-ld-ink shadow-[5px_5px_0_var(--ld-ink)] sm:p-4"
                   >
+                    <SparkBurst active={picked !== null} />
                     <span
                       aria-hidden="true"
                       className="pointer-events-none absolute -top-2 left-6 h-3.5 w-12 max-w-[35%] -rotate-2 rounded-[2px] border border-ld-ink/25 bg-white/80"

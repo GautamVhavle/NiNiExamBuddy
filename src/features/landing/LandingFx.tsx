@@ -25,6 +25,40 @@ export function ScrollProgress() {
   )
 }
 
+export function LandingMarquee() {
+  const m = copy.landing.marquee
+  return (
+    <div
+      data-slot="landing-marquee"
+      aria-label={m.ariaLabel}
+      className="ld-marquee mt-10 border-y-2 border-ld-ink/10 bg-ld-lemon/65 py-2.5 sm:mt-14"
+    >
+      <div className="ld-marquee-track">
+        {[0, 1].map((group) => (
+          <div
+            key={group}
+            aria-hidden={group === 1 ? 'true' : undefined}
+            className="flex shrink-0 items-center"
+          >
+            {m.items.map((item) => (
+              <span
+                key={item}
+                className="inline-flex items-center gap-3 px-4 font-hand text-sm leading-none font-bold whitespace-nowrap text-ld-ink sm:px-5 sm:text-base"
+              >
+                <span
+                  aria-hidden="true"
+                  className="size-1.5 shrink-0 rounded-full bg-ld-ink/45"
+                />
+                {item}
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function BackToTop() {
   const [scrolled, setScrolled] = useState(false)
   const [nearEnd, setNearEnd] = useState(false)

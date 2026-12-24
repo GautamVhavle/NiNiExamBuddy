@@ -19,10 +19,12 @@ import { NiniCat, type NiniCatHandle } from '@/components/brand/NiniCat'
 import { MAKER_URL } from '@/lib/links'
 import { haptic, useMotionPrefs } from '@/lib/motion'
 import { useSettings } from '@/stores/settings'
-import { HeroDemo } from './HeroDemo'
+import { useVoicePlayer } from '@/features/voice/player'
+import { DashboardDemo } from './DashboardDemo'
 import { LandingDemoProvider } from './LandingDemoProvider'
-import { BackToTop, ScrollProgress } from './LandingFx'
+import { BackToTop, LandingMarquee, ScrollProgress } from './LandingFx'
 import { ToolsSection } from './LandingBento'
+import { VoiceSection } from './VoiceSection'
 import { LandingDayScene } from './LandingScenes'
 import { SelfLearnSection } from './SelfLearnSection'
 import { GithubStarLink, PixelFlower, PixelSparkle, SquiggleDoodle } from './LandingBits'
@@ -71,6 +73,7 @@ function LandingWordmark() {
 const NAV_LINKS = [
   { href: '#kaise', label: copy.landing.nav.howItWorks },
   { href: '#tools', label: copy.landing.nav.tools },
+  { href: '#voice', label: copy.landing.nav.voice },
   { href: '#self-learning', label: copy.landing.nav.selfLearn },
   { href: '#teachers', label: copy.landing.nav.teachers },
   { href: '#faq', label: copy.landing.nav.faq },
@@ -303,7 +306,7 @@ function HeroSection({ startTo, startLabel }: { startTo: string; startLabel: str
   const h = copy.landing.hero
   const { reduced } = useMotionPrefs()
   return (
-    <section data-slot="landing-hero" className="relative pt-12 pb-0 sm:pt-16 md:pt-20">
+    <section data-slot="landing-hero" className="relative pt-8 pb-0 sm:pt-10 md:pt-12">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <PixelSparkle tone="pink" className="ld-float absolute top-28 left-[5%] hidden size-6 xl:block" />
         <PixelFlower tone="lemon" center="pink" className="ld-float ld-float-slow absolute top-44 right-[5%] hidden size-9 xl:block" />
@@ -311,7 +314,7 @@ function HeroSection({ startTo, startLabel }: { startTo: string; startLabel: str
         <PixelSparkle tone="sky" className="ld-float absolute right-[9%] bottom-[40%] hidden size-4 xl:block" />
       </div>
       <div className="ld-wrap flex flex-col items-center text-center">
-        <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 rounded-2xl border border-ld-line bg-white px-4 py-2.5 text-[11px] leading-none font-medium text-ld-ink/70 sm:flex-nowrap sm:rounded-full sm:text-[13px]">
+        <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 rounded-2xl border border-ld-line bg-white px-4 py-2 text-[11px] leading-none font-medium text-ld-ink/70 sm:flex-nowrap sm:rounded-full sm:text-[13px]">
           <span className="inline-flex items-center gap-1.5 font-semibold text-ld-ink">
             <span
               aria-hidden="true"
@@ -323,7 +326,7 @@ function HeroSection({ startTo, startLabel }: { startTo: string; startLabel: str
           <span className="whitespace-nowrap">{h.status.join(' · ')}</span>
         </div>
 
-        <h1 className="mx-auto mt-7 max-w-5xl text-[clamp(42px,7.8vw,106px)] leading-[0.92] font-semibold tracking-[-0.06em] text-ld-ink sm:mt-8">
+        <h1 className="mx-auto mt-5 max-w-5xl text-[clamp(40px,6.9vw,92px)] leading-[0.92] font-semibold tracking-[-0.06em] text-ld-ink sm:mt-6">
           <span className="block">{h.titleTop}</span>
           <span className="block">
             {h.titleMid} <HeroCat />{' '}
@@ -331,14 +334,14 @@ function HeroSection({ startTo, startLabel }: { startTo: string; startLabel: str
           </span>
         </h1>
 
-        <p className="ld-body mx-auto mt-6 max-w-2xl text-center sm:mt-7 sm:text-[20px]">
+        <p className="ld-body mx-auto mt-4 max-w-2xl text-center sm:mt-5 sm:text-[18px]">
           {h.subtitle}
         </p>
-        <p className="mx-auto mt-2 max-w-2xl text-center text-sm leading-relaxed text-ld-muted sm:text-base">
+        <p className="mx-auto mt-1.5 max-w-2xl text-center text-sm leading-relaxed text-ld-muted sm:text-base">
           {h.forEveryone}
         </p>
 
-        <div className="mt-8 flex w-full flex-col items-center justify-center gap-3 sm:mt-9 sm:w-auto sm:flex-row">
+        <div className="mt-6 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
           <Link to={startTo} className="ld-btn ld-btn-primary w-full max-w-xs sm:w-auto">
             {startLabel}
             <ArrowRightIcon aria-hidden="true" className="size-4" />
@@ -347,22 +350,22 @@ function HeroSection({ startTo, startLabel }: { startTo: string; startLabel: str
             {h.browseTools}
           </a>
         </div>
-        <p className="mt-4 font-mono text-[11px] font-medium tracking-wide text-ld-muted sm:text-xs">
+        <p className="mt-3 font-mono text-[11px] font-medium tracking-wide text-ld-muted sm:text-xs">
           {h.hint}
         </p>
       </div>
 
-      <div className="ld-wrap ld-wrap-wide mt-10 sm:mt-12">
+      <div className="ld-wrap ld-wrap-wide mt-7 sm:mt-8">
         <motion.div
           data-slot="landing-hero-stage"
           initial={reduced ? false : { opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: reduced ? 0 : 0.55, ease: [0.22, 1, 0.36, 1], delay: 0.08 }}
-          className="ld-sky-day relative scroll-mt-28 overflow-hidden rounded-[28px] border-2 border-ld-ink px-2.5 pt-2.5 pb-8 shadow-[0_32px_76px_-38px_rgba(10,50,110,0.58)] sm:rounded-[36px] sm:px-5 sm:pt-5 sm:pb-12 md:px-8 md:pt-8 md:pb-16"
+          className="ld-sky-day relative scroll-mt-28 overflow-hidden rounded-[28px] border-2 border-ld-ink px-2.5 pt-2.5 pb-6 shadow-[0_32px_76px_-38px_rgba(10,50,110,0.58)] sm:rounded-[36px] sm:px-5 sm:pt-5 sm:pb-8 md:px-8 md:pt-6 md:pb-10"
         >
           <LandingDayScene className="pointer-events-none absolute inset-0 h-full w-full" />
           <div className="relative">
-            <HeroDemo />
+            <DashboardDemo />
           </div>
         </motion.div>
       </div>
@@ -489,6 +492,7 @@ function LandingFooter() {
             links={[
               { label: f.explore.how, href: '#kaise' },
               { label: f.explore.tools, href: '#tools' },
+              { label: f.explore.voice, href: '#voice' },
               { label: f.explore.selfLearn, href: '#self-learning' },
               { label: f.explore.teachers, href: '#teachers' },
               { label: f.explore.privacy, href: '#privacy' },
@@ -541,6 +545,13 @@ export default function LandingRoute() {
   const startLabel =
     onboarding === 'pending' ? copy.landing.hero.start : copy.landing.hero.startReturning
 
+  // Leaving the landing page stops any playing character voice sample.
+  useEffect(() => {
+    return () => {
+      useVoicePlayer.getState().stop()
+    }
+  }, [])
+
   return (
     <div data-slot="landing" data-theme="rough-copy" className="landing">
       <LandingDemoProvider>
@@ -554,8 +565,10 @@ export default function LandingRoute() {
         <LandingHeader />
         <main id="main-content">
           <HeroSection startTo={startTo} startLabel={startLabel} />
+          <LandingMarquee />
           <StatementSection />
           <ToolsSection />
+          <VoiceSection />
           <SelfLearnSection />
           <TeachersSection />
           <AudienceSection />

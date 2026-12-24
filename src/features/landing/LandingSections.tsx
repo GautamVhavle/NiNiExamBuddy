@@ -24,8 +24,10 @@ import { Mascot } from '@/components/brand/Mascot'
 import { DuskMoon, LandingDayScene, LandingDuskScene } from './LandingScenes'
 import { PersonaAvatar } from '@/features/personas/PersonaAvatar'
 import { BUILT_IN_PERSONAS } from '@shared/personas'
+import { personaSampleSrc } from '@shared/voices'
 import type { PersonaConfig } from '@shared/types'
 import { haptic, useMotionPrefs } from '@/lib/motion'
+import { VoiceSampleButton } from './VoiceSampleButton'
 import { PixelFlower, PixelSparkle, SquiggleDoodle } from './LandingBits'
 
 const PERSONA_BY_ID = new Map(BUILT_IN_PERSONAS.map((persona) => [persona.id, persona]))
@@ -218,27 +220,39 @@ export function TeachersSection() {
                         <p className="mt-1 text-sm leading-relaxed text-ld-muted">
                           {roles[persona.id] ?? persona.tagline}
                         </p>
-                        <div
-                          role="img"
-                          aria-label={`${t.roastLabel} ${persona.sarcasm}/5`}
-                          className="mt-2 flex items-center gap-1.5"
-                        >
-                          <span className="font-mono text-[10px] font-semibold tracking-wide text-ld-muted uppercase">
-                            {t.roastLabel}
-                          </span>
-                          <span aria-hidden="true" className="flex gap-1">
-                            {[0, 1, 2, 3, 4].map((dot) => (
-                              <span
-                                key={dot}
-                                className={cn(
-                                  'h-1.5 w-4 rounded-full transition-transform duration-200 group-hover/teacher:scale-y-125',
-                                  dot < persona.sarcasm
-                                    ? 'bg-ld-ink'
-                                    : 'bg-ld-ink/12',
-                                )}
-                              />
-                            ))}
-                          </span>
+                        <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                          <div
+                            role="img"
+                            aria-label={`${t.roastLabel} ${persona.sarcasm}/5`}
+                            className="flex items-center gap-1.5"
+                          >
+                            <span className="font-mono text-[10px] font-semibold tracking-wide text-ld-muted uppercase">
+                              {t.roastLabel}
+                            </span>
+                            <span aria-hidden="true" className="flex gap-1">
+                              {[0, 1, 2, 3, 4].map((dot) => (
+                                <span
+                                  key={dot}
+                                  className={cn(
+                                    'h-1.5 w-4 rounded-full transition-transform duration-200 group-hover/teacher:scale-y-125',
+                                    dot < persona.sarcasm
+                                      ? 'bg-ld-ink'
+                                      : 'bg-ld-ink/12',
+                                  )}
+                                />
+                              ))}
+                            </span>
+                          </div>
+                          <VoiceSampleButton
+                            playKey={`landing-teacher:${persona.id}`}
+                            src={personaSampleSrc(persona)}
+                            name={persona.name}
+                            label={copy.voice.preview}
+                            stopLabel={copy.voice.stop}
+                            variant="landing"
+                            showBars
+                            className="ml-auto"
+                          />
                         </div>
                       </div>
                     </div>
@@ -344,7 +358,7 @@ export function ModesSection() {
           />
         </Reveal>
 
-        <div className="mt-10 grid min-w-0 gap-6 md:grid-cols-3 md:gap-5">
+        <div className="mt-10 grid min-w-0 gap-6 md:grid-cols-2 md:gap-5 xl:grid-cols-4">
           <Reveal>
             <article data-slot="landing-mode-card" data-mode="type" className="group/mode min-w-0">
               <div className="ld-sky-day relative h-[250px] overflow-hidden rounded-[26px] border-2 border-ld-ink transition-[transform,box-shadow] duration-300 group-hover/mode:-translate-y-1 group-hover/mode:shadow-[0_22px_40px_-28px_rgba(16,34,82,0.5)] sm:h-[280px]">
@@ -498,6 +512,74 @@ export function ModesSection() {
                 </div>
               </div>
               <ModeText title={m.cards[2].title} body={m.cards[2].body} />
+            </article>
+          </Reveal>
+
+          <Reveal delay={0.18}>
+            <article data-slot="landing-mode-card" data-mode="voice" className="group/mode min-w-0">
+              <div className="relative h-[250px] overflow-hidden rounded-[26px] border-2 border-ld-ink bg-[linear-gradient(180deg,#a9e6c4_0%,#e8fff2_55%,#fffdf8_100%)] transition-[transform,box-shadow] duration-300 group-hover/mode:-translate-y-1 group-hover/mode:shadow-[0_22px_40px_-28px_rgba(16,34,82,0.5)] sm:h-[280px]">
+                <span
+                  aria-hidden="true"
+                  className="absolute top-5 right-6 size-12 rounded-full border-2 border-ld-ink bg-ld-lemon shadow-[3px_3px_0_var(--ld-ink)]"
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute top-9 left-6 h-3 w-14 rounded-full bg-white/75"
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute top-14 left-10 h-2 w-9 rounded-full bg-white/55"
+                />
+                <div className="absolute inset-x-4 bottom-4 rounded-[20px] border-2 border-ld-ink bg-white p-3 shadow-[4px_4px_0_var(--ld-ink)]">
+                  <div className="flex items-center gap-2">
+                    <PersonaAvatar
+                      persona={builtInPersona('nini')}
+                      size="sm"
+                      interactive
+                      className="size-8 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <p className="font-hand text-xs leading-none font-bold">
+                        {m.voiceMock.persona} · {m.voiceMock.label}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[9px] tracking-wide text-ld-muted uppercase">
+                        {m.voiceMock.engine}
+                      </p>
+                    </div>
+                    <span className="ml-auto rounded-full border border-ld-line bg-ld-mint/70 px-2 py-0.5 font-hand text-[10px] font-bold text-ld-ink">
+                      {m.voiceMock.engine}
+                    </span>
+                  </div>
+                  <div className="mt-2.5 rounded-xl border border-ld-line bg-ld-card/65 p-2.5">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-ld-blue px-2.5 text-white">
+                        <span aria-hidden="true" className="flex h-5 items-center gap-[3px]">
+                          {[0.4, 0.7, 1, 0.85, 0.55, 0.35].map((base, index) => (
+                            <span
+                              key={index}
+                              className="ld-mini-wave-bar w-[2.5px] origin-center rounded-full bg-current"
+                              style={{
+                                height: `${Math.round(base * 18)}px`,
+                                animationDelay: `${index * 90}ms`,
+                              }}
+                            />
+                          ))}
+                        </span>
+                        <span className="ml-1 flex size-5 items-center justify-center rounded-full bg-white/20">
+                          <span aria-hidden="true" className="size-1.5 rounded-[2px] bg-current" />
+                        </span>
+                      </span>
+                      <p className="min-w-0 flex-1 text-[11px] leading-snug font-semibold text-ld-ink">
+                        {m.voiceMock.transcript}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mt-2 font-hand text-[10px] leading-snug font-bold text-ld-muted">
+                    {m.voiceMock.hint}
+                  </p>
+                </div>
+              </div>
+              <ModeText title={m.cards[3].title} body={m.cards[3].body} />
             </article>
           </Reveal>
         </div>

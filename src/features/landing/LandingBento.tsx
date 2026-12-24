@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { cn } from 'cn'
 import { copy } from '@/copy'
+import { personaSampleSrc } from '@shared/voices'
 import { PersonaAvatar } from '@/features/personas/PersonaAvatar'
 import { haptic } from '@/lib/motion'
 import { useLandingDemo, type DemoTab } from './demo-context'
@@ -25,6 +26,7 @@ import { demoPersona } from './demo/shared'
 import { Highlight, PaperSheet } from './demo/app-ui'
 import { useSpotlight } from './landing-hooks'
 import { Reveal, SectionHead } from './LandingSections'
+import { VoiceSampleButton } from './VoiceSampleButton'
 
 function BentoCard({
   tool,
@@ -107,6 +109,8 @@ function PreviewButton({
   return (
     <button
       type="button"
+      data-slot="landing-preview-cta"
+      data-tool-cta={tool}
       onClick={() => {
         openTab(tool)
         haptic('tap')
@@ -188,9 +192,20 @@ function DoubtBento() {
           <span className="inline-flex min-h-8 items-center rounded-full border-2 border-ld-ink bg-ld-blue px-2.5 font-hand text-[11px] font-bold text-white shadow-[2px_2px_0_var(--ld-ink)] rotate-1">
             {m.chips[1]} 🥲
           </span>
-          <span className="ld-stamp ml-auto hidden min-h-8 bg-ld-pink sm:inline-flex">
+          <span className="ld-stamp hidden min-h-8 bg-ld-pink sm:inline-flex">
             {t.tags.memoryTag}
           </span>
+          <VoiceSampleButton
+            playKey="landing-bento-doubt"
+            src={personaSampleSrc(nini)}
+            name={nini.name}
+            label={copy.voice.preview}
+            stopLabel={copy.voice.stop}
+            variant="landing"
+            showBars
+            className="ml-auto"
+            title={copy.landing.dashboard.voiceSampleNote}
+          />
         </div>
 
         <div>
