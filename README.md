@@ -95,23 +95,24 @@ Every reply starts from your question, your exam goal and your interests. Here a
 | Feature | What it does |
 | --- | --- |
 | **Login and accounts** | Auth0 sign-in at `/login` with **Google se aage badho** or email and password on Auth0's page. Every app route and model API needs a signed-in session; guests return to the page they wanted. Sessions survive reloads, the profile menu shows the email, and each account gets its own local IndexedDB and settings on a shared browser. |
-| **Landing page** | Public home at `/`: Hinglish headline, interactive demo (chat, exam centre, mini game, cheat sheet, visual and flashcards tabs), bento tool cards, pixel teachers, a self-learning demo, data flow, FAQ, one **Chat kholo** CTA (guests via `/login`) and a dark footer. Works to 320 px. |
+| **Landing page** | Public home at `/`: Hinglish headline, interactive demo (chat, exam centre, mini game, cheat sheet, visual and flashcards tabs), bento tool cards, pixel teachers, a self-learning demo, data flow, FAQ, one **Chat kholo** CTA (guests via `/login`) and dark footer. Works to 320 px. |
 | **NiNi Ladder chat** | Streams reasoning and answers built as analogy, steps, mnemonic and a check question; long replies open at their first line. Markdown renders KaTeX math, Shiki code, GFM tables and Mermaid diagrams. Threads auto-title, chats compact into a rolling summary, a Dimaag meter shows context use, and some replies get a taped exam meme (off in Seedha). Every chat keeps its own context; only folder Files and the folder brief are shared across a folder's chats. Empty chats show a desk note and exam countdown; a chai-break reminder and easter eggs share one quiet slot above the composer. |
 | **Feedback stamps** | **Samajh aa gaya**, **Thoda simple karo** and **Bouncer gaya** re-explain in a new way, update mastery and feed progress. Partial or aborted replies stay saved and marked interrupted. |
 | **Photos and study material** | Up to four compressed photos per message from camera, gallery, paste or drag-and-drop. PDF, DOCX, TXT and MD files are parsed in the browser, chunked and searched with per-turn `[S#]` citations; scanned PDFs get a one-tap "pages ko photo bana ke bhej" shortcut. |
 | **Mera Stash and folders** | Your study desk: an empty Stash shows one drop surface with the active character and one **Document daal** CTA; once files land, a compact paper inbox takes over. Folders hold documents and subfolders, doc previews open with chat-about-it and quiz-from-it actions, and every folder at `/f/:id` has Chats, Files and Brief tabs plus **Is folder mein naya chat**. |
 | **Saari chats and sidebar** | The sidebar starts with **Naya chat**, doubt search, **Mera Stash**, a collapsible **Studio** group (Quiz, Mini games, Cheat sheets, Visualisations, Flashcards), **Characters** and **Progress**, then pinned chats, folders and recent chats. The profile menu holds account email, Settings, Shortcuts, Pehle intro, Backup and Log out. Thread rows rename inline, pin, move or delete with undo, and drag onto folders on desktop. `/chats` adds search, filters, sort, bulk actions and delete. |
-| **Pehle intro, soul and memory** | A 9-step admission interview with NiNi builds your learner soul and starter memories, with a sarcastic aside that reacts to each answer and a live Admit card that gets stamped ADMITTED and can be shared as a PNG. Progress resumes after reload, **Baad mein** asks before skipping, and the intro never asks again once done. Settings › Yaadein shows what NiNi remembers on a sticky-note board; edit, pin, pause or wipe memories, with a shared deny-list for sensitive info. |
+| **Pehle intro, soul and memory** | A 9-step admission interview with NiNi builds your learner soul and starter memories, with a sarcastic aside that reacts to each answer and a live Admit card stamped ADMITTED and shareable as a PNG. Progress resumes after reload, **Baad mein** asks before skipping, and the intro never asks again once done. Settings › Yaadein shows memories on a sticky-note board; edit, pin, pause or wipe them, with a shared deny-list. |
 | **Self-learning** | One-tap questions save notes for this chat, folder or everywhere; edit, pin, pause or wipe in Settings. |
 | **Characters studio** | NiNi plus five built-in pixel teachers, each with their own teaching style, analogy worlds and voice. Tap **Awaaz suno** on a cast card for a sample, remix a built-in or build your own with a voice picker, live preview, custom avatar, import and export. NiNi and the pixel buddies breathe, blink, fidget, look around and react to taps and pokes. |
 | **Character voices** | Replies have a **Suno** action that reads them in the active character's Hinglish voice; turn on **Jawab khud suno** in Settings › Chat ka mood to auto-play replies. Cast cards and editor play samples, clips cache per account, and ElevenLabs runs server-side via `/api/voice`. |
-| **Exam centre** | 3 to 10 misconception-hunting MCQs (default 5) from a chat, a Stash file or a topic; a quiz opened from a chat only uses that chat's transcript, files and shaky concepts. Full-screen exam centre with hall ticket, OMR sheet, hints, chits and per-option explanations. Cheater Buddy stays open only while you hold him; a patrolling teacher catches him (never you) if you leave him out. Finished runs get a report card, a shareable 1080x1350 PNG and a place in the Studio **Quiz** library at `/quizzes`. |
-| **Studio artifacts** | One prompt makes a sandboxed HTML **cheat sheet**, **mini game** or one-page **visual**. Cheat sheets and visuals pass through a verified pipeline: streamed build, AI verification, a feedback-driven fix pass when needed, then a full-screen viewer. Lives under `/games`, `/cheatsheets` and `/visualisations` with folders, fullscreen, open in a new tab and standalone `.html` export. |
-| **Flashcards** | A prompt or the current chat becomes a deck of 4 to 12 flip cards with tags and hints. Cards flip in 3D, step with arrows or keys, shuffle, and `Yaad hai` / `Dobara` rounds count what stuck and re-queue what did not. Decks live under `/flashcards` with folders and ride along in backup export and import. |
+| **Mic se likho** | First use ~163 MB speech model background mein download hota hai, progress mic ke andar ring aur % mein. Phir mic se bol ke draft bharta hai (GPU WebGPU/WebGL ya CPU), audio device se bahar nahi jaata. Settings › Mic mein model, load/unload, delete. English ke liye best. |
+| **Exam centre** | 3 to 10 misconception-hunting MCQs (default 5) from a chat, Stash file or topic; a quiz from a chat only uses that chat's transcript, files and shaky concepts. Full-screen exam centre with hall ticket, OMR sheet, hints, chits and per-option explanations. Cheater Buddy stays open only while you hold him; a patrolling teacher catches him (never you) if you leave him out. Finished runs get a report card, a shareable 1080x1350 PNG and a place in Studio **Quiz** at `/quizzes`. |
+| **Studio artifacts** | One prompt makes a sandboxed HTML **cheat sheet**, **mini game** or one-page **visual**. Cheat sheets and visuals pass through streamed build, AI verification and a feedback-driven fix pass, then a full-screen viewer. Lives under `/games`, `/cheatsheets` and `/visualisations` with folders, fullscreen, new tab and standalone `.html` export. |
+| **Flashcards** | A prompt or current chat becomes a deck of 4 to 12 flip cards with tags and hints. Cards flip in 3D, step with arrows or keys, shuffle, and `Yaad hai` / `Dobara` rounds count what stuck and re-queue the rest. Decks live under `/flashcards` with folders and ride along in backups. |
 | **Progress that celebrates** | Optional gamification with a pixel flame streak, Dimaag Points, three daily missions with a +15 bonus, five ranks (Backbencher, Class Monitor, Topper, Sharma Ji Ka Beta Level, Aryabhatta Mode), a daily goal ring and concept mastery map. **Poster banao** builds a shareable 1080x1350 progress poster. Gamification is off by default. |
-| **Look, feel and themes** | Six themes: Rough Copy, Raat 2 Baje, Chalk & Duster, Bubblegum Backbencher, Mango Lassi and Diwali Dhamaka. Adjust font size, density, chat width (Wide or Focused), ruled or plain paper, highlighter, motion, haptics, Copy tone (Masti or Seedha) and Exam memes. Settings is a **Tera desk** hub with live previews: themes, paper style, chat width, exam countdown, level ladder, character card, soul editor and memory board. First load opens on a ruled-paper splash with live NiNi, then fades into the app. |
-| **Phones first and keyboard friendly** | 44 px touch targets, safe areas, bottom sheets and layouts down to 320 px. The shortcuts sheet (`?`, or the profile menu on touch) shows only what applies to the device. Desktop gets `⌘K` / `Ctrl K` doubt search, `⌘B` / `Ctrl B` sidebar toggle, `⌘,` / `Ctrl ,` settings and quiz keys `1` to `4`, `H` and `Enter`. |
-| **Privacy and backup** | IndexedDB is the only study-data store, scoped per signed-in account. Auth0 handles login; Vercel Web Analytics counts cookieless page views; optional LangSmith tracing keeps inputs and outputs hidden. Settings › Data & privacy has a desk-space meter, JSON backup export, validated merge import with a receipt, per-area deletes, a data-route diagram and a typed-confirmation wipe. If storage fills or is blocked, the app works in memory and offers an export shortcut. |
+| **Look, feel and themes** | Six themes: Rough Copy, Raat 2 Baje, Chalk & Duster, Bubblegum Backbencher, Mango Lassi and Diwali Dhamaka. Adjust font size, density, chat width (Wide or Focused), ruled or plain paper, highlighter, motion, haptics, Copy tone (Masti or Seedha) and Exam memes. Settings is a **Tera desk** hub with live previews for themes, paper, width, counts, levels, characters, soul and memory. First load opens on a ruled-paper splash with live NiNi, then fades into the app. |
+| **Phones first and keyboard friendly** | 44 px touch targets, safe areas, bottom sheets and layouts down to 320 px. The shortcuts sheet shows only what applies to the device. Desktop gets `⌘K` / `Ctrl K` doubt search, `⌘B` / `Ctrl B` sidebar toggle, `⌘,` / `Ctrl ,` settings and quiz keys `1` to `4`, `H` and `Enter`. |
+| **Privacy and backup** | IndexedDB is the only study-data store, scoped per signed-in account. Auth0 handles login; Vercel Web Analytics counts cookieless page views; optional LangSmith tracing hides inputs and outputs. Settings › Data & privacy has a desk-space meter, JSON backup export, validated merge import with receipt, per-area deletes, a data-route diagram and a typed-confirmation wipe. If storage fills or is blocked, the app works in memory and offers an export shortcut. |
 
 <p align="center">
   <picture>
@@ -179,25 +180,25 @@ The Auth0 domain and audience defaults ship in `.env.example`; `VITE_AUTH0_CLIEN
 ## FAQ
 
 **Is NiNiExamBuddy free?**
-Yes. All features are free right now, with no paywall, trial timer or card.
+Yes. All features are free right now, with no paywall or trial timer.
 
 **Do I need an account?**
 Yes, one quick Auth0 sign in with Google or email and password. The password stays on Auth0's hosted page. App routes and model APIs need a signed-in session, and each account gets its own local data.
 
 **Which classes and exams does it support?**
-Class 6 to 8, Class 9 to 10, Class 11 to 12 Science, Commerce and Arts, JEE, NEET, CAT, GATE and other government exams, college, working professionals and curious learners.
+Class 6 to 12 (Science, Commerce, Arts), JEE, NEET, CAT, GATE, other government exams, college, working professionals and curious learners.
 
 **Does it work without internet?**
-Saved chats, documents, memories and settings live on your device and stay readable offline. New AI replies, quizzes and studio artifacts need the internet; the app shows a polite offline strip when the network drops.
+Saved chats, documents, memories and settings stay readable offline. New AI replies, quizzes and studio artifacts need internet; an offline strip appears when the network drops.
 
 **Can I use my own notes and photos?**
-Yes. Add PDF, DOCX, TXT or MD files to Mera Stash, or send up to four photos with a question. You can chat about a file, turn it into a quiz, organize folders and set a Folder brief.
+Yes. Add PDF, DOCX, TXT or MD files to Mera Stash, or send up to four photos with a question; chat, quiz, folders and Folder briefs all work with them.
 
 **What happens to my data?**
-Study data stays in your browser's IndexedDB. Export a JSON backup any time, import it on another device, or wipe areas behind a typed confirmation. No server database stores your study content.
+Study data stays in your browser's IndexedDB. Export a JSON backup, import it on another device, or wipe areas behind a typed confirmation. No server database stores your content.
 
 **Can I change how teachers teach?**
-Yes. Remix any built-in teacher, create your own in Characters studio, import or export character cards, and switch between Masti (sarcastic) and Seedha (plain, joke-free) copy tone at any time.
+Yes. Remix or create teachers in Characters studio, import/export character cards, and switch Masti (sarcastic) or Seedha (plain) copy tone anytime.
 
 ## Built with
 
@@ -239,6 +240,7 @@ Yes. Remix any built-in teacher, create your own in Characters studio, import or
 - Typefaces: Bagel Fat One, Figtree, Kalam and JetBrains Mono (SIL Open Font License).
 - NiNi and every pixel buddy are original art drawn for this project. The grid, palette and animation notes are in [`docs/pixel-characters.md`](docs/pixel-characters.md).
 - Character voices: ElevenLabs (Flash v2.5); mapping and samples in [`shared/voices.ts`](shared/voices.ts) and `public/assets/voices/`.
+- Local mic: [Phonon-2](https://github.com/unvop/phonon-2-web) (Apache-2.0 engine, CC BY 4.0 model).
 - Product direction and art prompts: [`PLAN.md`](PLAN.md), [`docs/design-system.md`](docs/design-system.md) and [`docs/copy-deck.md`](docs/copy-deck.md).
 
 ## License

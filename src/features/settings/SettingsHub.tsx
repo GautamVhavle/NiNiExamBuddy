@@ -12,6 +12,7 @@ import {
   GaugeIcon,
   InfoIcon,
   MessageSquareIcon,
+  MicIcon,
   PaletteIcon,
   SparklesIcon,
   TargetIcon,
@@ -30,6 +31,8 @@ import { useLearnNotes } from '@/lib/repos/learnings'
 import { useMemories } from '@/lib/repos/memories'
 import { useSoul } from '@/lib/repos/soul'
 import { useActivePersona } from '@/features/personas/usePersonas'
+import { MIC_BACKEND_LABELS } from '@/features/mic/model'
+import { useMic } from '@/features/mic/micStore'
 import { useSettings } from '@/stores/settings'
 
 const SETTINGS_SECTION_IDS = [
@@ -39,6 +42,7 @@ const SETTINGS_SECTION_IDS = [
   'levels',
   'goals',
   'chat',
+  'mic',
   'appearance',
   'data',
   'about',
@@ -61,6 +65,7 @@ const SECTION_ICONS: Record<SettingsSectionId, LucideIcon> = {
   levels: GaugeIcon,
   goals: TargetIcon,
   chat: MessageSquareIcon,
+  mic: MicIcon,
   appearance: PaletteIcon,
   data: DatabaseIcon,
   about: InfoIcon,
@@ -73,7 +78,7 @@ type SectionGroupDef = {
 
 const SECTION_GROUPS: readonly SectionGroupDef[] = [
   { id: 'intro', sections: ['profile', 'memory', 'learnings'] },
-  { id: 'study', sections: ['levels', 'goals', 'chat'] },
+  { id: 'study', sections: ['levels', 'goals', 'chat', 'mic'] },
   { id: 'look', sections: ['appearance'] },
   { id: 'system', sections: ['data', 'about'] },
 ]
@@ -168,6 +173,10 @@ export function useSettingsHub(): SettingsHubModel {
   const defaultTier = useSettings((state) => state.defaultTier)
   const memoryEnabled = useSettings((state) => state.memoryEnabled)
   const selfLearnEnabled = useSettings((state) => state.selfLearnEnabled)
+  const micEngineStatus = useMic((state) => state.engineStatus)
+  const micProgress = useMic((state) => state.progress)
+  const micCached = useMic((state) => state.cached)
+  const micBackend = useMic((state) => state.backend)
   const soul = useSoul()
   const memories = useMemories()
   const learnNotes = useLearnNotes()
@@ -200,6 +209,24 @@ export function useSettingsHub(): SettingsHubModel {
       String(dailyGoal),
     ),
     chat: summaries.chat.replace('{tone}', copy.settings.chat.tones[copyTone].label),
+    mic:
+      micEngineStatus === 'downloading'
+        ? copy.mic.settings.hub.downloading.replace(
+            '{percent}',
+            String(Math.round((micProgress ?? 0) * 100)),
+          )
+        : micEngineStatus === 'loading'
+          ? copy.mic.settings.hub.loading
+          : micEngineStatus === 'warming'
+            ? copy.mic.settings.hub.warming
+            : micEngineStatus === 'ready'
+              ? copy.mic.settings.hub.ready.replace(
+                  '{backend}',
+                  micBackend ? MIC_BACKEND_LABELS[micBackend] : 'CPU',
+                )
+              : micCached
+                ? copy.mic.settings.hub.cached
+                : copy.mic.settings.hub.idle,
     appearance: summaries.appearance.replace('{theme}', resolvedThemeLabel),
     data:
       storageHealth === 'nearly-full'

@@ -289,12 +289,12 @@ Security headers and `Content-Security-Policy` are configured in `vercel.json`. 
 | --- | --- |
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
-| `Permissions-Policy` | `camera=(self), microphone=()` |
+| `Permissions-Policy` | `camera=(self), microphone=(self)` |
 | `Strict-Transport-Security` | `max-age=63072000; includeSubDomains; preload` |
 | `Cross-Origin-Opener-Policy` | `same-origin` |
 | `Cross-Origin-Resource-Policy` | `same-origin` |
 
-The app document and assets also receive a strict CSP (`default-src 'self'` with hashed inline scripts, `script-src-attr 'none'`, `img-src 'self' data: blob: https://api.memegen.link`, `connect-src 'self' https://lightningzzz.us.auth0.com`, `frame-src 'self' https://lightningzzz.us.auth0.com`, `frame-ancestors 'none'`, and `'wasm-unsafe-eval'` for PDF.js decoders). The sandboxed frames `/artifact-frame.html` and `/game-frame.html` each get their own locked-down CSP (`default-src 'none'`, inline styles and scripts only, no network). Read the live values from [`vercel.json`](../vercel.json) instead of copying hashes into docs.
+The app document and assets also receive a strict CSP (`default-src 'self'` with hashed inline scripts, `script-src-attr 'none'`, `img-src 'self' data: blob: https://api.memegen.link`, `connect-src 'self' https://lightningzzz.us.auth0.com https://huggingface.co https://*.huggingface.co https://*.hf.co`, `frame-src 'self' https://lightningzzz.us.auth0.com`, `frame-ancestors 'none'`, and `'wasm-unsafe-eval'` for PDF.js decoders and the local Phonon-2 speech engine). The sandboxed frames `/artifact-frame.html` and `/game-frame.html` each get their own locked-down CSP (`default-src 'none'`, inline styles and scripts only, no network). Read the live values from [`vercel.json`](../vercel.json) instead of copying hashes into docs.
 
 Why each piece is needed:
 
@@ -305,13 +305,13 @@ Why each piece is needed:
   ```
 
   and paste them into `vercel.json`.
-- `'wasm-unsafe-eval'`: PDF.js image decoders (JPEG 2000 / JBIG2, bundled by `unpdf`) compile WebAssembly. Without it PDF text extraction still works through slower JS fallbacks. It does **not** allow `eval()`.
+- `'wasm-unsafe-eval'`: PDF.js image decoders (JPEG 2000 / JBIG2, bundled by `unpdf`) and the local Phonon-2 worker compile WebAssembly. Without it PDF text extraction still works through slower JS fallbacks, but voice input cannot start. It does **not** allow `eval()`.
 - `script-src-attr 'none'`: blocks inline event-handler attributes (`onclick=...`); React attaches handlers through the DOM, so the app needs none.
-- `Strict-Transport-Security`, `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Resource-Policy: same-origin` harden isolation; all app assets and requests are same-origin.
+- `Strict-Transport-Security`, `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Resource-Policy: same-origin` harden isolation; app assets and API calls are same-origin. The only outbound user-initiated asset download is the optional on-device Phonon-2 speech model from `huggingface.co` / its CDN (no user data is sent and audio never leaves the device). The app is deliberately **not** cross-origin isolated (no COEP): the vendored Phonon worker falls back to its single-threaded `pkg-st` build while WebGPU/WebGL still use the device GPU, so Auth0 frames and memegen images keep working. `microphone=(self)` is required for the composer mic; Settings › Mic shows the model, backend, load/unload and cached-model delete controls.
 - `style-src 'unsafe-inline'`: KaTeX, mermaid and React inline `style` attributes.
 - `img-src data: blob: https://api.memegen.link`: attachment thumbnails, character avatars and image previews are data and blob URLs, and the occasional `data-meme` card loads its image directly from the memegen CDN (canonical URLs only, checked by `isSafeMemeImageUrl` in `shared/memes.ts`; no cookies, no script, no `connect-src` needed). `media-src blob:` covers audio and video object URLs.
-- `worker-src 'self' blob:`: `browser-image-compression` and `canvas-confetti` spawn blob workers; `unpdf` and PDF.js run their fake worker in-thread; Shiki uses its JavaScript regex engine (no wasm).
-- `connect-src 'self' https://lightningzzz.us.auth0.com`: the SPA talks to its own `/api/*` and the Auth0 tenant (Universal Login redirects, PKCE token exchange and refresh token rotation). When the frontend calls a Cloud Run backend directly, add the Cloud Run origin here too (and set `VITE_API_BASE_URL`). `frame-src 'self' https://lightningzzz.us.auth0.com` covers the SDK's silent-auth fallback. The tenant domain is public and hardcoded in `vercel.json`; update it if the tenant ever changes.
+- `worker-src 'self' blob:`: `browser-image-compression` and `canvas-confetti` spawn blob workers; `unpdf` and PDF.js run their fake worker in-thread; Shiki uses its JavaScript regex engine (no wasm). The local Phonon-2 engine runs in same-origin `/phonon/phonon-worker.js` (vendored from `unvop/phonon-2-web`, Apache-2.0; model FermionResearch/Phonon-2, CC BY 4.0, English-focused) and is loaded on demand from `public/phonon/`. Users can unload it from memory/GPU or delete the cached download in Settings › Mic without touching chats.
+- `connect-src 'self' https://lightningzzz.us.auth0.com https://huggingface.co https://*.huggingface.co https://*.hf.co`: the SPA talks to its own `/api/*` and the Auth0 tenant (Universal Login redirects, PKCE token exchange and refresh token rotation), and the optional local mic model downloads once from Hugging Face (163.5 MB, cached in Cache Storage `nini-phonon-2-model-v1` after a complete download). When the frontend calls a Cloud Run backend directly, add the Cloud Run origin here too (and set `VITE_API_BASE_URL`). `frame-src 'self' https://lightningzzz.us.auth0.com` covers the SDK's silent-auth fallback. The tenant domain is public and hardcoded in `vercel.json`; update it if the tenant ever changes.
 
 Notes:
 

@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "ignorePatterns": [".github/**", ".agents/**", "dist/**"],
+  "ignorePatterns": [".github/**", ".agents/**", "dist/**", "public/phonon/**"],
   "plugins": ["react", "oxc"],
   "rules": {
     "react/rules-of-hooks": "error",

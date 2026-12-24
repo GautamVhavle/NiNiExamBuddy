@@ -22,6 +22,7 @@ import GoalsSection from './sections/Goals'
 import LearningsSection from './sections/Learnings'
 import LevelsSection from './sections/Levels'
 import MemorySection from './sections/Memory'
+import MicSection from './sections/Mic'
 import ProfileSection from './sections/Profile'
 import {
   SettingsHubIndex,
@@ -40,6 +41,7 @@ const SECTION_COMPONENTS: Record<SettingsSectionId, ComponentType> = {
   levels: LevelsSection,
   goals: GoalsSection,
   chat: ChatBehaviourSection,
+  mic: MicSection,
   appearance: AppearanceSection,
   data: DataSection,
   about: AboutSection,

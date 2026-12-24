@@ -41,6 +41,8 @@ import {
 import { Spinner } from '@/components/ui/spinner'
 import { copy } from '@/copy'
 import { useAfterPaint } from '@/hooks/use-after-paint'
+import { MicButton } from '@/features/mic/MicButton'
+import { useMic } from '@/features/mic/micStore'
 import { chunkDocument } from '@/features/study/chunk'
 import {
   DocExtractError,
@@ -219,6 +221,10 @@ export function Composer({
   const enterToSend = useSettings((state) => state.enterToSend)
   const copyTone = useSettings((state) => state.copyTone)
   const touchPrimary = useTouchPrimary()
+  const micStatus = useMic((state) => state.micStatus)
+  const micFinals = useMic((state) => state.finals)
+  const micPartial = useMic((state) => state.partial)
+  const micBusy = micStatus !== 'idle'
 
   const initialToken = initialText !== undefined ? (prefillKey ?? initialText) : undefined
   const hasTools = Boolean(
@@ -232,6 +238,10 @@ export function Composer({
   const [stashOpen, setStashOpen] = useState(false)
   const [stashLoaded, setStashLoaded] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const textRef = useRef(text)
+  const dictationBaseRef = useRef('')
+  const dictationAppliedRef = useRef('')
+  const dictationActiveRef = useRef(false)
   const photoInputRef = useRef<HTMLInputElement>(null)
   const galleryInputRef = useRef<HTMLInputElement>(null)
   const documentInputRef = useRef<HTMLInputElement>(null)
@@ -264,7 +274,7 @@ export function Composer({
       (attachment.kind === 'document' && attachment.converting === true),
   )
   const hasSendable = text.trim().length > 0 || readyFiles.length > 0 || readyDocs.length > 0
-  const canSend = !disabled && !overLimit && !pending && !processing && hasSendable
+  const canSend = !disabled && !overLimit && !pending && !processing && !micBusy && hasSendable
   // Send button states: stop while streaming, spinner while the turn/thread is
   // being prepared, send otherwise. Clicking stop wins if both overlap.
   const sendState = active ? 'stop' : pending ? 'pending' : 'send'
@@ -327,6 +337,37 @@ export function Composer({
       resizeTextarea(element)
     })
   }, [initialText, prefillKey])
+
+  useEffect(() => {
+    textRef.current = text
+  }, [text])
+
+  // Dictation replaces only the transcript suffix while keeping the base draft.
+  useEffect(() => {
+    const active = micStatus === 'listening' || micStatus === 'stopping'
+    const wasActive = dictationActiveRef.current
+    dictationActiveRef.current = active
+    if (!active) return
+    if (!wasActive) {
+      dictationBaseRef.current = textRef.current
+      dictationAppliedRef.current = textRef.current
+    }
+    const spoken = [...micFinals, micPartial]
+      .map((part) => part.trim())
+      .filter((part) => part.length > 0)
+      .join(' ')
+    const base = dictationBaseRef.current
+    const next =
+      spoken.length === 0
+        ? base
+        : base.length === 0
+          ? spoken
+          : `${base}${/\s$/.test(base) ? '' : ' '}${spoken}`
+    if (next === dictationAppliedRef.current) return
+    dictationAppliedRef.current = next
+    setText(next)
+    window.requestAnimationFrame(() => resizeTextarea(textareaRef.current))
+  }, [micFinals, micPartial, micStatus])
 
   const commitAttachments = useCallback(
     (updater: (current: AttachmentDraft[]) => AttachmentDraft[]) => {
@@ -781,7 +822,7 @@ export function Composer({
     .filter((id): id is string => typeof id === 'string')
 
   const submit = async () => {
-    if (submitLockRef.current || active || disabled || pending || overLimit || processing) return
+    if (submitLockRef.current || active || disabled || pending || overLimit || processing || micBusy) return
     const trimmed = text.trim()
     const outgoing = attachmentsToFileParts(attachmentsRef.current)
     const docs = attachmentsToDocRefs(attachmentsRef.current)
@@ -837,7 +878,9 @@ export function Composer({
         ? processingDoc
           ? copy.attachments.extractingHint
           : copy.attachments.processingHint
-        : copy.easterEggs.emptyMessage
+        : micBusy
+          ? copy.mic.listeningHover
+          : copy.easterEggs.emptyMessage
 
   const sendButton = (
     <InputGroupButton
@@ -1023,6 +1066,8 @@ export function Composer({
             aria-label={copy.chat.composerLabel}
             aria-invalid={overLimit || undefined}
             aria-describedby={describedBy}
+            readOnly={micBusy}
+            aria-readonly={micBusy || undefined}
             disabled={disabled}
             rows={1}
             enterKeyHint={touchPrimary || !enterToSend ? 'enter' : 'send'}
@@ -1137,6 +1182,8 @@ export function Composer({
             {personaSlot}
             {tierSlot}
           </div>
+
+          <MicButton disabled={disabled} />
 
           {!active && !pending && !canSend ? (
             afterPaint && !touchPrimary ? (

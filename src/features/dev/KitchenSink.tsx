@@ -226,6 +226,8 @@ import {
   CharacterImportDialog,
 } from '@/features/personas/CharactersRoute'
 import { CharacterPreview } from '@/features/personas/CharacterPreview'
+import { MicButton } from '@/features/mic/MicButton'
+import { useMic } from '@/features/mic/micStore'
 import {
   PERSONA_AVATAR_PRESETS,
   createBlankPersonaDraft,
@@ -4949,6 +4951,33 @@ function NotificationAskSample() {
         <div className="w-[390px] max-w-full min-w-0 px-4">
           <NotificationAskNote body={body} compact {...handlers} />
         </div>
+      </div>
+    </div>
+  )
+}
+
+function MicSamples() {
+  const engineStatus = useMic((state) => state.engineStatus)
+  const micStatus = useMic((state) => state.micStatus)
+  const finals = useMic((state) => state.finals)
+  const partial = useMic((state) => state.partial)
+  const backend = useMic((state) => state.backend)
+  const cached = useMic((state) => state.cached)
+  const transcript = [...finals, partial].filter((part) => part.trim().length > 0).join(' ')
+  return (
+    <div data-slot="mic-samples" className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
+        <MicButton />
+        <p className="min-w-0 font-mono text-xs leading-relaxed text-muted-foreground wrap-break-word">
+          engine: {engineStatus} · mic: {micStatus} · cached: {String(cached)} · backend:{' '}
+          {backend ?? 'auto'}
+        </p>
+      </div>
+      <div
+        data-slot="mic-samples-transcript"
+        className="min-h-14 min-w-0 rounded-lg border-2 border-dashed border-foreground/30 bg-card/40 px-3 py-2 text-sm leading-relaxed text-foreground wrap-break-word [overflow-wrap:anywhere]"
+      >
+        {transcript || 'Live dictation transcript yahan aayega.'}
       </div>
     </div>
   )
@@ -9867,6 +9896,14 @@ export function KitchenSink() {
                 description={copy.characters.kitchenDescription}
               >
                 <CharacterStudioSamples />
+              </PageSection>
+
+              <PageSection
+                eyebrow="Mic"
+                title={copy.mic.kitchenTitle}
+                description={copy.mic.kitchenDescription}
+              >
+                <MicSamples />
               </PageSection>
 
               <PageSection
