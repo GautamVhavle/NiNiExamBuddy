@@ -16,8 +16,6 @@ export type ContextMeterProps = {
   snapshot?: ContextSnapshot
   /** Prompt tokens served from the provider cache, when reported. */
   cacheReadTokens?: number
-  /** Prompt tokens written to the provider cache, when reported. */
-  cacheWriteTokens?: number
   className?: string
 }
 
@@ -26,7 +24,6 @@ export function ContextMeter({
   usedTokens,
   snapshot,
   cacheReadTokens,
-  cacheWriteTokens,
   className,
 }: ContextMeterProps) {
   const limit = contextBudgetTokens(tier)
@@ -50,7 +47,6 @@ export function ContextMeter({
         usedTokens={safeUsed}
         snapshot={snapshot}
         cacheReadTokens={cacheReadTokens}
-        cacheWriteTokens={cacheWriteTokens}
       />
     </>
   )

@@ -3,7 +3,6 @@ import { describe, it } from 'node:test'
 import {
   AUTO_COMPACT_THRESHOLD_PERCENT,
   buildContextSnapshot,
-  contextBudgetPlan,
   contextInputBudget,
   contextLayerBudget,
   CONTEXT_FIXED_SYSTEM_TOKENS,
@@ -25,7 +24,6 @@ describe('context budget math', () => {
       medium.contextTokens +
       medium.historyTokens
     assert.equal(contextInputBudget('medium'), expected)
-    assert.equal(contextBudgetPlan('medium').reduce((sum, layer) => sum + layer.tokens, 0), expected)
     assert.equal(contextLayerBudget('medium', 'history'), medium.historyTokens)
     assert.equal(contextLayerBudget('medium', 'learnerMemories'), undefined)
   })

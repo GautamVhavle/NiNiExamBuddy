@@ -274,7 +274,6 @@ export default function ChatRoute() {
   const {
     inputTokens: usedTokens,
     cacheReadTokens,
-    cacheWriteTokens,
     contextSnapshot,
   } = useLastAssistantContext(activeId)
   // Set when this mount created the thread on first send from `/`; while it
@@ -445,7 +444,6 @@ export default function ChatRoute() {
           usedTokens={usedTokens}
           contextSnapshot={contextSnapshot}
           cacheReadTokens={cacheReadTokens}
-          cacheWriteTokens={cacheWriteTokens}
           onEnsureThread={ensureThread}
           draftFolder={draftFolder}
           onDismissDraftFolder={
@@ -473,7 +471,6 @@ export default function ChatRoute() {
           usedTokens={usedTokens}
           contextSnapshot={contextSnapshot}
           cacheReadTokens={cacheReadTokens}
-          cacheWriteTokens={cacheWriteTokens}
         />
       </ChatLoadFade>
     )
@@ -532,7 +529,6 @@ export default function ChatRoute() {
           usedTokens={usedTokens}
           contextSnapshot={contextSnapshot}
           cacheReadTokens={cacheReadTokens}
-          cacheWriteTokens={cacheWriteTokens}
         />
       </ChatLoadFade>
     )
@@ -552,8 +548,7 @@ export default function ChatRoute() {
                 usedTokens={usedTokens}
                 snapshot={contextSnapshot}
                 cacheReadTokens={cacheReadTokens}
-                cacheWriteTokens={cacheWriteTokens}
-              />
+                    />
             )
           }
         />

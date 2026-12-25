@@ -196,9 +196,8 @@ export type ChatViewProps = {
   usedTokens?: number
   /** Server-built context map snapshot from the latest assistant reply. */
   contextSnapshot?: ContextSnapshot
-  /** Provider cache-read/write tokens from the latest reply, when reported. */
+  /** Provider cache-read tokens from the latest reply, when reported. */
   cacheReadTokens?: number
-  cacheWriteTokens?: number
   /**
    * Called before the first send on a draft (`/`) chat: ChatRoute creates the
    * thread with this id and the draft's persona/tier, then replaces the URL
@@ -595,7 +594,6 @@ export function ChatView({
   usedTokens = 0,
   contextSnapshot,
   cacheReadTokens,
-  cacheWriteTokens,
   onEnsureThread,
   draftFolder,
   onDismissDraftFolder,
@@ -1791,7 +1789,6 @@ export function ChatView({
             usedTokens={usedTokens}
             snapshot={contextSnapshot}
             cacheReadTokens={cacheReadTokens}
-            cacheWriteTokens={cacheWriteTokens}
           />
         }
       />

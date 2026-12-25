@@ -4537,23 +4537,26 @@ function FollowupSamples() {
           {copy.kitchen.contextDemoLabel}
         </span>
         <div className="flex flex-wrap items-center gap-4">
-          <div className="flex flex-col items-center gap-1">
+          <div data-demo="context-low" className="flex flex-col items-center gap-1">
             <ContextMeter tier="medium" usedTokens={5_000} />
             <span className="font-mono text-xs text-muted-foreground">low · 13%</span>
           </div>
-          <div className="flex flex-col items-center gap-1">
+          <div data-demo="context-snapshot" className="flex flex-col items-center gap-1">
             <ContextMeter
               tier="medium"
               usedTokens={demoSnapshot.usedTokens}
               snapshot={demoSnapshot}
               cacheReadTokens={16_800}
-              cacheWriteTokens={1_100}
             />
             <span className="font-mono text-xs text-muted-foreground">map · {demoSnapshot.compaction.pressurePercent}%</span>
           </div>
-          <div className="flex flex-col items-center gap-1">
+          <div data-demo="context-high" className="flex flex-col items-center gap-1">
             <ContextMeter tier="medium" usedTokens={36_000} />
             <span className="font-mono text-xs text-muted-foreground">high · 91%</span>
+          </div>
+          <div data-demo="context-empty" className="flex flex-col items-center gap-1">
+            <ContextMeter tier="medium" usedTokens={0} />
+            <span className="font-mono text-xs text-muted-foreground">empty · 0%</span>
           </div>
         </div>
       </div>

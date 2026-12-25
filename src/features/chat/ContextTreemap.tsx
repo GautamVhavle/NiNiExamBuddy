@@ -83,7 +83,7 @@ export function ContextTreemap({
       role="group"
       aria-label={ariaLabel}
       className={cn(
-        'relative h-[16rem] w-full min-w-0 overflow-hidden rounded-lg border-2 border-foreground/80 bg-card p-[2px] sm:h-[18rem]',
+        'relative h-[14rem] w-full min-w-0 overflow-hidden rounded-lg border-2 border-foreground/80 bg-card p-[2px] sm:h-[17rem]',
         className,
       )}
     >
@@ -97,8 +97,10 @@ export function ContextTreemap({
         const title = copy.chat.context.map.layers[layer.id]
         const short = copy.chat.context.map.layerShorts[layer.id]
         const tokenText = formatTokens(layer.tokens)
-        const showLabel = width >= 58 && height >= 38
-        const showTokens = width >= 78 && height >= 56
+        // Keep the tile calm: short label fits only when the tile is wide
+        // enough for its actual characters, tokens appear on roomy tiles.
+        const showLabel = width >= 34 + short.length * 7 && height >= 38
+        const showTokens = width >= 88 && height >= 58
         const interactive = width >= 44 && height >= 44
         const style = {
           left: rect.x + 1,

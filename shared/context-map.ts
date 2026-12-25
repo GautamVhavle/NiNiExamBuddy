@@ -111,45 +111,7 @@ export function contextLayerBudget(tier: TierId, id: ContextLayerId): number | u
   }
 }
 
-/** Allocation-only plan for a brand-new chat with no replied snapshot yet. */
-export function contextBudgetPlan(tier: TierId): ContextLayer[] {
-  const info = TIERS[tier] ?? TIERS.medium
-  const budgets = info.budgets
-  const layers: ContextLayer[] = [
-    {
-      id: 'rules',
-      tokens: CONTEXT_FIXED_SYSTEM_TOKENS,
-      budgetTokens: CONTEXT_FIXED_SYSTEM_TOKENS,
-    },
-    { id: 'soul', tokens: budgets.soulTokens, budgetTokens: budgets.soulTokens },
-    {
-      id: 'folderBrief',
-      tokens: budgets.folderBriefTokens,
-      budgetTokens: budgets.folderBriefTokens,
-    },
-    {
-      id: 'selfLearn',
-      tokens: budgets.selfLearnTokens,
-      budgetTokens: budgets.selfLearnTokens,
-    },
-    {
-      id: 'threadMemory',
-      tokens: budgets.threadMemoryTokens,
-      budgetTokens: budgets.threadMemoryTokens,
-    },
-    {
-      id: 'history',
-      tokens: budgets.historyTokens,
-      budgetTokens: budgets.historyTokens,
-    },
-    {
-      id: 'studyMaterial',
-      tokens: budgets.contextTokens,
-      budgetTokens: budgets.contextTokens,
-    },
-  ]
-  return layers
-}
+/** Allocation no longer rendered as a fake treemap; kept out of the UI. */
 
 export type BuildContextSnapshotInput = {
   tier: TierId

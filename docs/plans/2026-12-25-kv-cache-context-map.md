@@ -221,3 +221,13 @@
 - [x] Tests: 9 new `history-window` cases (anchor skip, missing anchor, suffix window, token high-water, count high-water, boundary/last-two safety, anchor progression, already-summarised active, overflow fallback).
 
 **Verification (follow-up):** `npm run typecheck`; `npm run lint` (exit 0); `npm test` 90/90; `npm run build`; `npm run check:readme`; `npx playwright test` 3/3.
+
+## Follow-up 2: UI simplification, bounded scroll and fresh-chat empty state (implemented)
+
+- Fixed cropped/non-scrollable Dialog/Drawer: both are now bounded flex columns (`max-h` + `overflow-hidden`) with a single `data-slot="context-map-scroll"` (`min-h-0 flex-1 overflow-y-auto`) body; verified at desktop 1280×560 and phone 320×560.
+- Removed unnecessary information: no provider-input line, output-reserve pill, cache-write line, management wall, compaction card, budget cap lines, or layer-token grid rows. Dialog now shows one summary row (percent/tokens/cache pill), one progress bar, one inline auto-compaction status, the treemap, compact 44 px chip legend and one selected-layer note.
+- Removed the misleading no-snapshot `contextBudgetPlan` treemap (it showed full history/notes allocations as if already present in a new chat). Fresh chats now show a calm empty note (`Context abhi khaali hai`); legacy replies without a snapshot show `Naksha agle jawab par`. Removed dead `contextBudgetPlan` helper.
+- Renamed `Chat history` → `Chat messages` to make clear the slice is actual conversation turns. Shortened layer notes to one-line management hints; shortened chip labels; treemap labels only when they fit and height reduced for phone.
+- Updated KitchenSink demos with `data-demo` hooks (snapshot, empty, low, high), E2E tests for bounded scroll, 320 px drawer and fresh-chat empty state; docs updated (`ai-elements`, `design-system`, `ai-engineering`).
+
+**Verification:** `npm run typecheck`; `npm run lint`; `npm test` 90/90; `npm run build`; `npm run check:readme`; `npx playwright test` (incl. desktop/phone context map).

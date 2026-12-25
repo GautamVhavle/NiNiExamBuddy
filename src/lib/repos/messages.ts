@@ -109,7 +109,6 @@ export type LastAssistantContext = {
   /** Provider-reported input tokens of the newest reply that reported usage. */
   inputTokens: number
   cacheReadTokens?: number
-  cacheWriteTokens?: number
   /** Server-built Dimaag snapshot for the same reply, when present. */
   contextSnapshot?: ContextSnapshot
 }
@@ -129,14 +128,9 @@ function readLastAssistantContext(rows: readonly StoredMessage[]): LastAssistant
       typeof usage?.cacheReadTokens === 'number' && Number.isFinite(usage.cacheReadTokens)
         ? Math.max(0, usage.cacheReadTokens)
         : undefined
-    const cacheWrite =
-      typeof usage?.cacheWriteTokens === 'number' && Number.isFinite(usage.cacheWriteTokens)
-        ? Math.max(0, usage.cacheWriteTokens)
-        : undefined
     return {
       inputTokens: hasUsage ? input : 0,
       ...(cacheRead !== undefined ? { cacheReadTokens: cacheRead } : {}),
-      ...(cacheWrite !== undefined ? { cacheWriteTokens: cacheWrite } : {}),
       ...(snapshot ? { contextSnapshot: snapshot } : {}),
     }
   }
