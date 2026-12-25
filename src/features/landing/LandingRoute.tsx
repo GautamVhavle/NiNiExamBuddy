@@ -260,7 +260,7 @@ function LandingHeader() {
             ref={menuRef}
             id="landing-mobile-menu"
             data-slot="landing-mobile-menu"
-            className="ld-menu-in absolute inset-x-0 top-[calc(100%+0.6rem)] z-50 max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain rounded-[24px] border-2 border-ld-ink bg-[#fffdf8] p-3 shadow-[4px_4px_0_var(--ld-ink),0_28px_50px_-28px_rgba(10,20,50,0.45)] xl:hidden"
+            className="ld-menu-in absolute inset-x-0 top-[calc(100%+0.6rem)] z-50 max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-[24px] border-2 border-ld-ink bg-[#fffdf8] p-3 shadow-[4px_4px_0_var(--ld-ink),0_28px_50px_-28px_rgba(10,20,50,0.45)] xl:hidden"
           >
             <nav aria-label={copy.landing.nav.ariaLabel} className="flex flex-col">
               {NAV_LINKS.map((link, index) => (

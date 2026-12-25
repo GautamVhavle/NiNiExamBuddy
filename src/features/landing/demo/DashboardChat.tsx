@@ -289,7 +289,7 @@ export function DashboardChat({
           role="log"
           aria-label={copy.chat.transcriptLabel}
           onScroll={onScroll}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-6 sm:py-5 [scrollbar-width:thin]"
+          className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-5 [scrollbar-width:thin]"
         >
           {messages.length === 0 && isDraft ? (
             <div

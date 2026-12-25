@@ -1350,7 +1350,7 @@ export function DashboardDemo() {
                     <XIcon aria-hidden="true" className="size-4" />
                   </button>
                 </div>
-                <div className="max-h-72 overflow-y-auto overscroll-contain p-1.5 [scrollbar-width:thin]">
+                <div className="max-h-72 overflow-y-auto p-1.5 [scrollbar-width:thin]">
                   <p className="px-2 pt-1 pb-1 font-hand text-[11px] font-bold text-muted-foreground">
                     {d.searchTitle}
                   </p>
