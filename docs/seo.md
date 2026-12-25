@@ -40,14 +40,15 @@ Steps:
 5. Optional: import the property into Bing Webmaster Tools and submit the same sitemap. Check the `llms.txt` URL manually with `curl -s https://niniexambuddy.vercel.app/llms.txt`.
 6. Recheck **Page indexing** and **Core Web Vitals** after Google has crawled the deployed build. Only `/` should be indexed; `/login`, `/callback`, `/welcome` are noindex and the app routes are disallowed.
 
-## Audit snapshot (2026-12-25 production, before this SEO pass)
+## Audit snapshot (verified live 2026-12-25, deployment `dpl_6SitpL9VDcfwm8EoJPnHy857rEQQ`)
 
-- Lighthouse mobile baseline: **SEO 100**, **Accessibility 100**, **Best Practices 96**, **Performance 71**.
-- Landing content: ~2,141 words, one clear `h1`, 12 `h2` sections, 23 `h3` cards, 33 links, 0 raster images missing alt/dimensions (art is canvas/CSS; the OG image is metadata).
+- Lighthouse mobile: **SEO 100**, **Accessibility 100**, **Best Practices 100**, **Performance 69** (baseline before this pass: SEO 100, Accessibility 100, Best Practices 96, Performance 71).
+- Core Web Vitals lab: LCP 4.5 s, TBT 560 ms, CLS 0.001. CLS is excellent; mobile LCP/TBT are the remaining opportunity.
+- Landing content: ~2,141 words, one `h1` with clean text `padhai, but make it a roast.`, 12 `h2` sections, 23 `h3` cards, 33 links, 0 raster images missing alt/dimensions (art is canvas/CSS; the OG image is metadata).
 - Structured data: 8 linked JSON-LD entities, parse-valid, with matching canonical URL and OG image dimensions.
-- Social/SEO crawl files: `robots.txt` 200, `sitemap.xml` 200, `og.png` 200 (224 KB, PNG 1280x640), `manifest.webmanifest` 200. `llms.txt`, `llms-full.txt` and `index.md` are added in this pass.
-- Best-practices findings fixed in this pass: CSP `eval` probe from a lazily split Zod chunk (client-side `jitless` config added in `shared/schemas.ts`; local strict-CSP check logs zero violations) and label-content-name mismatches on the landing header/footer/GitHub star/flip-card controls.
-- Remaining gap: mobile performance. LCP was 4.5 s and TBT 490 ms under Lighthouse mobile throttling, mainly from the initial React landing bundle, the interactive dashboard demo and style/layout work. The page still renders meaningful content quickly, but a future pass should lazy-load below-the-fold landing sections/dashboard demos, split the large copy deck and re-run Core Web Vitals in Search Console.
+- Live crawl files: `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms-full.txt`, `/index.md` all 200; `/` sends `Link: </index.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="describedby"`; `/login`, `/callback`, `/welcome` send `X-Robots-Tag: noindex, nofollow`; `/index.md` is served as `text/markdown`.
+- Best-practices findings fixed in this pass: CSP `eval` probe from a lazily split Zod chunk (client-side `jitless` config in `shared/schemas.ts`; live page logs zero CSP violations and zero page errors) and label-content-name mismatches on the landing header/footer/GitHub star/flip-card controls.
+- Remaining gap: mobile performance. LCP was 4.5 s and TBT 560 ms under Lighthouse mobile throttling, mainly from the initial React landing bundle, the interactive dashboard demo and style/layout work. The page still renders meaningful content quickly, but a future pass should lazy-load below-the-fold landing sections/dashboard demos, split the large copy deck and re-run Core Web Vitals in Search Console.
 
 ## Will it stand out?
 
