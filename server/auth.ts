@@ -93,10 +93,15 @@ export async function verifyAccessToken(token: string): Promise<AuthUser> {
   }
 }
 
-function readBearerToken(header: string | null): string | null {
+const MAX_ACCESS_TOKEN_LENGTH = 4096
+
+export function readBearerToken(header: string | null): string | null {
   if (!header) return null
   const match = /^Bearer\s+(\S+)$/i.exec(header.trim())
-  return match?.[1] ?? null
+  const token = match?.[1] ?? null
+  // Reject oversized bearer strings before any JWT parsing/JWKS work.
+  if (!token || token.length > MAX_ACCESS_TOKEN_LENGTH) return null
+  return token
 }
 
 /**

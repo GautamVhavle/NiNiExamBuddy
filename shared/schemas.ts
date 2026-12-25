@@ -1,5 +1,6 @@
 // shared/schemas.ts, zod contracts at the API boundary (all caps derived from shared/limits.ts)
 import { z } from 'zod'
+import { isAllowedAvatarValue, MAX_AVATAR_DATA_URL_CHARS } from './avatar.ts'
 import { ASSISTANT_TEXT_MAX, CONTEXT_MAX_CHUNKS, LIMITS } from './limits.ts'
 import { BUILT_IN_PERSONAS } from './personas.ts'
 import type { NiniUIMessage } from './types.ts'
@@ -24,7 +25,6 @@ const SOUL_LIST_ITEM_MAX = LIMITS.soul.examGoal
 const TITLE_MAX = LIMITS.persona.tagline
 const OPTION_TEXT_MAX = LIMITS.memory.text * 2 // options, nudge, whyWrong
 const QUIZ_TEXT_MAX = LIMITS.chunkChars // prompt, explanation
-const AVATAR_MAX_CHARS = Math.ceil(LIMITS.persona.avatarBytes / 3) * 4 + 64 // base64 data URL
 const MAX_MESSAGE_PARTS = LIMITS.windowMaxMessages * 2
 const MAX_MESSAGES = LIMITS.windowMaxMessages * 10 // old clients may send more; server fitToBudget trims
 const CONTEXT_CHUNK_TEXT_MAX = LIMITS.chunkChars * 4 // merged adjacent chunks (§7)
@@ -78,7 +78,13 @@ export const PersonaConfigSchema = z.object({
   id: IdSchema,
   name: z.string().min(1).max(LIMITS.persona.name),
   emoji: z.string().min(1).max(EMOJI_MAX),
-  avatar: z.string().max(AVATAR_MAX_CHARS).optional(),
+  avatar: z
+    .string()
+    .max(MAX_AVATAR_DATA_URL_CHARS)
+    .refine(isAllowedAvatarValue, {
+      message: 'Avatar must be a raster data URL, pixel sprite or preset path.',
+    })
+    .optional(),
   tagline: z.string().max(LIMITS.persona.tagline),
   soul: z.string().max(LIMITS.persona.soul),
   sarcasm: LevelZeroToFiveSchema,

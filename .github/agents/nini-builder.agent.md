@@ -24,12 +24,12 @@ You implement one task from `PLAN.md` — the task text you were given is your s
 - Use semantic theme tokens (`bg-paper`, `text-foreground`, `bg-primary`…), never raw hex in components. Mobile-first; 44px touch targets; labelled icon buttons; respect reduced motion.
 - shadcn components: add with `npx shadcn@latest add <name>`; don't hand-roll what shadcn/AI Elements provides.
 - Server: validate at the boundary with the shared zod schemas, return `ApiErrorBody`, never leak stack traces, never log secrets or attachment contents.
-- Do NOT add tests or test frameworks. Do NOT add a database, auth, or new paid services.
+- Add focused unit tests with Node's built-in test runner (`node:test` via `tsx`) for boundary/security helpers; do not add a test framework. Do NOT add a database, auth, or new paid services.
 - Never read out, print, or commit secrets. `.env.local` holds `OPENCODE_API_KEY`; reference it only through `process.env` in server code.
 
 ## Verify (evidence before claims)
 
-1. `npm run typecheck && npm run lint && npm run build` — all green.
+1. `npm run typecheck && npm run lint && npm test && npm run build` — all green.
 2. Run the task's own verification step exactly (curl, screens at 390×844 and 1440×900 via `vercel dev`, etc.). For screens use browser tools if available, else `npx -y playwright@latest screenshot --viewport-size=390,844 <url> scratch/<name>.png` and view the image (never add Playwright to `package.json`). Stop any dev server you started.
 3. If you cannot run a check (e.g. it needs a real phone), say so explicitly.
 

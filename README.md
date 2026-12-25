@@ -170,6 +170,7 @@ Open <http://localhost:3000>. For frontend-only work use `npm run dev` (API rout
 ```bash
 npm run typecheck
 npm run lint
+npm test
 npm run build
 npm run check:readme
 SMOKE_AUTH_TOKEN="<access token>" npx tsx scripts/smoke-chat.ts --matrix
@@ -231,7 +232,7 @@ Yes. Remix or create teachers in Characters studio, import/export character card
 ## Working on this repo
 
 - **Keep the README fresh.** `npm run check:readme` validates relative links and images, in-page anchors, alt text, asset sizes, AUTO blocks, theme coverage, `og.png` metadata and env docs. `npm run sync:readme` regenerates the cast and stack tables from `shared/personas.ts` and `package.json`. The source map for every README section is in [`docs/README-MAINTENANCE.md`](docs/README-MAINTENANCE.md).
-- **Testing is intentionally deferred.** Verification is `npm run typecheck && npm run lint && npm run build`, the manual prompt smoke checks (`scripts/smoke-chat.ts`, `scripts/smoke-studio.ts`), `npm run check:readme`, and screen checks across themes and widths (320 to 390 px and 1440 px).
+- **Verification.** Run `npm run typecheck && npm run lint && npm test && npm run build && npm run check:readme` (unit tests use Node's runner via tsx; CI runs them on pushes/PRs), the manual prompt smoke checks, and screen checks across themes and widths (320 to 390 px and 1440 px).
 - **Agent rules.** Start with [`.github/copilot-instructions.md`](.github/copilot-instructions.md); file-scoped rules live in [`.github/instructions/`](.github/instructions/) and reviewer checklists in [`.github/agents/`](.github/agents/).
 
 ## Credits

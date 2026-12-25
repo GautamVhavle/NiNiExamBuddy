@@ -1,10 +1,7 @@
-// src/lib/api.ts, typed client for API routes: JSON helpers (quiz) and the
-// SSE streaming client for studio artifacts. Chat streaming stays in
-// features/chat/transport.ts; every failure maps to an ApiError carrying
-// Hinglish user-safe copy from src/copy.
-
+// src/lib/api.ts, typed client for API routes: JSON helpers (quiz), voice audio
+// and SSE stream validators. Error types/parsers live in `api-error.ts` and are
+// re-exported here for existing callers; SSE transport lives in `sse.ts`.
 import type {
-  ApiErrorBody,
   ApiErrorCode,
   FlashcardCard,
   FlashcardDeckData,
@@ -19,112 +16,24 @@ import type {
   StudioStreamEvent,
 } from '@shared/types'
 import type { VoiceId } from '@shared/voices'
-import { copy } from '@/copy'
-import { authFetch } from '@/features/auth/token'
+import { ApiError, ERROR_CODES, parseApiError, toApiError } from '@/lib/api-error'
+import { isNonEmptyString, isRecord } from '@/lib/guards'
 import { apiUrl } from '@/lib/api-base'
+import { parseSseData, streamSse } from '@/lib/sse'
+import { authFetch } from '@/features/auth/token'
 
-const ERROR_CODES: readonly ApiErrorCode[] = [
-  'BAD_REQUEST',
-  'UNAUTHORIZED',
-  'PAYLOAD_TOO_LARGE',
-  'RATE_LIMITED',
-  'UPSTREAM_ERROR',
-  'UPSTREAM_TIMEOUT',
-  'INTERNAL',
-]
+export {
+  ApiError,
+  codeFromStatus,
+  errorMessage,
+  isAborted,
+  isApiErrorBody,
+  parseApiError,
+  toApiError,
+} from '@/lib/api-error'
 
 const DIFFICULTIES: readonly QuizDifficulty[] = ['aasan', 'theek-thaak', 'dimaag-hila-de']
 const OPTION_IDS: readonly QuizOption['id'][] = ['a', 'b', 'c', 'd']
-
-const CODE_MESSAGES: Record<ApiErrorCode, string> = {
-  BAD_REQUEST: copy.errors.badRequest,
-  UNAUTHORIZED: copy.errors.unauthorized,
-  PAYLOAD_TOO_LARGE: copy.errors.requestTooLarge,
-  RATE_LIMITED: copy.errors.rateLimit,
-  UPSTREAM_ERROR: copy.errors.upstream,
-  UPSTREAM_TIMEOUT: copy.errors.timeout,
-  INTERNAL: copy.errors.internal,
-}
-
-/** Error thrown by JSON API helpers; `message` is always safe Hinglish UI copy. */
-export class ApiError extends Error {
-  readonly code: ApiErrorCode
-  readonly status: number
-
-  constructor(code: ApiErrorCode, status: number, message?: string) {
-    super(message ?? CODE_MESSAGES[code])
-    this.name = 'ApiError'
-    this.code = code
-    this.status = status
-  }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0
-}
-
-/** Status-only fallback when a proxy/HTML response has no ApiErrorBody. */
-export function codeFromStatus(status: number): ApiErrorCode {
-  if (status === 401) return 'UNAUTHORIZED'
-  if (status === 429) return 'RATE_LIMITED'
-  if (status === 413) return 'PAYLOAD_TOO_LARGE'
-  if (status === 408 || status === 504) return 'UPSTREAM_TIMEOUT'
-  if (status >= 500) return 'UPSTREAM_ERROR'
-  return 'BAD_REQUEST'
-}
-
-export function isApiErrorBody(value: unknown): value is ApiErrorBody {
-  if (!isRecord(value) || !isRecord(value.error)) return false
-  const code = value.error.code
-  const message = value.error.message
-  return (
-    typeof code === 'string' &&
-    ERROR_CODES.includes(code as ApiErrorCode) &&
-    typeof message === 'string'
-  )
-}
-
-/** Parses a server `ApiErrorBody`; falls back to a status-based Hinglish error. */
-export function parseApiError(body: unknown, status: number): ApiError {
-  if (isApiErrorBody(body)) {
-    const message = body.error.message.trim() || CODE_MESSAGES[body.error.code]
-    return new ApiError(body.error.code, status, message)
-  }
-  const code = codeFromStatus(status)
-  return new ApiError(code, status)
-}
-
-function isAbortError(error: unknown): boolean {
-  if (typeof DOMException !== 'undefined' && error instanceof DOMException) {
-    return error.name === 'AbortError'
-  }
-  return error instanceof Error && error.name === 'AbortError'
-}
-
-/** Normalises any thrown value into an `ApiError` with safe Hinglish copy. */
-export function toApiError(error: unknown): ApiError {
-  if (error instanceof ApiError) return error
-  if (isAbortError(error)) {
-    const aborted = new ApiError('INTERNAL', 0, copy.errors.generic)
-    aborted.name = 'AbortError'
-    return aborted
-  }
-  // fetch() rejects with TypeError for offline/DNS/CORS failures.
-  return new ApiError('INTERNAL', 0, copy.errors.offline)
-}
-
-/** Safe Hinglish message for any error (ApiError or unexpected). */
-export function errorMessage(error: unknown): string {
-  return toApiError(error).message
-}
-
-export function isAborted(error: unknown): boolean {
-  return error instanceof Error && error.name === 'AbortError'
-}
 
 /**
  * POST JSON helper: maps network/HTTP failures to `ApiError`, validates the
@@ -287,106 +196,11 @@ function isStudioStreamEvent(value: unknown): value is StudioStreamEvent {
 
 export type StudioStreamHandler = (event: StudioStreamEvent) => void
 
-// The studio routes send a `: ping` comment every 10 s, so this much silence means
-// the connection died (mobile network switch, proxy cut) and would otherwise hang.
-const STUDIO_STALL_MS = 45_000
-
-async function readWithStall(
-  reader: ReadableStreamDefaultReader<Uint8Array>,
-  stallMs: number,
-  status: number,
-): Promise<ReadableStreamReadResult<Uint8Array>> {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const stall = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new ApiError('UPSTREAM_TIMEOUT', status)), stallMs)
-  })
-  try {
-    return await Promise.race([reader.read(), stall])
-  } finally {
-    if (timer !== undefined) clearTimeout(timer)
-  }
-}
-
-/** Reads one SSE frame and returns its `data:` JSON payload, or null when empty/invalid. */
-function parseSseData(frame: string): unknown | null {
-  const dataLines: string[] = []
-  for (const line of frame.split('\n')) {
-    if (line.startsWith(':')) continue
-    if (line.startsWith('data:')) dataLines.push(line.slice(5).trimStart())
-  }
-  if (dataLines.length === 0) return null
-  try {
-    return JSON.parse(dataLines.join('\n'))
-  } catch {
-    return null
-  }
-}
-
 function parseStudioFrame(frame: string, status: number): StudioStreamEvent | null {
   const parsed = parseSseData(frame)
   if (!isStudioStreamEvent(parsed)) return null
   if (parsed.type === 'error') throw new ApiError(parsed.code, status)
   return parsed
-}
-
-/**
- * POSTs a JSON body to an SSE route and hands each complete frame to
- * `onFrame`; resolves with the HTTP status once the stream ends.
- */
-async function streamSse(
-  path: string,
-  body: unknown,
-  onFrame: (frame: string, status: number) => void,
-  signal?: AbortSignal,
-): Promise<number> {
-  let response: Response
-  try {
-    response = await authFetch(apiUrl(path), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-      body: JSON.stringify(body),
-      signal,
-    })
-  } catch (error) {
-    throw toApiError(error)
-  }
-
-  if (!response.ok) {
-    let payload: unknown = null
-    try {
-      payload = await response.json()
-    } catch {
-      payload = null
-    }
-    throw parseApiError(payload, response.status)
-  }
-  if (!response.body) throw new ApiError('UPSTREAM_ERROR', response.status)
-
-  const reader = response.body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-  try {
-    while (true) {
-      const { done, value } = await readWithStall(reader, STUDIO_STALL_MS, response.status)
-      if (done) break
-      buffer += decoder.decode(value, { stream: true })
-      let boundary = buffer.indexOf('\n\n')
-      while (boundary !== -1) {
-        onFrame(buffer.slice(0, boundary), response.status)
-        buffer = buffer.slice(boundary + 2)
-        boundary = buffer.indexOf('\n\n')
-      }
-    }
-    buffer += decoder.decode()
-    if (buffer.trim().length > 0) onFrame(buffer, response.status)
-  } catch (error) {
-    void reader.cancel().catch(() => undefined)
-    if (error instanceof ApiError) throw error
-    throw toApiError(error)
-  } finally {
-    reader.releaseLock()
-  }
-  return response.status
 }
 
 /**

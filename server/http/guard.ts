@@ -8,11 +8,19 @@ import { isAllowedOrigin, normaliseOrigin } from './origins.ts'
 const JSON_CONTENT_TYPE = /^application\/json(?:\s*;.*)?$/i
 const ALLOWED_FETCH_SITES = new Set(['same-origin', 'none'])
 const CONTENT_TYPE_MESSAGE = 'Sirf JSON request allowed hai.'
+const CONTENT_ENCODING_MESSAGE = 'Compressed request allowed nahi hai. Seedha JSON bhej.'
 const CROSS_ORIGIN_MESSAGE = 'Ye request yahan se allowed nahi hai.'
 
 function errorResponse(status: number, message: string): Response {
   const body: ApiErrorBody = { error: { code: 'BAD_REQUEST', message } }
-  return Response.json(body, { status })
+  return Response.json(body, {
+    status,
+    headers: {
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+    },
+  })
 }
 
 function firstHeaderValue(value: string | null): string | null {
@@ -67,6 +75,12 @@ export function guardModelRequest(request: Request): Response | null {
   const contentType = request.headers.get('content-type')?.trim() ?? ''
   if (!JSON_CONTENT_TYPE.test(contentType)) {
     return errorResponse(415, CONTENT_TYPE_MESSAGE)
+  }
+  // Reject compressed bodies up front so a small compressed payload cannot
+  // expand past the byte cap on platforms that decode request streams.
+  const encoding = request.headers.get('content-encoding')?.trim().toLowerCase() ?? ''
+  if (encoding.length > 0 && encoding !== 'identity') {
+    return errorResponse(415, CONTENT_ENCODING_MESSAGE)
   }
   if (!isAllowedRequest(request)) {
     return errorResponse(403, CROSS_ORIGIN_MESSAGE)

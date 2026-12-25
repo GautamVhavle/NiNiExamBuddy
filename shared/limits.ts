@@ -30,6 +30,10 @@ export const LIMITS = {
     textMax: 2800,
     requestMaxBytes: 16_000,
     timeoutMs: 60_000,
+    /** Abort a silent upstream audio stream after this long without bytes. */
+    streamIdleTimeoutMs: 30_000,
+    /** Hard cap on one generated MP3 response (well above a 2,800-char clip). */
+    maxAudioBytes: 8_000_000,
     cacheMaxClips: 48,
     cacheMaxBytes: 32_000_000,
   },

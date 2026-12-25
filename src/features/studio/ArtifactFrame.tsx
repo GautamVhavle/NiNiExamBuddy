@@ -462,7 +462,8 @@ export function ArtifactFrame({
           title={copy.studio.artifactFrame.iframeTitle.replace('{name}', title)}
           src="/artifact-frame.html"
           sandbox={sandbox}
-          allow="autoplay"
+          allow={kind === 'game' ? 'autoplay' : undefined}
+          referrerPolicy="no-referrer"
           tabIndex={frameReady ? undefined : -1}
           onLoad={send}
           className="h-full w-full border-0 bg-paper"

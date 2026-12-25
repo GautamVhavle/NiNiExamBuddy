@@ -18,6 +18,11 @@ import {
   type StreamdownTranslations,
 } from 'streamdown'
 import { cn } from 'cn'
+import {
+  isExternalHref,
+  safeMarkdownHref,
+  safeMarkdownImageSrc,
+} from '@shared/safe-url'
 import 'katex/dist/katex.min.css'
 import { Highlight } from '@/components/brand/Highlight'
 import { Button } from '@/components/ui/button'
@@ -303,11 +308,16 @@ function MarkdownTd({ className, ...props }: React.ComponentProps<'td'> & ExtraP
 }
 
 // Wrap Streamdown's default image so the streaming placeholder and wrapper
-// stay intact; markdown.css caps size, rounds and borders the figure.
-function MarkdownImage({ className, ...props }: React.ComponentProps<'img'> & ExtraProps) {
+// stay intact; markdown.css caps size, rounds and borders the figure. Model
+// markdown may only use https(s), root-relative paths or raster data URLs.
+function MarkdownImage({ className, src, ...props }: React.ComponentProps<'img'> & ExtraProps) {
+  const safeSrc = safeMarkdownImageSrc(typeof src === 'string' ? src : undefined)
+  if (!safeSrc) return null
   return (
     <DefaultImage
       {...props}
+      src={safeSrc}
+      referrerPolicy="no-referrer"
       className={cn('h-auto max-w-full rounded-lg', className)}
     />
   )
@@ -409,16 +419,21 @@ function MarkdownLink({
     return <CitationChip source={source} label={label} />
   }
 
+  const safeHref = safeMarkdownHref(href)
+  if (!safeHref) {
+    return <span className={cn('md-link break-words [overflow-wrap:anywhere]', className)}>{children}</span>
+  }
+  const external = isExternalHref(safeHref)
   return (
     <a
-      href={href}
+      href={safeHref}
       title={title}
-      target="_blank"
-      rel="noopener noreferrer"
+      target={external ? '_blank' : undefined}
+      rel={external ? 'noopener noreferrer' : undefined}
       className={cn('md-link break-words [overflow-wrap:anywhere]', className)}
     >
       {children}
-      <span className="sr-only"> ({copy.markdown.newTab})</span>
+      {external ? <span className="sr-only"> ({copy.markdown.newTab})</span> : null}
     </a>
   )
 }
@@ -547,7 +562,12 @@ function MermaidError({ retry }: MermaidErrorComponentProps) {
   )
 }
 
-const mermaidOptions: MermaidOptions = { errorComponent: MermaidError }
+// Pin Mermaid's strict security level explicitly (no raw HTML/click handlers
+// in generated diagrams) so future library defaults cannot weaken it silently.
+const mermaidOptions: MermaidOptions = {
+  config: { securityLevel: 'strict', startOnLoad: false },
+  errorComponent: MermaidError,
+}
 
 export function Markdown({
   text,

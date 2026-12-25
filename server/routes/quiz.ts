@@ -12,7 +12,6 @@ import { LIMITS } from '../../shared/limits.ts'
 import { stripEmDashes } from '../../shared/text.ts'
 import { QuizDraftSchema, QuizRequestSchema } from '../../shared/schemas.ts'
 import type {
-  ApiErrorCode,
   Quiz,
   QuizDifficulty,
   QuizOption,
@@ -20,14 +19,14 @@ import type {
   QuizRequestBody,
 } from '../../shared/types.ts'
 import { createChatModel, sessionCallOptions } from '../ai/model.ts'
-import { requireUser } from '../auth.ts'
 import type { AuthUser } from '../auth.ts'
 import { resolveModelChoice } from '../ai/models.ts'
+import { createTimeoutSignal, upstreamErrorCode } from '../ai/upstream.ts'
+export { upstreamErrorCode } from '../ai/upstream.ts'
 import { buildQuizPrompt } from '../ai/prompts/quiz.ts'
 import type { QuizPromptFormat } from '../ai/prompts/quiz.ts'
-import { readJsonBody } from '../http/body.ts'
 import { ApiError } from '../http/errors.ts'
-import { guardModelRequest } from '../http/guard.ts'
+import { parseProtectedJson, replyWith } from '../http/route-kit.ts'
 
 export const quiz = new Hono()
 
@@ -45,22 +44,20 @@ const OPTION_IDS = ['a', 'b', 'c', 'd'] as const
 // ---------------------------------------------------------------------------------------------
 
 quiz.post('/', async (c) => {
-  const blocked = guardModelRequest(c.req.raw)
-  if (blocked) return blocked
-  const user = await requireUser(c.req.raw)
+  const parsed = await parseProtectedJson(c, QuizRequestSchema, {
+    maxBytes: LIMITS.requestMaxBytes,
+    rateLimit: 'quiz',
+  })
+  if (!parsed.ok) return replyWith(c, parsed.response)
 
-  const parsed = await readJsonBody(c.req.raw, LIMITS.requestMaxBytes)
-  const result = QuizRequestSchema.safeParse(parsed)
-  if (!result.success) throw new ApiError('BAD_REQUEST')
-
-  const input: QuizRequestBody = result.data
+  const input: QuizRequestBody = parsed.data
   // Safe metadata only, never topic, transcript, focus concepts, soul or memory content.
   console.info(
     `[quiz] request tier=${input.tier} persona=${input.persona.id} count=${input.count} difficulty=${input.difficulty}`,
   )
 
   const startedAt = Date.now()
-  const generated = await generateQuiz(input, c.req.raw.signal, user)
+  const generated = await generateQuiz(input, c.req.raw.signal, parsed.user)
   console.info(`[quiz] generated ms=${Date.now() - startedAt} count=${generated.questions.length}`)
   return c.json(generated)
 })
@@ -160,103 +157,9 @@ export function shapeQuiz(
 // Upstream error mapping (never logs provider messages, transcript or context)
 // ---------------------------------------------------------------------------------------------
 
-type ErrorRecord = Record<string, unknown>
-
-function readStatus(error: unknown, depth = 0): number | undefined {
-  if (depth > 4 || typeof error !== 'object' || error === null) return undefined
-  const record = error as ErrorRecord
-  for (const key of ['status', 'statusCode', 'code']) {
-    const value = record[key]
-    if (typeof value === 'number' && Number.isFinite(value)) return value
-  }
-  for (const key of ['response', 'error', 'cause']) {
-    const nested = record[key]
-    if (typeof nested === 'object' && nested !== null) {
-      const status = readStatus(nested, depth + 1)
-      if (status !== undefined) return status
-    }
-  }
-  return undefined
-}
-
-function errorText(error: unknown): string {
-  const parts: string[] = []
-  let current: unknown = error
-  for (let depth = 0; current != null && depth < 5; depth += 1) {
-    if (typeof current === 'string') {
-      parts.push(current)
-      break
-    }
-    if (typeof current !== 'object') break
-    const record = current as ErrorRecord
-    for (const key of ['name', 'code', 'type', 'message', 'error']) {
-      const value = record[key]
-      if (typeof value === 'string') parts.push(value)
-    }
-    current = record.cause
-  }
-  return parts.join(' ').toLowerCase()
-}
-
-/** Maps provider failures to user-safe codes: 429 → RATE_LIMITED, timeouts → UPSTREAM_TIMEOUT. */
-export function upstreamErrorCode(error: unknown): ApiErrorCode {
-  const status = readStatus(error)
-  const text = errorText(error)
-
-  const rateLimited =
-    status === 429 ||
-    /\b429\b/.test(text) ||
-    text.includes('rate limit') ||
-    text.includes('rate_limit') ||
-    text.includes('too many requests')
-  if (rateLimited) return 'RATE_LIMITED'
-
-  const timedOut =
-    status === 408 ||
-    status === 504 ||
-    text.includes('timeout') ||
-    text.includes('timed out') ||
-    text.includes('etimedout') ||
-    text.includes('aborterror') ||
-    text.includes('operation was aborted')
-  if (timedOut) return 'UPSTREAM_TIMEOUT'
-
-  return 'UPSTREAM_ERROR'
-}
-
 // ---------------------------------------------------------------------------------------------
 // Structured call plumbing
 // ---------------------------------------------------------------------------------------------
-
-type TimeoutSignal = {
-  signal: AbortSignal
-  timedOut: () => boolean
-  cleanup: () => void
-}
-
-/** Bounds the whole quiz generation while still honouring the client abort signal. */
-function createTimeoutSignal(parent: AbortSignal, timeoutMs: number): TimeoutSignal {
-  const controller = new AbortController()
-  let didTimeout = false
-  const onAbort = () => controller.abort()
-
-  if (parent.aborted) controller.abort()
-  else parent.addEventListener('abort', onAbort, { once: true })
-
-  const timer = setTimeout(() => {
-    didTimeout = true
-    controller.abort()
-  }, timeoutMs)
-
-  return {
-    signal: controller.signal,
-    timedOut: () => didTimeout,
-    cleanup: () => {
-      clearTimeout(timer)
-      parent.removeEventListener('abort', onAbort)
-    },
-  }
-}
 
 export type QuizAttemptContext = {
   expectedCount: number

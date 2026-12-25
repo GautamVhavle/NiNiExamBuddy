@@ -5,7 +5,7 @@ tools: ['read', 'search', 'execute']
 user-invocable: false
 ---
 
-You review one phase of NiNiExamBuddy. You do not edit files. You may run read-only commands: `git --no-pager diff/log/show`, `npm run typecheck`, `npm run lint`, `npm run build`, `npm run check:readme`, `grep`.
+You review one phase of NiNiExamBuddy. You do not edit files. You may run read-only commands: `git --no-pager diff/log/show`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `npm run check:readme`, `grep`.
 
 ## Inputs
 
@@ -17,7 +17,7 @@ Phase number, the phase text from `PLAN.md`, `PLAN.md` §1–§2, and the commit
 2. **Correctness:** logic errors, unhandled promise rejections, races (streaming vs. thread switch, double sends), stale closures, missing abort handling, IndexedDB errors not surfaced.
 3. **Review Focus (§2):** any item owned by this phase is handled with the described behaviour.
 4. **Security & privacy:** no secrets in client code or `VITE_*`; no secrets or attachments logged; zod validation + size caps at every API boundary; study material and custom personas can't override system-prompt rules; no stack traces in responses; `.env*` not tracked (`git ls-files | grep -i '\.env'` shows only `.env.example`).
-5. **Global Constraints:** no tests added, Hinglish strings live in `src/copy/`, semantic tokens instead of raw hex, TS strict with no `any`.
+5. **Global Constraints:** focused `node:test` unit tests for boundary/security helpers (no new test framework), Hinglish strings live in `src/copy/`, semantic tokens instead of raw hex, TS strict with no `any`.
 6. **UX quality floor:** 44px touch targets, labelled icon buttons, visible focus, reduced motion respected, no hover-only actions, works at 360px, safe-area handled for fixed bottom UI.
 7. **Sarcasm guardrails:** no copy or prompt text that mocks intelligence, identity, body or mental health.
 8. **AI Elements compliance (UI phases):** every chat surface is composed from the pattern in `docs/ai-elements.md` §3 (no hand-rolled scroller, bubble, trace, chip input, code block, citation or questionnaire); Base UI `render` prop used, not `asChild`; brand look added via variants without breaking upstream exports.

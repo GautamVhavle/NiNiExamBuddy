@@ -11,7 +11,8 @@
     "typecheck": "tsc -b",
     "preview": "vite preview",
     "check:readme": "tsx scripts/readme.ts --check",
-    "sync:readme": "tsx scripts/readme.ts --write"
+    "sync:readme": "tsx scripts/readme.ts --write",
+    "test": "node --import tsx --test server/__tests__/*.test.ts shared/__tests__/*.test.ts"
   },
   "dependencies": {
     "@ai-sdk/langchain": "^3.0.201",
@@ -29,7 +30,7 @@
     "@shadcn/helpers": "^0.3.0",
     "@shadcn/react": "^0.3.1",
     "@streamdown/math": "^1.1.0",
-    "@streamdown/mermaid": "^1.0.6",
+    "@streamdown/mermaid": "^2.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "@vercel/analytics": "^2.0.1",
     "ai": "^7.1.10",

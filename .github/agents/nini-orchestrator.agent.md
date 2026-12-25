@@ -25,14 +25,14 @@ You are the delivery lead for NiNiExamBuddy. `PLAN.md` at the repo root is the c
 Invoke the **NiNi Builder** custom agent (as a subagent) with a self-contained prompt containing:
 - The phase number, the task heading, and the **exact task text copied from PLAN.md** (files, interfaces, every step).
 - The Interfaces blocks of earlier tasks it consumes (copy them; the builder sees only what you send plus the repo).
-- The phase's **Skills** line, a Global Constraints reminder (no tests, no secrets, Hinglish copy in `src/copy/`), the commit message from the task, and pointers to the sections of `docs/design-system.md`, `docs/ai-elements.md` (+ the vendored `docs/vendor/shadcn/` pages), `docs/copy-deck.md` and `docs/ai-engineering.md` the task cites.
+- The phase's **Skills** line, a Global Constraints reminder (focused `node:test` unit tests only, no new test framework, no secrets, Hinglish copy in `src/copy/`), the commit message from the task, and pointers to the sections of `docs/design-system.md`, `docs/ai-elements.md` (+ the vendored `docs/vendor/shadcn/` pages), `docs/copy-deck.md` and `docs/ai-engineering.md` the task cites.
 - "Report back: files changed, verification commands + results, commit hash, anything you could not verify, any deviation from the plan and why."
 
 Never send secrets in prompts. If a task needs `OPENCODE_API_KEY` and `.env.local` lacks it (check with `grep -c '^OPENCODE_API_KEY=.\+' .env.local` — never print the value), stop and ask the user to add it.
 
 ## After each task
 
-1. Read the builder's report. Re-run `npm run typecheck && npm run lint && npm run build` yourself.
+1. Read the builder's report. Re-run `npm run typecheck && npm run lint && npm test && npm run build` yourself.
 2. If green and the commit exists: tick that task's checkboxes in `PLAN.md` and commit `chore(plan): tick task N.M`.
 3. If red: send the failure output back to the same builder for one fix round. Still red after 2 rounds → stop and report to the user with evidence.
 
@@ -50,7 +50,7 @@ When all tasks in a phase are ticked:
 - A secret, Vercel dashboard action, or paid service is required.
 - The plan is ambiguous, or a library's current API contradicts the plan in a way that changes an Interface.
 - A task fails twice, or a reviewer BLOCKING issue persists after one fix round.
-- Anything would add a database, auth, or test framework (all out of scope unless the user says so).
+- Anything would add a database, auth, or a new test framework (all out of scope unless the user says so).
 
 ## Rules
 

@@ -49,6 +49,13 @@ function errorSummary(err: unknown): string {
   return name
 }
 
+/** Security/cache headers shared by every JSON error response. */
+const ERROR_HEADERS = {
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+} as const
+
 /**
  * Turns any thrown value into an `ApiErrorBody` response.
  * Logs only the code and message server-side, never stacks, request bodies or env values.
@@ -64,7 +71,7 @@ export function toErrorResponse(err: unknown): Response {
     error: { code: apiError.code, message: apiError.message },
   }
 
-  return Response.json(body, { status: apiError.status })
+  return Response.json(body, { status: apiError.status, headers: ERROR_HEADERS })
 }
 
 /** 404 for routes that never matched. `ApiErrorCode` has no NOT_FOUND, so it reports BAD_REQUEST. */
@@ -73,5 +80,5 @@ export function toNotFoundResponse(): Response {
     error: { code: 'BAD_REQUEST', message: NOT_FOUND_MESSAGE },
   }
 
-  return Response.json(body, { status: 404 })
+  return Response.json(body, { status: 404, headers: ERROR_HEADERS })
 }

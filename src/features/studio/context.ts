@@ -2,6 +2,7 @@
 // shared by the mini game, cheat sheet and one-page visualisation dialogs.
 import { nanoid } from 'nanoid'
 import { LIMITS } from '@shared/limits'
+import { toWirePersona } from '@shared/persona-wire'
 import { TIERS } from '@shared/tiers'
 import type {
   NiniUIMessage,
@@ -130,7 +131,7 @@ export async function buildStudioBaseRequest(
   return {
     threadId: safeThreadId,
     tier: options.tier,
-    persona: options.persona,
+    persona: toWirePersona(options.persona),
     soul,
     prompt,
     ...(topic ? { topic } : {}),

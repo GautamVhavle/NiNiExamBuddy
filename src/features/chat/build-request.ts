@@ -3,6 +3,7 @@
 // selection (features/memory/select.ts, §6.4) and the §6.3 memory-ops cadence.
 import { ASSISTANT_TEXT_MAX, LIMITS } from '@shared/limits'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
+import { toWirePersona } from '@shared/persona-wire'
 import { TIERS } from '@shared/tiers'
 import { estimateTokens } from '@shared/tokens'
 import type {
@@ -589,7 +590,7 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
     id: input.threadId,
     messages: windowMessages,
     tier,
-    persona,
+    persona: toWirePersona(persona),
     soul,
     intent: input.intent,
     ...(folderBrief ? { folderBrief } : {}),

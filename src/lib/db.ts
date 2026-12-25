@@ -1,4 +1,5 @@
 import { LIMITS } from '@shared/limits'
+import { isAllowedAvatarValue } from '@shared/avatar'
 // src/lib/db.ts, Dexie database (v1), storage resilience bus, live-query helper
 // and JSON backup / restore. Repositories in src/lib/repos/* own table-specific reads.
 import { SoulSchema } from '@shared/schemas'
@@ -710,7 +711,8 @@ const isPersona = (value: unknown): value is PersonaConfig =>
   isString(value.id) &&
   isString(value.name) &&
   isString(value.emoji) &&
-  (value.avatar === undefined || isString(value.avatar)) &&
+  (value.avatar === undefined ||
+    (isString(value.avatar) && isAllowedAvatarValue(value.avatar))) &&
   isString(value.tagline) &&
   isString(value.soul) &&
   isLevel(value.sarcasm) &&

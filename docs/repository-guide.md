@@ -11,11 +11,13 @@ docs/                       design system, AI engineering, architecture, operati
 api/index.ts                the only Vercel Function: exports the Hono app
 server/
   app.ts env.ts tracing.ts  Hono app (basePath /api), lazy env, optional LangSmith tracing
-  http/                     body.ts (byte cap), errors.ts (ApiErrorBody), guard.ts (JSON + same-origin)
-  routes/                   health.ts, chat.ts, quiz.ts, studio.ts
-  ai/                       models.ts, model.ts, context.ts, chat-stream.ts, side-calls.ts, safety.ts, studio-artifact.ts
+  http/                     body.ts (byte cap), errors.ts (ApiErrorBody), guard.ts (JSON + same-origin + no compressed bodies), rate-limit.ts, route-kit.ts (guard→auth→limit→body→zod), sse.ts
+  routes/                   health.ts, chat.ts, quiz.ts, studio.ts, voice.ts
+  __tests__/                node:test unit suites (boundary, rate limit, headers, upstream, tracing/auth)
+  ai/                       models.ts, model.ts, context.ts, chat-stream.ts, side-calls.ts, safety.ts, studio-artifact.ts, upstream.ts (error/timeout helpers)
     prompts/                version.ts, system.ts, persona.ts, soul.ts, side-calls.ts, quiz.ts
-shared/                     contracts for client and server: types, zod schemas, tiers, personas, limits, tokens, progress, prompt version
+shared/                     contracts for client and server: types, zod schemas, tiers, personas, limits, tokens, progress, prompt version, safe-url.ts, avatar.ts, persona-wire.ts
+  __tests__/                node:test unit suites (safe URLs, avatars)
 scripts/
   smoke-chat.ts             manual prompt smoke check (not a test suite)
   smoke-studio.ts           manual Studio artifact smoke check (not a test suite)
@@ -27,6 +29,10 @@ src/
   components/               ui/ (shadcn Base UI), brand/ (Rough Copy objects), layout/ (primitives)
   features/                 shell, chat, study, soul, memory, personas, tiers, quiz, progress, studio, settings, dev
   lib/
+    api.ts                  JSON/voice/SSE API client (re-exports error helpers)
+    api-error.ts            ApiError + safe parsing from ApiErrorBody/status
+    sse.ts                  POST-to-SSE frame reader with stall watchdog
+    guards.ts               isRecord / isNonEmptyString
     nini-cat/               NiNi the pixel cat: mask, palette, items, 60 fps engine
     pixel-buddies/          original 32x32 study buddy and persona sprites plus engine
     repos/                  Dexie repositories and queries
@@ -83,6 +89,6 @@ Guidelines from `PLAN.md` Appendix A:
 
 ## Testing and verification
 
-**Testing is intentionally deferred.** This repo does not ship a test framework or test files. Verification is `npm run typecheck && npm run lint && npm run build`, manual prompt smoke checks (`scripts/smoke-chat.ts`, `scripts/smoke-studio.ts`), the README check (`npm run check:readme`), and screen checks across themes and viewports (360 to 390 px and 1440 px) under `vercel dev`.
+Verification is `npm run typecheck && npm run lint && npm test && npm run build && npm run check:readme`, manual prompt smoke checks (`scripts/smoke-chat.ts`, `scripts/smoke-studio.ts` — still not part of unit tests), and screen checks across themes and viewports (320 to 390 px and 1440 px) under `vercel dev`. Unit tests use Node's built-in test runner via `tsx` (no extra framework) and live under `server/__tests__/` and `shared/__tests__/`; `.github/workflows/ci.yml` runs the same commands on pushes/PRs to `main`.
 
 For docs or README changes, run `npm run check:readme` and `npm run build`. For UI changes, also check light and dark themes and both phone and desktop widths. Never commit `.env*` files other than `.env.example`.

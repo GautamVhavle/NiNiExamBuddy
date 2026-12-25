@@ -8,9 +8,15 @@
 // default (LANGSMITH_HIDE_INPUTS/OUTPUTS and legacy LANGCHAIN_HIDE_INPUTS/OUTPUTS = true)
 // so message/attachment content never leaves the function unless explicitly opted out
 // with a literal 'false' on either alias.
+import { createHash } from 'node:crypto'
 import { PROMPT_VERSION } from '../shared/prompt-version.ts'
 import type { TierId } from '../shared/types.ts'
 import type { AuthUser } from './auth.ts'
+
+/** Stable pseudonymous account key for traces; never raw Auth0 sub, email or name. */
+function hashUserId(sub: string): string {
+  return createHash('sha256').update(sub).digest('hex').slice(0, 16)
+}
 
 export const DEFAULT_LANGSMITH_PROJECT = 'niniexambuddy'
 
@@ -106,8 +112,8 @@ export function ensureTracingFromEnv(): TracingState {
 
 /**
  * Tags/metadata for LangSmith runs (docs/ai-engineering §11). When the call
- * came from an authenticated request, the caller's account id, email and name
- * ride along as run metadata (never as tags, never inputs/outputs).
+ * came from an authenticated request, only a one-way hashed account id rides
+ * along as metadata (never raw sub, email, name, tags, inputs or outputs).
  */
 export function traceRunConfig(trace: TraceContext): TraceRunConfig {
   const metadata: Record<string, string> = {
@@ -117,9 +123,7 @@ export function traceRunConfig(trace: TraceContext): TraceRunConfig {
     promptVersion: PROMPT_VERSION,
   }
   if (trace.user) {
-    metadata.userId = trace.user.sub
-    if (trace.user.email) metadata.userEmail = trace.user.email
-    if (trace.user.name) metadata.userName = trace.user.name
+    metadata.userIdHash = hashUserId(trace.user.sub)
   }
   return {
     runName: trace.purpose,

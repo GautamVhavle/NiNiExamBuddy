@@ -21,7 +21,7 @@ NiNiExamBuddy is a **Hinglish, sarcastic-but-kind study buddy for Gen Z students
 
 - **Launched — all 10 phases implemented** — [`PLAN.md`](../PLAN.md) is fully ticked (Tasks 1.1–10.4) and live at <https://niniexambuddy.vercel.app>, with `OPENCODE_API_KEY` / `OPENCODE_BASE_URL` configured in Vercel Production + Preview. Production was verified on mobile 390×844: onboarding → welcome, chat with reasoning, photo vision, PDF citation, memory chip, quiz, progress, theme switch and backup export. `PLAN.md` remains the source of truth for what shipped: product spec (§0), constraints (§1), design direction (§3), architecture (§4) and asset prompts (Appendix A).
 - **Follow-ups:** the `Follow-ups` list at the end of `PLAN.md` tracks optional polish and known nits. Start new work from that list or from new user/issue requests — do not invent new features or expand scope on your own.
-- **Testing is intentionally deferred.** Do NOT write, add, or configure tests or test frameworks unless the user explicitly asks. Verification stays `npm run typecheck && npm run lint && npm run build`, the manual prompt smoke check (`scripts/smoke-chat.ts`, not a test suite) and screen checks under `vercel dev`.
+- **Verification:** `npm run typecheck && npm run lint && npm test && npm run build && npm run check:readme`, plus the manual prompt smoke checks (`scripts/smoke-chat.ts`, `scripts/smoke-studio.ts`, not test suites) and screen checks under `vercel dev`. Unit tests use Node's built-in runner via `tsx` under `server/__tests__/` and `shared/__tests__/`; CI (`.github/workflows/ci.yml`) runs them on pushes/PRs.
 
 ## Tech stack
 
@@ -55,7 +55,7 @@ NiNiExamBuddy is a **Hinglish, sarcastic-but-kind study buddy for Gen Z students
 - Serverless constraints: functions are stateless per invocation — never keep chat state in function memory (the browser owns all data and sends the context each request); stream long LLM responses from the function; stay within Vercel limits (250 MB uncompressed bundle, 300s max duration on Hobby); keep secrets server-side in `process.env` only, never `VITE_*`.
 - Validate inputs at the API boundary; return typed JSON errors; never leak stack traces.
 - TypeScript strict everywhere; avoid `any`; use `import type`; match existing code style (no semicolons, single quotes).
-- Verify changes with `npm run typecheck`, `npm run lint`, and `npm run build` before finishing. Do not add tests.
+- Verify changes with `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` before finishing; add focused unit tests for boundary/security helpers.
 - **README stays in sync.** `README.md` is a product surface: any change to user-facing features, screens, routes, characters, themes, shortcuts, scripts, env vars, stack dependencies or architecture must update `README.md` (and affected `docs/assets/readme` art) in the same change. Run `npm run check:readme`; run `npm run sync:readme` when personas or key package versions change. Section source map and art refresh steps: [`docs/README-MAINTENANCE.md`](../docs/README-MAINTENANCE.md). Never add em dashes to README.
 
 ## Skills and docs map

@@ -36,6 +36,7 @@ import type { AuthUser } from '../auth.ts'
 import { createChatModel, sessionCallOptions } from './model.ts'
 import type { SessionCallOptions } from './model.ts'
 import { resolveModelChoice } from './models.ts'
+import { createTimeoutSignal } from './upstream.ts'
 import type { ModelPurpose } from './models.ts'
 import {
   buildCompactionPrompt,
@@ -191,27 +192,6 @@ type DigestResult = {
 // ---------------------------------------------------------------------------------------------
 // Call plumbing: per-call timeout + structured output retry
 // ---------------------------------------------------------------------------------------------
-
-type TimeoutSignal = { signal: AbortSignal; cleanup: () => void }
-
-/** Bounds one side-call (both attempts) while still honouring the request abort signal. */
-function createTimeoutSignal(parent: AbortSignal, timeoutMs: number): TimeoutSignal {
-  const controller = new AbortController()
-  const onAbort = () => controller.abort()
-
-  if (parent.aborted) controller.abort()
-  else parent.addEventListener('abort', onAbort, { once: true })
-
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
-
-  return {
-    signal: controller.signal,
-    cleanup: () => {
-      clearTimeout(timer)
-      parent.removeEventListener('abort', onAbort)
-    },
-  }
-}
 
 type StructuredInvoke = (
   model: ChatDeepSeek,

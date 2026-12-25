@@ -18,6 +18,7 @@ import type {
 import type { AuthUser } from '../auth.ts'
 import { createChatModel, sessionCallOptions } from './model.ts'
 import { resolveModelChoice } from './models.ts'
+import { errorName, upstreamErrorCode, upstreamErrorDetail } from './upstream.ts'
 import { buildFlashcardPrompt } from './prompts/flashcards.ts'
 
 const IDLE_TIMEOUT_MS = 45_000
@@ -29,84 +30,6 @@ export type FlashcardStreamEmitter = (event: FlashcardStreamEvent) => void
 // ---------------------------------------------------------------------------
 // Upstream error mapping (safe codes only, never content)
 // ---------------------------------------------------------------------------
-
-type ErrorRecord = Record<string, unknown>
-
-function readStatus(error: unknown, depth = 0): number | undefined {
-  if (depth > 4 || typeof error !== 'object' || error === null) return undefined
-  const record = error as ErrorRecord
-  for (const key of ['status', 'statusCode', 'code']) {
-    const value = record[key]
-    if (typeof value === 'number' && Number.isFinite(value)) return value
-  }
-  for (const key of ['response', 'error', 'cause']) {
-    const nested = record[key]
-    if (typeof nested === 'object' && nested !== null) {
-      const status = readStatus(nested, depth + 1)
-      if (status !== undefined) return status
-    }
-  }
-  return undefined
-}
-
-function errorText(error: unknown): string {
-  const parts: string[] = []
-  let current: unknown = error
-  for (let depth = 0; current != null && depth < 5; depth += 1) {
-    if (typeof current === 'string') {
-      parts.push(current)
-      break
-    }
-    if (typeof current !== 'object') break
-    const record = current as ErrorRecord
-    for (const key of ['name', 'code', 'type', 'message', 'error']) {
-      const value = record[key]
-      if (typeof value === 'string') parts.push(value)
-    }
-    current = record.cause
-  }
-  return parts.join(' ').toLowerCase()
-}
-
-function errorName(error: unknown): string {
-  if (error instanceof Error) return error.name || 'Error'
-  return typeof error
-}
-
-function safeErrorDetail(error: unknown): string {
-  const status = readStatus(error)
-  const code = (error as { code?: unknown } | null)?.code
-  const lc = (error as { lc_error_code?: unknown } | null)?.lc_error_code
-  return [
-    status !== undefined ? `status=${status}` : '',
-    typeof code === 'string' ? `code=${code}` : '',
-    typeof lc === 'string' ? `lc=${lc}` : '',
-  ]
-    .filter(Boolean)
-    .join(' ')
-}
-
-function upstreamErrorCode(error: unknown): ApiErrorCode {
-  const status = readStatus(error)
-  const text = errorText(error)
-  const rateLimited =
-    status === 429 ||
-    /\b429\b/.test(text) ||
-    text.includes('rate limit') ||
-    text.includes('rate_limit') ||
-    text.includes('too many requests')
-  if (rateLimited) return 'RATE_LIMITED'
-  const timedOut =
-    status === 408 ||
-    status === 504 ||
-    text.includes('timeout') ||
-    text.includes('timed out') ||
-    text.includes('etimedout') ||
-    text.includes('aborterror') ||
-    text.includes('operation was aborted')
-  if (timedOut) return 'UPSTREAM_TIMEOUT'
-  return 'UPSTREAM_ERROR'
-}
 
 // ---------------------------------------------------------------------------
 // Stream guard: parent abort + total timeout + idle watchdog
@@ -294,7 +217,7 @@ async function runDeckStream(opts: {
       return { text, clientAborted: false, errorCode: 'UPSTREAM_TIMEOUT' }
     }
     const code = upstreamErrorCode(error)
-    console.error(`[flashcards] stream failed (${errorName(error)}) ${safeErrorDetail(error)} ${code}`)
+    console.error(`[flashcards] stream failed (${errorName(error)}) ${upstreamErrorDetail(error)} ${code}`)
     return { text, clientAborted: false, errorCode: code }
   }
 }

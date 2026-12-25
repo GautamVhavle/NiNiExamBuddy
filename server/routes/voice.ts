@@ -5,11 +5,9 @@ import { Hono } from 'hono'
 import { LIMITS } from '../../shared/limits.ts'
 import { VoiceRequestSchema } from '../../shared/schemas.ts'
 import { VOICE_PRESETS } from '../../shared/voices.ts'
-import { requireUser } from '../auth.ts'
 import { getElevenLabsEnv } from '../env.ts'
-import { readJsonBody } from '../http/body.ts'
 import { ApiError } from '../http/errors.ts'
-import { guardModelRequest } from '../http/guard.ts'
+import { parseProtectedJson, replyWith } from '../http/route-kit.ts'
 
 const ELEVENLABS_TTS_URL = 'https://api.elevenlabs.io/v1/text-to-speech'
 const OUTPUT_FORMAT = 'mp3_44100_128'
@@ -22,15 +20,13 @@ const VOICE_FAILED_MESSAGE = 'Awaaz abhi nahi aa payi. Phir se try kar.'
 export const voice = new Hono()
 
 voice.post('/', async (c) => {
-  const blocked = guardModelRequest(c.req.raw)
-  if (blocked) return blocked
-  await requireUser(c.req.raw)
+  const parsed = await parseProtectedJson(c, VoiceRequestSchema, {
+    maxBytes: LIMITS.voice.requestMaxBytes,
+    rateLimit: 'voice',
+  })
+  if (!parsed.ok) return replyWith(c, parsed.response)
 
-  const parsed = await readJsonBody(c.req.raw, LIMITS.voice.requestMaxBytes)
-  const result = VoiceRequestSchema.safeParse(parsed)
-  if (!result.success) throw new ApiError('BAD_REQUEST')
-
-  const { text, voiceId } = result.data
+  const { text, voiceId } = parsed.data
   const preset = VOICE_PRESETS[voiceId]
   const env = getElevenLabsEnv()
 
@@ -43,8 +39,8 @@ voice.post('/', async (c) => {
   if (clientSignal.aborted) controller.abort()
   else clientSignal.addEventListener('abort', onClientAbort, { once: true })
 
-  // Timeout only guards time-to-first-byte; once audio streams, the client
-  // abort signal (and stream cancel) owns cancellation.
+  // Timeout only guards time-to-first-byte; once audio streams, the idle
+  // watchdog and client abort signal own cancellation.
   const timeout = setTimeout(() => controller.abort(), LIMITS.voice.timeoutMs)
   let response: Response
   try {
@@ -62,13 +58,14 @@ voice.post('/', async (c) => {
           model_id: preset.modelId,
           voice_settings: preset.voiceSettings,
         }),
+        redirect: 'error',
         signal: controller.signal,
       },
     )
   } catch (error) {
     clearTimeout(timeout)
     clientSignal.removeEventListener('abort', onClientAbort)
-    if (clientSignal.aborted) return new Response(null, { status: 499 })
+    if (clientSignal.aborted) return replyWith(c, new Response(null, { status: 499 }))
     const name = error instanceof Error ? error.name : 'Error'
     console.error(`[voice] upstream failed preset=${voiceId} chars=${text.length} error=${name}`)
     if (controller.signal.aborted) throw new ApiError('UPSTREAM_TIMEOUT', VOICE_TIMEOUT_MESSAGE)
@@ -91,13 +88,38 @@ voice.post('/', async (c) => {
     throw new ApiError('UPSTREAM_ERROR', VOICE_FAILED_MESSAGE)
   }
 
+  if (clientSignal.aborted) {
+    clientSignal.removeEventListener('abort', onClientAbort)
+    controller.abort()
+    await response.body.cancel().catch(() => undefined)
+    return replyWith(c, new Response(null, { status: 499 }))
+  }
+
   const upstreamReader = response.body.getReader()
   let finished = false
-  const cleanup = () => {
+  let bytesSent = 0
+  let idleTimer: ReturnType<typeof setTimeout> | null = null
+
+  const clearIdle = (): void => {
+    if (idleTimer !== null) {
+      clearTimeout(idleTimer)
+      idleTimer = null
+    }
+  }
+  const cleanup = (): void => {
     if (finished) return
     finished = true
+    clearIdle()
     clientSignal.removeEventListener('abort', onClientAbort)
   }
+  const armIdle = (): void => {
+    clearIdle()
+    idleTimer = setTimeout(() => {
+      console.error(`[voice] stream idle preset=${voiceId} chars=${text.length}`)
+      controller.abort()
+    }, LIMITS.voice.streamIdleTimeoutMs)
+  }
+  armIdle()
 
   const stream = new ReadableStream<Uint8Array>({
     async pull(streamController) {
@@ -108,6 +130,16 @@ voice.post('/', async (c) => {
           streamController.close()
           return
         }
+        bytesSent += value.byteLength
+        if (bytesSent > LIMITS.voice.maxAudioBytes) {
+          console.error(`[voice] stream too large preset=${voiceId}`)
+          cleanup()
+          controller.abort()
+          await upstreamReader.cancel().catch(() => undefined)
+          streamController.error(new Error('Voice response exceeded byte cap'))
+          return
+        }
+        armIdle()
         streamController.enqueue(value)
       } catch (error) {
         cleanup()
@@ -121,12 +153,15 @@ voice.post('/', async (c) => {
     },
   })
 
-  return new Response(stream, {
-    status: 200,
-    headers: {
-      'Content-Type': 'audio/mpeg',
-      'Cache-Control': 'private, no-store',
-      'X-Content-Type-Options': 'nosniff',
-    },
-  })
+  return replyWith(
+    c,
+    new Response(stream, {
+      status: 200,
+      headers: {
+        'Content-Type': 'audio/mpeg',
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    }),
+  )
 })

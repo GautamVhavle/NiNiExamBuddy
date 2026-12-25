@@ -4,7 +4,6 @@ import { streamStripEmDashes } from '../../shared/text.ts'
 import type { UIMessageStreamWriter } from 'ai'
 import type { AIMessageChunk } from '@langchain/core/messages'
 import type {
-  ApiErrorCode,
   ChatRequestBody,
   Feedback,
   NiniDataParts,
@@ -19,6 +18,7 @@ import {
   lastUserText,
 } from './context.ts'
 import { createChatModel, sessionCallOptions } from './model.ts'
+import { upstreamErrorCode } from './upstream.ts'
 import { PROMPT_VERSION } from './prompts/version.ts'
 import { runSideCalls } from './side-calls.ts'
 import type { SideCallResults } from './side-calls.ts'
@@ -200,72 +200,9 @@ function writeSideCallResults(
 // Stream error mapping (Hinglish, never leaks provider text, stacks or secrets)
 // ---------------------------------------------------------------------------------------------
 
-type ErrorRecord = Record<string, unknown>
-
-function readStatus(error: unknown, depth = 0): number | undefined {
-  if (depth > 4 || typeof error !== 'object' || error === null) return undefined
-  const record = error as ErrorRecord
-  for (const key of ['status', 'statusCode', 'code']) {
-    const value = record[key]
-    if (typeof value === 'number' && Number.isFinite(value)) return value
-  }
-  for (const key of ['response', 'error', 'cause']) {
-    const nested = record[key]
-    if (typeof nested === 'object' && nested !== null) {
-      const status = readStatus(nested, depth + 1)
-      if (status !== undefined) return status
-    }
-  }
-  return undefined
-}
-
-function errorText(error: unknown): string {
-  const parts: string[] = []
-  let current: unknown = error
-  for (let depth = 0; current != null && depth < 5; depth += 1) {
-    if (typeof current === 'string') {
-      parts.push(current)
-      break
-    }
-    if (typeof current !== 'object') break
-    const record = current as ErrorRecord
-    for (const key of ['name', 'code', 'type', 'message', 'error']) {
-      const value = record[key]
-      if (typeof value === 'string') parts.push(value)
-    }
-    current = record.cause
-  }
-  return parts.join(' ').toLowerCase()
-}
-
-function classifyError(error: unknown): ApiErrorCode {
-  const text = errorText(error)
-  const status = readStatus(error)
-
-  const rateLimited =
-    status === 429 ||
-    /\b429\b/.test(text) ||
-    text.includes('rate limit') ||
-    text.includes('rate_limit') ||
-    text.includes('too many requests')
-  if (rateLimited) return 'RATE_LIMITED'
-
-  const timedOut =
-    text.includes('timeout') ||
-    text.includes('timed out') ||
-    text.includes('etimedout') ||
-    // The client-abort signal is checked before classification, so a bare AbortError here
-    // comes from the provider request timeout configured in server/ai/models.ts.
-    text.includes('aborterror') ||
-    text.includes('operation was aborted')
-  if (timedOut) return 'UPSTREAM_TIMEOUT'
-
-  return 'UPSTREAM_ERROR'
-}
-
 function streamErrorText(error: unknown, signal: AbortSignal): string {
   if (signal.aborted) return ''
-  const code = classifyError(error)
+  const code = upstreamErrorCode(error)
   console.error(`[chat] ${code}`)
   return messageForCode(code)
 }
@@ -488,5 +425,11 @@ export function streamChat(input: ChatRequestBody, signal: AbortSignal, user: Au
     onError: (error) => streamErrorText(error, signal),
   })
 
-  return createUIMessageStreamResponse({ stream })
+  return createUIMessageStreamResponse({
+    stream,
+    headers: {
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  })
 }

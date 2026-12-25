@@ -13,7 +13,7 @@ applyTo: "src/**/*.ts,src/**/*.tsx,src/**/*.css"
 - React 19 function components with hooks. TypeScript strict; no `any`; `import type`. No semicolons; single quotes.
 - Features live in `src/features/<feature>/`; shared layout in `src/components/layout/`; brand objects in `src/components/brand/`; shadcn output in `src/components/ui/` (add with `npx shadcn@latest add <name>`, follow the `shadcn` skill).
 - State: local first; app settings in `useSettings` (zustand, `src/stores/settings.ts`); persistent data only through `src/lib/repos/*` (Dexie). Consult `react-state-management` before adding anything new.
-- API calls only through typed modules (`src/lib/api.ts`, `src/features/chat/transport.ts`).
+- API calls only through typed modules (`src/lib/api.ts` plus `api-error.ts`/`sse.ts`, `src/features/chat/transport.ts`).
 - Every user-visible string lives in `src/copy/` (seeded from `docs/copy-deck.md`): labels plain, jokes in helper lines/placeholders/toasts/loading/empty states, rotating pools via `pickLine`, `g()` for verb gender, Seedha mode respected.
 
 ## Look & consistency
@@ -47,4 +47,4 @@ applyTo: "src/**/*.ts,src/**/*.tsx,src/**/*.css"
 ## Verify
 
 - Add new components/states to `/dev/kitchen-sink`; check at 360 px and 1440 px in one light and one dark theme.
-- `npm run typecheck && npm run lint && npm run build`. Do not add tests.
+- `npm run typecheck && npm run lint && npm test && npm run build`. Add focused `node:test` unit tests for boundary/security helpers; do not add a test framework.

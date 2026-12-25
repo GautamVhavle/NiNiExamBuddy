@@ -15,6 +15,7 @@ import type { AuthUser } from '../auth.ts'
 import { createChatModel, sessionCallOptions } from './model.ts'
 import type { SessionCallOptions } from './model.ts'
 import { resolveModelChoice } from './models.ts'
+import { createTimeoutSignal } from './upstream.ts'
 import { buildVerifyPrompt } from './prompts/studio.ts'
 import type { StudioBasePromptInput } from './prompts/studio.ts'
 import { sanitiseUntrusted } from './safety.ts'
@@ -67,23 +68,6 @@ function normaliseSeverity(value: string | undefined): StudioVerifySeverity {
   if (key === 'blocker' || key === 'critical' || key === 'fatal' || key === 'high') return 'blocker'
   if (key === 'minor' || key === 'low' || key === 'nit' || key === 'polish') return 'minor'
   return 'major'
-}
-
-type TimeoutSignal = { signal: AbortSignal; cleanup: () => void }
-
-function createTimeoutSignal(parent: AbortSignal, timeoutMs: number): TimeoutSignal {
-  const controller = new AbortController()
-  const onAbort = () => controller.abort()
-  if (parent.aborted) controller.abort()
-  else parent.addEventListener('abort', onAbort, { once: true })
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
-  return {
-    signal: controller.signal,
-    cleanup: () => {
-      clearTimeout(timer)
-      parent.removeEventListener('abort', onAbort)
-    },
-  }
 }
 
 function toMessages(system: string, user: string): BaseMessage[] {

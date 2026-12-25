@@ -2,6 +2,7 @@
 // the full-screen exam tab. Only a small JSON request (never a file) is kept in
 // this browser's localStorage, and it is removed once the paper is generated.
 import { LIMITS } from '@shared/limits'
+import { toWirePersona } from '@shared/persona-wire'
 import { TIERS } from '@shared/tiers'
 import type {
   ContextChunk,
@@ -309,7 +310,7 @@ export async function buildQuizLaunchDraft(options: BuildQuizDraftOptions): Prom
   const request: QuizRequestBody = {
     threadId,
     tier,
-    persona,
+    persona: toWirePersona(persona),
     soul,
     difficulty: config.difficulty,
     count: clampQuizCount(config.count),
