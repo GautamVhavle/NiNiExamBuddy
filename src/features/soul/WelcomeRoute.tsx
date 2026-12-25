@@ -1,8 +1,8 @@
 // src/features/soul/WelcomeRoute.tsx, `/welcome` first-run "Pehle intro".
 // Done: save soul, seed onboarding memories, set the default persona, create the
 // "Pehli mulaqat 👋" thread with a welcome user message (`intent: 'welcome'`)
-// and open it so ChatView streams the personalised welcome reply.
-// Skip: mark onboarding skipped and land on the normal empty chat.
+// and open it so ChatView streams the personalised welcome reply. Skipping is
+// not allowed: onboarding is mandatory before any app route opens.
 import { useCallback, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { nanoid } from 'nanoid'
@@ -17,6 +17,7 @@ import { createThread, purgeThread, softDeleteThread } from '@/lib/repos/threads
 import { useSettings } from '@/stores/settings'
 import { usePersonas } from '@/features/personas/usePersonas'
 import { useOnboardingStatus } from './onboarding-gate'
+import { resolvePostOnboardingDestination } from '@/features/auth/entry-guard'
 import { OnboardingFlow } from './OnboardingFlow'
 import { RouteLoadingScene } from '@/components/experience/RouteLoadingScene'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -134,15 +135,15 @@ export default function WelcomeRoute() {
   // The flow plays the ADMITTED ceremony first, then hands back the thread to open.
   const handleFinished = useCallback(
     (result: { threadId: string }) => {
-      navigate(`/c/${result.threadId}`, { replace: true })
+      // Always the freshly created first chat, never a pre-login CTA target.
+      navigate(resolvePostOnboardingDestination(result.threadId), { replace: true })
     },
     [navigate],
   )
 
-  const handleSkip = useCallback(() => {
-    useSettings.getState().set({ onboarding: 'skipped' })
-    navigate('/chat', { replace: true })
-  }, [navigate])
+  // Kept as a safe no-op for the shared OnboardingFlow API: `/welcome` never
+  // allows skipping, and the route guard would reject a skipped learner anyway.
+  const handleSkip = useCallback(() => undefined, [])
 
   // Already done (or a saved soul healed the flag): Settings › Tu "Intro dobara de"
   // reuses OnboardingFlow directly, so `/welcome` never re-asks the intro.
@@ -162,6 +163,7 @@ export default function WelcomeRoute() {
         onDone={handleDone}
         onFinished={handleFinished}
         onSkip={handleSkip}
+        allowSkip={false}
       />
     </main>
   )

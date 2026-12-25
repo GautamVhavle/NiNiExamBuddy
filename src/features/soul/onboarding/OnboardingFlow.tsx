@@ -71,6 +71,12 @@ export type OnboardingFlowProps<Result = void> = {
   /** Called after the ADMITTED ceremony; navigate or close the dialog here. */
   onFinished?: (result: Result) => void
   onSkip: () => void
+  /**
+   * Opt-in skip affordance for embedded samples only. Defaults to false:
+   * onboarding is mandatory on `/welcome`, so the "Baad mein" escape hatch
+   * and its confirmation dialogs are not rendered.
+   */
+  allowSkip?: boolean
 }
 
 const STEP_MOOD: Record<OnboardingStepId, MascotMood> = {
@@ -154,6 +160,7 @@ export function OnboardingFlow<Result = void>({
   onDone,
   onFinished,
   onSkip,
+  allowSkip = false,
 }: OnboardingFlowProps<Result>) {
   const { reduced } = useMotionPrefs()
   const copyTone = useSettings((state) => state.copyTone)
@@ -395,10 +402,10 @@ export function OnboardingFlow<Result = void>({
   }, [])
 
   const openSkip = useCallback(() => {
-    if (phase !== 'editing') return
+    if (!allowSkip || phase !== 'editing') return
     confirmedSkipRef.current = false
     setSkipOpen(true)
-  }, [phase])
+  }, [allowSkip, phase])
 
   const closeSkip = useCallback(() => {
     setSkipOpen(false)
@@ -533,7 +540,16 @@ export function OnboardingFlow<Result = void>({
       data-slot="onboarding-flow"
       data-variant={variant}
       onKeyDown={(event) => {
-        if (event.key !== 'Escape' || !page || skipOpen || cardOpen || phase !== 'editing') return
+        if (
+          event.key !== 'Escape' ||
+          !page ||
+          !allowSkip ||
+          skipOpen ||
+          cardOpen ||
+          phase !== 'editing'
+        ) {
+          return
+        }
         event.preventDefault()
         // Keep the same Escape press from reaching the confirm dialog's own
         // dismiss listener (it mounts synchronously before the event finishes).
@@ -629,7 +645,7 @@ export function OnboardingFlow<Result = void>({
 
                 <SeedhaToggle disabled={busy} />
 
-                {page ? (
+                {page && allowSkip ? (
                   <Button
                     ref={skipBtnRef}
                     type="button"
@@ -754,7 +770,7 @@ export function OnboardingFlow<Result = void>({
         </Questionnaire>
       )}
 
-      {page ? (isMobile ? skipConfirmDrawer : skipConfirmDialog) : null}
+      {page && allowSkip ? (isMobile ? skipConfirmDrawer : skipConfirmDialog) : null}
 
       <Drawer
         open={cardOpen}

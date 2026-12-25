@@ -401,7 +401,7 @@ export default function ChatRoute() {
         : copy.nav.chat
   usePageTitle(documentTitle, { pending: titlePending })
 
-  if (routeThreadId === undefined && onboarding === 'checking') {
+  if (onboarding === 'checking') {
     return (
       <>
         <AppHeader title={copy.empty.loading.titlePending} titlePending />
@@ -409,7 +409,9 @@ export default function ChatRoute() {
       </>
     )
   }
-  if (routeThreadId === undefined && onboarding === 'pending') {
+  // Defense in depth on top of RequireOnboarding: no chat route (draft or
+  // saved thread) opens until the learner has a saved soul.
+  if (onboarding !== 'done') {
     return <Navigate to="/welcome" replace />
   }
 

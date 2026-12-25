@@ -4,6 +4,7 @@
 // "haan pakka" wipe. Dexie, export/import/wipe semantics and toasts unchanged.
 import { useCallback, useEffect, useId, useState } from 'react'
 import type { ChangeEvent } from 'react'
+import { useNavigate } from 'react-router'
 import { ShieldIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { scopedKey } from '@/lib/user-scope'
@@ -64,6 +65,7 @@ async function readStorageState(): Promise<StorageState> {
 }
 
 export default function DataSection() {
+  const navigate = useNavigate()
   const section = copy.settings.data
   const helpers = copy.settings.helpers
   const flash = useSavedFlash()
@@ -131,7 +133,7 @@ export default function DataSection() {
       try {
         const summary = await importAll(file)
         // A restored soul means the intro already happened on the other device.
-        await reconcileOnboarding().catch(() => undefined)
+        const onboarding = await reconcileOnboarding().catch(() => 'pending' as const)
         setImportReceipt(summary)
         toast.success(
           section.importDone
@@ -140,6 +142,7 @@ export default function DataSection() {
             .replace('{memories}', String(summary.counts.memories)),
         )
         await refreshStorage()
+        if (onboarding !== 'done') navigate('/welcome', { replace: true })
       } catch (error) {
         toast.error(error instanceof DataError ? error.message : section.importFailed)
       } finally {
@@ -208,17 +211,13 @@ export default function DataSection() {
   const handleWipeEverything = async () => {
     if (!typedMatches) return
     try {
-      const previousOnboarding = useSettings.getState().onboarding
       const wiped = await wipeAll()
       if (!wiped) {
         toast.error(section.deleteEverythingFailed)
         return
       }
-      const settings = useSettings.getState()
-      settings.reset()
-      // Keep the app on the in-app empty state after a wipe (never trap a
-      // restored backup behind the first-run onboarding redirect).
-      settings.set({ onboarding: previousOnboarding === 'pending' ? 'skipped' : previousOnboarding })
+      // A full wipe removes the soul too, so onboarding becomes mandatory again.
+      useSettings.getState().reset()
       try {
         window.localStorage.removeItem(scopedKey(INTRO_CARD_KEY))
       } catch {
@@ -231,6 +230,8 @@ export default function DataSection() {
       closeConfirm()
       await refreshStorage()
       toast.success(section.deleteEverythingDone)
+      // The soul was wiped with everything else: onboarding is mandatory again.
+      navigate('/welcome', { replace: true })
     } catch {
       toast.error(section.deleteEverythingFailed)
     }

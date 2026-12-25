@@ -376,27 +376,36 @@ const routes: RouteObject[] = [
         hydrateFallbackElement: <RouteLoading />,
         children: [
           {
-            path: 'quiz',
-            lazy: lazyPage(() => import('@/features/quiz/QuizPlayRoute')),
+            // Onboarding is mandatory for every app route. `/welcome` stays a
+            // sibling below so it remains reachable while onboarding is pending.
+            lazy: lazyPage(() => import('@/features/auth/RequireOnboarding')),
             ErrorBoundary: RouteError,
             hydrateFallbackElement: <RouteLoading />,
-          },
-          {
-            // Studio artifact opened in its own tab (still sandboxed in ArtifactFrame).
-            path: 'studio/:kind/:id',
-            lazy: lazyPage(() =>
-              import('@/features/studio/StudioOpenRoute').then((module) => ({
-                default: module.StudioOpenRoute,
-              })),
-            ),
-            ErrorBoundary: RouteError,
-            hydrateFallbackElement: <RouteLoading />,
-          },
-          {
-            element: <ShellLayout />,
-            ErrorBoundary: RouteError,
-            hydrateFallbackElement: <RouteLoading />,
-            children: shellRoutes,
+            children: [
+              {
+                path: 'quiz',
+                lazy: lazyPage(() => import('@/features/quiz/QuizPlayRoute')),
+                ErrorBoundary: RouteError,
+                hydrateFallbackElement: <RouteLoading />,
+              },
+              {
+                // Studio artifact opened in its own tab (still sandboxed in ArtifactFrame).
+                path: 'studio/:kind/:id',
+                lazy: lazyPage(() =>
+                  import('@/features/studio/StudioOpenRoute').then((module) => ({
+                    default: module.StudioOpenRoute,
+                  })),
+                ),
+                ErrorBoundary: RouteError,
+                hydrateFallbackElement: <RouteLoading />,
+              },
+              {
+                element: <ShellLayout />,
+                ErrorBoundary: RouteError,
+                hydrateFallbackElement: <RouteLoading />,
+                children: shellRoutes,
+              },
+            ],
           },
           {
             // First-run "Pehle intro" lives outside the app shell: full screen,

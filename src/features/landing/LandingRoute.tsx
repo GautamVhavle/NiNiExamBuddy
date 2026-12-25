@@ -18,8 +18,9 @@ import { copy } from '@/copy'
 import { NiniCat, type NiniCatHandle } from '@/components/brand/NiniCat'
 import { MAKER_URL } from '@/lib/links'
 import { haptic, useMotionPrefs } from '@/lib/motion'
-import { useSettings } from '@/stores/settings'
 import { useVoicePlayer } from '@/features/voice/player'
+import { resolveLandingEntry } from '@/features/auth/entry-guard'
+import { useSettings } from '@/stores/settings'
 import { DashboardDemo } from './DashboardDemo'
 import { LandingDemoProvider } from './LandingDemoProvider'
 import { BackToTop, LandingMarquee, ScrollProgress } from './LandingFx'
@@ -525,9 +526,9 @@ function LandingFooter() {
 
 export default function LandingRoute() {
   const onboarding = useSettings((state) => state.onboarding)
-  const startTo = onboarding === 'pending' ? '/welcome' : '/chat'
-  const startLabel =
-    onboarding === 'pending' ? copy.landing.hero.start : copy.landing.hero.startReturning
+  const entry = resolveLandingEntry(onboarding)
+  const startTo = entry.to
+  const startLabel = entry.returning ? copy.landing.hero.startReturning : copy.landing.hero.start
 
   // Leaving the landing page stops any playing character voice sample.
   useEffect(() => {
