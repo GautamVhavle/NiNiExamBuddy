@@ -1,12 +1,11 @@
 // src/features/chat/build-request.ts, client-side request assembly for POST /api/chat.
 // Implements docs/ai-engineering §4 steps 1–9: window + compaction, soul
 // selection (features/memory/select.ts, §6.4) and the §6.3 memory-ops cadence.
-import { AUTO_COMPACT_THRESHOLD_PERCENT } from '@shared/context-map'
+import { planHistoryWindow } from '@shared/history-window'
 import { ASSISTANT_TEXT_MAX, LIMITS } from '@shared/limits'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import { toWirePersona } from '@shared/persona-wire'
 import { TIERS } from '@shared/tiers'
-import { estimateTokens } from '@shared/tokens'
 import type {
   ChatIntent,
   ChatRequestBody,
@@ -32,17 +31,11 @@ import { buildThreadScope } from '@/lib/thread-context'
 import { useSettings } from '@/stores/settings'
 
 const TRUNCATION_MARKER = '\n…[beech ka hissa kaat diya]…\n'
-const IMAGE_TOKENS = 1_000
 const CHARS_PER_TOKEN = 3.5
 const LONG_MESSAGE_SHARE = 0.25
 const HEAD_SHARE = 0.6
 const TAIL_SHARE = 0.2
 const DROPPED_IMAGE_TEXT = '[Photo budget ke liye hata di]'
-// docs/ai-engineering §4 step 5: compaction thresholds and caps.
-const COMPACT_MIN_TOKENS = 1_500
-const COMPACT_OVERFLOW_SHARE = 0.15
-const COMPACT_OVERFLOW_COUNT = 12
-const COMPACT_TOKEN_SHARE = 0.5
 
 type MessagePart = NiniUIMessage['parts'][number]
 
@@ -176,107 +169,6 @@ function capLongMessages(messages: NiniUIMessage[], tier: TierId): NiniUIMessage
     if (index === messages.length - 1 && !isAssistant) return message
     return truncateMessage(message, max)
   })
-}
-
-function messageTokens(message: NiniUIMessage): number {
-  let tokens = 0
-  for (const part of message.parts) {
-    if (part.type === 'text') tokens += estimateTokens(part.text)
-    else if (part.type === 'file' && isImageMediaType(part.mediaType)) tokens += IMAGE_TOKENS
-  }
-  return tokens
-}
-
-/**
- * Step 4: walk backwards until the history budget or `windowMaxMessages`;
- * the newest message, the newest user message and the assistant turn right
- * before it always make the cut.
- */
-function selectWindow(messages: NiniUIMessage[], tier: TierId): NiniUIMessage[] {
-  if (messages.length === 0) return []
-  const historyBudget = TIERS[tier].budgets.historyTokens
-  const lastIndex = messages.length - 1
-  let newestUserIndex = -1
-  for (let index = lastIndex; index >= 0; index -= 1) {
-    if (messages[index].role === 'user') {
-      newestUserIndex = index
-      break
-    }
-  }
-
-  const forced = new Set<number>([lastIndex])
-  if (newestUserIndex >= 0) {
-    forced.add(newestUserIndex)
-    const before = newestUserIndex - 1
-    if (before >= 0 && messages[before].role === 'assistant') forced.add(before)
-  }
-
-  const picked: NiniUIMessage[] = []
-  let usedTokens = 0
-  for (let index = lastIndex; index >= 0; index -= 1) {
-    const message = messages[index]
-    const tokens = messageTokens(message)
-    if (!forced.has(index)) {
-      if (picked.length >= LIMITS.windowMaxMessages) break
-      if (usedTokens + tokens > historyBudget) break
-    }
-    picked.push(message)
-    usedTokens += tokens
-  }
-  return picked.reverse()
-}
-
-/**
- * Step 5: incremental, anchored compaction set. `overflow` is every cleaned
- * message after `threadMemory.upToMessageId` (or from the start when there is
- * no memory yet) that fell outside the history window. Once the overflow is
- * big enough, send its oldest-first prefix capped at `compactMaxMessages` and
- * half the history budget; the server anchors the merged memory to the last
- * compacted message so the next turn only offers what is still uncovered.
- */
-function selectCompactionMessages(
-  all: NiniUIMessage[],
-  windowMessages: NiniUIMessage[],
-  threadMemory: Thread['memory'],
-  tier: TierId,
-): NiniUIMessage[] {
-  if (all.length === 0 || windowMessages.length === 0) return []
-  const windowFirst = windowMessages[0]
-  if (!windowFirst) return []
-  const windowStart = all.findIndex((message) => message.id === windowFirst.id)
-  if (windowStart <= 0) return []
-
-  let firstUncovered = 0
-  if (threadMemory !== undefined) {
-    const anchor = all.findIndex((message) => message.id === threadMemory.upToMessageId)
-    firstUncovered = anchor >= 0 ? anchor + 1 : 0
-  }
-  if (firstUncovered >= windowStart) return []
-  const overflow = all.slice(firstUncovered, windowStart)
-
-  const historyBudget = TIERS[tier].budgets.historyTokens
-  const overflowTokens = overflow.reduce((sum, message) => sum + messageTokens(message), 0)
-  const windowTokens = windowMessages.reduce((sum, message) => sum + messageTokens(message), 0)
-  const threshold = Math.max(COMPACT_MIN_TOKENS, COMPACT_OVERFLOW_SHARE * historyBudget)
-  // Auto-compaction: besides the existing overflow thresholds, compact as soon
-  // as the active window is at/above 80% of the history allowance. This makes
-  // "the limit was hit" reliably schedule compaction with the next request.
-  const windowIsHot = windowTokens >= (historyBudget * AUTO_COMPACT_THRESHOLD_PERCENT) / 100
-  if (overflowTokens <= threshold && overflow.length < COMPACT_OVERFLOW_COUNT && !windowIsHot) {
-    return []
-  }
-
-  const tokenCap = COMPACT_TOKEN_SHARE * historyBudget
-  const compact: NiniUIMessage[] = []
-  let usedTokens = 0
-  for (const message of overflow) {
-    if (compact.length >= LIMITS.compactMaxMessages) break
-    const tokens = messageTokens(message)
-    if (compact.length > 0 && usedTokens + tokens > tokenCap) break
-    compact.push(message)
-    usedTokens += tokens
-  }
-  return compact
 }
 
 function isMarkerOnlyMessage(message: NiniUIMessage): boolean {
@@ -501,14 +393,12 @@ export async function buildChatRequest(input: BuildChatRequestInput): Promise<Ch
   const personaId = thread?.personaId ?? settings.defaultPersonaId
   const persona = await resolvePersona(personaId)
 
-  // Steps 1–4: clean → image rules → long-message truncation → window.
+  // Steps 1–5: clean → image rules → long-message truncation → anchored,
+  // cache-stable history window + proactive/overflow compaction batch.
   const cleaned = cleanMessages(input.messages)
   const withoutOldImages = stripOlderImages(cleaned)
   const capped = capLongMessages(withoutOldImages, tier)
-  const windowMessages = selectWindow(capped, tier)
-
-  // Step 5: compaction set from overflow outside the window (anchored to thread.memory).
-  const compact = selectCompactionMessages(capped, windowMessages, thread?.memory, tier)
+  const { windowMessages, compact } = planHistoryWindow(capped, thread?.memory, tier)
 
   // Step 6: soul profile + relevant memories + this thread's shaky concepts (§6.4).
   const soulQuery = latestUserText(windowMessages)

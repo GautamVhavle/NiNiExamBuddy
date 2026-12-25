@@ -208,3 +208,16 @@
 - `npm run build` succeeded
 - `npm run check:readme` passed (README 25,964 bytes)
 - `npx playwright test e2e/context-map.spec.ts` 2/2 passed (desktop Dialog + 390 px Drawer, no horizontal overflow, 44 px legend controls)
+
+
+## Follow-up: anchored history window + proactive batch compaction (implemented)
+
+**Files:** Create `shared/history-window.ts`, `shared/__tests__/history-window.test.ts`; modify `src/features/chat/build-request.ts`; update `docs/ai-engineering.md`, `docs/architecture.md`.
+
+- [x] Skip messages at/before `threadMemory.upToMessageId` (all uncovered if anchor missing).
+- [x] Keep uncovered history append-only below the high-water mark (80% tokens or 80% of `windowMaxMessages` = 32 messages).
+- [x] At/above high-water, schedule oldest complete turns (~35% budget and ~35% count, leaving at least the last two messages, safe user-turn cut) as `compact` while keeping them in the request; next turn drops them via the new anchor.
+- [x] Preserve legacy overflow fallback when uncovered history cannot fit the window (`windowMaxMessages` or token budget, thresholds max(1500, 15%) / 12 / full-hot window).
+- [x] Tests: 9 new `history-window` cases (anchor skip, missing anchor, suffix window, token high-water, count high-water, boundary/last-two safety, anchor progression, already-summarised active, overflow fallback).
+
+**Verification (follow-up):** `npm run typecheck`; `npm run lint` (exit 0); `npm test` 90/90; `npm run build`; `npm run check:readme`; `npx playwright test` 3/3.
