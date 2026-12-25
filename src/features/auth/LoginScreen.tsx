@@ -38,15 +38,6 @@ export function LoginScreen({ returnTo }: LoginScreenProps) {
         },
         appState: { returnTo },
       }),
-    signup: (value) =>
-      loginWithRedirect({
-        authorizationParams: {
-          connection: DATABASE_CONNECTION,
-          screen_hint: 'signup',
-          ...(value ? { login_hint: value } : {}),
-        },
-        appState: { returnTo },
-      }),
   }
 
   return (

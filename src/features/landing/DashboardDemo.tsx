@@ -43,6 +43,7 @@ import { haptic, useMotionPrefs } from '@/lib/motion'
 import { notebookAccent, notebookTint } from '@/lib/notebook-style'
 import { useLandingDemo, type DemoTab } from './demo-context'
 import { DashboardChat, type DemoStreamingReply } from './demo/DashboardChat'
+import { EntryLink } from './EntryLink'
 import { DashboardStash } from './demo/DashboardStash'
 import { QuizDemo } from './demo/QuizDemo'
 import { GameDemo } from './demo/GameDemo'
@@ -1260,13 +1261,13 @@ export function DashboardDemo() {
                 <span className="leading-none tabular-nums">7%</span>
               </span>
 
-              <Link
+              <EntryLink
                 to="/chat"
                 className="hidden min-h-9 shrink-0 items-center gap-1 rounded-full border-2 border-foreground/80 bg-background px-2.5 text-[11px] font-bold text-foreground shadow-ink transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-accent xl:inline-flex"
               >
                 {copy.landing.nav.openChatShort}
                 <ArrowUpRightIcon aria-hidden="true" className="size-3.5" />
-              </Link>
+              </EntryLink>
             </div>
           </header>
 

@@ -29,6 +29,7 @@ import { VoiceSection } from './VoiceSection'
 import { LandingDayScene } from './LandingScenes'
 import { SelfLearnSection } from './SelfLearnSection'
 import { GithubStarLink, PixelFlower, PixelSparkle, SquiggleDoodle } from './LandingBits'
+import { EntryLink } from './EntryLink'
 import {
   AudienceSection,
   FaqSection,
@@ -90,7 +91,7 @@ function LandingHeader() {
   const prefetchedRef = useRef(false)
   const navigation = useNavigation()
   const chatPending =
-    navigation.state === 'loading' && navigation.location?.pathname === '/chat'
+    navigation.state === 'loading' && navigation.location?.pathname === '/login'
 
   // Warm the lazy auth and chat chunks as soon as someone reaches for the CTA,
   // so the first click opens promptly instead of looking unresponsive.
@@ -100,6 +101,7 @@ function LandingHeader() {
     void Promise.allSettled([
       import('@/features/auth/AuthLayout'),
       import('@/features/auth/RequireAuth'),
+      import('@/features/auth/RequireOnboarding'),
       import('@/features/auth/LoginRoute'),
       import('@/features/chat/ChatRoute'),
     ])
@@ -214,7 +216,7 @@ function LandingHeader() {
           </nav>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <Link
+            <EntryLink
               to="/chat"
               onPointerEnter={prefetchChatRoute}
               onPointerDown={prefetchChatRoute}
@@ -233,7 +235,7 @@ function LandingHeader() {
               {chatPending ? null : (
                 <ArrowUpRightIcon aria-hidden="true" className="size-4" />
               )}
-            </Link>
+            </EntryLink>
             <button
               ref={menuButtonRef}
               type="button"
@@ -280,7 +282,7 @@ function LandingHeader() {
               ))}
             </nav>
             <div className="mt-3 flex flex-col gap-2 border-t border-ld-line pt-3">
-              <Link
+              <EntryLink
                 to="/chat"
                 onClick={() => setMenuOpen(false)}
                 onPointerEnter={prefetchChatRoute}
@@ -291,10 +293,7 @@ function LandingHeader() {
               >
                 {copy.landing.nav.openChat}
                 <ArrowUpRightIcon aria-hidden="true" className="size-4" />
-              </Link>
-              <p className="min-w-0 text-center font-hand text-xs leading-snug font-bold text-ld-muted">
-                {copy.landing.nav.loginNote}
-              </p>
+              </EntryLink>
             </div>
           </div>
         ) : null}
@@ -341,10 +340,10 @@ function HeroSection({ startTo, startLabel }: { startTo: string; startLabel: str
         </p>
 
         <div className="mt-6 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
-          <Link to={startTo} className="ld-btn ld-btn-primary w-full max-w-xs sm:w-auto">
+          <EntryLink to={startTo} className="ld-btn ld-btn-primary w-full max-w-xs sm:w-auto">
             {startLabel}
             <ArrowRightIcon aria-hidden="true" className="size-4" />
-          </Link>
+          </EntryLink>
           <a href="#tools" className="ld-btn ld-btn-secondary w-full max-w-xs sm:w-auto">
             {h.browseTools}
           </a>
@@ -394,10 +393,10 @@ function FooterColumn({
           return (
             <li key={link.label}>
               {link.to ? (
-                <Link to={link.to} className={className}>
+                <EntryLink to={link.to} className={className}>
                   {marker}
                   {link.label}
-                </Link>
+                </EntryLink>
               ) : (
                 <a href={link.href} className={className}>
                   {marker}
@@ -489,7 +488,6 @@ function LandingFooter() {
             title={f.accountTitle}
             links={[
               { label: f.account.login, to: '/login' },
-              { label: f.account.signup, to: '/login' },
               { label: f.account.intro, to: '/welcome' },
               { label: f.account.settings, to: '/settings' },
             ]}

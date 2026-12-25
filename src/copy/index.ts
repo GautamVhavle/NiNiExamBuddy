@@ -70,8 +70,6 @@ export const copy = {
       emailInvalid: 'Email thoda theek karke daal, jaise naam@site.com.',
       emailContinue: 'Email se aage badho',
       passwordNote: 'Password Auth0 ke secure page pe lagega.',
-      signupLead: 'Pehli baar yahan?',
-      signup: 'Naya account bana',
       backHome: 'Ghar wapas',
       redirecting: 'Login khol rahe hain…',
       errorTitle: 'Login mein dikkat aayi',
@@ -241,7 +239,6 @@ export const copy = {
       openChat: 'Chat kholo',
       openChatShort: 'Chat',
       opening: 'Khol raha hoon…',
-      loginNote: 'Google ya email se ek baar login, phir seedha padhai.',
       menuOpen: 'Menu kholo',
       menuClose: 'Menu band kar',
       homeAria: 'NiNiExamBuddy home',
@@ -875,7 +872,7 @@ export const copy = {
           a: 'Ek Hinglish study buddy. Tu doubt ya topic bhejta hai, NiNi use desi analogy, step-by-step breakdown aur chhote example se samjhati hai. Phir quiz, flashcards, mini game, cheat sheet ya one-page visual se revise karwati hai.',
         },
         {
-          q: 'Kya isme signup karna padta hai?',
+          q: 'Kya isme login karna padta hai?',
           a: 'Haan, ek baar login karna padta hai, Google ya email se. Login Auth0 sambhalta hai, password app kabhi nahi dekhta. Uske baad app tere browser mein chalti hai aur har account ka data alag rehta hai.',
         },
         {
@@ -949,7 +946,6 @@ export const copy = {
       },
       account: {
         login: 'Login',
-        signup: 'Naya account',
         intro: 'Pehle intro',
         settings: 'Settings',
       },

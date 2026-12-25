@@ -133,4 +133,30 @@ describe('entry guard policy', () => {
     assert.match(welcomeSource, /resolvePostOnboardingDestination\(result\.threadId\)/)
     assert.match(requireSource, /resolveProtectedAccess\(isAuthenticated, onboarding\)/)
   })
+
+  it('landing entry CTAs go straight to login with the requested path and no signup UI', () => {
+    const entryLinkSource = readFileSync(
+      new URL('../../src/features/landing/EntryLink.tsx', import.meta.url),
+      'utf8',
+    )
+    const landingSource = readFileSync(
+      new URL('../../src/features/landing/LandingRoute.tsx', import.meta.url),
+      'utf8',
+    )
+    const loginScreenSource = readFileSync(
+      new URL('../../src/features/auth/LoginScreen.tsx', import.meta.url),
+      'utf8',
+    )
+    const loginCardSource = readFileSync(
+      new URL('../../src/features/auth/LoginCard.tsx', import.meta.url),
+      'utf8',
+    )
+
+    assert.match(entryLinkSource, /to="\/login"/)
+    assert.match(entryLinkSource, /state=\{\{ from: to \}\}/)
+    assert.match(landingSource, /<EntryLink/)
+    assert.doesNotMatch(landingSource, /loginNote|account\.signup/)
+    assert.doesNotMatch(loginScreenSource, /screen_hint:\s*'signup'|signup:/)
+    assert.doesNotMatch(loginCardSource, /signupLead|handlers\.signup|pending === 'signup'/)
+  })
 })

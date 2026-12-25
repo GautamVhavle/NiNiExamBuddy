@@ -4,7 +4,6 @@
 // staged scenes) is only used as layout inspiration.
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   ArrowRightIcon,
@@ -30,6 +29,7 @@ import type { PersonaConfig } from '@shared/types'
 import { haptic, useMotionPrefs } from '@/lib/motion'
 import { VoiceSampleButton } from './VoiceSampleButton'
 import { PixelFlower, PixelSparkle, SquiggleDoodle } from './LandingBits'
+import { EntryLink } from './EntryLink'
 
 const PERSONA_BY_ID = new Map(BUILT_IN_PERSONAS.map((persona) => [persona.id, persona]))
 
@@ -269,13 +269,13 @@ export function TeachersSection() {
                       {t.customBody}
                     </p>
                   </div>
-                  <Link
+                  <EntryLink
                     to="/characters"
                     className="ld-btn ld-btn-primary min-h-11 w-full shrink-0 px-5 text-sm sm:w-auto"
                   >
                     {t.customCta}
                     <ArrowUpRightIcon aria-hidden="true" className="size-4" />
-                  </Link>
+                  </EntryLink>
                 </div>
               </div>
             </div>
@@ -981,10 +981,10 @@ export function FinalCtaSection({
               {f.body}
             </p>
             <div className="mx-auto mt-8 flex w-full max-w-md flex-col items-stretch justify-center sm:max-w-none sm:flex-row sm:items-center">
-              <Link to={startTo} className="ld-btn ld-btn-lemon w-full sm:w-auto">
+              <EntryLink to={startTo} className="ld-btn ld-btn-lemon w-full sm:w-auto">
                 {startLabel}
                 <ArrowRightIcon aria-hidden="true" className="size-4" />
-              </Link>
+              </EntryLink>
             </div>
             <p className="ld-final-copy mt-4 font-mono text-xs font-medium tracking-wide text-white/85">
               {f.note}

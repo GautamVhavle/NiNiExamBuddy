@@ -16,12 +16,11 @@ import { GoogleIcon } from './GoogleIcon'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export type PendingAction = 'google' | 'email' | 'signup' | null
+export type PendingAction = 'google' | 'email' | null
 
 export type LoginHandlers = {
   google: () => Promise<void>
   email: (email: string) => Promise<void>
-  signup: (email: string | null) => Promise<void>
 }
 
 export type LoginCardProps = {
@@ -72,7 +71,7 @@ function RedirectingLine({
 
 /**
  * Branded login card (docs/design-system.md §7): NiNi peeking over a paper
- * card with Google, email and signup actions. Presentational: the container
+ * card with Google and email login actions. Presentational: the container
  * supplies the Auth0 redirect handlers, so the kitchen sink can render it too.
  */
 export function LoginCard({
@@ -126,11 +125,6 @@ export function LoginCard({
       return
     }
     void run('email', () => handlers.email(trimmedEmail))
-  }
-
-  const handleSignup = () => {
-    setSubmitted(true)
-    void run('signup', () => handlers.signup(emailValid ? trimmedEmail : null))
   }
 
   return (
@@ -277,23 +271,6 @@ export function LoginCard({
             </Button>
             <RedirectingLine active={pending === 'email'} action="email" />
           </form>
-
-          <p className="flex min-w-0 flex-wrap items-center justify-center gap-x-1 text-center font-hand text-sm text-muted-foreground">
-            <span className="min-w-0">{copy.auth.login.signupLead}</span>
-            <button
-              type="button"
-              disabled={busy}
-              aria-busy={pending === 'signup' ? true : undefined}
-              onClick={handleSignup}
-              className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-md px-1.5 font-bold text-primary underline underline-offset-4 outline-none transition-colors ease-out hover:text-primary/80 focus-visible:inset-ring-2 focus-visible:inset-ring-ring disabled:opacity-50 motion-reduce:transition-none"
-            >
-              {pending === 'signup' ? <Spinner aria-hidden="true" className="size-3.5" /> : null}
-              <span className="min-w-0 wrap-break-word">
-                {pending === 'signup' ? copy.auth.login.redirecting : copy.auth.login.signup}
-              </span>
-            </button>
-          </p>
-          <RedirectingLine active={pending === 'signup'} action="signup" />
         </div>
       </section>
 

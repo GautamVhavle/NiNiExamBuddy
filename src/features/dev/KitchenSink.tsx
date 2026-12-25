@@ -7749,7 +7749,6 @@ function AuthStatesSample() {
   const handlers = {
     google: async () => undefined,
     email: async () => undefined,
-    signup: async () => undefined,
   }
 
   return (
