@@ -613,6 +613,11 @@ html[data-motion='reduced'] .ld-tilt {
   white-space: nowrap;
 }
 
+.landing .ld-demo-window input:focus-visible,
+.landing .ld-demo-window textarea:focus-visible {
+  outline: none;
+}
+
 .ld-demo-window .ld-demo-prose > p:not([data-slot]),
 .ld-demo-window .ld-demo-prose li {
   margin: 0;
@@ -760,6 +765,38 @@ html[data-motion='reduced'] .ld-tilt {
   animation: ld-mini-wave 0.72s ease-in-out infinite alternate;
 }
 
+@keyframes ld-scan-line {
+  0%,
+  100% {
+    top: 16%;
+    opacity: 0.35;
+  }
+  50% {
+    top: 80%;
+    opacity: 0.9;
+  }
+}
+
+.ld-scan-line {
+  animation: ld-scan-line 2.6s ease-in-out infinite;
+}
+
+@keyframes ld-sound-ripple {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.07);
+    opacity: 0.2;
+  }
+}
+
+.ld-sound-ripple {
+  animation: ld-sound-ripple 3s ease-in-out infinite;
+}
+
 /* Feature marquee ribbon under the hero. */
 .ld-marquee {
   overflow: hidden;
@@ -792,6 +829,8 @@ html[data-motion='reduced'] .ld-tilt {
   .ld-theme-flash,
   .ld-view-in,
   .ld-mini-wave-bar,
+  .ld-scan-line,
+  .ld-sound-ripple,
   .ld-audio-bars-active .ld-audio-bar,
   .ld-thinking-dots span,
   .ld-typing-caret {
@@ -804,6 +843,8 @@ html[data-motion='reduced'] .ld-tilt {
 [data-motion='reduced'] .landing .ld-theme-flash,
 [data-motion='reduced'] .landing .ld-view-in,
 [data-motion='reduced'] .landing .ld-mini-wave-bar,
+[data-motion='reduced'] .landing .ld-scan-line,
+[data-motion='reduced'] .landing .ld-sound-ripple,
 [data-motion='reduced'] .landing .ld-audio-bars-active .ld-audio-bar,
 [data-motion='reduced'] .landing .ld-thinking-dots span,
 [data-motion='reduced'] .landing .ld-typing-caret {

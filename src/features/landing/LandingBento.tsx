@@ -204,7 +204,6 @@ function DoubtBento() {
             variant="landing"
             showBars
             className="ml-auto"
-            title={copy.landing.dashboard.voiceSampleNote}
           />
         </div>
 

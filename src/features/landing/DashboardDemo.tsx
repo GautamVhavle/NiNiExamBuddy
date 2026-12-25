@@ -1422,15 +1422,6 @@ export function DashboardDemo() {
           ) : null}
         </AnimatePresence>
       </div>
-
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
-        <p className="min-w-0 font-hand text-[11px] leading-snug font-bold text-ld-muted">
-          {d.demoNote}
-        </p>
-        <p className="min-w-0 font-mono text-[9px] leading-snug tracking-wide text-ld-muted/85 uppercase sm:text-[10px]">
-          {d.voiceSampleNote}
-        </p>
-      </div>
     </div>
   )
 }

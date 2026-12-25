@@ -71,6 +71,64 @@ function resumeCurrent(): void {
   })
 }
 
+function handlePlayFailure(
+  token: number,
+  key: string,
+  voiceId: VoiceId | null,
+  error: unknown,
+): void {
+  if (token !== playToken) return
+  if (error instanceof Error && error.name === 'NotAllowedError') {
+    useVoicePlayer.setState({ key, status: 'ready', voiceId })
+    showToast(copy.voice.errors.blocked)
+    return
+  }
+  if (
+    (error instanceof DOMException && error.name === 'AbortError') ||
+    (error instanceof Error && error.name === 'AbortError')
+  ) {
+    discardCurrent()
+    return
+  }
+  showToast(copy.voice.errors.generic)
+  discardCurrent()
+}
+
+/**
+ * Static bundled samples must call `audio.play()` synchronously inside the
+ * click handler so Safari/iOS keeps the user gesture. No loader await here.
+ */
+function startStaticSample(key: string, src: string): void {
+  cleanupCurrent(true)
+  const token = playToken
+  useVoicePlayer.setState({ key, status: 'playing', voiceId: null })
+  const audio = new Audio()
+  currentAudio = audio
+  audio.preload = 'auto'
+  audio.src = src
+  audio.onended = () => {
+    if (token !== playToken) return
+    cleanupCurrent(false)
+    resetState()
+  }
+  audio.onerror = () => {
+    if (token !== playToken) return
+    showToast(copy.voice.errors.generic)
+    cleanupCurrent(false)
+    resetState()
+  }
+  try {
+    const playPromise = audio.play()
+    if (playPromise !== undefined) {
+      void playPromise.catch((error: unknown) => {
+        handlePlayFailure(token, key, null, error)
+      })
+    }
+  } catch (error) {
+    handlePlayFailure(token, key, null, error)
+  }
+}
+
 async function startPlayback(
   key: string,
   voiceId: VoiceId | null,
@@ -185,7 +243,7 @@ export const useVoicePlayer = create<VoicePlayerState>((set, get) => ({
       discardCurrent()
       return
     }
-    void startPlayback(key, null, async () => ({ source: src, objectUrl: false }))
+    startStaticSample(key, src)
   },
 
   stop: () => {

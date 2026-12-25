@@ -49,7 +49,7 @@ function MicDemoCard() {
   return (
     <article
       data-slot="landing-voice-mic"
-      className="relative flex h-full min-w-0 flex-col overflow-hidden rounded-[28px] border-2 border-ld-ink bg-[#fffdf8] p-4 shadow-[6px_6px_0_var(--ld-ink)] sm:p-7"
+      className="relative flex h-full min-w-0 flex-col overflow-clip rounded-[28px] border-2 border-ld-ink bg-[#fffdf8] p-4 shadow-[6px_6px_0_var(--ld-ink)] sm:p-7"
     >
       <span
         aria-hidden="true"
@@ -181,15 +181,12 @@ function MicDemoCard() {
         </ol>
       </div>
 
-      <div className="relative mt-4 flex min-w-0 flex-col gap-2">
+      <div className="relative mt-4">
         <p className="flex min-w-0 items-start gap-2 rounded-xl border border-dashed border-ld-ink/20 bg-ld-card/55 px-3 py-2.5 text-xs leading-relaxed text-ld-muted">
           <ShieldCheckIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ld-blue" />
           <span className="min-w-0">
             {v.hint} <strong className="font-semibold text-ld-ink">{v.privacy}</strong>
           </span>
-        </p>
-        <p className="font-hand text-[11px] leading-snug font-bold text-ld-muted">
-          {v.demoNote}
         </p>
       </div>
     </article>
@@ -211,17 +208,19 @@ function AudioDemoCard() {
   const loading = activeStatus === 'loading'
   const playing = activeStatus === 'playing'
 
-  const selectPersona = (id: string) => {
-    if (id === selectedId) return
-    useVoicePlayer.getState().stop()
-    setSelectedId(id)
+  const selectPersona = (option: (typeof BUILT_IN_PERSONAS)[number]) => {
+    setSelectedId(option.id)
+    toggleSample({
+      key: `landing-voice:${option.id}`,
+      src: personaSampleSrc(option),
+    })
     haptic('tap')
   }
 
   return (
     <article
       data-slot="landing-voice-audio"
-      className="relative flex h-full min-w-0 flex-col overflow-hidden rounded-[28px] border-2 border-ld-ink bg-[linear-gradient(180deg,#d9ccff_0%,#ffe9f1_58%,#fffdf8_100%)] p-4 shadow-[6px_6px_0_var(--ld-ink)] sm:p-7"
+      className="relative flex h-full min-w-0 flex-col overflow-clip rounded-[28px] border-2 border-ld-ink bg-[linear-gradient(180deg,#d9ccff_0%,#ffe9f1_58%,#fffdf8_100%)] p-4 shadow-[6px_6px_0_var(--ld-ink)] sm:p-7"
     >
       <span
         aria-hidden="true"
@@ -267,7 +266,8 @@ function AudioDemoCard() {
               data-persona-id={option.id}
               aria-checked={selected}
               aria-label={option.name}
-              onClick={() => selectPersona(option.id)}
+              title={`${option.name} · ${v.play}`}
+              onClick={() => selectPersona(option)}
               className={cn(
                 'flex min-h-11 min-w-0 items-center gap-2 rounded-xl border-2 px-2 py-1.5 text-left transition-[transform,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none',
                 selected
@@ -375,16 +375,7 @@ function AudioDemoCard() {
             ))}
           </div>
         </div>
-
-        <p className="mt-3 flex min-w-0 items-start gap-1.5 font-hand text-[11px] leading-snug font-bold text-ld-muted">
-          <SparklesIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-ld-blue" />
-          <span className="min-w-0">{v.autoPlayNote}</span>
-        </p>
       </div>
-
-      <p className="relative mt-3 font-hand text-[11px] leading-snug font-bold text-ld-muted">
-        {v.sampleNote}
-      </p>
     </article>
   )
 }

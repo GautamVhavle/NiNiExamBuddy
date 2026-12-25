@@ -314,7 +314,7 @@ function HeroSection({ startTo, startLabel }: { startTo: string; startLabel: str
         <PixelSparkle tone="sky" className="ld-float absolute right-[9%] bottom-[40%] hidden size-4 xl:block" />
       </div>
       <div className="ld-wrap flex flex-col items-center text-center">
-        <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 rounded-2xl border border-ld-line bg-white px-4 py-2 text-[11px] leading-none font-medium text-ld-ink/70 sm:flex-nowrap sm:rounded-full sm:text-[13px]">
+        <div className="inline-flex max-w-full items-center justify-center rounded-full border border-ld-line bg-white px-4 py-2 text-[11px] leading-none font-medium text-ld-ink/70 sm:text-[13px]">
           <span className="inline-flex items-center gap-1.5 font-semibold text-ld-ink">
             <span
               aria-hidden="true"
@@ -322,8 +322,6 @@ function HeroSection({ startTo, startLabel }: { startTo: string; startLabel: str
             />
             {h.eyebrow}
           </span>
-          <span aria-hidden="true" className="hidden h-3 w-px bg-ld-line sm:block" />
-          <span className="whitespace-nowrap">{h.status.join(' · ')}</span>
         </div>
 
         <h1 className="mx-auto mt-5 max-w-5xl text-[clamp(40px,6.9vw,92px)] leading-[0.92] font-semibold tracking-[-0.06em] text-ld-ink sm:mt-6">
@@ -350,12 +348,9 @@ function HeroSection({ startTo, startLabel }: { startTo: string; startLabel: str
             {h.browseTools}
           </a>
         </div>
-        <p className="mt-3 font-mono text-[11px] font-medium tracking-wide text-ld-muted sm:text-xs">
-          {h.hint}
-        </p>
       </div>
 
-      <div className="ld-wrap ld-wrap-wide mt-7 sm:mt-8">
+      <div className="ld-wrap ld-wrap-wide mt-6 sm:mt-7">
         <motion.div
           data-slot="landing-hero-stage"
           initial={reduced ? false : { opacity: 0, y: 24 }}
@@ -425,16 +420,6 @@ function LandingFooter() {
       data-slot="landing-footer"
       className="ld-footer-surface relative overflow-hidden text-white"
     >
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        <PixelSparkle tone="lemon" className="ld-float absolute top-10 right-[12%] hidden size-5 md:block" />
-        <PixelSparkle tone="pink" className="ld-float ld-float-slow absolute top-24 right-[28%] hidden size-3.5 lg:block" />
-        <PixelFlower tone="sky" center="lemon" className="ld-float ld-float-slow absolute bottom-24 left-[46%] hidden size-7 lg:block" />
-        <SquiggleDoodle
-          tone="var(--ld-mint)"
-          className="absolute top-14 left-[8%] hidden h-3 w-20 -rotate-6 opacity-60 xl:block"
-        />
-      </div>
-
       <div className="ld-wrap relative py-14 sm:py-16">
         <div className="grid min-w-0 gap-10 lg:grid-cols-[1.35fr_0.68fr_0.68fr_0.62fr] lg:gap-8">
           <div className="min-w-0">
@@ -510,29 +495,28 @@ function LandingFooter() {
           />
         </div>
 
-        <div className="mt-11 flex flex-col gap-4 border-t border-white/15 pt-5">
+        <div className="mt-11 border-t border-white/15 pt-5">
           <div className="flex flex-col items-center gap-2 text-center text-xs text-white/55 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:gap-3">
             <p className="text-center sm:text-left">
               {f.copyright.replace('{year}', String(COPYRIGHT_YEAR))}
             </p>
-            <p className="text-center font-hand text-sm font-bold text-white/75">{f.note}</p>
+            <p className="text-center text-xs font-semibold text-white/65">
+              {f.builtWith}{' '}
+              <a
+                href={MAKER_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={f.makerAria}
+                data-slot="landing-maker-link"
+                className="rounded-sm font-bold text-white underline decoration-white/35 underline-offset-4 transition-colors hover:text-ld-lemon hover:decoration-ld-lemon focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ld-lemon"
+              >
+                {f.makerName}
+              </a>
+            </p>
             <p className="text-center font-hand text-sm leading-snug font-bold text-white/75 sm:text-right">
               {f.madeWith}
             </p>
           </div>
-          <p className="text-center text-xs font-semibold text-white/60">
-            {f.builtWith}{' '}
-            <a
-              href={MAKER_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={f.makerAria}
-              data-slot="landing-maker-link"
-              className="rounded-sm font-bold text-white underline decoration-white/35 underline-offset-4 transition-colors hover:text-ld-lemon hover:decoration-ld-lemon focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ld-lemon"
-            >
-              {f.makerName}
-            </a>
-          </p>
         </div>
       </div>
     </footer>

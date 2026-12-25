@@ -466,7 +466,6 @@ export function DashboardChat({
                             stopLabel={copy.voice.stop}
                             variant="app"
                             showBars
-                            title={d.voiceSampleNote}
                           />
                         </MessageFooter>
                       </div>
@@ -883,15 +882,6 @@ export function DashboardChat({
               </div>
             </div>
           </div>
-
-          {listening ? (
-            <p
-              data-slot="demo-mic-note"
-              className="mt-1.5 px-1 text-center font-hand text-[10px] leading-snug font-bold text-muted-foreground"
-            >
-              {d.micDemoNote}
-            </p>
-          ) : null}
         </form>
       </div>
     </div>

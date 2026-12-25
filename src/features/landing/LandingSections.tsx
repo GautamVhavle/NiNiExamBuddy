@@ -14,6 +14,7 @@ import {
   FileTextIcon,
   FolderIcon,
   MessageSquareIcon,
+  MicIcon,
   PlusIcon,
   ShieldCheckIcon,
   SparklesIcon,
@@ -361,7 +362,7 @@ export function ModesSection() {
         <div className="mt-10 grid min-w-0 gap-6 md:grid-cols-2 md:gap-5 xl:grid-cols-4">
           <Reveal>
             <article data-slot="landing-mode-card" data-mode="type" className="group/mode min-w-0">
-              <div className="ld-sky-day relative h-[250px] overflow-hidden rounded-[26px] border-2 border-ld-ink transition-[transform,box-shadow] duration-300 group-hover/mode:-translate-y-1 group-hover/mode:shadow-[0_22px_40px_-28px_rgba(16,34,82,0.5)] sm:h-[280px]">
+              <div className="ld-sky-day relative h-[250px] overflow-clip rounded-[26px] border-2 border-ld-ink transition-[transform,box-shadow] duration-300 group-hover/mode:-translate-y-1 group-hover/mode:shadow-[0_22px_40px_-28px_rgba(16,34,82,0.5)] sm:h-[280px]">
                 <LandingDayScene className="pointer-events-none absolute inset-0 h-full w-full" />
                 <div className="absolute inset-x-4 bottom-4 rounded-[20px] border-2 border-ld-ink bg-white p-3 shadow-[4px_4px_0_var(--ld-ink)]">
                   <div className="flex items-center gap-2">
@@ -405,19 +406,40 @@ export function ModesSection() {
 
           <Reveal delay={0.06}>
             <article data-slot="landing-mode-card" data-mode="photo" className="group/mode min-w-0">
-              <div className="relative h-[250px] overflow-hidden rounded-[26px] border-2 border-ld-ink bg-[linear-gradient(180deg,#ffe27a_0%,#fff3bd_55%,#ffd2ae_100%)] transition-[transform,box-shadow] duration-300 group-hover/mode:-translate-y-1 group-hover/mode:shadow-[0_22px_40px_-28px_rgba(16,34,82,0.5)] sm:h-[280px]">
+              <div className="relative h-[250px] overflow-clip rounded-[26px] border-2 border-ld-ink bg-[linear-gradient(150deg,#fff2b8_0%,#ffe27a_48%,#ffc7a4_100%)] transition-[transform,box-shadow] duration-300 group-hover/mode:-translate-y-1 group-hover/mode:shadow-[0_22px_40px_-28px_rgba(16,34,82,0.5)] sm:h-[280px]">
                 <span
                   aria-hidden="true"
-                  className="absolute top-5 right-6 size-14 rounded-full border-2 border-ld-ink bg-[#ffb3ca] shadow-[3px_3px_0_var(--ld-ink)]"
+                  className="pointer-events-none absolute -top-24 -right-16 size-56 rounded-full opacity-25"
+                  style={{
+                    background:
+                      'repeating-conic-gradient(from 0deg, rgba(23,22,28,0.65) 0deg 7deg, transparent 7deg 19deg)',
+                  }}
                 />
                 <span
                   aria-hidden="true"
-                  className="absolute top-9 left-6 h-3 w-16 rounded-full bg-white/80"
+                  className="absolute top-3 left-4 h-2.5 w-10 -rotate-6 rounded-full bg-white/70"
                 />
                 <span
                   aria-hidden="true"
-                  className="absolute top-14 left-10 h-2 w-10 rounded-full bg-white/60"
+                  className="absolute top-7 left-8 h-2 w-6 -rotate-6 rounded-full bg-white/45"
                 />
+                <span
+                  aria-hidden="true"
+                  className="absolute top-4 right-4 flex size-9 rotate-6 items-center justify-center rounded-full border-2 border-ld-ink bg-ld-mint text-ld-ink shadow-[2px_2px_0_var(--ld-ink)]"
+                >
+                  <CameraIcon className="size-4" />
+                </span>
+                <div
+                  aria-hidden="true"
+                  className="absolute top-4 left-1/2 w-[112px] -translate-x-1/2 -rotate-3 rounded-[10px] border-2 border-ld-ink bg-white p-1.5 pb-2 shadow-[3px_3px_0_var(--ld-ink)]"
+                >
+                  <span className="absolute -top-2 left-1/2 h-4 w-9 -translate-x-1/2 rotate-2 rounded-[2px] border border-ld-ink/25 bg-ld-sky/80" />
+                  <span className="relative flex h-11 items-center justify-center overflow-hidden rounded-md border border-dashed border-ld-ink/35 bg-ld-card/70">
+                    <CameraIcon className="size-5 text-ld-ink/55" />
+                    <span className="ld-scan-line absolute inset-x-1 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-[#e0559b]" />
+                  </span>
+                  <span className="mx-auto mt-1.5 block h-1.5 w-12 rounded-full bg-ld-ink/20" />
+                </div>
                 <div className="absolute inset-x-4 bottom-4 rounded-[20px] border-2 border-ld-ink bg-white p-3 shadow-[4px_4px_0_var(--ld-ink)]">
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex min-w-0 items-center gap-1.5 font-hand text-xs font-bold">
@@ -451,7 +473,7 @@ export function ModesSection() {
 
           <Reveal delay={0.12}>
             <article data-slot="landing-mode-card" data-mode="stash" className="group/mode min-w-0">
-              <div className="relative h-[250px] overflow-hidden rounded-[26px] border-2 border-ld-ink bg-[linear-gradient(180deg,#ffb3ca_0%,#ffd9e6_55%,#d9ccff_100%)] transition-[transform,box-shadow] duration-300 group-hover/mode:-translate-y-1 group-hover/mode:shadow-[0_22px_40px_-28px_rgba(16,34,82,0.5)] sm:h-[280px]">
+              <div className="relative h-[250px] overflow-clip rounded-[26px] border-2 border-ld-ink bg-[linear-gradient(180deg,#ffb3ca_0%,#ffd9e6_55%,#d9ccff_100%)] transition-[transform,box-shadow] duration-300 group-hover/mode:-translate-y-1 group-hover/mode:shadow-[0_22px_40px_-28px_rgba(16,34,82,0.5)] sm:h-[280px]">
                 <span
                   aria-hidden="true"
                   className="absolute top-4 left-6 flex h-16 w-12 -rotate-6 flex-col justify-center gap-1 rounded-lg border-2 border-ld-ink/70 bg-white/85 px-2 shadow-[3px_3px_0_rgba(23,22,28,0.3)]"
@@ -517,19 +539,43 @@ export function ModesSection() {
 
           <Reveal delay={0.18}>
             <article data-slot="landing-mode-card" data-mode="voice" className="group/mode min-w-0">
-              <div className="relative h-[250px] overflow-hidden rounded-[26px] border-2 border-ld-ink bg-[linear-gradient(180deg,#a9e6c4_0%,#e8fff2_55%,#fffdf8_100%)] transition-[transform,box-shadow] duration-300 group-hover/mode:-translate-y-1 group-hover/mode:shadow-[0_22px_40px_-28px_rgba(16,34,82,0.5)] sm:h-[280px]">
+              <div className="relative h-[250px] overflow-clip rounded-[26px] border-2 border-ld-ink bg-[linear-gradient(150deg,#b9f2d4_0%,#e6fff1_46%,#fffdf8_100%)] transition-[transform,box-shadow] duration-300 group-hover/mode:-translate-y-1 group-hover/mode:shadow-[0_22px_40px_-28px_rgba(16,34,82,0.5)] sm:h-[280px]">
                 <span
                   aria-hidden="true"
-                  className="absolute top-5 right-6 size-12 rounded-full border-2 border-ld-ink bg-ld-lemon shadow-[3px_3px_0_var(--ld-ink)]"
+                  className="ld-dotted pointer-events-none absolute inset-0 opacity-35"
                 />
+                <div
+                  aria-hidden="true"
+                  className="absolute top-2 left-1/2 flex size-24 -translate-x-1/2 items-center justify-center"
+                >
+                  <span className="ld-sound-ripple absolute inset-0 rounded-full border-2 border-dashed border-ld-ink/20" />
+                  <span className="absolute inset-3 rounded-full border-2 border-ld-ink/15 bg-white/45" />
+                  <span className="relative flex size-11 items-center justify-center rounded-full border-2 border-ld-ink bg-ld-blue text-white shadow-[3px_3px_0_var(--ld-ink)]">
+                    <MicIcon className="size-5" />
+                  </span>
+                </div>
                 <span
                   aria-hidden="true"
-                  className="absolute top-9 left-6 h-3 w-14 rounded-full bg-white/75"
-                />
+                  className="absolute top-10 left-3 flex h-7 items-end gap-[3px] rounded-full border-2 border-ld-ink bg-white/90 px-2 py-1.5 text-ld-blue shadow-[2px_2px_0_var(--ld-ink)]"
+                >
+                  {[0.45, 0.9, 0.65, 1].map((base, index) => (
+                    <span
+                      key={index}
+                      className="ld-mini-wave-bar w-[2.5px] origin-center rounded-full bg-current"
+                      style={{
+                        height: `${Math.round(base * 16)}px`,
+                        animationDelay: `${index * 110}ms`,
+                      }}
+                    />
+                  ))}
+                </span>
                 <span
                   aria-hidden="true"
-                  className="absolute top-14 left-10 h-2 w-9 rounded-full bg-white/55"
-                />
+                  className="absolute top-6 right-3 flex h-7 rotate-6 items-center gap-1 rounded-full border-2 border-ld-ink bg-ld-lemon px-2 font-mono text-[9px] leading-none font-bold text-ld-ink uppercase shadow-[1.5px_1.5px_0_var(--ld-ink)]"
+                >
+                  <span className="size-1.5 rounded-full bg-ld-blue" />
+                  {m.voiceMock.engine}
+                </span>
                 <div className="absolute inset-x-4 bottom-4 rounded-[20px] border-2 border-ld-ink bg-white p-3 shadow-[4px_4px_0_var(--ld-ink)]">
                   <div className="flex items-center gap-2">
                     <PersonaAvatar
@@ -538,34 +584,28 @@ export function ModesSection() {
                       interactive
                       className="size-8 shrink-0"
                     />
-                    <div className="min-w-0">
-                      <p className="font-hand text-xs leading-none font-bold">
-                        {m.voiceMock.persona} · {m.voiceMock.label}
-                      </p>
-                      <p className="mt-0.5 font-mono text-[9px] tracking-wide text-ld-muted uppercase">
-                        {m.voiceMock.engine}
-                      </p>
-                    </div>
-                    <span className="ml-auto rounded-full border border-ld-line bg-ld-mint/70 px-2 py-0.5 font-hand text-[10px] font-bold text-ld-ink">
-                      {m.voiceMock.engine}
-                    </span>
+                    <p className="min-w-0 font-hand text-xs leading-none font-bold">
+                      {m.voiceMock.persona} · {m.voiceMock.label}
+                    </p>
+                    <span aria-hidden="true" className="ml-auto size-2 rounded-full bg-ld-blue" />
                   </div>
-                  <div className="mt-2.5 rounded-xl border border-ld-line bg-ld-card/65 p-2.5">
+                  <div className="mt-2 rounded-xl border border-ld-line bg-ld-card/65 p-2.5">
                     <div className="flex items-center gap-2">
-                      <span className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-ld-blue px-2.5 text-white">
-                        <span aria-hidden="true" className="flex h-5 items-center gap-[3px]">
-                          {[0.4, 0.7, 1, 0.85, 0.55, 0.35].map((base, index) => (
-                            <span
-                              key={index}
-                              className="ld-mini-wave-bar w-[2.5px] origin-center rounded-full bg-current"
-                              style={{
-                                height: `${Math.round(base * 18)}px`,
-                                animationDelay: `${index * 90}ms`,
-                              }}
-                            />
-                          ))}
-                        </span>
-                        <span className="ml-1 flex size-5 items-center justify-center rounded-full bg-white/20">
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex h-8 shrink-0 items-center gap-[3px] rounded-full bg-ld-blue px-2.5 text-white"
+                      >
+                        {[0.4, 0.7, 1, 0.85, 0.55, 0.35].map((base, index) => (
+                          <span
+                            key={index}
+                            className="ld-mini-wave-bar w-[2.5px] origin-center rounded-full bg-current"
+                            style={{
+                              height: `${Math.round(base * 16)}px`,
+                              animationDelay: `${index * 90}ms`,
+                            }}
+                          />
+                        ))}
+                        <span className="ml-1 flex size-4 items-center justify-center rounded-full bg-white/20">
                           <span aria-hidden="true" className="size-1.5 rounded-[2px] bg-current" />
                         </span>
                       </span>
@@ -573,10 +613,10 @@ export function ModesSection() {
                         {m.voiceMock.transcript}
                       </p>
                     </div>
+                    <p className="mt-1.5 font-hand text-[10px] leading-snug font-bold text-ld-muted">
+                      {m.voiceMock.hint}
+                    </p>
                   </div>
-                  <p className="mt-2 font-hand text-[10px] leading-snug font-bold text-ld-muted">
-                    {m.voiceMock.hint}
-                  </p>
                 </div>
               </div>
               <ModeText title={m.cards[3].title} body={m.cards[3].body} />
