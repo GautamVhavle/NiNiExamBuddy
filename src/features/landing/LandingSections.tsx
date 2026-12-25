@@ -980,13 +980,10 @@ export function FinalCtaSection({
             <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-white/90 sm:text-lg">
               {f.body}
             </p>
-            <div className="mx-auto mt-8 flex w-full max-w-md flex-col items-stretch justify-center gap-3 sm:max-w-none sm:flex-row sm:items-center">
+            <div className="mx-auto mt-8 flex w-full max-w-md flex-col items-stretch justify-center sm:max-w-none sm:flex-row sm:items-center">
               <Link to={startTo} className="ld-btn ld-btn-lemon w-full sm:w-auto">
                 {startLabel}
                 <ArrowRightIcon aria-hidden="true" className="size-4" />
-              </Link>
-              <Link to="/chat" className="ld-btn ld-btn-white w-full sm:w-auto">
-                {f.open}
               </Link>
             </div>
             <p className="ld-final-copy mt-4 font-mono text-xs font-medium tracking-wide text-white/85">

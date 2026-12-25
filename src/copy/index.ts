@@ -918,8 +918,6 @@ export const copy = {
       eyebrow: 'Chal, shuru karte hain',
       title: 'Aaj ka doubt, NiNi ke saath clear.',
       body: 'Ek chhota intro, aur tera pehla concept samajhne ke liye tayyar. Free, bas ek chhota login aur padhai.',
-      start: 'Intro shuru karo',
-      open: 'Chat kholo',
       note: '60 second • Free • Google ya email login',
       rosterLabel: 'NiNi aur 5 teachers, apni apni awaaz ke saath tere intezaar mein',
     },
