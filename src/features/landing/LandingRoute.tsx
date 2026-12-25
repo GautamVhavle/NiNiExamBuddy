@@ -172,7 +172,6 @@ function LandingHeader() {
         <div className="flex h-16 items-center justify-between gap-2 rounded-[22px] border-2 border-ld-ink bg-[#fffdf8]/95 px-2.5 shadow-[4px_4px_0_var(--ld-ink),0_22px_44px_-30px_rgba(10,20,50,0.5)] backdrop-blur-md sm:h-[68px] sm:rounded-full sm:px-3.5">
           <Link
             to="/"
-            aria-label={copy.landing.nav.homeAria}
             className="group inline-flex min-h-11 min-w-0 items-center gap-2 rounded-full pr-1"
           >
             <span className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-ld-ink bg-ld-lemon shadow-[2px_2px_0_var(--ld-ink)] transition-transform duration-200 group-hover:-rotate-6 sm:size-11">
@@ -325,7 +324,7 @@ function HeroSection({ startTo, startLabel }: { startTo: string; startLabel: str
         </div>
 
         <h1 className="mx-auto mt-5 max-w-5xl text-[clamp(40px,6.9vw,92px)] leading-[0.92] font-semibold tracking-[-0.06em] text-ld-ink sm:mt-6">
-          <span className="block">{h.titleTop}</span>
+          <span className="block">{h.titleTop}</span>{' '}
           <span className="block">
             {h.titleMid} <HeroCat />{' '}
             <span className="ld-underline-swipe">{h.titleBottom}</span>
@@ -425,7 +424,6 @@ function LandingFooter() {
           <div className="min-w-0">
             <Link
               to="/"
-              aria-label={copy.landing.nav.homeAria}
               className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-full"
             >
               <span className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white/85 bg-ld-lemon shadow-[2px_2px_0_rgba(255,255,255,0.28)]">

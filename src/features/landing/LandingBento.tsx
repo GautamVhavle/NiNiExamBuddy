@@ -538,7 +538,6 @@ function FlashcardsBento() {
             <div
               role="button"
               tabIndex={0}
-              aria-label={`${m.tag}: ${m.question}`}
               aria-pressed={flipped}
               onClick={() => {
                 setFlipped((value) => !value)
@@ -554,7 +553,10 @@ function FlashcardsBento() {
               className="ld-flip-card relative h-[196px] w-full cursor-pointer outline-none"
               data-flipped={flipped ? 'true' : 'false'}
             >
-              <div className="ld-flip-face absolute inset-0 flex min-w-0 flex-col rounded-[1.5rem] border-[3px] border-ld-ink bg-ld-lemon p-4 text-ld-ink shadow-[5px_5px_0_var(--ld-ink)]">
+              <div
+                aria-hidden={flipped ? true : undefined}
+                className="ld-flip-face absolute inset-0 flex min-w-0 flex-col rounded-[1.5rem] border-[3px] border-ld-ink bg-ld-lemon p-4 text-ld-ink shadow-[5px_5px_0_var(--ld-ink)]"
+              >
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute -top-2 left-1/2 h-5 w-16 -translate-x-1/2 -rotate-2 border-2 border-ld-ink/60 bg-white"
@@ -575,7 +577,10 @@ function FlashcardsBento() {
                   {copy.landing.demo.flashcards.flipHint}
                 </p>
               </div>
-              <div className="ld-flip-face ld-flip-back absolute inset-0 flex min-w-0 flex-col rounded-[1.5rem] border-[3px] border-ld-ink bg-ld-mint/70 p-4 text-ld-ink shadow-[5px_5px_0_var(--ld-ink)]">
+              <div
+                aria-hidden={flipped ? undefined : true}
+                className="ld-flip-face ld-flip-back absolute inset-0 flex min-w-0 flex-col rounded-[1.5rem] border-[3px] border-ld-ink bg-ld-mint/70 p-4 text-ld-ink shadow-[5px_5px_0_var(--ld-ink)]"
+              >
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute -top-2 left-1/2 h-5 w-16 -translate-x-1/2 -rotate-2 border-2 border-ld-ink/60 bg-white"

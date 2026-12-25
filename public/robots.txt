@@ -1,3 +1,5 @@
+# Public marketing site: only the landing page should be indexed.
+# AI crawlers are welcome on public content. /llms.txt gives an LLM-friendly overview.
 User-agent: *
 Allow: /
 Disallow: /chat
@@ -5,17 +7,18 @@ Disallow: /c/
 Disallow: /welcome
 Disallow: /library
 Disallow: /characters
+Disallow: /chats
+Disallow: /f/
 Disallow: /progress
 Disallow: /settings
 Disallow: /games
 Disallow: /cheatsheets
 Disallow: /visualisations
 Disallow: /flashcards
-Disallow: /chats
-Disallow: /f/
 Disallow: /dev/
 Disallow: /quiz
 Disallow: /studio/
 Disallow: /api/
+Disallow: /_vercel/
 
 Sitemap: https://niniexambuddy.vercel.app/sitemap.xml

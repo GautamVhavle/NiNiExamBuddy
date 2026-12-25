@@ -78,6 +78,10 @@ SMOKE_AUTH_TOKEN="<access token>" npx tsx scripts/smoke-studio.ts --kind visual 
 SMOKE_AUTH_TOKEN="<access token>" npx tsx scripts/smoke-studio.ts --out /tmp/studio-out # also save each generated HTML
 ```
 
+## SEO, Search Console and AI discovery
+
+The public landing page is the only indexable route. `index.html` owns the title, meta description, canonical, Open Graph/Twitter tags, JSON-LD graph and the Google Search Console verification meta tag; `public/robots.txt`, `public/sitemap.xml`, `public/llms.txt`, `public/llms-full.txt` and `public/index.md` cover crawlers and AI agents; `vercel.json` adds the markdown/LLM `Link` header on `/` and `X-Robots-Tag: noindex, nofollow` on `/login`, `/callback` and `/welcome`. Keep these files in sync and run `npm test` (which includes `shared/__tests__/seo.test.ts`). Full runbook, Search Console steps, DNS caveat for `vercel.app`, audit snapshot and marketing recommendations live in [`docs/seo.md`](seo.md).
+
 ## Browser E2E (Playwright)
 
 `npm run test:e2e` runs Playwright Test (`e2e/auth-onboarding.spec.ts`) against a Vite dev server on `http://127.0.0.1:4179` started by `playwright.config.ts`. The config passes fake public `VITE_AUTH0_*` values to the dev server; no real Auth0 credentials, provider keys or network calls are used. Install Chromium once locally with `npx playwright install chromium` (CI uses `npx playwright install --with-deps chromium`).

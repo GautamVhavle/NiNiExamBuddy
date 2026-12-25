@@ -6,6 +6,11 @@ import { BUILT_IN_PERSONAS } from './personas.ts'
 import type { NiniUIMessage } from './types.ts'
 import { VOICE_IDS } from './voices.ts'
 
+// Strict CSP blocks `new Function`. Zod's JIT probe reports a CSP violation
+// even when it falls back, and lazily split chunks can load a separate module
+// instance, so configure the interpreter here as well (browser only).
+if (typeof window !== 'undefined') z.config({ jitless: true })
+
 // Caps that LIMITS does not name directly; values come from docs/ai-engineering.md.
 const ID_MAX = 128 // opaque nanoid / slug ids
 const ID_PATTERN = /^[A-Za-z0-9_-]+$/ // no whitespace/newlines: ids reach headers and logs

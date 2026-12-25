@@ -2,8 +2,7 @@ import { useEffect } from 'react'
 import { copy } from '@/copy'
 
 /** Landing document title (`index.html`); restored whenever no screen owns the tab. */
-export const BASE_TITLE =
-  'NiNiExamBuddy: Hinglish AI Study Buddy | Padhai, but make it a roast'
+export const BASE_TITLE = 'NiNiExamBuddy: Hinglish AI Study Buddy & Exam Prep'
 
 /** Brand suffix shared by every in-app tab title, including `/studio/:kind/:id`. */
 export const PAGE_TITLE_SUFFIX = ' · NiNiExamBuddy'

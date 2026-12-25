@@ -18,7 +18,7 @@ export function GithubStarLink({
       href={GITHUB_REPO_URL}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={copy.landing.nav.starGithubAria}
+      aria-label={compact ? copy.landing.nav.starGithubAria : undefined}
       data-slot="landing-github-star"
       className={cn(
         'group inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full border-2 border-ld-ink bg-white text-sm font-bold text-ld-ink shadow-[2px_2px_0_var(--ld-ink)] transition-[transform,background-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:bg-ld-lemon active:translate-y-0 active:shadow-[1px_1px_0_var(--ld-ink)]',

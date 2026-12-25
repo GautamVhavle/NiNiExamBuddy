@@ -46,6 +46,11 @@ src/
 public/
   assets/                   placeholder and runtime art, NiNi icons, og.png
   manifest.webmanifest      PWA-lite manifest (no service worker)
+  robots.txt                crawl rules (only the landing page is indexable)
+  sitemap.xml               canonical landing URL + OG image
+  llms.txt                  LLM overview (llms.txt v2.1) and links
+  llms-full.txt             detailed LLM product guide and FAQ
+  index.md                  markdown version of the landing page
   artifact-frame.html       sandboxed frame for Studio HTML artifacts
   game-frame.html           sandboxed frame for mini games
 vercel.json                 security headers, CSP, SPA rewrites, function maxDuration 300
@@ -76,7 +81,8 @@ Guidelines from `PLAN.md` Appendix A:
 
 - [`PLAN.md`](../PLAN.md): product and implementation plan, asset prompts, follow-ups.
 - [`docs/architecture.md`](architecture.md): runtime shape, chat lifecycle, context layers, budgets, endpoints, data flow.
-- [`docs/operations.md`](operations.md): setup, env vars, deployment, smoke checks, abuse protection, security headers, LangSmith tracing.
+- [`docs/operations.md`](operations.md): setup, env vars, deployment, smoke checks, abuse protection, security headers, LangSmith tracing, SEO and E2E.
+- [`docs/seo.md`](seo.md): SEO, Search Console, sitemap/robots/llms files, structured data, audit snapshot and marketing recommendations.
 - [`docs/design-system.md`](design-system.md): Rough Copy tokens, motion system, signature interactions, layout primitives, accessibility rules, component inventory and screen specs. Mandatory for `src/**`.
 - [`docs/ai-engineering.md`](ai-engineering.md): context architecture, budgets, compaction, soul and memory, retrieval, model routing, prompts, built-in characters and safety rules. Mandatory for `server/ai/**` and client context code.
 - [`docs/ai-elements.md`](ai-elements.md): mandatory AI Elements / shadcn composition contract for chat surfaces. Upstream docs are vendored in [`docs/vendor/shadcn/`](vendor/shadcn/README.md).
@@ -93,6 +99,6 @@ Guidelines from `PLAN.md` Appendix A:
 
 ## Testing and verification
 
-Verification is `npm run typecheck && npm run lint && npm test && npm run build && npm run check:readme && npm run test:e2e`, manual prompt smoke checks (`scripts/smoke-chat.ts`, `scripts/smoke-studio.ts` — still not part of unit tests), and screen checks across themes and viewports (320 to 390 px and 1440 px) under `vercel dev`. Unit tests use Node's built-in test runner via `tsx` (no extra framework) and live under `server/__tests__/` and `shared/__tests__/`. Browser E2E lives under `e2e/` and uses Playwright with deterministic Auth0/API network mocks and fake public Auth0 env values (no secrets; see `docs/operations.md`). `.github/workflows/ci.yml` runs the same checks plus Chromium E2E on pushes/PRs to `main`.
+Verification is `npm run typecheck && npm run lint && npm test && npm run build && npm run check:readme && npm run test:e2e`, manual prompt smoke checks (`scripts/smoke-chat.ts`, `scripts/smoke-studio.ts` — still not part of unit tests), and screen checks across themes and viewports (320 to 390 px and 1440 px) under `vercel dev`. Unit tests use Node's built-in test runner via `tsx` (no extra framework) and live under `server/__tests__/` and `shared/__tests__/` (including SEO metadata checks in `seo.test.ts`). Browser E2E lives under `e2e/` and uses Playwright with deterministic Auth0/API network mocks and fake public Auth0 env values (no secrets; see `docs/operations.md`). SEO and Search Console operations are in `docs/seo.md`. `.github/workflows/ci.yml` runs the same checks plus Chromium E2E on pushes/PRs to `main`.
 
 For docs or README changes, run `npm run check:readme` and `npm run build`. For UI changes, also check light and dark themes and both phone and desktop widths. Never commit `.env*` files other than `.env.example`.

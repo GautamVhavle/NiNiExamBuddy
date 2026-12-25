@@ -1,0 +1,38 @@
+# NiNiExamBuddy
+
+> NiNiExamBuddy is a free, local-first Hinglish AI study buddy for Class 6 to college students, JEE, NEET, CAT, GATE and government-exam aspirants, working professionals and curious learners. NiNi explains doubts with desi analogies, answers questions from photos and PDFs, and turns study material into quizzes, flashcards, mini games, cheat sheets and one-page visuals.
+
+Base URL: https://niniexambuddy.vercel.app/
+
+Key facts:
+
+- Product: Hinglish AI study buddy and exam-prep workspace with a sarcastic-but-kind pixel cat teacher, NiNi.
+- Audience: Class 6 to 12, college, JEE, NEET, CAT, GATE, government exams, working professionals and general learners.
+- Price: free to use; no paywall, trial timer or card.
+- Login: Google or email through Auth0 Universal Login. The app never sees passwords.
+- Privacy: local-first. Chats, documents, learner soul, memories, quizzes and progress stay in the browser's IndexedDB, scoped per signed-in account; there is no server database.
+- Languages: Hinglish (Roman-script Hindi and English), with a plain Seedha tone available.
+- Platforms: responsive web app for modern desktop and mobile browsers, installable as a lightweight PWA shortcut.
+
+Only the public landing page is indexable content. `/login`, `/callback` and the app routes require a session and are not content pages.
+
+## Pages
+
+- [Homepage](https://niniexambuddy.vercel.app/): Public landing page with the live product demo, features, teachers, audience, privacy, steps and FAQ.
+- [Homepage markdown](https://niniexambuddy.vercel.app/index.md): Clean markdown version of the landing page.
+- [Full product guide](https://niniexambuddy.vercel.app/llms-full.txt): Detailed product, feature, privacy and FAQ reference.
+- [Sitemap](https://niniexambuddy.vercel.app/sitemap.xml): XML sitemap for search engines.
+- [Robots](https://niniexambuddy.vercel.app/robots.txt): Crawl rules and sitemap location.
+
+## Project documents
+
+- [GitHub repository](https://github.com/GautamVhavle/NiNiExamBuddy): Source code and project history.
+- [README](https://github.com/GautamVhavle/NiNiExamBuddy/blob/main/README.md): Product overview, feature table, screenshots and local setup.
+- [Architecture](https://github.com/GautamVhavle/NiNiExamBuddy/blob/main/docs/architecture.md): Runtime, chat lifecycle, context layers and API flow.
+- [Operations](https://github.com/GautamVhavle/NiNiExamBuddy/blob/main/docs/operations.md): Setup, environment variables, Auth0, privacy, deployment and SEO notes.
+- [AI engineering](https://github.com/GautamVhavle/NiNiExamBuddy/blob/main/docs/ai-engineering.md): Prompts, context budgets, soul, memory and retrieval.
+- [Copy deck](https://github.com/GautamVhavle/NiNiExamBuddy/blob/main/docs/copy-deck.md): Product voice and Hinglish copy rules.
+
+## Creator
+
+- [Gautam Vhavle](https://gautamvhavle.xyz/): Creator and maintainer.

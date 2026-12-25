@@ -1,0 +1,153 @@
+# NiNiExamBuddy: full product guide
+
+> A free, local-first Hinglish AI study buddy and exam-prep workspace. NiNi roasts the syllabus, never the learner.
+
+Base URL: https://niniexambuddy.vercel.app/
+
+## What NiNiExamBuddy is
+
+NiNiExamBuddy is a browser-based AI study app for learners who think in Hinglish. A learner asks a doubt by typing, speaking or attaching a photo or PDF, and NiNi answers with a desi analogy, a step-by-step explanation, a memorable hook and a quick check question. The same chat can become an exam-centre quiz, a flashcard deck, a mini game, a cheat sheet or a one-page visual poster.
+
+The product is designed for Gen Z learners in India and anyone preparing in Hinglish. It is sarcastic and playful by default, with a plain Seedha mode that removes the jokes when someone just needs the concept.
+
+Official site: https://niniexambuddy.vercel.app/
+
+## Quick facts
+
+- Name: NiNiExamBuddy (mascot and default teacher: NiNi, a ginger pixel cat).
+- Tagline: "Padhai, but make it a roast."
+- Category: Educational application, Hinglish AI study buddy and exam-prep workspace.
+- Price: free; no paywall, trial timer or card currently.
+- Languages: Hinglish (Roman-script Hindi and English), plus plain Seedha tone.
+- Login: Google or email via Auth0 Universal Login. Passwords never touch the app.
+- Data: local-first in the browser (IndexedDB), scoped per signed-in account. No server database.
+- Works on: modern desktop and mobile browsers; responsive down to 320 px; PWA-lite install shortcut.
+
+## Who it is for
+
+- Class 6 to 12 students.
+- JEE, NEET, CAT, GATE and other entrance-exam aspirants.
+- Government-exam candidates.
+- College and university students.
+- Working professionals learning after office hours.
+- Curious learners with no fixed exam or syllabus.
+
+The 9-step first-run intro asks for a name, stage, tricky subjects, strong subjects, interests, teaching style, Hinglish mix, roast level, optional goal and a study buddy. Everything after that is personalised from that learner profile.
+
+## Core features
+
+### NiNi Ladder explanations
+
+Every reply follows a teaching ladder: a direct answer, a desi analogy from the learner's interests, a step-by-step breakdown, a mnemonic or hook, and one check question. Feedback stamps ("Samajh aa gaya", "Thoda simple karo", "Bouncer gaya") reshape the next explanation.
+
+### Photo and document doubts
+
+Learners can attach up to four compressed photos per message and ask about them. PDF, DOCX, TXT and Markdown files are parsed in the browser, chunked and searched for relevant passages, with source citations in replies. Scanned PDFs get a shortcut to send page photos instead.
+
+### Mera Stash and folders
+
+Mera Stash is the learner's study desk: folders, documents, previews and actions to start a chat or quiz from a document. Folder briefs apply shared instructions to every chat started in that folder.
+
+### Exam centre quizzes
+
+Quizzes generate 3 to 10 MCQs from a chat, Stash file or topic. The full-screen exam centre includes a hall ticket, OMR sheet, hints, chits and a playful Cheater Buddy. Finished runs get a report card and a shareable poster.
+
+### Flashcards, mini games, cheat sheets and visuals
+
+Prompts or chats can become flip-card decks, playable HTML mini games, verified chit-style cheat sheets and one-page visual posters. These live in Studio and can be opened fullscreen, in a new tab or exported as standalone files.
+
+### Character voices and mic dictation
+
+Six built-in teachers have their own teaching style, analogy worlds and Hinglish voices. Replies can be played aloud, and cast cards play samples. Mic dictation runs locally in the browser after a one-time model download; audio stays on the device. English dictation is the most accurate.
+
+### Self-learning
+
+NiNi occasionally asks a one-tap question about how the learner prefers to study. The answer becomes a scoped note for that chat, that folder or everywhere, and can be edited, pinned, paused or deleted in Settings.
+
+### Characters studio
+
+Learners can remix a built-in teacher or create a custom character with a name, soul, teaching style, voice, avatar and live preview. Custom characters can be exported and imported.
+
+### Progress and themes
+
+Optional gamification adds a streak, Dimaag Points, daily missions, ranks, a daily goal ring and a concept mastery map. Six Rough Copy themes (Rough Copy, Raat 2 Baje, Chalk & Duster, Bubblegum Backbencher, Mango Lassi and Diwali Dhamaka) change the whole workspace. Backup export and import use validated JSON.
+
+## Characters
+
+- NiNi: sarcastic study buddy and default teacher.
+- Sharma Ji Ka Beta: high-scoring, slightly flexing senior.
+- Kota Wale Bhaiya: concept-first exam coach with PYQ tips.
+- Dadi Maa: warm explanations with free taunts.
+- Jugaadu Senior: practical, priority-first study guide.
+- Filmy Director: explains every concept like a blockbuster.
+
+## How it works
+
+1. Sign in through Auth0 with Google or email on the hosted Auth0 page.
+2. The learner opens `/`, `/login` or a protected app route. Guests are sent to `/login`; signed-in learners without a completed intro go to `/welcome`.
+3. A 9-step intro creates the learner's local soul and starter memories, then opens the first chat at `/c/<threadId>`.
+4. The learner asks a doubt or attaches a photo, PDF or note. The browser sends the current turn context and a bearer token to the stateless `/api/chat` endpoint.
+5. The server verifies the Auth0 JWT, streams an AI SDK UI message response and persists nothing server-side. Study data stays in the browser.
+
+## Privacy and data
+
+- Chats, documents, learner soul, memories, quizzes, progress and settings are stored in the browser's IndexedDB, scoped per account.
+- Auth0 handles authentication; the app never sees passwords.
+- The API receives only the context needed for the current model call. There is no server database.
+- Optional LangSmith tracing is off by default and, when enabled, hides inputs and outputs and sends only a hashed account id.
+- Vercel Web Analytics records cookieless page views and does not receive chats, documents, memories or soul data.
+
+## Pricing
+
+NiNiExamBuddy is free to use at launch. There is no paywall, trial timer or card requirement. Model usage still requires an account so the API can verify requests.
+
+## Frequently asked questions
+
+### What is NiNiExamBuddy?
+
+A Hinglish AI study buddy. A learner sends a doubt or topic and NiNi explains it with a desi analogy, step-by-step breakdown and short example, then offers a quiz, flashcards, mini game, cheat sheet or one-page visual for revision.
+
+### Do I need to create an account?
+
+Yes, one login is required, through Google or email on Auth0's hosted page. The app never sees the password. After login, the app runs in the browser and each account gets its own local data.
+
+### Is it free?
+
+Yes, all features are currently free. There is no paywall, trial timer or card.
+
+### Is it only for school students?
+
+No. It supports Class 6 to college, JEE, NEET, CAT, GATE, government exams, working professionals and general learners. General mode keeps subjects optional.
+
+### Where does my data go?
+
+Chats, notes, progress and settings stay inside the browser for each signed-in account. Auth0 handles login. When a learner asks a question, the context needed for the AI reply passes through the server to the model provider. There is no app database on the server.
+
+### Can it read photos and PDFs?
+
+Yes. Learners can send question photos, PDFs, DOCX or text notes. Stash folders keep documents organised, and a document can start a chat or quiz.
+
+### How do quizzes and mini games work?
+
+Quizzes and mini games can be generated from a chat or from the tools menu. Quizzes open in a full-screen exam tab and end with a report card. Mini games adapt to mobile or desktop and can be played fullscreen or exported.
+
+### Which characters are included?
+
+NiNi plus Sharma Ji Ka Beta, Kota Wale Bhaiya, Dadi Maa, Jugaadu Senior and Filmy Director. Players can create more in the Characters studio.
+
+### What is self-learning?
+
+Occasionally NiNi asks a small question about how the learner likes to study. A one-tap answer becomes a note scoped to that chat, folder or everywhere, editable in Settings.
+
+### How do voices and the microphone work?
+
+Each reply has a "Suno" action that reads it in the active character's Hinglish voice. Auto-play can be enabled in Settings. Mic dictation downloads a small voice-input model on first use and processes audio entirely on the device.
+
+## Links
+
+- Homepage: https://niniexambuddy.vercel.app/
+- Markdown homepage: https://niniexambuddy.vercel.app/index.md
+- LLM overview: https://niniexambuddy.vercel.app/llms.txt
+- Sitemap: https://niniexambuddy.vercel.app/sitemap.xml
+- Repository: https://github.com/GautamVhavle/NiNiExamBuddy
+- Creator: https://gautamvhavle.xyz/
