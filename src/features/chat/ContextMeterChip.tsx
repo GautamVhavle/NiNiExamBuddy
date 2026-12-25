@@ -1,9 +1,8 @@
 // ContextMeterChip, the header percent chip of the "Dimaag meter"
-// (docs/ai-elements.md §4.8). Shared by the lazy ContextMeter (HoverCard
-// trigger) and its first-paint fallback in ContextMeterSlot so the swap never
-// changes the chip's icon, label or aria. Lucide BrainIcon replaces the old
-// emoji icon; the visible "Dimaag" label shows from `sm` up, phones keep the
-// 44 px icon + percent pill.
+// (docs/ai-elements.md §4.8). Shared by the lazy ContextMeter trigger and its
+// first-paint fallback in ContextMeterSlot so the swap never changes the chip's
+// icon, label or aria. Lucide BrainIcon replaces the old emoji icon; the
+// visible "Dimaag" label shows from `sm` up, phones keep the 44 px icon + pill.
 import type { ComponentProps } from 'react'
 import { BrainIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'

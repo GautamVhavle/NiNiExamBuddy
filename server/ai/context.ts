@@ -2,6 +2,12 @@
 // Implements docs/ai-engineering §2 (context architecture) and §3 (budgets & trim order).
 import { AIMessage, HumanMessage, SystemMessage } from '@langchain/core/messages'
 import type { BaseMessage, ContentBlock } from '@langchain/core/messages'
+import {
+  CONTEXT_FIXED_SYSTEM_TOKENS,
+  emptyContextLayerTokens,
+  estimateUiMessagesTokens,
+} from '../../shared/context-map.ts'
+import type { ContextLayerTokens } from '../../shared/context-map.ts'
 import { ASSISTANT_TEXT_MAX, LIMITS } from '../../shared/limits.ts'
 import { isAllowedImageDataUrl, isAllowedImageMediaType } from '../../shared/schemas.ts'
 import { TIERS } from '../../shared/tiers.ts'
@@ -11,13 +17,15 @@ import type {
   ChatRequestBody,
   ContextChunk,
   NiniUIMessage,
+  SoulPayload,
   TierId,
 } from '../../shared/types.ts'
 import { buildSystemPrompt } from './prompts/system.ts'
+import { buildTurnMemoriesBlock } from './prompts/soul.ts'
 import { sanitiseUntrusted } from './safety.ts'
 
 const IMAGE_TOKENS = 1000 // docs/ai-engineering §3: an image counts as 1 000 tokens
-const FIXED_SYSTEM_TOKENS = 1800 // L0 + L1 are fixed (~1.8k tokens including the style example)
+const FIXED_SYSTEM_TOKENS = CONTEXT_FIXED_SYSTEM_TOKENS // L0 + L1 fixed allowance
 const CONTEXT_CHUNK_TEXT_MAX = LIMITS.chunkChars * 4 // matches the merged-chunk cap in shared/schemas.ts
 const DOC_NAME_MAX = 255
 const REF_MAX = 16
@@ -47,6 +55,11 @@ type BudgetPlan = {
   intent: ChatIntent
   chunks: ContextChunk[]
   notesInScope: boolean
+  /** Per-turn selected memories/struggles rendered in L5 and trimmed last. */
+  soul: SoulPayload
+  /** Overflow messages summarised this turn (snapshot compaction state). */
+  compactCount: number
+  compactTokens: number
 }
 
 export type FitToBudgetResult = {
@@ -54,6 +67,8 @@ export type FitToBudgetResult = {
   trimmed: boolean
   /** Refs of the study chunks that survived trimming (used for source-document parts). */
   includedContextRefs: string[]
+  /** Estimated token cost per prompt layer for the Dimaag map. */
+  layerTokens: ContextLayerTokens
 }
 
 // assembleMessages keeps a structured plan keyed by the returned array so fitToBudget can
@@ -133,17 +148,24 @@ function renderStudyMaterial(chunks: ContextChunk[]): string {
   return lines.join('\n')
 }
 
-/** docs/ai-engineering §2, L5 block prepended to the last user message, never persisted. */
+/**
+ * L5 block prepended to the last user message, never persisted. Holds only
+ * per-turn data: intent, retrieved study material and selected learner
+ * memories/struggles. Keeping these here preserves the cached system prefix.
+ */
 function renderTurnContext(
   intent: ChatIntent,
   chunks: ContextChunk[],
   notesInScope = false,
+  soul?: SoulPayload,
 ): string {
   const lines: string[] = []
   if (intent !== 'chat') lines.push(`<intent>${intent}</intent>`)
   const material = renderStudyMaterial(chunks)
   if (material) lines.push(material)
   else if (notesInScope) lines.push(NO_NOTES_MATCH_HINT)
+  const memories = soul ? buildTurnMemoriesBlock(soul) : ''
+  if (memories) lines.push(memories)
   if (lines.length === 0) return ''
   return ['<turn_context>', ...lines, '</turn_context>'].join('\n')
 }
@@ -256,7 +278,7 @@ export async function assembleMessages(
     if (item) items.push(item)
   }
 
-  const l5 = renderTurnContext(input.intent, input.context, input.notesInScope === true)
+  const l5 = renderTurnContext(input.intent, input.context, input.notesInScope === true, input.soul)
   const messages: BaseMessage[] = [new SystemMessage(systemText)]
   for (const item of items) {
     if (item.role === 'assistant') {
@@ -268,15 +290,28 @@ export async function assembleMessages(
     )
   }
 
+  const compact = input.compact ?? []
   budgetPlans.set(messages, {
     systemText,
     items: items.map((item) => ({ ...item, images: [...item.images] })),
     intent: input.intent,
     chunks: [...input.context],
     notesInScope: input.notesInScope === true,
+    soul: cloneSoul(input.soul),
+    compactCount: compact.length,
+    compactTokens: estimateUiMessagesTokens(compact),
   })
 
   return messages
+}
+
+/** Deep copy of the wire soul payload so trimming never mutates the request body. */
+function cloneSoul(soul: SoulPayload): SoulPayload {
+  return {
+    profile: soul.profile,
+    memories: soul.memories.map((memory) => ({ ...memory })),
+    struggles: [...soul.struggles],
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -347,29 +382,6 @@ function trimSelfLearnBlock(systemText: string): string | null {
   return `${block.before}${lines.join('\n')}${block.after}`
 }
 
-/** Removes the last memory line from `<learner_soul>` (unpinned/least-recently-used first). */
-function trimLastMemoryLine(systemText: string): string | null {
-  const block = splitTaggedBlock(systemText, '<learner_soul>', '</learner_soul>')
-  if (!block) return null
-
-  const lines = block.inner.split('\n')
-  const headerIndex = lines.findIndex((line) => line === 'Things you remember about them:')
-  if (headerIndex === -1) return null
-
-  let lastMemoryIndex = -1
-  for (let index = headerIndex + 1; index < lines.length; index += 1) {
-    if (lines[index].startsWith('- (')) lastMemoryIndex = index
-    else break
-  }
-  if (lastMemoryIndex === -1) return null
-
-  lines.splice(lastMemoryIndex, 1)
-  const stillHasMemories = lines.slice(headerIndex + 1).some((line) => line.startsWith('- ('))
-  if (!stillHasMemories) lines.splice(headerIndex, 1)
-
-  return `${block.before}${lines.join('\n')}${block.after}`
-}
-
 /** Removes the thread-memory `Concepts covered:` line; drops the block if it becomes empty. */
 function trimThreadMemoryConcepts(systemText: string): string | null {
   const openTag = '<thread_memory>'
@@ -395,25 +407,86 @@ function trimThreadMemoryConcepts(systemText: string): string | null {
 // Budget enforcement (docs/ai-engineering §3)
 // ---------------------------------------------------------------------------------------------
 
+type PromptUsage = {
+  system: number
+  memories: number
+  history: number
+  context: number
+  turn: number
+  total: number
+}
+
 function computeUsage(
   systemText: string,
   items: HistoryItem[],
   intent: ChatIntent,
   chunks: ContextChunk[],
   notesInScope: boolean,
-): { system: number; history: number; context: number; total: number } {
+  soul: SoulPayload,
+): PromptUsage {
   const system = estimateTokens(systemText)
+  const memories = estimateTokens(buildTurnMemoriesBlock(soul))
   const context = estimateTokens(renderStudyMaterial(chunks))
-  const turnContextTokens = estimateTokens(renderTurnContext(intent, chunks, notesInScope))
-  const l5Extra = Math.max(0, turnContextTokens - context)
+  // Whole L5 block = study material + learner memories + intent/wrapper text.
+  const l5Total = estimateTokens(renderTurnContext(intent, chunks, notesInScope, soul))
+  const turn = Math.max(0, l5Total - context - memories)
 
   let history = 0
   for (const item of items) {
     history += estimateTokens(item.text) + item.images.length * IMAGE_TOKENS
-    if (item.isLastUser) history += l5Extra
   }
 
-  return { system, history, context, total: system + history + context }
+  return { system, memories, history, context, turn, total: system + history + l5Total }
+}
+
+/**
+ * Splits the final system message into its known blocks for token accounting.
+ * Matches only blocks that start at a line boundary so inline mentions of tags
+ * inside L0 safety rules are never mistaken for a layer.
+ */
+function measureSystemLayers(systemText: string): Omit<
+  ContextLayerTokens,
+  'history' | 'learnerMemories' | 'studyMaterial' | 'turn'
+> {
+  const markers: { id: 'rules' | 'persona' | 'soul' | 'folderBrief' | 'selfLearn' | 'threadMemory'; tag: string }[] = [
+    { id: 'persona', tag: '<persona>' },
+    { id: 'soul', tag: '<learner_soul>' },
+    { id: 'folderBrief', tag: '<folder_brief>' },
+    { id: 'selfLearn', tag: '<self_learning>' },
+    { id: 'threadMemory', tag: '<thread_memory>' },
+  ]
+  const found: { id: 'persona' | 'soul' | 'folderBrief' | 'selfLearn' | 'threadMemory'; index: number }[] = []
+  for (const marker of markers) {
+    if (marker.id === 'rules') continue
+    let index = -1
+    if (systemText.startsWith(marker.tag)) index = 0
+    else {
+      const at = systemText.indexOf(`\n${marker.tag}`)
+      if (at !== -1) index = at + 1
+    }
+    if (index !== -1) found.push({ id: marker.id, index })
+  }
+  found.sort((a, b) => a.index - b.index)
+  const layers = {
+    rules: 0,
+    persona: 0,
+    soul: 0,
+    folderBrief: 0,
+    selfLearn: 0,
+    threadMemory: 0,
+  }
+  if (found.length === 0) {
+    layers.rules = estimateTokens(systemText)
+    return layers
+  }
+  layers.rules = estimateTokens(systemText.slice(0, found[0].index))
+  for (let index = 0; index < found.length; index += 1) {
+    const current = found[index]
+    const next = found[index + 1]
+    const slice = systemText.slice(current.index, next ? next.index : systemText.length)
+    layers[current.id] = estimateTokens(slice)
+  }
+  return layers
 }
 
 function includedRefs(chunks: ContextChunk[]): string[] {
@@ -442,16 +515,20 @@ function fitPlan(plan: BudgetPlan, tier: TierId): FitToBudgetResult {
   let systemText = plan.systemText
   const items: HistoryItem[] = plan.items.map((item) => ({ ...item, images: [...item.images] }))
   const chunks: ContextChunk[] = [...plan.chunks]
+  const soul = cloneSoul(plan.soul)
   let trimmed = false
 
-  let usage = computeUsage(systemText, items, plan.intent, chunks, plan.notesInScope)
+  let usage = computeUsage(systemText, items, plan.intent, chunks, plan.notesInScope, soul)
   const refresh = () => {
-    usage = computeUsage(systemText, items, plan.intent, chunks, plan.notesInScope)
+    usage = computeUsage(systemText, items, plan.intent, chunks, plan.notesInScope, soul)
   }
 
   const historyOver = () => usage.history > historyBudget || usage.total > totalBudget
   const contextOver = () => usage.context > contextBudget || usage.total > totalBudget
-  const systemOver = () => usage.system > systemBudget || usage.total > totalBudget
+  // L5 memories count against the soul allowance even though they now sit in
+  // the volatile suffix; system budget still bounds rules + profile + memories.
+  const systemOver = () =>
+    usage.system + usage.memories > systemBudget || usage.total > totalBudget
 
   // 0. Optional folder brief block (counted in the L3/system budget; trimmed before history).
   while (systemOver()) {
@@ -500,11 +577,16 @@ function fitPlan(plan: BudgetPlan, tier: TierId): FitToBudgetResult {
     refresh()
   }
 
-  // 4. Unpinned memories (least recently used first, the client already ranked them).
-  while (systemOver()) {
-    const next = trimLastMemoryLine(systemText)
-    if (next === null) break
-    systemText = next
+  // 4. Selected memories in L5 (client ranked pinned first, so pop from the end).
+  while (systemOver() && soul.memories.length > 0) {
+    soul.memories.pop()
+    trimmed = true
+    refresh()
+  }
+
+  // 4b. Shaky-concepts line in the same L5 memory block.
+  while (systemOver() && soul.struggles.length > 0) {
+    soul.struggles.pop()
     trimmed = true
     refresh()
   }
@@ -518,7 +600,7 @@ function fitPlan(plan: BudgetPlan, tier: TierId): FitToBudgetResult {
     refresh()
   }
 
-  const l5 = renderTurnContext(plan.intent, chunks, plan.notesInScope)
+  const l5 = renderTurnContext(plan.intent, chunks, plan.notesInScope, soul)
   const messages: BaseMessage[] = [new SystemMessage(systemText)]
   for (const item of items) {
     if (item.role === 'assistant') {
@@ -530,7 +612,15 @@ function fitPlan(plan: BudgetPlan, tier: TierId): FitToBudgetResult {
     )
   }
 
-  return { messages, trimmed, includedContextRefs: includedRefs(chunks) }
+  const layerTokens: ContextLayerTokens = {
+    ...measureSystemLayers(systemText),
+    history: usage.history,
+    learnerMemories: usage.memories,
+    studyMaterial: usage.context,
+    turn: usage.turn,
+  }
+
+  return { messages, trimmed, includedContextRefs: includedRefs(chunks), layerTokens }
 }
 
 function estimateMessageTokens(message: BaseMessage): number {
@@ -577,10 +667,13 @@ function fitGeneric(messages: BaseMessage[], tier: TierId): FitToBudgetResult {
 
   const head = output.length > 0 && SystemMessage.isInstance(output[0]) ? [output[0]] : []
   const next = [...head, ...history]
+  const layerTokens = emptyContextLayerTokens()
+  layerTokens.rules = systemTokens
+  layerTokens.history = historyTokens
   if (next.length !== output.length) {
-    return { messages: next, trimmed, includedContextRefs: [] }
+    return { messages: next, trimmed, includedContextRefs: [], layerTokens }
   }
-  return { messages: output, trimmed, includedContextRefs: [] }
+  return { messages: output, trimmed, includedContextRefs: [], layerTokens }
 }
 
 /**

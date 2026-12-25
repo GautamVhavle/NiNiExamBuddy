@@ -1,6 +1,7 @@
 // src/features/chat/build-request.ts, client-side request assembly for POST /api/chat.
 // Implements docs/ai-engineering §4 steps 1–9: window + compaction, soul
 // selection (features/memory/select.ts, §6.4) and the §6.3 memory-ops cadence.
+import { AUTO_COMPACT_THRESHOLD_PERCENT } from '@shared/context-map'
 import { ASSISTANT_TEXT_MAX, LIMITS } from '@shared/limits'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import { toWirePersona } from '@shared/persona-wire'
@@ -255,8 +256,15 @@ function selectCompactionMessages(
 
   const historyBudget = TIERS[tier].budgets.historyTokens
   const overflowTokens = overflow.reduce((sum, message) => sum + messageTokens(message), 0)
+  const windowTokens = windowMessages.reduce((sum, message) => sum + messageTokens(message), 0)
   const threshold = Math.max(COMPACT_MIN_TOKENS, COMPACT_OVERFLOW_SHARE * historyBudget)
-  if (overflowTokens <= threshold && overflow.length < COMPACT_OVERFLOW_COUNT) return []
+  // Auto-compaction: besides the existing overflow thresholds, compact as soon
+  // as the active window is at/above 80% of the history allowance. This makes
+  // "the limit was hit" reliably schedule compaction with the next request.
+  const windowIsHot = windowTokens >= (historyBudget * AUTO_COMPACT_THRESHOLD_PERCENT) / 100
+  if (overflowTokens <= threshold && overflow.length < COMPACT_OVERFLOW_COUNT && !windowIsHot) {
+    return []
+  }
 
   const tokenCap = COMPACT_TOKEN_SHARE * historyBudget
   const compact: NiniUIMessage[] = []

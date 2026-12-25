@@ -35,6 +35,7 @@ import {
 } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { toast } from 'sonner'
+import { buildContextSnapshot } from '@shared/context-map'
 import { LIMITS } from '@shared/limits'
 import { BUILT_IN_PERSONAS, DEFAULT_PERSONA_ID } from '@shared/personas'
 import { RANKS } from '@shared/progress'
@@ -4511,6 +4512,24 @@ function MemeSamples() {
 }
 
 function FollowupSamples() {
+  const demoSnapshot = buildContextSnapshot({
+    tier: 'medium',
+    capturedAt: 0,
+    layerTokens: {
+      rules: 1500,
+      persona: 380,
+      soul: 420,
+      learnerMemories: 330,
+      folderBrief: 180,
+      selfLearn: 120,
+      threadMemory: 560,
+      history: 24500,
+      studyMaterial: 3800,
+      turn: 60,
+    },
+    compactMessages: 2,
+    compactTokens: 1450,
+  })
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3">
@@ -4523,12 +4542,18 @@ function FollowupSamples() {
             <span className="font-mono text-xs text-muted-foreground">low · 13%</span>
           </div>
           <div className="flex flex-col items-center gap-1">
-            <ContextMeter tier="medium" usedTokens={24_000} />
-            <span className="font-mono text-xs text-muted-foreground">mid · 64%</span>
+            <ContextMeter
+              tier="medium"
+              usedTokens={demoSnapshot.usedTokens}
+              snapshot={demoSnapshot}
+              cacheReadTokens={16_800}
+              cacheWriteTokens={1_100}
+            />
+            <span className="font-mono text-xs text-muted-foreground">map · {demoSnapshot.compaction.pressurePercent}%</span>
           </div>
           <div className="flex flex-col items-center gap-1">
             <ContextMeter tier="medium" usedTokens={36_000} />
-            <span className="font-mono text-xs text-muted-foreground">high · 96%</span>
+            <span className="font-mono text-xs text-muted-foreground">high · 91%</span>
           </div>
         </div>
       </div>

@@ -156,6 +156,68 @@ export type ThreadMemory = {
 export type ContextChunk = { ref: string; docName: string; locator?: string; text: string } // ref = 'S1'…
 export type AttachmentRef = { docId: string; name: string; kind: 'pdf' | 'docx' | 'text'; pages?: number }
 
+/** Context-window sections shown in the Dimaag map (fixed order from shared/context-map.ts). */
+export type ContextLayerId =
+  | 'rules'
+  | 'persona'
+  | 'soul'
+  | 'learnerMemories'
+  | 'folderBrief'
+  | 'selfLearn'
+  | 'threadMemory'
+  | 'studyMaterial'
+  | 'turn'
+  | 'history'
+  | 'free'
+
+/** One slice of the assembled prompt with its token cost and optional tier cap. */
+export type ContextLayer = {
+  id: ContextLayerId
+  tokens: number
+  /** Tier allocation for layers that own one; absent for unbudgeted/free slices. */
+  budgetTokens?: number
+}
+
+/** Auto-compaction state captured with one replied turn. */
+export type ContextCompaction = {
+  /** Pressure percentage at which compaction arms (80). */
+  thresholdPercent: number
+  /** Total planned input tokens as a rounded percentage of the input budget. */
+  pressurePercent: number
+  /** `compacted`: overflow was summarised with this reply; `armed`: next overflow will. */
+  state: 'ok' | 'armed' | 'compacted'
+  queuedMessages: number
+  queuedTokens: number
+  /** True when the server's budget guard had to trim this request. */
+  trimmed: boolean
+}
+
+/**
+ * Authoritative context-window snapshot built server-side from the fitted
+ * request that produced an assistant reply, then stored on its metadata so
+ * the Dimaag map can render without re-running retrieval.
+ */
+export type ContextSnapshot = {
+  version: 1
+  tier: TierId
+  capturedAt: number
+  inputBudgetTokens: number
+  /** Sum of estimated tokens in every non-free layer. */
+  usedTokens: number
+  layers: ContextLayer[]
+  compaction: ContextCompaction
+}
+
+/** Provider-reported token usage plus cache breakdown when the provider sends it. */
+export type TokenUsage = {
+  inputTokens: number
+  outputTokens: number
+  /** Prompt tokens served from the provider prefix cache. */
+  cacheReadTokens?: number
+  /** Prompt tokens written to the provider cache (when providers report it). */
+  cacheWriteTokens?: number
+}
+
 export type NiniMetadata = {
   createdAt: number
   tier?: TierId
@@ -167,7 +229,8 @@ export type NiniMetadata = {
   intent?: ChatIntent
   attachments?: AttachmentRef[]
   memoryIds?: string[] // memories sent with this turn (client-set, for the WorkTrace)
-  usage?: { inputTokens: number; outputTokens: number } // from the provider, for the Dimaag meter
+  usage?: TokenUsage // from the provider, for the Dimaag meter + cache hit rate
+  contextSnapshot?: ContextSnapshot // server-built Dimaag map for this reply
 }
 
 /** Side-call meme attached to a reply: curated memegen template, captions and canonical image URL. */

@@ -1,5 +1,6 @@
 // server/ai/chat-stream.ts, LangChain chat stream → AI SDK UI message stream + side-call data parts.
 import { createUIMessageStream, createUIMessageStreamResponse } from 'ai'
+import { buildContextSnapshot, estimateUiMessagesTokens } from '../../shared/context-map.ts'
 import { streamStripEmDashes } from '../../shared/text.ts'
 import type { UIMessageStreamWriter } from 'ai'
 import type { AIMessageChunk } from '@langchain/core/messages'
@@ -18,6 +19,7 @@ import {
   lastUserText,
 } from './context.ts'
 import { createChatModel, sessionCallOptions } from './model.ts'
+import { extractUsage } from './usage.ts'
 import { upstreamErrorCode } from './upstream.ts'
 import { PROMPT_VERSION } from './prompts/version.ts'
 import { runSideCalls } from './side-calls.ts'
@@ -77,39 +79,6 @@ function recentFeedback(messages: ChatRequestBody['messages']): Feedback[] {
 
 type CaptureState = {
   usage?: NiniMetadata['usage']
-}
-
-function readUsage(chunk: AIMessageChunk): NiniMetadata['usage'] | undefined {
-  const usageMetadata = chunk.usage_metadata
-  if (
-    usageMetadata &&
-    typeof usageMetadata.input_tokens === 'number' &&
-    typeof usageMetadata.output_tokens === 'number' &&
-    (usageMetadata.input_tokens > 0 || usageMetadata.output_tokens > 0)
-  ) {
-    return {
-      inputTokens: usageMetadata.input_tokens,
-      outputTokens: usageMetadata.output_tokens,
-    }
-  }
-
-  const responseUsage = (
-    chunk.response_metadata as
-      | { usage?: { prompt_tokens?: unknown; completion_tokens?: unknown } }
-      | undefined
-  )?.usage
-  if (
-    responseUsage &&
-    typeof responseUsage.prompt_tokens === 'number' &&
-    typeof responseUsage.completion_tokens === 'number'
-  ) {
-    return {
-      inputTokens: responseUsage.prompt_tokens,
-      outputTokens: responseUsage.completion_tokens,
-    }
-  }
-
-  return undefined
 }
 
 /**
@@ -226,6 +195,15 @@ export function streamChat(input: ChatRequestBody, signal: AbortSignal, user: Au
     execute: async ({ writer }) => {
       const assembled = await assembleMessages(input, teachMode)
       const fitted = fitToBudget(assembled, input.tier)
+      // Authoritative Dimaag snapshot for this turn: layer estimates from the
+      // fitted prompt plus auto-compaction state, persisted on the reply metadata.
+      const contextSnapshot = buildContextSnapshot({
+        tier: input.tier,
+        layerTokens: fitted.layerTokens,
+        compactMessages: input.compact?.length ?? 0,
+        compactTokens: estimateUiMessagesTokens(input.compact ?? []),
+        trimmed: fitted.trimmed,
+      })
 
       writer.write({
         type: 'start',
@@ -324,7 +302,7 @@ export function streamChat(input: ChatRequestBody, signal: AbortSignal, user: Au
           if (signal.aborted) return
           touchIdle()
 
-          const usage = readUsage(chunk)
+          const usage = extractUsage(chunk)
           if (usage) capture.usage = usage
 
           const reasoning = extractReasoningText(chunk)
@@ -419,6 +397,13 @@ export function streamChat(input: ChatRequestBody, signal: AbortSignal, user: Au
         reasoningMs,
         promptVersion: PROMPT_VERSION,
         ...(capture.usage ? { usage: capture.usage } : {}),
+        contextSnapshot,
+      }
+      if (capture.usage) {
+        // Safe numeric telemetry only: never log prompt/message content.
+        console.info(
+          `[chat] usage input=${capture.usage.inputTokens} output=${capture.usage.outputTokens} cache_read=${capture.usage.cacheReadTokens ?? 0}`,
+        )
       }
       writer.write({ type: 'finish', finishReason: 'stop', messageMetadata: finishMetadata })
     },

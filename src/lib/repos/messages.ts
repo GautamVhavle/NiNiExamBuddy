@@ -1,5 +1,5 @@
 // src/lib/repos/messages.ts, per-thread message persistence with stable seq order.
-import type { Feedback, NiniMetadata, NiniUIMessage } from '@shared/types'
+import type { ContextSnapshot, Feedback, NiniMetadata, NiniUIMessage } from '@shared/types'
 import { db, persist, useLive, withStorage } from '@/lib/db'
 import type { StoredMessage } from '@/lib/db'
 
@@ -105,25 +105,59 @@ export function putMessageSync(
   }
 }
 
+export type LastAssistantContext = {
+  /** Provider-reported input tokens of the newest reply that reported usage. */
+  inputTokens: number
+  cacheReadTokens?: number
+  cacheWriteTokens?: number
+  /** Server-built Dimaag snapshot for the same reply, when present. */
+  contextSnapshot?: ContextSnapshot
+}
+
+const EMPTY_LAST_CONTEXT: LastAssistantContext = { inputTokens: 0 }
+
+function readLastAssistantContext(rows: readonly StoredMessage[]): LastAssistantContext {
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const row = rows[index]
+    if (!row || row.role !== 'assistant') continue
+    const usage = row.metadata?.usage
+    const input = usage?.inputTokens
+    const hasUsage = typeof input === 'number' && Number.isFinite(input) && input > 0
+    const snapshot = row.metadata?.contextSnapshot
+    if (!hasUsage && !snapshot) continue
+    const cacheRead =
+      typeof usage?.cacheReadTokens === 'number' && Number.isFinite(usage.cacheReadTokens)
+        ? Math.max(0, usage.cacheReadTokens)
+        : undefined
+    const cacheWrite =
+      typeof usage?.cacheWriteTokens === 'number' && Number.isFinite(usage.cacheWriteTokens)
+        ? Math.max(0, usage.cacheWriteTokens)
+        : undefined
+    return {
+      inputTokens: hasUsage ? input : 0,
+      ...(cacheRead !== undefined ? { cacheReadTokens: cacheRead } : {}),
+      ...(cacheWrite !== undefined ? { cacheWriteTokens: cacheWrite } : {}),
+      ...(snapshot ? { contextSnapshot: snapshot } : {}),
+    }
+  }
+  return EMPTY_LAST_CONTEXT
+}
+
 /**
- * Live provider input-token count from the most recent assistant reply that
- * reported usage, the Dimaag meter's `used` value (docs/ai-elements.md §4.8).
+ * Live Dimaag data from the most recent assistant reply: provider input/cache
+ * usage plus the persisted context snapshot (docs/ai-elements.md §4.8).
  */
-export function useLastAssistantInputTokens(threadId: string | null | undefined): number {
+export function useLastAssistantContext(
+  threadId: string | null | undefined,
+): LastAssistantContext {
   return useLive(
     async () => {
-      if (!threadId) return 0
+      if (!threadId) return EMPTY_LAST_CONTEXT
       const rows = await db.messages.where('threadId').equals(threadId).sortBy('seq')
-      for (let index = rows.length - 1; index >= 0; index -= 1) {
-        const row = rows[index]
-        if (!row || row.role !== 'assistant') continue
-        const input = row.metadata?.usage?.inputTokens
-        if (typeof input === 'number' && Number.isFinite(input) && input > 0) return input
-      }
-      return 0
+      return readLastAssistantContext(rows)
     },
     [threadId],
-    0,
+    EMPTY_LAST_CONTEXT,
   )
 }
 

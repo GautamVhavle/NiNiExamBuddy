@@ -24,7 +24,7 @@ import { stripEmDashes } from '@shared/text'
 import { copy } from '@/copy'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { presets, useMotionPrefs } from '@/lib/motion'
-import { loadMessages, useLastAssistantInputTokens } from '@/lib/repos/messages'
+import { loadMessages, useLastAssistantContext } from '@/lib/repos/messages'
 import { getNotebook, useNotebooks } from '@/lib/repos/notebooks'
 import type { NotebookColorIndex } from '@/lib/notebook-style'
 import type { StoredMessage } from '@/lib/repos/messages'
@@ -271,7 +271,12 @@ export default function ChatRoute() {
   const keepMountedWhileChecking = allowedId === activeId
 
   const liveThread = useThread(activeId)
-  const usedTokens = useLastAssistantInputTokens(activeId)
+  const {
+    inputTokens: usedTokens,
+    cacheReadTokens,
+    cacheWriteTokens,
+    contextSnapshot,
+  } = useLastAssistantContext(activeId)
   // Set when this mount created the thread on first send from `/`; while it
   // matches the route param we keep the already-mounted ChatView (no skeleton).
   const [liveThreadId, setLiveThreadId] = useState<string | null>(null)
@@ -438,6 +443,9 @@ export default function ChatRoute() {
           title={headerTitle}
           titlePending={titlePending}
           usedTokens={usedTokens}
+          contextSnapshot={contextSnapshot}
+          cacheReadTokens={cacheReadTokens}
+          cacheWriteTokens={cacheWriteTokens}
           onEnsureThread={ensureThread}
           draftFolder={draftFolder}
           onDismissDraftFolder={
@@ -463,6 +471,9 @@ export default function ChatRoute() {
           title={headerTitle}
           titlePending={titlePending}
           usedTokens={usedTokens}
+          contextSnapshot={contextSnapshot}
+          cacheReadTokens={cacheReadTokens}
+          cacheWriteTokens={cacheWriteTokens}
         />
       </ChatLoadFade>
     )
@@ -519,6 +530,9 @@ export default function ChatRoute() {
           title={headerTitle}
           titlePending={titlePending}
           usedTokens={usedTokens}
+          contextSnapshot={contextSnapshot}
+          cacheReadTokens={cacheReadTokens}
+          cacheWriteTokens={cacheWriteTokens}
         />
       </ChatLoadFade>
     )
@@ -532,7 +546,15 @@ export default function ChatRoute() {
           title={headerTitle}
           titlePending={titlePending}
           actions={
-            deleted ? undefined : <ContextMeterSlot tier={meterTier} usedTokens={usedTokens} />
+            deleted ? undefined : (
+              <ContextMeterSlot
+                tier={meterTier}
+                usedTokens={usedTokens}
+                snapshot={contextSnapshot}
+                cacheReadTokens={cacheReadTokens}
+                cacheWriteTokens={cacheWriteTokens}
+              />
+            )
           }
         />
       ) : null}

@@ -1438,6 +1438,113 @@ export const copy = {
       compactionTitle: '80% ke baad kya hota hai',
       compactionNote:
         'Lambi chat mein purani baatein notes mein save hoti rehti hain, isliye continuity bani rehti hai.',
+      /** Dimaag map dialog reached by clicking the header chip. */
+      map: {
+        title: 'Dimaag ka naksha',
+        description:
+          'Context window mein kya kitni jagah le raha hai, aur auto-compaction kaise sambhaal rahi hai.',
+        liveTitle: 'Jagah ka naksha',
+        budgetTitle: 'Budget ka naksha',
+        liveNote: 'Har tile ek prompt layer hai; area jitna bada, jagah utni zyada.',
+        budgetNote:
+          'Pehla jawab aane par yahan asli hisaab dikhega. Tab tak yeh tere level ka budget plan hai.',
+        treemapAria: 'Context window treemap: {summary}',
+        legendLabel: 'Saare hisse',
+        detailAria: 'Chune hue hisse ki detail',
+        detailTitle: 'Is hisse mein kya hai',
+        tokensLine: '{used} / {limit} token',
+        tokensUsed: '{tokens} token',
+        providerLine: 'Provider input: {input} token',
+        estimateLine: 'Plan estimate: {used} token',
+        layerShare: 'Is layer ka {percent}%',
+        layerCap: 'Budget cap: {cap} token',
+        layerCapShared: 'Soul budget {cap} token mein profile ke saath aata hai.',
+        pressureAria: 'Context budget {percent}% bhara hai',
+        compactionThreshold: '80% par auto-compaction',
+        cacheTitle: 'Provider cache',
+        cacheHit: '{cached} token cache se ({percent}%)',
+        cacheMiss: 'Is jawab mein cache hit report nahi hui.',
+        cacheWrite: 'Cache write: {tokens} token',
+        cacheAria: 'Provider cache: {percent}% input cache se aaya',
+        outputReserve: 'Jawab ke liye reserve: {tokens} token',
+        layers: {
+          rules: 'Core rules',
+          persona: 'Character',
+          soul: 'Teri profile',
+          learnerMemories: 'Yaadein aur shaky concepts',
+          folderBrief: 'Folder brief',
+          selfLearn: 'Seekhi hui baatein',
+          threadMemory: 'Purani baaton ka note',
+          history: 'Chat history',
+          studyMaterial: 'Tere notes',
+          turn: 'Is turn ka ishaara',
+          free: 'Khaali jagah',
+        },
+        layerShorts: {
+          rules: 'Rules',
+          persona: 'Character',
+          soul: 'Profile',
+          learnerMemories: 'Yaadein',
+          folderBrief: 'Brief',
+          selfLearn: 'Seekha',
+          threadMemory: 'Note',
+          history: 'History',
+          studyMaterial: 'Notes',
+          turn: 'Turn',
+          free: 'Khaali',
+        },
+        layerNotes: {
+          rules:
+            'Fixed rules jo har learner aur character ke liye same rehte hain. Cache-friendly prefix ka pehla hissa.',
+          persona:
+            'Character ka card: awaaz, teaching style aur analogy worlds. Badalne par hi prefix badalta hai.',
+          soul:
+            'Teri profile: stage, goal, interests aur pasand. Sirf profile edit karne par badalti hai.',
+          learnerMemories:
+            'Is turn ke liye chuni hui yaadein aur shaky concepts. Yeh aakhri message ke saath jaati hain, system prefix nahi todti.',
+          folderBrief:
+            'Folder ka study brief. Rarely badalta hai; budget se bahar nikla toh pehle trim hota hai.',
+          selfLearn:
+            'Tere bataye hue seekhne ke tareeke. Thread, folder ya global scope ke saath aate hain; zarurat padne par trim hote hain.',
+          threadMemory:
+            'Purani lambi chat ka rolling note. Auto-compaction hone par banta aur update hota hai.',
+          history:
+            'Chat ke recent messages. Naye turns aage judte hain; 80% par auto-compaction purane hisse note mein bhej deta hai.',
+          studyMaterial:
+            'Is sawaal ke liye tere notes ya files se dhoondhe gaye chunks. Sirf is turn ke liye aate hain aur aakhir mein rehte hain.',
+          turn:
+            'Is turn ka intent, notes ka hint aur wrapper text. Sabse aakhir mein aata hai taaki stable prefix cache na toote.',
+          free:
+            'Tier budget mein bachi khaali jagah. Naya context aane par yahi pehle bharta hai.',
+        },
+        compaction: {
+          title: 'Auto-compaction',
+          threshold: '80% par apne aap',
+          okTitle: 'Sab theek hai',
+          okBody:
+            'Dimaag 80% tak bharne par purani baatein apne aap ek rolling note mein compact ho jayengi.',
+          armedTitle: 'Auto-compaction tayyar',
+          armedBody:
+            'Window 80% ke paas hai. Agle overflow par purani baatein note mein compact hongi, taaki continuity bani rahe.',
+          compactedTitle: 'Purani baatein compact ho gayi',
+          compactedBody:
+            'Is jawab ke saath {n} purane message (~{tokens} token) rolling note mein samet diye gaye.',
+          trimmedNote: 'Server ne is request ko budget ke andar rakhne ke liye thoda trim kiya.',
+          queued: '{n} message taiyaar',
+        },
+        management: {
+          title: 'Kaise manage hota hai',
+          stableTitle: 'Shuru mein stable prefix',
+          stableBody:
+            'Rules → character → profile. Inhe bar-bar nahi badla jata, isliye provider ka cache kaam karta hai.',
+          volatileTitle: 'Aakhir mein volatile baatein',
+          volatileBody:
+            'Is turn ke notes, yaadein aur intent aakhri message ke saath jaate hain, cache ko todte nahi.',
+          compactTitle: 'Limit par auto-compaction',
+          compactBody:
+            'Purani baatein rolling note mein chali jaati hain; poori history dobara nahi padhi jaati.',
+        },
+      },
     },
     sources: {
       label: 'Kitab ke page',

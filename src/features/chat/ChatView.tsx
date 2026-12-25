@@ -24,6 +24,7 @@ import type {
   LearnProbe,
   LearnProbeOption,
   MemoryOps,
+  ContextSnapshot,
   NiniDataParts,
   NiniMetadata,
   NiniUIMessage,
@@ -193,6 +194,11 @@ export type ChatViewProps = {
   titlePending?: boolean
   /** Latest provider input tokens for the Dimaag meter in the header. */
   usedTokens?: number
+  /** Server-built context map snapshot from the latest assistant reply. */
+  contextSnapshot?: ContextSnapshot
+  /** Provider cache-read/write tokens from the latest reply, when reported. */
+  cacheReadTokens?: number
+  cacheWriteTokens?: number
   /**
    * Called before the first send on a draft (`/`) chat: ChatRoute creates the
    * thread with this id and the draft's persona/tier, then replaces the URL
@@ -587,6 +593,9 @@ export function ChatView({
   title,
   titlePending = false,
   usedTokens = 0,
+  contextSnapshot,
+  cacheReadTokens,
+  cacheWriteTokens,
   onEnsureThread,
   draftFolder,
   onDismissDraftFolder,
@@ -1776,7 +1785,15 @@ export function ChatView({
             onOpenChange={setQuizDialogOpen}
           />
         }
-        actions={<ContextMeterSlot tier={tierId} usedTokens={usedTokens} />}
+        actions={
+          <ContextMeterSlot
+            tier={tierId}
+            usedTokens={usedTokens}
+            snapshot={contextSnapshot}
+            cacheReadTokens={cacheReadTokens}
+            cacheWriteTokens={cacheWriteTokens}
+          />
+        }
       />
       <NotificationAsk />
       <QuizLauncher

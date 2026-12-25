@@ -2,6 +2,7 @@
 // Profile, memory and thread-memory text are untrusted: sanitised before entering the prompt.
 import { LIMITS } from '../../../shared/limits.ts'
 import type {
+  HinglishMix,
   LearnScope,
   SelfLearnNote,
   Soul,
@@ -23,6 +24,24 @@ const SELF_LEARN_SCOPE_LABEL: Record<LearnScope, string> = {
 }
 const THREAD_MEMORY_ITEM_MAX = 80 // §5, each list item ≤ 80 chars
 const THREAD_MEMORY_LIST_MAX = 8 // §5, each list ≤ 8 items
+
+// L0 used to interpolate these into the static core rules, which made even the
+// first tokens persona/soul-specific. They now live in the rarely changing L2
+// profile block so L0 stays byte-identical across every learner and turn.
+const SARCASTIC_DESCRIPTIONS: Record<0 | 1 | 2 | 3 | 4 | 5, string> = {
+  0: 'zero sarcasm, purely kind and clear',
+  1: 'a gentle wink now and then',
+  2: 'light teasing',
+  3: 'regular playful roasting',
+  4: 'sharp, witty roasting',
+  5: 'full roast mode, still kind underneath',
+}
+
+const HINGLISH_DESCRIPTIONS: Record<HinglishMix, string> = {
+  'hindi-heavy': 'mostly Hindi words, English for technical terms',
+  balanced: 'roughly half-half',
+  'english-heavy': 'mostly English with Hindi flavour words',
+}
 
 const STAGE_LABELS: Record<StudyStage, string> = {
   'class-6-8': 'Class 6-8',
@@ -96,14 +115,19 @@ function stageLine(profile: Soul): string {
   return `Stage: ${stage}${suffix}`
 }
 
-export function buildSoulBlock(payload: SoulPayload): string {
+/**
+ * L2 learner profile (stable per settings edit). Selected memories and shaky
+ * concepts are rendered separately in L5 (`buildTurnMemoriesBlock`) so the
+ * system prefix never changes when this turn picks different memories.
+ */
+export function buildSoulBlock(payload: SoulPayload, personaSarcasm = 3): string {
   const profile = payload.profile
   if (!profile) return NO_PROFILE_BLOCK
 
   const name = sanitiseUntrusted(profile.name, LIMITS.soul.name)
   const lines = ['<learner_soul>', addressLine(profile, name), stageLine(profile)]
   lines.push(
-    `Learns best with: ${LEARN_STYLE_LABELS[profile.learnStyle]} · Language: ${profile.hinglish} Hinglish`,
+    `Learns best with: ${LEARN_STYLE_LABELS[profile.learnStyle]} · Language: ${profile.hinglish} Hinglish (${HINGLISH_DESCRIPTIONS[profile.hinglish]})`,
   )
 
   const interests = sanitiseList(profile.interests, LIMITS.soul.listItems, LIMITS.soul.examGoal)
@@ -116,11 +140,23 @@ export function buildSoulBlock(payload: SoulPayload): string {
   if (scary.length > 0) subjects.push(`Scared of: ${scary.join(', ')}`)
   if (subjects.length > 0) lines.push(subjects.join(' · '))
 
-  lines.push(`Roast tolerance: ${profile.roastLevel}/5`)
+  // Effective sarcasm = min(character sarcasm, learner roast tolerance); this
+  // used to rewrite L0, now it changes only this rarely edited block.
+  const roastLevel = profile.roastLevel ?? 3
+  const effectiveSarcasm = Math.min(personaSarcasm, roastLevel) as 0 | 1 | 2 | 3 | 4 | 5
+  lines.push(
+    `Roast tolerance: ${roastLevel}/5 · Sarcasm level: ${effectiveSarcasm}/5 (${SARCASTIC_DESCRIPTIONS[effectiveSarcasm]})`,
+  )
+  lines.push('</learner_soul>')
+  return lines.join('\n')
+}
 
-  const struggles = sanitiseList(payload.struggles, STRUGGLES_MAX, LIMITS.soul.examGoal)
-  if (struggles.length > 0) lines.push(`Currently shaky on: ${struggles.join(', ')}`)
-
+/**
+ * L5 per-turn learner memories block (volatile suffix). Contains only the
+ * memories/concepts selected for this turn and survives in `<turn_context>` at
+ * the end of the last user message instead of mutating the cached system prompt.
+ */
+export function buildTurnMemoriesBlock(payload: SoulPayload): string {
   const memoryLines = payload.memories
     .slice(0, LIMITS.memory.maxItems)
     .map((memory) => ({
@@ -129,9 +165,17 @@ export function buildSoulBlock(payload: SoulPayload): string {
     }))
     .filter((memory) => memory.text.length > 0)
     .map((memory) => `- (${memory.kind}) ${memory.text}`)
-  if (memoryLines.length > 0) lines.push('Things you remember about them:', ...memoryLines)
 
-  lines.push('</learner_soul>')
+  const struggles = sanitiseList(payload.struggles, STRUGGLES_MAX, LIMITS.soul.examGoal)
+  if (memoryLines.length === 0 && struggles.length === 0) return ''
+
+  const lines = [
+    '<learner_memories>',
+    "Selected for this turn from the learner's saved notes. Follow preferences when they fit; the latest message, safety rules and tone rules always win.",
+  ]
+  if (struggles.length > 0) lines.push(`Currently shaky on: ${struggles.join(', ')}`)
+  if (memoryLines.length > 0) lines.push('Things you remember about them:', ...memoryLines)
+  lines.push('</learner_memories>')
   return lines.join('\n')
 }
 

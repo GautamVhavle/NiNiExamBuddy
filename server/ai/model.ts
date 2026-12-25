@@ -1,5 +1,6 @@
 // server/ai/model.ts, ChatDeepSeek factory and per-thread call options
 import { ChatDeepSeek } from '@langchain/deepseek'
+import { sessionCacheKey } from '../../shared/session-key.ts'
 import type { StudioModelChoice, TierId } from '../../shared/types.ts'
 import { getAppVersion, getEnv } from '../env.ts'
 import { ensureTracingFromEnv, traceRunConfig } from '../tracing.ts'
@@ -62,8 +63,10 @@ export type SessionCallOptions = {
 }
 
 /**
- * Call options for ChatDeepSeek.stream()/invoke() so the thread id travels as
- * `x-opencode-session` on every request (prompt-cache affinity, docs/ai-engineering §1).
+ * Call options for ChatDeepSeek.stream()/invoke() so the request carries
+ * `x-opencode-session` for prompt-cache affinity (docs/ai-engineering §1).
+ * Chat uses the bare thread id; side-calls/quiz/studio get a purpose-scoped
+ * key because their prompts share no prefix with the main chat.
  *
  * LangChain quirk: the streaming path reads top-level `headers` (ChatDeepSeekCallOptions),
  * while invoke() reads nested `options.headers`; `configuration.defaultHeaders['User-Agent']` is
@@ -76,7 +79,7 @@ export function sessionCallOptions(
   trace?: TraceContext,
 ): SessionCallOptions {
   const headers: Record<string, string> = {
-    'x-opencode-session': threadId,
+    'x-opencode-session': sessionCacheKey(threadId, trace?.purpose ?? 'chat'),
     'User-Agent': `niniexambuddy/${getAppVersion()}`,
   }
 
