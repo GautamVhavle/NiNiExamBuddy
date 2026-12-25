@@ -108,12 +108,18 @@
 **Files:**
 - Create `.github/workflows/ci.yml` from `preserve/ci-workflow` updated with Node 22, `npm ci`, typecheck, lint, unit tests, build, readme check, and Playwright Chromium E2E (`npx playwright install --with-deps chromium` + `npm run test:e2e`).
 
-- [ ] **Step 1:** Add `.github/workflows/ci.yml` on a separate commit after app fixes so app commits can be pushed if workflow scope is missing.
-- [ ] **Step 2:** Run equivalent CI commands locally.
-- [ ] **Step 3:** Attempt push to `origin/main`; if GitHub rejects for missing `workflow` scope, leave the commit locally, document exact blocker/command (`gh auth refresh -h github.com -s workflow`) and do not lose fixes.
+- [x] **Step 1:** Add `.github/workflows/ci.yml` on a separate commit after app fixes so app commits can be pushed if workflow scope is missing. Commit `34f6f66` on local branch `ci/e2e-workflow` (based on pushed `main` `b14ea36`); workflow runs Node 22 `npm ci`, typecheck, lint, unit tests, build, README check, `npx playwright install --with-deps chromium` and `npm run test:e2e`.
+- [x] **Step 2:** Run equivalent CI commands locally: typecheck, unit tests (58/58), lint (exit 0; existing warnings only), build, README check, and E2E (1 passed) all succeeded.
+- [x] **Step 3:** Attempted `git push origin HEAD:main`; GitHub rejected it: `refusing to allow an OAuth App to create or update workflow '.github/workflows/ci.yml' without 'workflow' scope`. The CI commit is preserved locally on `ci/e2e-workflow`; to publish it run `gh auth refresh -h github.com -s workflow` and push/cherry-pick `34f6f66` to `main`.
 
 ### Task 6: Docs, commit, push, deploy, verify
 
-- [ ] Update docs/plans security audit status honestly (CI local/blocked note if push rejected; E2E added).
-- [ ] Commit app/copy/docs/E2E changes, push to `origin/main`, deploy production with `npx --yes vercel@latest deploy --prod --yes`.
-- [ ] Verify live `/`, `/login` copy/headers and deployment URL; report commit hashes, test results, deployment and any external blockers.
+- [x] Update docs/plans security audit status honestly (CI local/blocked note; E2E added and verified).
+- [x] Commit app/copy/docs/E2E changes (`b14ea36`), push to `origin/main`, deploy production with `npx --yes vercel@latest deploy --prod --yes`.
+- [x] Verify live `/`, `/login` copy/headers and deployment URL: deployment `dpl_Fupj31ek7ptjaHQCtVJVRZzcCmUY` (`https://niniexambuddy-bf82d0gta-gautamvhavles-projects.vercel.app`) aliased to `https://niniexambuddy.vercel.app`; `/` and `/login` returned 200 with CSP/security headers, `/api/health` returned `{"ok":true,"version":"0.1.0"}`, and headless Chromium confirmed the new login note is visible with zero signup links/buttons and zero page errors.
+
+## Result
+
+- **Tests:** `npm run typecheck`, `npm test` (58/58, 16 suites), `npm run lint` (exit 0; pre-existing warnings only), `npm run build`, `npm run check:readme`, `npm run test:e2e` (1 browser flow passed) all green locally.
+- **Production:** pushed `b14ea36` to `origin/main` and deployed `https://niniexambuddy.vercel.app`.
+- **External blockers:** (1) Auth0 tenant signup policy remains external — hosted signup stays enabled on the tenant and no Auth0 Management API credentials exist in the repo; app code never sends `screen_hint: 'signup'` and docs/tests lock that invariant. (2) GitHub token lacks `workflow` scope, so `.github/workflows/ci.yml` commit `34f6f66` remains only on local branch `ci/e2e-workflow`; run `gh auth refresh -h github.com -s workflow` and push/cherry-pick it to enable CI. (3) E2E mocks the Auth0 hosted boundary deterministically because real authenticated Auth0 test credentials are not available.
