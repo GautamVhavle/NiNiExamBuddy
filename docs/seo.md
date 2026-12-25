@@ -28,7 +28,7 @@ How the public marketing site is prepared for search engines, social previews, A
 The HTML-tag verification token is already in `index.html`:
 
 ```html
-<meta name="google-site-verification" content="EHeEYOaNCqfxAgkbBnStHbARxWeRCPbBlP1v8qzHavc" />
+<meta name="google-site-verification" content="AXdbm7OFT6rTRsYySxMriNd7YempkCowEA0zZAHaBR4" />
 ```
 
 Steps:

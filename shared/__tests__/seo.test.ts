@@ -6,7 +6,7 @@ const read = (path: string): string =>
   readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
 
 const SITE = 'https://niniexambuddy.vercel.app'
-const VERIFICATION = 'EHeEYOaNCqfxAgkbBnStHbARxWeRCPbBlP1v8qzHavc'
+const VERIFICATION = 'AXdbm7OFT6rTRsYySxMriNd7YempkCowEA0zZAHaBR4'
 
 describe('SEO and AI discovery metadata', () => {
   const html = read('index.html')
