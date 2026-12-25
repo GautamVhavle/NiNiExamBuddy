@@ -23,6 +23,10 @@ scripts/
   smoke-studio.ts           manual Studio artifact smoke check (not a test suite)
   build-nini-icons.mjs      rebuilds public favicon and PNG app icons from NiNi's pixel grid
   readme.ts                 sync and check README AUTO blocks and links
+e2e/
+  auth-onboarding.spec.ts   Playwright browser flow: login, onboarding, freshness
+  support/auth0-mocks.ts    deterministic Auth0 authorize/token and /api/chat mocks
+playwright.config.ts        Playwright config (Vite dev server on 4179, fake public Auth0 env)
 src/
   app/                      router, providers, theme runtime
   copy/                     every Hinglish UI string (copy deck) plus pickLine rotation
@@ -89,6 +93,6 @@ Guidelines from `PLAN.md` Appendix A:
 
 ## Testing and verification
 
-Verification is `npm run typecheck && npm run lint && npm test && npm run build && npm run check:readme`, manual prompt smoke checks (`scripts/smoke-chat.ts`, `scripts/smoke-studio.ts` — still not part of unit tests), and screen checks across themes and viewports (320 to 390 px and 1440 px) under `vercel dev`. Unit tests use Node's built-in test runner via `tsx` (no extra framework) and live under `server/__tests__/` and `shared/__tests__/`; `.github/workflows/ci.yml` runs the same commands on pushes/PRs to `main`.
+Verification is `npm run typecheck && npm run lint && npm test && npm run build && npm run check:readme && npm run test:e2e`, manual prompt smoke checks (`scripts/smoke-chat.ts`, `scripts/smoke-studio.ts` — still not part of unit tests), and screen checks across themes and viewports (320 to 390 px and 1440 px) under `vercel dev`. Unit tests use Node's built-in test runner via `tsx` (no extra framework) and live under `server/__tests__/` and `shared/__tests__/`. Browser E2E lives under `e2e/` and uses Playwright with deterministic Auth0/API network mocks and fake public Auth0 env values (no secrets; see `docs/operations.md`). `.github/workflows/ci.yml` runs the same checks plus Chromium E2E on pushes/PRs to `main`.
 
 For docs or README changes, run `npm run check:readme` and `npm run build`. For UI changes, also check light and dark themes and both phone and desktop widths. Never commit `.env*` files other than `.env.example`.

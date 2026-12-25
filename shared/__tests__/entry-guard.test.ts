@@ -132,6 +132,29 @@ describe('entry guard policy', () => {
     assert.match(welcomeSource, /allowSkip=\{false\}/)
     assert.match(welcomeSource, /resolvePostOnboardingDestination\(result\.threadId\)/)
     assert.match(requireSource, /resolveProtectedAccess\(isAuthenticated, onboarding\)/)
+
+    // Freshness: verification is keyed to location.key and fails closed while
+    // checking, while RequireOnboarding hides/inerts an allowed shell instead
+    // of unmounting it during per-navigation re-checks.
+    const gateSource = readFileSync(
+      new URL('../../src/features/soul/onboarding-gate.ts', import.meta.url),
+      'utf8',
+    )
+    const chatRouteSource = readFileSync(
+      new URL('../../src/features/chat/ChatRoute.tsx', import.meta.url),
+      'utf8',
+    )
+    assert.match(gateSource, /useLocation\(\)/)
+    assert.match(gateSource, /locationKey/)
+    assert.match(gateSource, /verified\.key !== locationKey/)
+    assert.match(gateSource, /\[locationKey, flag\]/)
+    assert.match(requireSource, /allowedOnce/)
+    assert.match(requireSource, /style=\{HIDDEN_OUTLET\}/)
+    assert.match(requireSource, /inert/)
+    assert.match(requireSource, /aria-hidden="true"/)
+    assert.match(requireSource, /<RouteLoadingScene \/>/)
+    assert.match(chatRouteSource, /allowedId/)
+    assert.match(chatRouteSource, /keepMountedWhileChecking/)
   })
 
   it('landing entry CTAs go straight to login with the requested path and no signup UI', () => {
@@ -158,5 +181,12 @@ describe('entry guard policy', () => {
     assert.doesNotMatch(landingSource, /loginNote|account\.signup/)
     assert.doesNotMatch(loginScreenSource, /screen_hint:\s*'signup'|signup:/)
     assert.doesNotMatch(loginCardSource, /signupLead|handlers\.signup|pending === 'signup'/)
+
+    // Email helper clarifies hosted Auth0 password + new-account creation.
+    const copySource = readFileSync(new URL('../../src/copy/index.ts', import.meta.url), 'utf8')
+    const noteMatch = copySource.match(/passwordNote:\s*'([^']+)'/)
+    assert.ok(noteMatch, 'passwordNote copy exists')
+    assert.match(noteMatch[1], /Auth0/)
+    assert.match(noteMatch[1], /naya account/i)
   })
 })

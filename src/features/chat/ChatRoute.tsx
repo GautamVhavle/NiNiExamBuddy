@@ -261,6 +261,15 @@ export default function ChatRoute() {
   const draftId = routeThreadId === undefined ? draftIdFor(location.key) : ''
   const activeId = routeThreadId ?? draftId
 
+  // Once the verified gate allowed this chat, a navigation-triggered re-check
+  // for the same conversation (the `/chat` → `/c/:threadId` draft replace)
+  // must keep the mounted ChatView instead of flashing/remounting the skeleton.
+  // The parent RequireOnboarding hides the shell and shows its loading scene
+  // while the fresh soul check runs, so nothing stale is exposed.
+  const [allowedId, setAllowedId] = useState<string | null>(null)
+  if (onboarding === 'done' && allowedId !== activeId) setAllowedId(activeId)
+  const keepMountedWhileChecking = allowedId === activeId
+
   const liveThread = useThread(activeId)
   const usedTokens = useLastAssistantInputTokens(activeId)
   // Set when this mount created the thread on first send from `/`; while it
@@ -401,7 +410,7 @@ export default function ChatRoute() {
         : copy.nav.chat
   usePageTitle(documentTitle, { pending: titlePending })
 
-  if (onboarding === 'checking') {
+  if (onboarding === 'checking' && !keepMountedWhileChecking) {
     return (
       <>
         <AppHeader title={copy.empty.loading.titlePending} titlePending />

@@ -43,9 +43,10 @@ npm run dev
 | `npm run dev` | Vite dev server (frontend only) |
 | `npm run server` | Node API server (`server/run.ts`) on port 8080, same Hono app as Cloud Run |
 | `vercel dev --yes --listen 3000` | Vite dev server plus `/api/*` Vercel Function locally (export env vars first) |
-| `npm run typecheck` | `tsc -b` across the app, node and api tsconfigs |
+| `npm run typecheck` | `tsc -b` across the app, node, api and e2e tsconfigs |
 | `npm run lint` | oxlint |
 | `npm test` | Node test runner (via tsx): boundary, rate-limit, upstream, URL/avatar, tracing/auth unit tests |
+| `npm run test:e2e` | Playwright browser E2E against the Vite dev server with deterministic Auth0/API mocks |
 | `npm run build` | typecheck plus production build to `dist/` |
 | `npm run preview` | serve the production build locally |
 | `npm run check:readme` | validate README links, images, anchors, cast, stack and copy rules |
@@ -77,6 +78,18 @@ SMOKE_AUTH_TOKEN="<access token>" npx tsx scripts/smoke-studio.ts --kind visual 
 SMOKE_AUTH_TOKEN="<access token>" npx tsx scripts/smoke-studio.ts --out /tmp/studio-out # also save each generated HTML
 ```
 
+## Browser E2E (Playwright)
+
+`npm run test:e2e` runs Playwright Test (`e2e/auth-onboarding.spec.ts`) against a Vite dev server on `http://127.0.0.1:4179` started by `playwright.config.ts`. The config passes fake public `VITE_AUTH0_*` values to the dev server; no real Auth0 credentials, provider keys or network calls are used. Install Chromium once locally with `npx playwright install chromium` (CI uses `npx playwright install --with-deps chromium`).
+
+`e2e/support/auth0-mocks.ts` intercepts the hosted Auth0 and API boundary at the browser network level:
+
+- `GET https://lightningzzz.us.auth0.com/authorize` records the query (including `state`, `nonce`, `redirect_uri`, `connection`, `screen_hint`, `login_hint`) and answers `302` to the app's `/callback?code=e2e-code&state=…`.
+- `OPTIONS`/`POST https://lightningzzz.us.auth0.com/oauth/token` answers CORS preflight and the authorization-code/refresh grant with an RS256-shaped ID token carrying the matching `iss`, `aud` and authorization-code `nonce`.
+- `POST /api/chat` returns a valid AI SDK UI message SSE stream so the welcome thread renders its reply without a provider.
+
+The spec proves guest protection and requested-path preservation (`/characters` → `/login`), the updated email helper and absence of in-app signup UI, the Auth0 hosted-page handoff (`screen_hint: 'login'`), all nine onboarding steps ending in the fresh `/c/<threadId>` chat, the IndexedDB `soul/me` row plus `nini:settings` `onboarding: 'done'` flag, onboarded access to `/characters`, and navigation freshness when the soul row is deleted while the localStorage flag stays stale (`/library` → `/welcome`, stale flag reset to `pending`). This is deterministic browser coverage of the app's own flow; it does not replace a real tenant login check. Playwright artifacts (`test-results/`, `playwright-report/`, `blob-report/`) are gitignored.
+
 ## Environment variables
 
 Set these in `.env.local` for local dev, in Vercel project settings for Vercel deployments, and in Cloud Run environment variables or Secret Manager for the Cloud Run backend. Never use a `VITE_*` prefix for anything secret: Vite inlines those into the browser bundle.
@@ -107,7 +120,7 @@ Legacy `LANGCHAIN_TRACING_V2`, `LANGCHAIN_TRACING`, `LANGCHAIN_API_KEY`, `LANGCH
 
 Every app route (`/chat`, `/c/:id`, `/welcome`, `/library`, `/characters`, `/chats`, `/f/:id`, `/progress`, `/games`, `/cheatsheets`, `/visualisations`, `/settings`, `/quiz`, `/studio/:kind/:id`) and every model API route requires a signed-in Auth0 session. `/`, `/login`, `/callback` and `/api/health` are public. The landing page stays outside the Auth0 SDK chunk.
 
-Onboarding is mandatory for every app route except `/welcome` itself: `RequireAuth` redirects guests to `/login` with the attempted path kept in router state, and `RequireOnboarding` verifies the actual saved soul row in IndexedDB before `ShellLayout`, `/quiz`, `/studio/:kind/:id` or the shell wildcard renders. A signed-in learner without a soul goes to `/welcome` (the landing CTAs only use the settings flag as a hint); completing onboarding creates the welcome thread and always replaces the route with that first chat (`/c/:threadId`), never the originally clicked page. Only a verified onboarded learner reaches the requested destination.
+Onboarding is mandatory for every app route except `/welcome` itself: `RequireAuth` redirects guests to `/login` with the attempted path kept in router state, and `RequireOnboarding` verifies the actual saved soul row in IndexedDB before `ShellLayout`, `/quiz`, `/studio/:kind/:id` or the shell wildcard renders. Verification is keyed to the current navigation (`location.key`), so every route change fails closed to the route loading scene until that destination's soul check resolves; once the shell has been allowed, a navigation re-check keeps it mounted but `hidden`/`inert` behind the loading scene instead of unmounting it (preserving the shared `ChatView` across `/chat` → `/c/:threadId`). A signed-in learner without a soul goes to `/welcome` (the landing CTAs only use the settings flag as a hint); completing onboarding creates the welcome thread and always replaces the route with that first chat (`/c/:threadId`), never the originally clicked page. Only a verified onboarded learner reaches the requested destination.
 
 ### Tenant resources
 
@@ -145,11 +158,17 @@ exports.onExecutePostLogin = async (event, api) => {
 
 If the Google button answers with an Auth0 error, confirm the `google-oauth2` connection has valid Google OAuth credentials in the Auth0 Dashboard (Authentication › Social). A custom domain is only needed for further Universal Login customisation (ACUL), not for the default branded page.
 
+### Hosted signup policy
+
+- `/login` never renders a separate signup screen, button or link, and app code never sends `screen_hint: 'signup'`. New-account creation and password entry both stay on Auth0's hosted Universal Login page (the tenant currently shows its standard `Don't have an account? Sign up` link there).
+- Keep signup enabled on the Auth0 tenant so new learners can create an account from the hosted page; any change to that policy (for example disabling public signup or restricting database signups) is an Auth0 Dashboard / Management API change outside this repo, not an app-code change. A repo deploy must not silently break new-account creation.
+- The email helper under `/login` tells learners that both password entry and creating a new account happen on Auth0's secure page (`copy.auth.login.passwordNote`), and structural tests guard against reintroducing in-app signup UI or `screen_hint: 'signup'`.
+
 ### How the login flow works
 
-1. Landing CTAs (Characters Studio, Chat, Library, Settings, etc.) go straight to `/login` with the attempted app path in router state, and any direct protected-route hit by a guest is sent there too. `/login` is a branded Rough Copy page (docs/design-system.md §7) with Google and email login only (no separate signup action): **Google se aage badho** calls `loginWithRedirect({ connection: 'google-oauth2' })`; the email form calls `loginWithRedirect({ connection: 'Username-Password-Authentication', screen_hint: 'login', login_hint })`. Password entry and Google consent always happen on Auth0's hosted Universal Login page, never in app code.
+1. Landing CTAs (Characters Studio, Chat, Library, Settings, etc.) go straight to `/login` with the attempted app path in router state, and any direct protected-route hit by a guest is sent there too. `/login` is a branded Rough Copy page (docs/design-system.md §7) with Google and email login only (no separate signup action; new accounts are created on Auth0's hosted page): **Google se aage badho** calls `loginWithRedirect({ connection: 'google-oauth2' })`; the email form calls `loginWithRedirect({ connection: 'Username-Password-Authentication', screen_hint: 'login', login_hint })`. Password entry, new-account creation and Google consent always happen on Auth0's hosted Universal Login page, never in app code.
 2. Auth0 redirects to `/callback`. The SDK (`@auth0/auth0-react`, loaded lazily inside `AuthLayout`) exchanges the code with PKCE, caches tokens in `localStorage`, and `onRedirectCallback` navigates to the sanitized `returnTo` path (same-origin absolute paths only).
-3. `RequireAuth` guards `/welcome` and every app route (shell, `/quiz`, `/studio/:kind/:id`). It waits for the SDK, syncs the per-account local data scope (see below) and renders the app. Inside it, `RequireOnboarding` re-verifies the soul before every app route (chat, characters/studio, library, settings, quiz, standalone studio viewer, wildcard): checking shows loading, not-done goes to `/welcome`, and signed-in `/login` visitors without onboarding are also sent to `/welcome` instead of their `returnTo`. Onboarding completion always opens the first chat `/c/:threadId`.
+3. `RequireAuth` guards `/welcome` and every app route (shell, `/quiz`, `/studio/:kind/:id`). It waits for the SDK, syncs the per-account local data scope (see below) and renders the app. Inside it, `RequireOnboarding` re-verifies the soul for every navigation (`location.key`; chat, characters/studio, library, settings, quiz, standalone studio viewer, wildcard): checking fails closed to the loading scene, not-done goes to `/welcome`, and signed-in `/login` visitors without onboarding are also sent to `/welcome` instead of their `returnTo`. A `done` result from the previous route never unlocks the next route until its fresh soul check resolves; focus/visibility and settings-flag changes re-verify too. Onboarding completion always opens the first chat `/c/:threadId`.
 4. Every API call carries `Authorization: Bearer <access token>` (`authFetch` in `src/features/auth/token.ts`; also wired into the chat transport, quiz and studio helpers). A 401 on a request that carried a token triggers one silent re-login (throttled to one per 10 s) keeping the current path.
 5. The server verifies every token in `server/auth.ts` with `jose`: remote JWKS (cached per tenant domain), `RS256`, issuer `https://<domain>/` and audience `AUTH0_AUDIENCE`; oversized bearer strings (>4096 chars) are rejected before JWT work. Missing, invalid or expired tokens answer `401` with `{ error: { code: "UNAUTHORIZED", message } }`. The verified user (`sub`, namespaced `email` and `name`) is threaded into every model call; LangSmith metadata only receives a one-way hashed account id (`userIdHash`), never raw sub, email or name.
 6. **Log out** in the sidebar profile menu clears the active local scope markers and calls Auth0 `/v2/logout`, returning to `/login`.

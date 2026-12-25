@@ -69,7 +69,7 @@ export const copy = {
       emailPlaceholder: 'naam@example.com',
       emailInvalid: 'Email thoda theek karke daal, jaise naam@site.com.',
       emailContinue: 'Email se aage badho',
-      passwordNote: 'Password Auth0 ke secure page pe lagega.',
+      passwordNote: 'Password ya naya account, dono Auth0 ke secure page pe.',
       backHome: 'Ghar wapas',
       redirecting: 'Login khol rahe hain…',
       errorTitle: 'Login mein dikkat aayi',

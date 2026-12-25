@@ -6,6 +6,7 @@
 // - a missing soul resets `done`/`skipped` back to `pending`, so onboarding
 //   cannot be bypassed by editing localStorage or from legacy skip data.
 import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router'
 import { getSoul } from '@/lib/repos/soul'
 import { useSettings } from '@/stores/settings'
 import {
@@ -25,33 +26,41 @@ export async function reconcileOnboarding(): Promise<ResolvedOnboarding> {
   return resolved
 }
 
+type VerifiedOnboarding = { key: string; status: ResolvedOnboarding }
+
 /**
  * Onboarding state for route guards. Always starts as `checking` and resolves
  * from the actual soul row in IndexedDB, never from the localStorage flag
  * alone. If storage cannot be read, fail closed to `pending` so the learner is
  * sent through onboarding instead of slipping into the app.
  *
- * The hook re-verifies silently when the settings flag changes (data wipe or
- * import) or when the tab regains focus (another tab finished or cleared the
- * intro), without unmounting the app shell on ordinary route changes.
+ * Freshness: every navigation (`location.key`) is a new verification. Until
+ * the soul row for the current location has been read, the hook returns
+ * `checking`, so a stale `done` from the previous route never unlocks the next
+ * destination. It also re-verifies when the settings flag changes (data wipe
+ * or import) and when the tab regains focus/visibility, again failing closed
+ * while the persisted flag disagrees with a verified `done`. Re-checks keep
+ * the last verification for the same location while in flight, avoiding
+ * unnecessary shell unmounts on focus changes.
  */
 export function useOnboardingStatus(): OnboardingStatus {
+  const { key: locationKey } = useLocation()
   const flag = useSettings((state) => state.onboarding)
-  const [status, setStatus] = useState<OnboardingStatus>('checking')
+  const [verified, setVerified] = useState<VerifiedOnboarding | null>(null)
 
   useEffect(() => {
     let cancelled = false
     void reconcileOnboarding()
       .then((resolved) => {
-        if (!cancelled) setStatus(resolved)
+        if (!cancelled) setVerified({ key: locationKey, status: resolved })
       })
       .catch(() => {
-        if (!cancelled) setStatus('pending')
+        if (!cancelled) setVerified({ key: locationKey, status: 'pending' })
       })
     return () => {
       cancelled = true
     }
-  }, [flag])
+  }, [locationKey, flag])
 
   useEffect(() => {
     let cancelled = false
@@ -59,10 +68,10 @@ export function useOnboardingStatus(): OnboardingStatus {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
       void reconcileOnboarding()
         .then((resolved) => {
-          if (!cancelled) setStatus(resolved)
+          if (!cancelled) setVerified({ key: locationKey, status: resolved })
         })
         .catch(() => {
-          if (!cancelled) setStatus('pending')
+          if (!cancelled) setVerified({ key: locationKey, status: 'pending' })
         })
     }
     window.addEventListener('focus', recheck)
@@ -72,10 +81,12 @@ export function useOnboardingStatus(): OnboardingStatus {
       window.removeEventListener('focus', recheck)
       document.removeEventListener('visibilitychange', recheck)
     }
-  }, [])
+  }, [locationKey])
 
+  // Fail closed until the current location's soul row has been verified.
+  if (verified === null || verified.key !== locationKey) return 'checking'
   // Fail closed the moment the persisted flag says onboarding is not done
   // (wipe/import/another tab) while the fresh soul check is still running.
-  if (status === 'done' && flag !== 'done') return 'checking'
-  return status
+  if (verified.status === 'done' && flag !== 'done') return 'checking'
+  return verified.status
 }

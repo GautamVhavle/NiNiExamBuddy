@@ -151,7 +151,7 @@
 - [x] **Step 1:** Split `ApiError`/`parseApiError`/`toApiError`/`isAborted`/`errorMessage` into `src/lib/api-error.ts`; re-export from `src/lib/api.ts` so existing imports stay unchanged.
 - [x] **Step 2:** Split SSE stall/frame/stream helpers into `src/lib/sse.ts`; keep `streamStudio`/`streamFlashcards` exports in `src/lib/api.ts`.
 - [x] **Step 3:** Add `npm test` using Node's runner via tsx (no new package); verify all unit tests run.
-- [x] **Step 4:** Add GitHub Actions CI (Node 22, `npm ci` → `npm run typecheck` → `npm run lint` → `npm test` → `npm run build` → `npm run check:readme`; read-only permissions, concurrency cancel, no secrets, no deploy).
+- [x] **Step 4:** Add GitHub Actions CI (Node 22, `npm ci` → `npm run typecheck` → `npm run lint` → `npm test` → `npm run build` → `npm run check:readme`; read-only permissions, concurrency cancel, no secrets, no deploy). **Follow-up status (2026-12-25):** the workflow file was initially preserved only on the local `preserve/ci-workflow` branch (never pushed because the GitHub token lacks the `workflow` scope). The follow-up plan `docs/plans/2026-12-25-auth-onboarding-ci-e2e.md` restored it on a separate local CI commit with Playwright Chromium E2E; pushing that workflow commit remains blocked until the token gains `workflow` (`gh auth refresh -h github.com -s workflow`).
 - [x] **Step 5:** Update repo instruction/docs testing policy to match reality (no “do not add tests” contradiction).
 
 ### Task 7: Docs, verification, graphify, commit/deploy
@@ -170,6 +170,7 @@
 - [x] `npm test`
 - [x] `npm run build`
 - [x] `npm run check:readme`
+- [x] `npm run test:e2e` (added in the 2026-12-25 follow-up plan: Playwright browser flow with deterministic Auth0/API mocks)
 - [x] `npm audit` (prod + full) zero high/critical; lows resolved
 - [x] Headless Chromium smoke (landing, markdown link/image safety, Mermaid, chat SSE unchanged)
 - [x] Production curl checks (health, root, voice asset, security headers, no secrets in bundle)

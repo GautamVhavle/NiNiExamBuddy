@@ -32,3 +32,9 @@ dist-ssr
 # Local scratch files
 scratch/
 tmp/
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
